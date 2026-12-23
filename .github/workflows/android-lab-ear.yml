@@ -1,0 +1,107 @@
+# Trains the second ear and measures again which Brazilian slips can be heard with both.
+# See tools/lab/second_ear.py and tools/lab/habits.py.
+name: Android lab · second ear
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/second_ear.py", "android/tools/lab/habits.py", ".github/workflows/android-lab-ear.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-ear-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  SLR: https://openslr.trmal.net/resources/31
+  A: android/app/src/main/assets
+
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: done
+        uses: actions/cache@v4
+        with: { path: "align-*.json", key: "align-1-${{ matrix.shard }}" }
+      - if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          pip install -q onnxruntime soundfile numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          mkdir train dev && curl -fsSL --retry 5 "$SLR/train-clean-5.tar.gz" | tar -xz -C train && curl -fsSL --retry 5 "$SLR/dev-clean-2.tar.gz" | tar -xz -C dev
+          python android/tools/lab/second_ear.py align phone.onnx $A/lexicon.bin train align-train-${{ matrix.shard }}.json ${{ matrix.shard }} 8
+          python android/tools/lab/second_ear.py align phone.onnx $A/lexicon.bin dev align-dev-${{ matrix.shard }}.json ${{ matrix.shard }} 24
+      - uses: actions/upload-artifact@v4
+        with: { name: "align-${{ matrix.shard }}", path: "align-*.json" }
+
+  train:
+    needs: align
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "align-*", path: marks, merge-multiple: true }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnx onnxruntime onnxscript soundfile scipy numpy
+          mkdir train dev && curl -fsSL --retry 5 "$SLR/train-clean-5.tar.gz" | tar -xz -C train && curl -fsSL --retry 5 "$SLR/dev-clean-2.tar.gz" | tar -xz -C dev
+          python android/tools/lab/second_ear.py train train dev ear.onnx marks/*.json
+      - uses: actions/upload-artifact@v4
+        with: { name: second-ear, path: ear.onnx }
+
+  listen:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [real, spoken]
+        shard: [0, 1, 2, 3, 4, 5, 6]
+        exclude: [{ kind: real, shard: 3 }, { kind: real, shard: 4 }, { kind: real, shard: 5 }, { kind: real, shard: 6 }]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: second-ear }
+      - run: |
+          pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          export EAR=ear.onnx
+          if [ "${{ matrix.kind }}" = real ]; then
+            curl -fsSL --retry 5 "$SLR/dev-clean-2.tar.gz" | tar -xz
+            python android/tools/lab/habits.py real phone.onnx $A/lexicon.bin LibriSpeech real-${{ matrix.shard }}.json ${{ matrix.shard }} 3
+          else
+            curl -fsSL --retry 5 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-vctk-medium.tar.bz2 | tar -xj
+            curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
+            python android/tools/lab/habits.py spoken phone.onnx $A/lexicon.bin vits-piper-en_GB-vctk-medium rp.txt $A/sentences.bin spoken-${{ matrix.shard }}.json ${{ matrix.shard }} 7
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "heard-${{ matrix.kind }}-${{ matrix.shard }}", path: "${{ matrix.kind }}-*.json" }
+
+  decide:
+    needs: listen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "heard-*", path: parts, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          mkdir out && python android/tools/lab/habits.py merge out parts/*.json
+      - uses: actions/upload-artifact@v4
+        with: { name: habits-with-ear, path: out }

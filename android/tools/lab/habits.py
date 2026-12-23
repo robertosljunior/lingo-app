@@ -1,5 +1,8 @@
 """Finds out which typical slips of Brazilian speakers can be heard, and from which limit.
 
+The second ear (second_ear.py), when given in the EAR variable, judges the same places without
+knowing the word; both opinions are kept so that merge can weigh them.
+
 usage: python habits.py real  <phone model> <lexicon.bin> <librispeech dir> <out.json> <shard> <shards>
        python habits.py spoken <phone model> <lexicon.bin> <piper vctk dir> <british lexicon> <sentences.bin> <out.json> <shard> <shards>
        python habits.py merge <out dir> <json files...>
@@ -97,12 +100,20 @@ class Judge:
         o = ort.SessionOptions()
         o.intra_op_num_threads = os.cpu_count() or 2
         self.s = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
+        self.ear = ort.InferenceSession(os.environ["EAR"], o, providers=["CPUExecutionProvider"]) if os.environ.get("EAR") else None
 
     def ratios(self, x, seq):
         x = np.asarray(x, np.float32)
         lp = self.s.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
         ph, bl = G.fold(lp)
-        return G.score(ph, bl, [G.PIDX[p] for p in seq])
+        ids = [G.PIDX[p] for p in seq]
+        r = G.score(ph, bl, ids)
+        if r is not None and self.ear is not None:
+            y = x / (np.sqrt((x ** 2).mean()) + 1e-6) * 0.06
+            y = np.pad(y, 2160)
+            at = [int((s + e + 1) / 2 * 320) if s >= 0 else 0 for s, e in G.viterbi(ph, bl, ids)]
+            r["ear"] = self.ear.run(None, {"windows": np.stack([y[c:c + 4320] if c + 4320 <= len(y) else np.pad(y[c:], (0, c + 4320 - len(y))) for c in at]).astype(np.float32)})[0]
+        return r
 
 
 def value(h, r, i):
@@ -110,7 +121,10 @@ def value(h, r, i):
         return float(r["del"][i])
     if h[1] == "+":
         return float(np.max(r["ins"][i if h[2] == "cluster" else i + 1]))
-    return float(r["sub"][i][G.PIDX[h[1]]])
+    v = float(r["sub"][i][G.PIDX[h[1]]])
+    if "ear" not in r:
+        return v
+    return [round(v, 3), round(float(r["ear"][i][G.PIDX[h[1]]] - r["ear"][i][G.PIDX[h[0]]]), 3)]
 
 
 def flat(words):
@@ -152,7 +166,7 @@ def real(model, lexpath, root, out, shard, shards):
                 continue
             for h in HABITS:
                 for i in places(h, lex[q][0]):
-                    res.setdefault(name(h), []).append(round(value(h, r, at[k] + i), 3))
+                    res.setdefault(name(h), []).append(value(h, r, at[k] + i))
         if n % 20 == 0:
             print(n, "utterances", flush=True)
     json.dump({"real": res}, open(out, "w"))
@@ -219,7 +233,7 @@ def spoken(model, lexpath, voices, british_lexicon, bank, out, shard, shards):
             x = resample_poly(np.asarray(o.samples, np.float64), 320, 441)
             r = judge.ratios(x, seq)
             if r is not None:
-                store.setdefault(name(h), []).append(round(value(h, r, at[k] + i), 3))
+                store.setdefault(name(h), []).append(value(h, r, at[k] + i))
         if n % 25 == 0:
             print(n, "of", len(jobs), flush=True)
     json.dump({"good": good, "bad": bad}, open(out, "w"))
@@ -231,6 +245,25 @@ def merge(out, files):
         for k, v in json.load(open(f)).items():
             for h, x in v.items():
                 al[k].setdefault(h, []).extend(x)
+    # How much the second ear weighs is one number for all swaps, chosen on all of them together.
+    weights = {}
+    if any(isinstance(v, list) for x in al["bad"].values() for v in x):
+        def found(w):
+            out = []
+            for h, b in al["bad"].items():
+                if not isinstance(b[0], list):
+                    continue
+                n, g, b = (np.asarray(al[k].get(h, [[-9, -9]]), float) @ np.array([1, w]) for k in ("real", "good", "bad"))
+                out.append((b > max(np.percentile(n, 98), np.percentile(g, 95))).mean())
+            return float(np.mean(out))
+        for w in (0, .25, .5, .75, 1, 1.5, 2, 3, 5):
+            weights[w] = round(found(w), 3)
+        best = max(weights, key=weights.get)
+        print("mean share of swaps found by weight of the second ear", weights, "best", best)
+        for k in al:
+            al[k] = {h: [v[0] + best * v[1] if isinstance(v, list) else v for v in x] for h, x in al[k].items()}
+    else:
+        best = 0
     table = {}
     print(f"{'habit':14s} {'native n':>8s} {'limit':>6s} | alarms native  synthetic | found   sure: limit found")
     for h in map(name, HABITS):
@@ -254,7 +287,7 @@ def merge(out, files):
             keep.append({"sound": c, "becomes": None if q == "-" else q, "where": {"first": "FIRST", "last": "LAST", "front": "FRONT", "stress": "STRESS"}.get(where, "ANY"),
                          "limit": r["limit"], "sure": r["sure"], "found": r["found"]})
     ends = {k: {"limit": table[h]["limit"], "sure": table[h]["sure"]} for k, h in (("vowelBefore", "S>+@cluster"), ("vowelAfter", "*>+@last"))}
-    json.dump({"habits": keep, **ends}, open(os.path.join(out, "habits.json"), "w"), indent=1)
+    json.dump({"earWeight": best, "habits": keep, **ends}, open(os.path.join(out, "habits.json"), "w"), indent=1)
     json.dump(table, open(os.path.join(out, "habits-table.json"), "w"), indent=1)
     print("kept", len(keep), "habits;", ends)
 

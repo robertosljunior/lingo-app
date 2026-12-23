@@ -72,7 +72,7 @@ class Mix(private val rig: Rig) {
         head.fill(0f)
         face.fill(0f)
         weight.fill(0f)
-        turn(if (p.yaw > 0) "yaw_plus" else "yaw_minus", abs(p.yaw) * 0.85f)
+        turn(if (p.yaw > 0) "yaw_plus" else "yaw_minus", abs(p.yaw) * 0.62f)
         turn(if (p.pitch > 0) "pitch_plus" else "pitch_minus", abs(p.pitch) * 0.85f)
         turn(if (p.roll > 0) "roll_plus" else "roll_minus", abs(p.roll) * 0.7f)
 

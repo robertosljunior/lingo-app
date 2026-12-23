@@ -111,8 +111,15 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
             }
             weak == null -> Unit
             random.nextFloat() < 0.65f -> {
+                val piece = Chunks.around(s.text, weak)
+                // In a short sentence the piece would be the sentence again.
+                if (piece.length > s.text.length - 4) {
+                    add(s.copy(kind = StepKind.SAY_SENTENCE, slow = true))
+                    remark = pick("Ouça devagar e tente outra vez.", "De novo, com calma.")
+                    return
+                }
                 add(s.copy(kind = StepKind.SAY_SENTENCE))
-                add(Step(StepKind.CHUNK, Chunks.around(s.text, weak), focus = s.focus, words = listOf(weak)))
+                add(Step(StepKind.CHUNK, piece, focus = s.focus, words = listOf(weak)))
                 remark = pick("Só este pedaço, e de volta à frase.", "Quase! Só aqui:", "Foi por pouco. Repete este trecho.")
             }
             else -> {
