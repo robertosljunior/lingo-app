@@ -1,0 +1,71 @@
+# Publishes the model files that Lingo prepared itself, so the app can download them once and check
+# them. Everything else is downloaded from its original address (see app/src/main/assets/models.json).
+name: Android models
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: [".github/workflows/android-models.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: android-models
+  cancel-in-progress: false
+
+env:
+  TAG: android-models-1
+  PHONES_RUN: "51243029373"
+  GRAMMAR_RUN: "51249624257"
+  PIPER: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VCTK: https://huggingface.co/kyutai/tts-voices/resolve/main/vctk
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: phone-model, path: phones, run-id: "${{ env.PHONES_RUN }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: grammar-model, path: grammar, run-id: "${{ env.GRAMMAR_RUN }}", github-token: "${{ github.token }}" }
+      - name: Gather
+        run: |
+          pip install -q espeakng-loader phonemizer-fork
+          mkdir -p out piper
+          cp phones/phone-en.int8.onnx grammar/grammar-encoder.int8.onnx grammar/grammar-decoder.int8.onnx out/
+          for v in southern_english_female northern_english_male; do
+            curl -fsSL --retry 5 "$PIPER/vits-piper-en_GB-$v-medium-int8.tar.bz2" | tar -xj -C piper
+          done
+          cp piper/*southern_english_female*/*.onnx out/voice-olivia.onnx
+          cp piper/*southern_english_female*/tokens.txt out/voice-olivia.tokens.txt
+          cp piper/*northern_english_male*/*.onnx out/voice-tom.onnx
+          cp piper/*northern_english_male*/tokens.txt out/voice-tom.tokens.txt
+          python android/tools/content/build_british_lexicon.py android/app/src/main/assets/lexicon.bin out/voice-olivia.tokens.txt out/voice-british-lexicon.txt
+          curl -fsSL --retry 5 -o out/voice-grace.wav "$VCTK/p299_023_enhanced.wav"
+          curl -fsSL --retry 5 -o out/voice-marcus.wav "$VCTK/p345_023_enhanced.wav"
+          cd out && for f in *; do printf '{"file":"%s","bytes":%s,"sha256":"%s"}\n' "$f" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)"; done | tee ../catalog.jsonl
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cat > notes.md <<'EOF'
+          Model files used by the native Lingo app. They are downloaded by the app, not installed by hand.
+
+          | File | From | Licence |
+          |---|---|---|
+          | `phone-en.int8.onnx` | mouthfool/wav2vec2-xls-r-300m-english-phoneme, converted to ONNX and int8 | Apache-2.0 |
+          | `grammar-*.onnx` | Unbabel/gec-t5_small, converted to ONNX and int8 | Apache-2.0 |
+          | `voice-olivia.*`, `voice-tom.*` | Piper voices en_GB southern_english_female and northern_english_male (OpenSLR 83) | CC BY-SA 4.0 |
+          | `voice-british-lexicon.txt` | CMU Pronouncing Dictionary words with British phonemes | BSD-2-Clause |
+          | `voice-grace.wav`, `voice-marcus.wav` | CSTR VCTK Corpus, enhanced copies distributed by Kyutai | CC BY 4.0 |
+          EOF
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Android models 1" --notes-file notes.md
+          gh release upload "$TAG" out/* -R "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: catalog, path: catalog.jsonl }

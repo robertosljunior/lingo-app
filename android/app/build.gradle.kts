@@ -37,6 +37,9 @@ android {
     }
 }
 
+// Kept in Git so that a future version can move people's data instead of losing it.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
     implementation(project(":core"))
     implementation(platform(libs.compose.bom))

@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.people.Accent
+import app.lingo.core.people.People
 import app.lingo.core.scenario.Scenario
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -60,9 +61,8 @@ object Badges {
         Badge("talk-10m", "Soltou a língua", "Fale 10 minutos no total") { it.speakingSeconds >= 600 },
         Badge("talk-1h", "Uma hora de voz", "Fale 1 hora no total") { it.speakingSeconds >= 3600 },
         Badge("talk-5h", "Papo sem fim", "Fale 5 horas no total") { it.speakingSeconds >= 18000 },
-        Badge("accents-3", "Bom ouvido", "Converse com 3 sotaques") { it.accentsMet.size >= 3 },
-        Badge("accents-all", "Volta ao mundo", "Converse com os 7 sotaques") { it.accentsMet.size >= Accent.entries.size },
-        Badge("people-all", "Agenda completa", "Converse com todo mundo") { it.peopleMet.size >= 12 },
+        Badge("accents", "Bom ouvido", "Converse com todos os sotaques") { s -> People.cast.map { it.accent }.all { it in s.accentsMet } },
+        Badge("people", "Agenda completa", "Converse com todo mundo") { s -> People.cast.all { it.id in s.peopleMet } },
         Badge("skill-1", "Um a menos", "Domine 1 habilidade") { it.skillsMastered >= 1 },
         Badge("skill-10", "Colecionador", "Domine 10 habilidades") { it.skillsMastered >= 10 },
         Badge("perfect-20", "Na mosca", "20 frases acima de 90") { it.perfectSentences >= 20 },

@@ -179,6 +179,12 @@ object People {
 
     private val byId = all.associateBy { it.id }
 
+    /**
+     * Who can call today. The others wait for a voice that really has their accent: an Irish name
+     * with an American voice would teach the wrong thing.
+     */
+    val cast: List<Person> = listOf("grace", "marcus", "olivia", "tom").map(byId::getValue)
+
     operator fun get(id: String): Person = byId[id] ?: all.first()
 
     fun with(accent: Accent): List<Person> = all.filter { it.accent == accent }

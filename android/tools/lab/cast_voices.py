@@ -1,15 +1,16 @@
 """Picks the voices of the first round: American and British people who sound like it.
 
-usage: python cast_voices.py <kokoro dir> <parakeet dir> <accent classifier dir> <out dir>
+usage: python cast_voices.py <kokoro dir | folder of piper voices> <parakeet dir> <accent classifier dir> <out dir> [british lexicon]
 
 Kokoro-82M (Apache-2.0) ships ready-made voices of both countries and takes a pronunciation
-lexicon for each, so the accent comes from the voice and from the words. For every candidate we
-measure speed, whether a recogniser understands it and which accent a classifier hears. The
+lexicon for each, so the accent comes from the voice and from the words. It turned out too slow for
+a live call, so the British people use Piper voices instead. For every candidate we measure speed, whether a recogniser understands it and which accent a classifier hears. The
 classifier is only trusted between the United States and England: on real recordings it got 32 of
 32 English and 17 of 20 American speakers right, but failed on Irish and South African ones.
 """
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -69,9 +70,18 @@ def main():
                                                tokens=p("tokens.txt"), num_threads=2, model_type="nemo_transducer")
     clf, labels = classifier(accent, out)
     rows = []
-    for country, voices in VOICES.items():
-        tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, kokoro=so.OfflineTtsKokoroModelConfig(
-            model=k("model.int8.onnx"), voices=k("voices.bin"), tokens=k("tokens.txt"), lexicon=k(f"lexicon-{country}-en.txt")))))
+    def engines():
+        if len(sys.argv) > 5:
+            for d in sorted(glob.glob(os.path.join(kokoro, "*", ""))):
+                m = glob.glob(os.path.join(d, "*.onnx"))[0]
+                yield "gb", so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, vits=so.OfflineTtsVitsModelConfig(
+                    model=m, tokens=os.path.join(d, "tokens.txt"), lexicon=sys.argv[5])))), {os.path.basename(m)[6:-5]: 0}
+            return
+        for country, voices in VOICES.items():
+            yield country, so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, kokoro=so.OfflineTtsKokoroModelConfig(
+                model=k("model.int8.onnx"), voices=k("voices.bin"), tokens=k("tokens.txt"), lexicon=k(f"lexicon-{country}-en.txt"))))), voices
+
+    for country, tts, voices in engines():
         for name, sid in voices.items():
             spent = length = 0.0
             wrong = total = 0
@@ -84,7 +94,8 @@ def main():
                 length += len(x) / o.sample_rate
                 if i == 1:
                     sf.write(os.path.join(out, f"{name}.wav"), x, o.sample_rate)
-                y = resample_poly(x, 2, 3).astype(np.float32)
+                g = np.gcd(16000, o.sample_rate)
+                y = resample_poly(x, 16000 // g, o.sample_rate // g).astype(np.float32)
                 s = asr.create_stream()
                 s.accept_waveform(16000, y)
                 asr.decode_stream(s)

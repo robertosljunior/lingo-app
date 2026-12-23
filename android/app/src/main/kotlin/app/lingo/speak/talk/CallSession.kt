@@ -1,0 +1,336 @@
+package app.lingo.speak.talk
+
+import android.util.Log
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.Learner
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.Scenario
+import app.lingo.core.scenario.Turn
+import app.lingo.core.learning.Skills
+import app.lingo.core.talk.Actor
+import app.lingo.core.talk.GoalTracker
+import app.lingo.core.talk.GuidedTalk
+import app.lingo.core.talk.Mood
+import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.SentenceSplitter
+import app.lingo.core.talk.Starters
+import app.lingo.core.talk.TurnDetector
+import app.lingo.speak.audio.Hearing
+import app.lingo.speak.audio.Listener
+import app.lingo.speak.audio.Speaker
+import app.lingo.speak.data.LingoDao
+import app.lingo.speak.data.Profile
+import app.lingo.speak.data.Study
+import app.lingo.speak.speech.Engines
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+enum class CallPhase { RINGING, SPEAKING, LISTENING, THINKING, PAUSED, WRAPPING_UP, DONE, FAILED }
+
+data class CallView(
+    val phase: CallPhase = CallPhase.RINGING,
+    /** What the other person is saying, growing sentence by sentence. */
+    val caption: String = "",
+    /** The learner's last words, as understood. */
+    val heard: String = "",
+    val hearing: Hearing = Hearing(0f, false, 0),
+    val goals: List<Boolean> = emptyList(),
+    val hints: List<String> = emptyList(),
+    val thinkingOfHints: Boolean = false,
+    val turns: Int = 0,
+    val sessionId: Long = 0,
+    val problem: String? = null,
+)
+
+/** Whoever answers the learner: the language model, or the guided scene when there is none. */
+private interface Partner {
+    /** Sentences, as soon as each one is complete. */
+    fun answer(heard: String, turn: Int): Flow<String>
+    val finished: Boolean
+    val slow: Boolean get() = false
+    fun stop() {}
+    fun close() {}
+}
+
+private class GuidedPartner(scenario: Scenario, name: String) : Partner {
+    private val talk = GuidedTalk(scenario, name)
+    override var finished = false
+    override var slow = false
+
+    override fun answer(heard: String, turn: Int): Flow<String> = flow {
+        // Nobody answers in zero seconds.
+        delay(350L + Random.nextLong(450))
+        val r = talk.answer(heard)
+        finished = r.ends
+        slow = r.slow
+        SentenceSplitter().let { s -> (s.add(r.text + " ") + listOfNotNull(s.rest())).forEach { emit(it) } }
+    }
+}
+
+private class MindPartner(private val call: Mind.Call, private val learner: Learner) : Partner {
+    override var finished = false
+
+    override fun answer(heard: String, turn: Int): Flow<String> = flow {
+        val s = SentenceSplitter()
+        val raw = StringBuilder()
+        var shown = 0
+        call.say(if (turn >= LONG_CALL) "$heard ${Prompts.wrapUp(learner)}" else heard).collect { piece ->
+            raw.append(piece)
+            // Marks like [END] may arrive cut in two, so nothing after a bracket is spoken yet.
+            val safe = raw.indexOf("[").let { if (it < 0) raw.length else it }
+            if (safe > shown) {
+                s.add(raw.substring(shown, safe)).map { Prompts.clean(it).first }.filter { it.isNotBlank() }.forEach { emit(it) }
+                shown = safe
+            }
+        }
+        s.rest()?.let { Prompts.clean(it).first }?.takeIf { it.isNotBlank() }?.let { emit(it) }
+        // Small models sometimes hang up after one answer: only a real goodbye counts.
+        finished = Prompts.clean(raw.toString()).second && turn >= Prompts.MIN_TURNS || turn >= LONG_CALL + 1
+    }
+
+    override fun stop() = call.stop()
+    override fun close() = call.close()
+
+    private companion object {
+        const val LONG_CALL = 13
+    }
+}
+
+/**
+ * One video call from the first ring to the report. The learner's sounds are judged in the
+ * background while the other person speaks, so the talk never stops to give marks.
+ */
+class CallSession(
+    private val engines: Engines, private val study: Study, private val dao: LingoDao, private val listener: Listener, private val who: Profile, val scenario: Scenario, private val scope: CoroutineScope,
+) {
+    val person: Person = scenario.person
+    val actor = Actor(person.id.hashCode())
+    private val speaker = Speaker()
+    private val view = MutableStateFlow(CallView(goals = scenario.situation.goals.map { false }))
+    val state: StateFlow<CallView> = view.asStateFlow()
+
+    private val goals = GoalTracker(scenario.situation.goals)
+    private val turns = ArrayList<Turn>()
+    private val judging = ArrayList<Job>()
+    private val later = ArrayList<suspend () -> Unit>()
+    private var partner: Partner? = null
+    private var learner = Learner(who.name, who.isChild, who.level)
+    private var main: Job? = null
+    private var position = 0
+
+    @Volatile private var tapped = false
+    @Volatile private var hangUp = false
+
+    fun mouth(): Mouth = speaker.mouth()
+
+    fun start() {
+        if (main != null) return
+        main = scope.launch {
+            try {
+                ring()
+                talk()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Lingo", "call failed", e)
+                view.update { it.copy(phase = CallPhase.FAILED, problem = "A ligação caiu. O que você já falou está salvo.") }
+            } finally {
+                withContext(NonCancellable) {
+                    speaker.close()
+                    partner?.close()
+                }
+            }
+        }
+    }
+
+    /** "I'm done": ends the learner's turn without waiting for silence, or interrupts the other person. */
+    fun tap() {
+        tapped = true
+        if (view.value.phase == CallPhase.SPEAKING) {
+            partner?.stop()
+            speaker.close()
+        }
+    }
+
+    fun end() {
+        hangUp = true
+        tap()
+    }
+
+    fun resume() {
+        if (view.value.phase == CallPhase.PAUSED) view.update { it.copy(phase = CallPhase.LISTENING) }
+    }
+
+    /** The ring is not decoration: it covers the time the models need to wake up. */
+    private suspend fun ring() = coroutineScope {
+        val session = study.startCall(who, scenario)
+        view.update { it.copy(sessionId = session) }
+        val facts = dao.facts(who.id, 5).map { it.text }
+        learner = learner.copy(memories = facts, practise = scenario.focusSkillIds.mapNotNull { Skills[it]?.english })
+        val began = System.currentTimeMillis()
+        val ready = listOf(
+            launch { engines.voices.use { it.prepare(person) } },
+            launch { engines.ears.warm() },
+            launch(Dispatchers.Default) { engines.knowledge.lexicon },
+        )
+        partner = if (engines.hasMind) {
+            runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, learner) }
+                .onFailure { Log.w("Lingo", "language model unavailable, playing the guided scene", it) }.getOrNull()
+        } else {
+            null
+        } ?: GuidedPartner(scenario, who.name)
+        ready.joinAll()
+        delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
+    }
+
+    private suspend fun talk() {
+        val p = partner!!
+        actor.turn(Mood.GREETING)
+        speak(listOf(scenario.opener).let { f -> flow { f.forEach { emit(it) } } }, slow = false)
+        var silences = 0
+        while (!hangUp && !p.finished) {
+            val pcm = hear()
+            if (hangUp) break
+            if (pcm == null) {
+                // Silence is not a mistake: first a hint, then an invitation, then the call waits.
+                when (++silences) {
+                    1 -> askForHints()
+                    2 -> speak(flow { emit("Take your time. I'm still here.") }, slow = false)
+                    else -> {
+                        view.update { it.copy(phase = CallPhase.PAUSED) }
+                        while (view.value.phase == CallPhase.PAUSED && !hangUp) delay(120)
+                        silences = 0
+                    }
+                }
+                continue
+            }
+            silences = 0
+            think(pcm, p)
+        }
+        finish()
+    }
+
+    private suspend fun hear(): FloatArray? {
+        tapped = false
+        actor.turn(Mood.LISTENING)
+        view.update { it.copy(phase = CallPhase.LISTENING, hearing = Hearing(0f, false, 0)) }
+        return listener.listen(TurnDetector(who.level, who.isChild), if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }) { h -> view.update { it.copy(hearing = h) } }
+    }
+
+    private suspend fun think(pcm: FloatArray, p: Partner) {
+        actor.nod()
+        actor.turn(Mood.THINKING)
+        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), caption = "") }
+        val text = engines.transcribe(pcm)
+        if (text.isBlank()) return speak(flow { emit("Sorry, I didn't catch that. Could you say it again?") }, slow = false)
+        turns += Turn(true, text)
+        goals.hear(text, turns.count { it.byLearner } - 1)
+        view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
+        val at = position++
+        study.addTurn(view.value.sessionId, at, true, text, pcm)
+        judge(at, text, pcm)
+        speak(p.answer(text, turns.count { it.byLearner }), p.slow)
+    }
+
+    private fun judge(at: Int, text: String, pcm: FloatArray) {
+        val session = view.value.sessionId
+        suspend fun work() {
+            val grammar = runCatching { engines.check(text) }.onFailure { Log.w("Lingo", "grammar", it) }.getOrNull()
+            val speech = runCatching { engines.judge(text, pcm, who) }.onFailure { Log.w("Lingo", "judge", it) }.getOrNull()
+            study.saveJudgement(session, at, speech, grammar)
+        }
+        if (engines.roomy) judging += scope.launch(Dispatchers.Default) { work() } else later += ::work
+    }
+
+    /** Writes, voices and plays at the same time: the first sentence is heard while the last is being thought. */
+    private suspend fun speak(sentences: Flow<String>, slow: Boolean) = coroutineScope {
+        tapped = false
+        val queue = Channel<String>(Channel.UNLIMITED)
+        val writer = launch {
+            sentences.collect { queue.send(it) }
+            queue.close()
+        }
+        val said = ArrayList<String>()
+        var open = false
+        for (s in queue) {
+            if (tapped || hangUp) break
+            engines.speak(person, s) { part, rate ->
+                if (!open) {
+                    open = true
+                    speaker.open(rate, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed)
+                    if (view.value.phase != CallPhase.RINGING) actor.turn(Mood.SPEAKING)
+                    view.update { it.copy(phase = CallPhase.SPEAKING, caption = "") }
+                }
+                if (s !in said) {
+                    said += s
+                    view.update { it.copy(caption = said.joinToString(" ")) }
+                }
+                !tapped && !hangUp && speaker.write(part)
+            }
+        }
+        if (tapped || hangUp) writer.cancel()
+        if (open && !tapped && !hangUp) speaker.finish() else speaker.close()
+        if (said.isNotEmpty()) {
+            val text = said.joinToString(" ")
+            turns += Turn(false, text)
+            study.addTurn(view.value.sessionId, position++, false, text)
+        }
+    }
+
+    /** Two ways to go on, for a learner who is stuck. */
+    fun askForHints() {
+        if (view.value.thinkingOfHints || view.value.hints.isNotEmpty()) return
+        val last = turns.lastOrNull { !it.byLearner }?.text ?: scenario.opener
+        view.update { it.copy(hints = Starters.forQuestion(last)) }
+    }
+
+    private suspend fun finish() {
+        speaker.close()
+        view.update { it.copy(phase = CallPhase.WRAPPING_UP) }
+        partner?.close()
+        partner = null
+        val spoke = turns.count { it.byLearner }
+        if (spoke == 0) {
+            dao.deleteSession(view.value.sessionId)
+            view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
+            return
+        }
+        val review = if (engines.hasMind && spoke >= 2) {
+            runCatching {
+                engines.mind.use { m -> Prompts.decode(m.ask("You help a learner of English after a conversation. Reply with JSON only.", Prompts.review(turns, learner, person.name), Prompts.REVIEW_SCHEMA), Prompts.CallReview.serializer()) }
+            }.onFailure { Log.w("Lingo", "review", it) }.getOrNull()
+        } else {
+            null
+        }
+        if (!engines.roomy) engines.mind.free()
+        later.forEach { it() }
+        judging.joinAll()
+        study.finishCall(dao.profileNow(who.id) ?: who, view.value.sessionId, goals.achieved, review)
+        view.update { it.copy(phase = CallPhase.DONE) }
+    }
+
+    fun close() {
+        main?.cancel()
+        speaker.close()
+    }
+
+    private companion object {
+        const val RING_MS = 2600L
+    }
+}

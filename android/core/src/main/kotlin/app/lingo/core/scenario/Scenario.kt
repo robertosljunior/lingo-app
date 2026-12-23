@@ -112,7 +112,7 @@ data class PlayerContext(
  * the learner's level and never repeating what was just played. With the language model the same
  * scene also unfolds differently every time.
  */
-class ScenarioFactory(private val book: ScenarioBook, private val random: Random = Random.Default) {
+class ScenarioFactory(private val book: ScenarioBook, private val random: Random = Random.Default, private val people: List<Person> = People.cast) {
 
     fun allowed(player: PlayerContext): List<Situation> = book.situations.filter {
         when (it.audience) {
@@ -143,7 +143,7 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
     }
 
     fun cast(s: Situation, player: PlayerContext, person: Person?): Scenario {
-        val p = person ?: pick(People.all) { q ->
+        val p = person ?: pick(people) { q ->
             val recent = player.recentPeople.indexOf(q.id)
             val interest = q.interests.count { i -> i.split(' ').any { w -> w.length > 3 && w in (s.place + " " + s.partnerRole + " " + s.words.joinToString(" ")) } }
             (1.0 + interest) * if (recent < 0) 1.0 else 0.08 + 0.12 * recent.coerceAtMost(5)
