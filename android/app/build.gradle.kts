@@ -17,8 +17,24 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        // Phones are arm64; x86_64 keeps the app runnable on the emulator.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    // One file for phones and one for the emulator, instead of a double-sized file for both.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
+    buildTypes {
+        release {
+            // Installed by hand on two phones: the key of this computer is enough, and an update
+            // built here keeps the data. A store would need its own key.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {

@@ -5,7 +5,7 @@ name: Android lab · second ear
 on:
   push:
     branches: ["android-next/**"]
-    paths: ["android/tools/lab/second_ear.py", "android/tools/lab/habits.py", ".github/workflows/android-lab-ear.yml"]
+    paths: ["android/tools/lab/second_ear.py", "android/tools/lab/habits.py", "android/tools/lab/ctc_gop.py", ".github/workflows/android-lab-ear.yml"]
   workflow_dispatch:
 
 permissions:
