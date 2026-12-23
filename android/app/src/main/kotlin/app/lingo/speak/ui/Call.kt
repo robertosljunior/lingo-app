@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -88,6 +89,7 @@ import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -190,6 +192,13 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var pose by remember { mutableStateOf(Pose()) }
     var leaving by remember { mutableStateOf(false) }
+    var camera by rememberSaveable { mutableStateOf(p.selfCamera && mayUseCamera(context)) }
+    val scope = rememberCoroutineScope()
+    fun showMe(on: Boolean) {
+        camera = on
+        scope.launch { kit.dao.profileNow(p.id)?.let { kit.dao.update(it.copy(selfCamera = on)) } }
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) showMe(true) }
 
     val activity = LocalActivity.current
     val dark = L.c.dark
@@ -256,6 +265,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     Text("${v.goals.count { it }} de ${v.goals.size} objetivos", style = T.small, color = Color.White, modifier = Modifier.padding(start = 4.dp))
                 }
             }
+            if (camera) SelfView(Modifier.align(Alignment.End).padding(top = 12.dp).size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
             Spacer(Modifier.weight(1f))
             when (v.phase) {
                 CallPhase.RINGING -> Ringing(session)
@@ -280,7 +290,13 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                     RoundButton(Icons.Bulb, "Uma ajuda", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { session.askForHints() }
                     RoundButton(Icons.HangUp, "Desligar", size = 70.dp, color = Color(0xFFD93A2B), tint = Color.White) { if (v.turns == 0) { session.end(); onLeave() } else session.end() }
-                    RoundButton(Icons.Star, "Objetivos", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { goalsOpen = !goalsOpen }
+                    if (hasFrontCamera(context)) {
+                        RoundButton(Icons.Camera, if (camera) "Desligar minha câmera" else "Ligar minha câmera", size = 56.dp, color = if (camera) Color.White else Color(0x33FFFFFF), tint = if (camera) Color(0xFF11162A) else Color.White) {
+                            if (camera) showMe(false) else if (mayUseCamera(context)) showMe(true) else askCamera.launch(Manifest.permission.CAMERA)
+                        }
+                    } else {
+                        RoundButton(Icons.Star, "Objetivos", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { goalsOpen = !goalsOpen }
+                    }
                 }
             }
         }
