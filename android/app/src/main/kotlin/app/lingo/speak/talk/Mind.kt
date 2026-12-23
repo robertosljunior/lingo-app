@@ -23,7 +23,7 @@ import java.io.File
  * The language model on the phone (Gemma 4 E2B). It plays the other person, invents scenes from the
  * learner's words and suggests better wording afterwards. It never gives marks.
  */
-class Mind(context: Context, model: File) : Closeable {
+class Mind(context: Context, model: MindFile) : Closeable {
     private val engine: Engine
 
     /** "GPU" or "CPU", for the settings screen. */
@@ -31,7 +31,7 @@ class Mind(context: Context, model: File) : Closeable {
 
     init {
         val cache = File(context.cacheDir, "mind").apply { mkdirs() }.path
-        fun start(b: Backend) = Engine(EngineConfig(modelPath = model.path, backend = b, maxNumTokens = CONTEXT, cacheDir = cache)).also { it.initialize() }
+        fun start(b: Backend) = Engine(EngineConfig(modelPath = model.file.path, backend = b, maxNumTokens = model.tokens, cacheDir = cache)).also { it.initialize() }
         var name = "GPU"
         engine = try {
             start(Backend.GPU())
@@ -73,7 +73,6 @@ class Mind(context: Context, model: File) : Closeable {
     override fun close() = engine.close()
 
     companion object {
-        private const val CONTEXT = 4096
         private fun textOf(m: Message): String = m.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
     }
 }

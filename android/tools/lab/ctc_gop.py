@@ -177,7 +177,7 @@ def viterbi(ph: np.ndarray, bl: np.ndarray, seq: list[int]):
     path = np.zeros(T, int)
     for t in range(T - 1, -1, -1):
         path[t] = s
-        s -= bp[t, s] if t else 0
+        s -= int(bp[t, s]) if t else 0  # int8 arithmetic would overflow in long sentences
     seg = []
     for i in range(L):
         f = np.flatnonzero(path == 2 * i + 1)

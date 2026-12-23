@@ -1,5 +1,7 @@
 package app.lingo.speak.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,11 +58,14 @@ import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Strictness
+import app.lingo.speak.data.Backup
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionKind
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.models.PackState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -307,6 +313,29 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
         Section("Partes do Lingo")
         LaunchedEffect(Unit) { kit.store.refresh() }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.navigate(Models) } } }
+
+        Section("Cópia de segurança")
+        var note by remember { mutableStateOf<String?>(null) }
+        val context = LocalContext.current
+        val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
+            if (uri != null) scope.launch {
+                note = runCatching { withContext(Dispatchers.IO) { val b = Backup(kit.dao).save(p); context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }.fold({ "Cópia de ${p.name} guardada." }, { "Não consegui guardar nesse lugar." })
+            }
+        }
+        val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                note = runCatching { withContext(Dispatchers.IO) { Backup(kit.dao).restore(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }) } }
+                    .fold({ id -> kit.settings.setCurrentProfile(id); "Perfil restaurado." }, { "Esse arquivo não é uma cópia do Lingo." })
+            }
+        }
+        Panel {
+            Text("Guarda o progresso de ${p.name} num arquivo seu: notas, aulas e revisões. As gravações da voz ficam de fora.", style = T.body, color = L.c.soft)
+            Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+                QuietButton("Guardar") { save.launch("lingo-${p.name.lowercase().filter { it.isLetterOrDigit() }}.json.gz") }
+                QuietButton("Restaurar") { open.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream")) }
+            }
+            note?.let { Text(it, style = T.label, modifier = Modifier.padding(top = 10.dp)) }
+        }
 
         Section("Aparência")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(ThemeChoice.SYSTEM to "Do celular", ThemeChoice.LIGHT to "Clara", ThemeChoice.DARK to "Escura").forEach { (t, n) -> Choice(n, theme == t) { scope.launch { kit.settings.setTheme(t) } } } }

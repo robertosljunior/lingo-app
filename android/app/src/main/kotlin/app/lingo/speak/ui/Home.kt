@@ -183,7 +183,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
     var problem by remember { mutableStateOf<String?>(null) }
     val scenes by remember(p.id) { kit.dao.scenes(p.id) }.collectAsStateWithLifecycle(emptyList())
     val states by kit.store.state.collectAsStateWithLifecycle()
-    val hasMind = states["mind"] == app.lingo.speak.models.PackState.Ready
+    val hasMind = remember(states) { kit.engines.hasMind }
     val all by produceState<List<Situation>>(emptyList(), p.id, p.isChild, p.level) {
         val list = kit.study.situations(p)
         value = list.sortedBy { kotlin.math.abs(it.level - p.level) }

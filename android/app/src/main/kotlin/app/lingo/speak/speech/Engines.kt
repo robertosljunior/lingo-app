@@ -21,6 +21,7 @@ import app.lingo.core.speech.SpokenText
 import app.lingo.speak.data.Profile
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.talk.Mind
+import app.lingo.speak.talk.mindFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,14 +68,14 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val phones = Slot { PhoneModel(store.file("phones/phone-en.int8.onnx"), threads) }
     val voices = Slot { Voices(store.file("voices"), threads) }
     val grammar = Slot { GrammarModel(store.file("grammar/grammar-encoder.int8.onnx"), store.file("grammar/grammar-decoder.int8.onnx"), knowledge.pieces, 2) }
-    val mind = Slot { Mind(context, store.file("mind/gemma-4-E2B-it.litertlm")) }
+    val mind = Slot { Mind(context, checkNotNull(mindFile(store)) { "no language model" }) }
 
     /** Phones with little memory judge the sounds after the call, when the language model is gone. */
     val roomy: Boolean by lazy {
         val m = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
         m.totalMem > 7_000_000_000L
     }
-    val hasMind: Boolean get() = store.ready("mind")
+    val hasMind: Boolean get() = mindFile(store) != null
 
     private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
         val t = System.nanoTime()

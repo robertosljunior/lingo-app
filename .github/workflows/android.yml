@@ -1,0 +1,49 @@
+# Builds the native app and runs its tests on every change. The PWA has its own workflows.
+name: Android
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/**", "!android/tools/**", "!android/**/*.md", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Domain tests
+        run: ./gradlew :core:test --console=plain
+      - name: Screens, database and release build
+        run: ./gradlew :app:lintDebug :app:assembleDebug :app:assembleRelease --console=plain
+      - name: Every download is pinned and still there
+        run: |
+          python3 - <<'EOF'
+          import json, urllib.request
+          packs = json.load(open("app/src/main/assets/models.json"))["packs"]
+          for p in packs:
+              for f in p["files"]:
+                  assert len(f["sha256"]) == 64 and f["bytes"] > 0, f["path"]
+                  r = urllib.request.Request(f["url"], headers={"Range": "bytes=0-0", "User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(r, timeout=60) as a:
+                      total = int(a.headers["Content-Range"].split("/")[1])
+                  assert total == f["bytes"], (f["path"], total, f["bytes"])
+              print(p["id"], "ok", sum(f["bytes"] for f in p["files"]) // 10**6, "MB")
+          EOF
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: reports, path: "android/*/build/reports", if-no-files-found: ignore }
