@@ -39,6 +39,7 @@ val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
 @Serializable data class NewProfile(val first: Boolean = false)
 @Serializable data object Models
 @Serializable data object Options
+@Serializable data object About
 @Serializable data class CallRoute(/** A scenario, ready to be played. */ val scenarioJson: String)
 @Serializable data class Report(val session: Long, val fresh: Boolean = false)
 @Serializable data class Lesson(val module: String)
@@ -86,6 +87,7 @@ fun Shell() {
             composable<Practice> { WithProfile { PracticeScreen(it, nav) } }
             composable<Progress> { WithProfile { ProgressScreen(it, nav) } }
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
+            composable<About> { AboutScreen(nav::popBackStack) }
             composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.popBackStack() }) } }
             composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
             composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }
