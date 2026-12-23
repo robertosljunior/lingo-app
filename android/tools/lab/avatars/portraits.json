@@ -1,0 +1,20 @@
+{
+  "comment": "Fictional adults. Every face is synthesised from text; no photo of a real person is used.",
+  "style": "Candid photo of a video call seen on a phone, taken by a laptop webcam at eye level. One person sitting and facing the camera, head and shoulders centered in the frame, looking straight into the lens, lips closed in a relaxed friendly half-smile, face fully visible and evenly lit by soft window light, natural skin texture with pores, realistic hair, no makeup retouching, hands out of frame, no text, no logo. Slightly blurred real background.",
+  "width": 720,
+  "height": 960,
+  "people": [
+    {"id": "grace", "who": "a 34-year-old American woman, paediatric nurse, warm brown eyes, shoulder-length dark brown wavy hair tucked behind her ears, light olive skin, wearing a soft mustard cardigan over a white t-shirt", "where": "a cosy Chicago kitchen with plants on the windowsill and a red kettle"},
+    {"id": "marcus", "who": "a 41-year-old Black American man, history teacher and basketball coach, short black hair, neat short beard with a few grey hairs, wearing a navy blue zip sweater", "where": "a home office in Atlanta with bookshelves, a framed map and a basketball on a shelf"},
+    {"id": "olivia", "who": "a 29-year-old English woman, museum guide, freckles, straight copper-red hair in a low ponytail, pale skin, thin round glasses, wearing a forest green jumper", "where": "a small London flat with a brick fireplace, art prints and a desk lamp"},
+    {"id": "tom", "who": "a 52-year-old English man, chef and pub owner, salt-and-pepper short hair, clean-shaven with laugh lines, light skin, wearing a dark blue denim apron over a white shirt", "where": "a pub kitchen in Manchester with copper pans hanging behind him"},
+    {"id": "callum", "who": "a 36-year-old Scottish man, mountain guide and photographer, short auburn beard, tousled brown hair, light weathered skin, wearing a grey wool jumper", "where": "a stone cottage near Edinburgh with a window showing green hills and a rainy sky"},
+    {"id": "aoife", "who": "a 31-year-old Irish woman, musician and cafe owner, dark curly shoulder-length hair, blue-grey eyes, fair skin, wearing a burgundy corduroy shirt", "where": "a small Dublin cafe with a fiddle hanging on the wall and string lights"},
+    {"id": "declan", "who": "a 58-year-old Irish man, retired sailor and storyteller, white short hair, trimmed white beard, bright eyes, ruddy fair skin, wearing a cream fisherman jumper", "where": "a living room by the sea with a model ship, books and a lamp"},
+    {"id": "jack", "who": "a 33-year-old Australian man, marine biologist, sun-bleached short dirty-blond hair, light stubble, tanned skin, wearing a faded teal t-shirt", "where": "a bright research room in Sydney with a big aquarium and coral posters behind him"},
+    {"id": "priya", "who": "a 35-year-old Indian woman, product manager and weekend painter, long straight black hair over one shoulder, brown skin, small gold earrings, wearing an indigo cotton kurta", "where": "a sunny apartment in Bengaluru with canvases, a bookshelf and a money plant"},
+    {"id": "arjun", "who": "a 44-year-old Indian man, railway engineer and cricket fan, short black hair with some grey, moustache, brown skin, rectangular glasses, wearing a light blue shirt", "where": "a tidy Mumbai study with train models on a shelf and a ceiling fan"},
+    {"id": "lindiwe", "who": "a 30-year-old Black South African woman, wildlife vet, short natural curly black hair, deep brown skin, small hoop earrings, wearing a khaki field shirt", "where": "a wildlife clinic office near Cape Town with animal X-rays, a plant and mountain light through the window"},
+    {"id": "daniel", "who": "a 39-year-old South African man, sound engineer, shaved head, short dark beard, light tan skin, wearing a charcoal henley shirt, no headphones", "where": "a small music studio in Johannesburg with guitars on the wall and warm wooden panels"}
+  ]
+}
