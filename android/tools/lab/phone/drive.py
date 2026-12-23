@@ -1,0 +1,273 @@
+"""Uses the app like a person would, on an emulator, and writes down what that costs the phone.
+
+usage: python drive.py <debug apk> <models.json of that version> <recordings> <out dir> [--no-mind]
+
+It puts the models where the app looks for them, makes a profile, asks for a scene of its own ("order a
+coffee and a cake in a bakery"), talks through it with ready-made recordings, hangs up, reads the report
+and answers a second call. Meanwhile it notes every few seconds how much memory the app and the phone
+have left, whom the system closes, and whether the app itself is still the same process.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+
+APP = "app.lingo.speak"
+OUT = "."
+BEGAN = time.time()
+
+
+def adb(*a, timeout=120, **k):
+    return subprocess.run(["adb", *a], capture_output=True, timeout=timeout, **k)
+
+
+def sh(cmd, timeout=60):
+    try:
+        return adb("shell", cmd, timeout=timeout).stdout.decode("utf8", "replace")
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def note(*a):
+    line = f"[{time.time() - BEGAN:6.0f} s] " + " ".join(map(str, a))
+    print(line, flush=True)
+    with open(os.path.join(OUT, "steps.txt"), "a", encoding="utf8") as f:
+        f.write(line + "\n")
+
+
+def shot(name):
+    try:
+        png = adb("exec-out", "screencap", "-p", timeout=40).stdout
+        open(os.path.join(OUT, name + ".png"), "wb").write(png)
+    except subprocess.TimeoutExpired:
+        note("no picture of", name)
+
+
+def nodes():
+    sh("uiautomator dump /sdcard/ui.xml", 40)
+    try:
+        return list(ET.fromstring(sh("cat /sdcard/ui.xml")).iter("node"))
+    except ET.ParseError:
+        return []
+
+
+def middle(n):
+    x0, y0, x1, y1 = map(int, re.findall(r"-?\d+", n.get("bounds")))
+    return (x0 + x1) // 2, (y0 + y1) // 2
+
+
+def find(*texts, kind=None):
+    for n in nodes():
+        said = {n.get("text"), n.get("content-desc")}
+        if kind and kind in n.get("class", "") or any(t in said or any(s and t in s for s in said) for t in texts):
+            return n
+    return None
+
+
+def tap(*texts, wait=40, kind=None):
+    """Taps the first thing that says one of [texts]; closes the complaints of a slow emulator on the way."""
+    end = time.time() + wait
+    while time.time() < end:
+        n = find(*texts, kind=kind)
+        if n is not None:
+            x, y = middle(n)
+            sh(f"input tap {x} {y}")
+            time.sleep(1.2)
+            return True
+        slow = find("isn't responding", "keeps stopping")
+        if slow is not None:
+            note("the emulator complains:", slow.get("text"))
+            n = find("Wait", "Close app")
+            if n is not None:
+                sh("input tap %d %d" % middle(n))
+        time.sleep(1)
+    note("not found:", texts or kind)
+    shot("lost-" + re.sub(r"\W+", "-", (texts or (kind,))[0]))
+    return False
+
+
+def scroll():
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    sh(f"input swipe {w // 2} {h * 7 // 10} {w // 2} {h * 4 // 10} 300")
+    time.sleep(1)
+
+
+def put_models(catalog, mind):
+    """The files the app would download, each written straight to its place."""
+    os.makedirs("models", exist_ok=True)
+    for p in json.load(open(catalog, encoding="utf8"))["packs"]:
+        if p["id"] == "mind" and not mind:
+            continue
+        for f in p["files"]:
+            here = os.path.join("models", f["sha256"])
+            if not os.path.exists(here):
+                for k in range(4):
+                    try:
+                        with urllib.request.urlopen(f["url"], timeout=120) as r, open(here + ".part", "wb") as o:
+                            while b := r.read(1 << 20):
+                                o.write(b)
+                        os.rename(here + ".part", here)
+                        break
+                    except OSError as e:
+                        note("again:", f["path"], e)
+                        time.sleep(5)
+            there = "files/models/" + f["path"]
+            sh(f"run-as {APP} mkdir -p {os.path.dirname(there)}")
+            with open(here, "rb") as i:
+                subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > {there}'"], stdin=i, timeout=1200, check=True)
+            size = sh(f"run-as {APP} stat -c %s {there}").strip()
+            if size != str(f["bytes"]):
+                note("wrong size", f["path"], size, f["bytes"])
+        note("in place:", p["id"])
+
+
+class Watch(threading.Thread):
+    """Memory of the app and of the phone, in megabytes."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.rows, self.go, self.stage, self.pids = [], True, "start", []
+
+    def run(self):
+        while self.go:
+            t = sh(f"P=$(pidof {APP}); echo pid $P; run-as {APP} cat /proc/$P/status; cat /proc/meminfo", 30)
+            n = lambda k: int((re.search(rf"^{k}:\s+(\d+)", t, re.M) or [0, 0])[1]) // 1024  # noqa: E731
+            pid = (re.search(r"^pid (\d+)", t) or ["", ""])[1]
+            if pid and (not self.pids or self.pids[-1] != pid):
+                self.pids.append(pid)
+            if pid:
+                self.rows.append({"s": round(time.time() - BEGAN), "stage": self.stage, "pid": pid, "resident": n("VmRSS"), "own": n("RssAnon") + n("VmSwap"), "available": n("MemAvailable"), "free": n("MemFree")})
+            time.sleep(3)
+
+
+def log():
+    return adb("logcat", "-d", "-v", "time", "-s", "Lingo:V", "AndroidRuntime:E", timeout=60).stdout.decode("utf8", "replace")
+
+
+def used():
+    return len(re.findall(r"recorded microphone: \S+\.wav", log()))
+
+
+def talk(watch, name, turns, wait=420):
+    """Waits until [turns] recordings were heard and answered, interrupting once, and hangs up."""
+    base, pid, last = used(), sh(f"pidof {APP}").strip(), time.time()
+    watch.stage = name
+    seen = 0
+    while seen < turns:
+        n = used() - base
+        if n > seen:
+            seen, last = n, time.time()
+            note(name, "turn", n)
+            if n in (1, 3):
+                shot(f"{name}-{n}")
+        now = sh(f"pidof {APP}").strip()
+        if now != pid:
+            note("THE APP IS GONE", pid, "->", now or "nobody")
+            shot(f"{name}-gone")
+            return False
+        if time.time() - last > wait:
+            note(name, "stopped after", seen, "turns")
+            shot(f"{name}-stuck")
+            break
+        time.sleep(2)
+    # The last recording still wants its answer.
+    time.sleep(25)
+    shot(f"{name}-end")
+    tap("Desligar", wait=60)
+    watch.stage = name + ", report"
+    end = time.time() + 600
+    while time.time() < end:
+        if find("Objetivos", "Que conversa", "Ritmo e melodia") is not None:
+            shot(f"{name}-report")
+            note(name, "has its report")
+            return True
+        if sh(f"pidof {APP}").strip() != pid:
+            note("THE APP IS GONE while it wrote the report")
+            return False
+        time.sleep(4)
+    note(name, "has no report")
+    shot(f"{name}-no-report")
+    return True
+
+
+def main():
+    global OUT
+    apk, catalog, recordings, OUT = sys.argv[1:5]
+    mind = "--no-mind" not in sys.argv
+    os.makedirs(OUT, exist_ok=True)
+    note("phone with", re.findall(r"MemTotal:\s+(\d+)", sh("cat /proc/meminfo")), "kB, Android", sh("getprop ro.build.version.release").strip())
+    print(adb("install", "-r", "-g", apk, timeout=600).stdout.decode())
+    put_models(catalog, mind)
+    sh(f"run-as {APP} mkdir -p files/mic")
+    for f in sorted(os.listdir(recordings)):
+        with open(os.path.join(recordings, f), "rb") as i:
+            subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
+    adb("logcat", "-G", "8M")
+    adb("logcat", "-c")
+    watch = Watch()
+    watch.start()
+
+    watch.stage = "profile"
+    sh(f"am start -n {APP}/.MainActivity")
+    time.sleep(12)
+    tap(kind="EditText", wait=120)
+    sh("input text Ana")
+    sh("input keyevent BACK")
+    time.sleep(1)
+    tap("Continuar")
+    tap("Continuar")
+    tap("com tropeços")
+    tap("Continuar")
+    tap("Pronto")
+    tap("Começar", wait=90)
+    time.sleep(6)
+    shot("home")
+
+    ok = []
+    if mind:
+        watch.stage = "own scene"
+        tap("Conversar")
+        for _ in range(8):
+            if find("Criar e ligar") is not None:
+                break
+            scroll()
+        tap(kind="EditText")
+        for w in "pedir um cafe e um bolo numa padaria".split():
+            sh(f"input text {w}%s")
+            time.sleep(.4)
+        sh("input keyevent BACK")
+        time.sleep(1)
+        shot("own-scene")
+        tap("Criar e ligar")
+        ok.append(talk(watch, "own", 7))
+        tap("Fechar")
+        time.sleep(3)
+    tap("Hoje")
+    for _ in range(4):
+        if find("Atender") is not None:
+            break
+        scroll()
+    tap("Atender")
+    ok.append(talk(watch, "second", 5))
+    watch.go = False
+
+    open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())
+    kills = [l for l in adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90).stdout.decode("utf8", "replace").splitlines() if re.search(r"lowmemorykiller.*[Kk]ill|lmkd.*[Kk]ill", l)]
+    open(os.path.join(OUT, "kills.log"), "w", encoding="utf8").write("\n".join(kills))
+    open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
+    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second")]
+    top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
+    r = {"calls that ended well": ok, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
+    json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)
+    note(json.dumps(r, indent=1))
+
+
+if __name__ == "__main__":
+    main()
