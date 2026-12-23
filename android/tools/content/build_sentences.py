@@ -1,6 +1,12 @@
 """Builds app/src/main/assets/sentences.bin: natural English sentences with a Portuguese translation.
 
-usage: python build_sentences.py <tatoeba dir> <lexicon.bin> <out sentences.bin>
+usage: python build_sentences.py list  <tatoeba dir> <lexicon.bin> <out to_review.tsv.gz>
+       python build_sentences.py build <tatoeba dir> <lexicon.bin> <reviewed.tsv.gz> <out sentences.bin>
+
+Nothing reaches a learner, who may be a child, without passing word lists, lists of expressions in
+both languages ("to sleep with" has no bad word) and a reading by a language model of every single
+sentence (review_sentences.py): is it fine for a child, for an adult, for nobody, and does the
+Portuguese say the same? "list" writes what has to be read, "build" uses only what was approved.
 
 Source: Tatoeba (CC BY 2.0 FR). Only sentences written by self-declared native speakers of English
 and translated by native speakers of Portuguese are used. One line per sentence:
@@ -38,6 +44,28 @@ bet gamble gambling poker afraid scared fear lonely cry crying cried depressed a
 # Word lists miss plurals and other forms, so the worst topics are matched by stem.
 BLOCK_STEM = re.compile(r"^(weapon|terroris|murder|suicid|nazi|shit|fuck|porn|drugg|horny|rapist|sexual|prostitut|hostage|strangl|massacre|genocid|assassin|corpse|tortur)")
 KID_STEM = re.compile(r"^(convict|theft|soldier|army|armies|troop|militar|terror|deceas|crim|robber|weep|bomb|explod|explos|poison|violen|attack|victim|prison|jail|damn|knife|knives)")
+# Fine words, unfit expressions: for nobody ...
+NEVER = re.compile(r"\b(sle(ep|pt|eps|eping) (with|together)|in bed with|(make|made|makes|making) love|turn(ed|s|ing)? (me|him|her|you) on|undress\w*|strip(ped|ping|per|pers)?|nipples?|seduc\w*|adulter\w*|one-night|hookers?|"
+                   r"brothels?|playboys?|panties|topless|erotic\w*|kinky|harass\w*|molest\w*|incest|pervert\w*|(get|got) laid|hang(ed)? (him|her|my|your)self|beat(s|en|ing)? (his|her|my|your) (wife|kids|children|son|daughter)|"
+                   r"last (woman|man) on earth|foreigners|immigrants|refugees|blacks|negro\w*|gyps(y|ies)|savages?|barbarian\w*|lynch\w*|behead\w*|slaughter\w*|overdos\w*|drop dead|shut up|get lost|disgusting|worthless|"
+                   r"(all |most |many )?(women|men|girls|boys|wives|husbands|foreigners|americans|the poor|the rich|poor people|rich people) (are|aren't|can't|cannot|can|should|shouldn't|always|never|like|love|hate|talk|want|need|don't|have|do))\b")
+NEVER_PT = re.compile(r"\b(dorm\w* com|dorm\w* juntos|transa\w*|f(azer|ez|izemos|azem|aziam) amor|pelad[oa]s?|nu[as]?|nuas|put[ao]s?|merda|fod\w*|caralho|porra|cacete|bundas?|tesão|gostosas?|estupr\w*|estrangeiros|bater em mulher)\b")
+# ... or not for a child: grown-up romance, violence, death, drink, insults, crime, politics, faith, sorrow.
+KID_NEVER = re.compile(
+    r"\b(affairs?|bikini|kiss\w*|butt|cheat\w*|lovers?|dat(e|ed|es|ing) (him|her|me|you|a|my|his)|honeymoon|attractive|hot (girl|guy|woman|man)|girlfriends?|boyfriends?|romantic\w*|romance|passionate\w*|jealous\w*|crush on|in love|ask(ed)? (me|her|him|you) out|"
+    r"(go|goes|went|going|gone) out with|propos(ed|ing) to|engaged|marr\w+|weddings?|brides?|groom|divorc\w*|wife|wives|husbands?|had a baby|having a baby|expecting|gave birth|birth control|intimate|single (man|men|woman|women|mother|parent)|take off (your|her|his|my) (clothes|shirt|dress|pants)|"
+    r"beat (him|her|me|them|up)|hit (him|her|me|his|them|you)|punch\w*|kick(ed)? (him|her|me|you|out)|chok\w*|drown\w*|kni(fe|ves)|swords?|bullets?|shots|weapons?|wars?|fights?|fought|fighting|feud\w*|enem(y|ies)|attack\w*|threat\w*|kidnap\w*|hostages?|violen\w*|cruel\w*|bull(y|ied|ies|ying)|whip\w*|"
+    r"burn(ed|t)? (alive|to)|slap\w*|scream\w*|revenge|destroy\w*|battles?|soldiers?|army|armies|military|troops|bomb\w*|explo(de|des|ded|sion|sions|sive)|die[sd]?|dying|dead\w*|deaths?|kill\w*|graves?|coffins?|pass(ed|es)? away|funerals?|suicid\w*|murder\w*|bur(y|ied)|fatal\w*|mourn\w*|"
+    r"last words|poison\w*|cancer|orphan\w*|widow\w*|drunk\w*|intoxicated|wines?|beers?|whisk\w*|vodka|rum|gin|alcohol\w*|cigar\w*|smok(e|es|ed|er|ers|ing)|tobacco|drugs?|addict\w*|hangover|sober|liquor|bars?|pubs?|bartenders?|champagne|cocktails?|drink(s|ing)? (too much|a lot|heavily)|"
+    r"stupid\w*|idiot\w*|moron\w*|fool\w*|dumb|ugl\w*|fat|losers?|hate[sd]?|hatred|liars?|lied|lying to|tell(ing|s)? lies|jerk|bastard|cowards?|despise\w*|crazy|insane|madman|nuts|none of your business|shameful\w*|selfish|lazy|"
+    r"governments?|presidents?|elections?|vot(e|es|ed|ing|ers?)|communis\w*|fascis\w*|democra\w*|politic\w*|church\w*|mosques?|temples?|pray\w*|gods?|bible|religio\w*|sins?|sinners?|devil\w*|hell|priests?|racial|races?|abort\w*|revolution\w*|dictator\w*|taxes|taxable|"
+    r"steal\w*|stole\w*|rob(bed|ber|bers|bery)?|thie(f|ves)|jail\w*|prison\w*|police\w*|cops?|crimes?|criminals?|arrest\w*|guilty|innocent|trial|lawyers?|court|sued?|illegal\w*|smuggl\w*|brib\w*|gambl\w*|bets?|betting|casinos?|blackmail\w*|suspects?|suspected|"
+    r"fart\w*|pee[sd]?|poop\w*|vomit\w*|diarrh\w*|puke\w*|(throw|threw) up|blood\w*|bleed\w*|depress\w*|lonel\w*|suffer\w*|miserabl\w*|despair\w*|hopeless|desperate\w*|abandon\w*|abus\w*|pain|pains|painful\w*|ill|sick\w*|surger\w*|wound\w*|injur\w*|heartbroken|"
+    r"broke (his|her|my|your) heart|unhappy|naked|nude\w*|breasts?|bra|underwear|pregnan\w*|venereal|condoms?)\b")
+KID_NEVER_PT = re.compile(
+    r"\b(beij(ar|ou|o|os|aram|ando)|grávid\w*|namor\w*|casad[oa]s?|casar\w*|casou|casamento|noiv\w*|bêbad\w*|embriag\w*|cervejas?|vinhos?|álcool|alco[óo]l\w*|fum(ar|a|o|ou|ando|ante|antes)|cigarr\w*|drogas?|mat(ar|ou|aram|em|ando)|mortos?|mortas?|mortes?|morr(e|er|eu|eram|em|endo|i)|"
+    r"assassin\w*|sangu\w*|armas?|tiros?|guerras?|inimig\w*|brig(a|as|ar|ou|aram|ando)|ódio|odei\w*|burr[oa]s?|idiot\w*|estúpid\w*|gord[oa]s?|inferno|diabo|deus|igrejas?|rez(ar|a|o|ou)|polícias?|polici\w*|pris(ão|ões|ioneir\w*)|ladr\w*|roub\w*|divorci\w*|divórci\w*|amantes?|tra(iu|ição|indo)|"
+    r"suicid\w*|depress(ão|iv\w*)|louc[oa]s?|maluc[oa]s?|ciúm\w*|paquer\w*|sedu\w*|esposas?|marid\w*|apaixonad\w*|sexo|sexua\w*|ferid[oa]s?|bater|bateu em|apanh(ou|ar) d)\b")
 NAMES = set("tom mary john alice bob jim jane bill ken yoko sami layla ziri skura yanni mennad ali nancy susan betty george fadil dan linda marie peter paul lucy".split())
 
 TAGS = [
@@ -87,8 +115,15 @@ def level_of(words, lex, tags):
     return 1 if s < 0.7 else 2 if s < 1.7 else 3 if s < 2.9 else 4 if s < 4.1 else 5
 
 
+def reviewed(path):
+    """english sentence -> verdict of review_sentences.py"""
+    return {c[0]: (c[1], c[2]) for c in (l.split("\t") for l in gzip.open(path, "rt", encoding="utf8").read().splitlines())}
+
+
 def main():
-    root, lexpath, out = sys.argv[1:4]
+    mode, root, lexpath = sys.argv[1:4]
+    verdict = reviewed(sys.argv[4]) if mode == "build" else None
+    out = sys.argv[-1]
     lex = load_lexicon(lexpath)
     native = collections.defaultdict(set)
     with tarfile.open(root + "/user_languages.tar.bz2") as t:
@@ -118,7 +153,9 @@ def main():
         w = re.findall(r"[a-z]+(?:'[a-z]+)*", s.lower())
         if not 3 <= len(w) <= 15 or any(x in BLOCK or x in NAMES or x.split("'")[0] in NAMES for x in w):
             continue
-        if any(BLOCK_STEM.match(x) for x in w):
+        if any(BLOCK_STEM.match(x) for x in w) or NEVER.search(s.lower()):
+            continue
+        if verdict is not None and verdict.get(s, ("nobody", ""))[0] == "nobody" or verdict is not None and verdict[s][1] != "right":
             continue
         if any(x not in lex or lex[x][0] < 3.0 for x in w):
             continue
@@ -130,17 +167,21 @@ def main():
             continue
         skeletons.add(sk)
         p = min((por[b] for b in link[c[0]]), key=lambda x: (abs(len(x) - len(s) * 1.05), x))
+        if NEVER_PT.search(p.lower()):
+            continue
         tags = [n for n, r in TAGS if r.search(s.lower())]
         cnt = collections.Counter(x for y in w for x in lex[y][1])
         one = sum(1 << k for k in cnt)
         two = sum(1 << k for k, v in cnt.items() if v >= 2)
-        kid = int(not any(x in KID_BLOCK or KID_STEM.match(x) for x in w))
+        kid = int(not any(x in KID_BLOCK or KID_STEM.match(x) for x in w) and not KID_NEVER.search(s.lower()) and not KID_NEVER_PT.search(p.lower()) and (verdict is None or verdict[s][0] == "child"))
         cands.append((level_of(w, lex, tags), kid, one, two, tags, s, p, w))
     print("candidates", len(cands), collections.Counter(c[0] for c in cands))
     # Balanced choice: per level, prefer sentences whose words and structures are still under-represented.
     rng = random.Random(20261223)
     rng.shuffle(cands)
     want = {1: 2600, 2: 4200, 3: 4600, 4: 2800, 5: 1300}
+    if mode == "list":
+        want = {k: int(v * 1.4) for k, v in want.items()}
     used, start, tagc = collections.Counter(), collections.Counter(), collections.Counter()
     pick, got = [], collections.Counter()
     for strict in (3, 8, 25, 10 ** 9):
@@ -158,6 +199,9 @@ def main():
                 rest.append(c)
         cands = rest
     pick.sort(key=lambda c: (c[0], len(c[7]), c[5]))
+    if mode == "list":
+        open(out, "wb").write(gzip.compress("".join(f"{c[5]}\t{c[6]}\n" for c in pick).encode(), 9, mtime=0))
+        return print(len(pick), "sentences to read,", sum(c[1] for c in pick), "of them maybe for children")
     lines = [f"{l}\t{k}\t{a:x}\t{b:x}\t{''.join(TAG_CODE[t] for t in g)}\t{s}\t{p}" for l, k, a, b, g, s, p, _ in pick]
     head = "#" + ",".join(f"{TAG_CODE[n]}={n}" for n, _ in TAGS)
     open(out, "wb").write(gzip.compress(("\n".join([head] + lines) + "\n").encode(), 9, mtime=0))
