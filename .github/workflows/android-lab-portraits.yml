@@ -1,4 +1,4 @@
-# Creates the fictional people of the video calls. Text in, portraits out; three candidates each.
+# Creates the fictional people of the video calls. Text in, portraits out; two candidates each.
 name: Android lab · portraits
 
 on:
@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [grace, marcus, olivia, tom, callum, aoife, declan, jack, priya, arjun, lindiwe, daniel]
+        # Only who is still missing: painting one person takes up to four hours.
+        id: [mei, sofia, leila, elena, amina, dorothy, zoe, noah, lily, rohan, camila]
     steps:
       - uses: actions/checkout@v4
       - name: Fetch the painter
@@ -40,16 +41,16 @@ jobs:
           curl -sSL --retry 5 -o vae.safetensors "$HF/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" &
           wait
           ls -la *.gguf *.safetensors
-      - name: Paint three candidates
+      - name: Paint two candidates
         run: |
           F=android/tools/lab/avatars/portraits.json
-          PROMPT="$(jq -r --arg id "${{ matrix.id }}" '.style as $s | .people[] | select(.id==$id) | "\($s) The person is \(.who). Location: \(.where)."' $F)"
+          PROMPT="$(jq -r --arg id "${{ matrix.id }}" '. as $f | .people[] | select(.id==$id) | "\(if .child then $f.childStyle else $f.style end) The person is \(.who). Location: \(.where)."' $F)"
           W=$(jq .width $F); H=$(jq .height $F)
           BIN=$(find sd -type f \( -name sd-cli -o -name sd \) | head -1); chmod +x "$BIN"
           export LD_LIBRARY_PATH="$(dirname "$BIN"):$LD_LIBRARY_PATH"
           "$BIN" --help 2>&1 | grep -iE "\-\-(llm|diffusion-model|vae|cfg-scale|steps|diffusion-fa|threads)" | head
           mkdir -p out; echo "$PROMPT" > out/${{ matrix.id }}.txt
-          for SEED in 11 27 42; do
+          for SEED in 11 42; do
             time "$BIN" --diffusion-model dit.gguf --llm llm.gguf --vae vae.safetensors -p "$PROMPT" \
               --cfg-scale 1.0 --steps 8 -W $W -H $H --diffusion-fa -t 4 -s $SEED -o out/${{ matrix.id }}-$SEED.png || exit 1
           done
