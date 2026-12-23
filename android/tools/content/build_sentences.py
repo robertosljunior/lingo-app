@@ -6,7 +6,8 @@ usage: python build_sentences.py list  <tatoeba dir> <lexicon.bin> <out to_revie
 Nothing reaches a learner, who may be a child, without passing word lists, lists of expressions in
 both languages ("to sleep with" has no bad word) and a reading by a language model of every single
 sentence (review_sentences.py): is it fine for a child, for an adult, for nobody, and does the
-Portuguese say the same? "list" writes what has to be read, "build" uses only what was approved.
+Portuguese say the same? "list" writes what has to be read; "build" uses only what is fine in a class
+of ten-year-olds. The kid mark is stricter still: husbands, wine and pain are for grown-ups' lessons.
 
 Source: Tatoeba (CC BY 2.0 FR). Only sentences written by self-declared native speakers of English
 and translated by native speakers of Portuguese are used. One line per sentence:
@@ -66,6 +67,34 @@ KID_NEVER_PT = re.compile(
     r"\b(beij(ar|ou|o|os|aram|ando)|grávid\w*|namor\w*|casad[oa]s?|casar\w*|casou|casamento|noiv\w*|bêbad\w*|embriag\w*|cervejas?|vinhos?|álcool|alco[óo]l\w*|fum(ar|a|o|ou|ando|ante|antes)|cigarr\w*|drogas?|mat(ar|ou|aram|em|ando)|mortos?|mortas?|mortes?|morr(e|er|eu|eram|em|endo|i)|"
     r"assassin\w*|sangu\w*|armas?|tiros?|guerras?|inimig\w*|brig(a|as|ar|ou|aram|ando)|ódio|odei\w*|burr[oa]s?|idiot\w*|estúpid\w*|gord[oa]s?|inferno|diabo|deus|igrejas?|rez(ar|a|o|ou)|polícias?|polici\w*|pris(ão|ões|ioneir\w*)|ladr\w*|roub\w*|divorci\w*|divórci\w*|amantes?|tra(iu|ição|indo)|"
     r"suicid\w*|depress(ão|iv\w*)|louc[oa]s?|maluc[oa]s?|ciúm\w*|paquer\w*|sedu\w*|esposas?|marid\w*|apaixonad\w*|sexo|sexua\w*|ferid[oa]s?|bater|bateu em|apanh(ou|ar) d)\b")
+# When it is said in one language it has to be there in the other. A reader easily misses a lost "yesterday".
+BACK = [(re.compile(rf"\b({p})\b"), re.compile(rf"\b({e})\b")) for p, e in [
+    ("ontem", "yesterday|last night|the other day"), ("amanhã", "tomorrow"), ("hoje", "today|tonight|this (?:morning|afternoon|evening|night)|nowadays|these days|still|now"),
+    ("sempre", "always|ever|forever|still|usually|all the time|(?:every|any)time|every time|whenever|wherever|kee?p\\w*|kept|as long as|constantly|regularly|never stops?"),
+]]
+PAIRS = [(re.compile(rf"\b({e})\b"), re.compile(rf"\b({p})\b")) for e, p in [
+    ("yesterday", "ontem"), ("tomorrow", "amanhã"), ("today", "hoje"), ("tonight", "hoje|esta noite|essa noite|à noite|de noite"), ("always", "sempre|vive|toda vez"),
+    ("two", "duas|dois|segunda|par|ambos|ambas|2"), ("three", "três|3"), ("four", "quatro|4"), ("five", "cinco|5"), ("six", "seis|meia dúzia|6"), ("seven", "sete|7"), ("eight", "oito|8"), ("nine", "nove|9"), ("ten", "dez|10"), ("twenty", "vinte|20"),
+    ("monday", "segunda|segundas"), ("tuesday", "terça|terças"), ("wednesday", "quarta|quartas"), ("thursday", "quinta|quintas"), ("friday", "sexta|sextas"), ("saturday", "sábado|sábados"), ("sunday", "domingo|domingos"),
+]]
+NOT_EN = re.compile(r"\b(not|no|never|nobody|nothing|nowhere|none|neither|nor|without|cannot|hardly|barely|\w+n't)\b")
+NOT_PT = re.compile(r"\b(não|nunca|jamais|ninguém|nada|nenhum|nenhuma|nem|sem|tampouco|mal)\b")
+# Words that look alike and mean something else.
+FALSE_FRIENDS = [(re.compile(rf"\b({e})\b"), re.compile(rf"\b({p})\b")) for e, p in [
+    ("librar(y|ies)", "livrarias?"), ("actually", "atualmente"), ("actual", "atual"), ("pretend\\w*", "pretend\\w*"), ("parents", "parentes"), ("push\\w*", "pux\\w*"), ("assist\\w*", "assist\\w*"), ("attend\\w*", "atend\\w*"),
+    ("lunch", "lanche"), ("fabrics?", "fábricas?"), ("eventually", "eventualmente"), ("notices?", "notícias?"), ("novels?", "novelas?"), ("exquisite", "esquisit\\w*"), ("support\\w*", "suport\\w*"), ("realiz\\w*", "realiz\\w*"),
+    ("intend\\w*", "entend\\w*"), ("costumes?", "costumes?"), ("legends?", "legendas?"), ("lectures?", "leituras?"), ("mayor", "maior"), ("sensible", "sensíve\\w*"), ("sympath\\w*", "simp\\w*"), ("reports?", "repórter\\w*"), ("college", "colégio"), ("sort of", "sorte"),
+    ("resum\\w*", "resum\\w*"), ("comprehensive", "compreensiv\\w*"), ("injur\\w*", "injúri\\w*"), ("large", "larg\\w*"), ("physicians?", "físicos?"), ("pie", "pia"), ("ordinary", "ordinári\\w*"), ("prejudice\\w*", "prejuízo\\w*"), ("enroll\\w*", "enrol\\w*"),
+]]
+
+
+def agree(en, pt):
+    """False when the translation certainly loses or changes something. Tags like "isn't it?" are not worth the doubt."""
+    if any(e.search(en) and not p.search(pt) for e, p in PAIRS) or any(p.search(pt) and not e.search(en) for p, e in BACK):
+        return False
+    return bool(NOT_EN.search(en)) == bool(NOT_PT.search(pt)) and not any(e.search(en) and p.search(pt) for e, p in FALSE_FRIENDS)
+
+
 NAMES = set("tom mary john alice bob jim jane bill ken yoko sami layla ziri skura yanni mennad ali nancy susan betty george fadil dan linda marie peter paul lucy".split())
 
 TAGS = [
@@ -155,7 +184,7 @@ def main():
             continue
         if any(BLOCK_STEM.match(x) for x in w) or NEVER.search(s.lower()):
             continue
-        if verdict is not None and verdict.get(s, ("nobody", ""))[0] == "nobody" or verdict is not None and verdict[s][1] != "right":
+        if verdict is not None and verdict.get(s) != ("child", "right"):
             continue
         if any(x not in lex or lex[x][0] < 3.0 for x in w):
             continue
@@ -167,13 +196,13 @@ def main():
             continue
         skeletons.add(sk)
         p = min((por[b] for b in link[c[0]]), key=lambda x: (abs(len(x) - len(s) * 1.05), x))
-        if NEVER_PT.search(p.lower()):
+        if NEVER_PT.search(p.lower()) or not agree(s.lower(), p.lower()):
             continue
         tags = [n for n, r in TAGS if r.search(s.lower())]
         cnt = collections.Counter(x for y in w for x in lex[y][1])
         one = sum(1 << k for k in cnt)
         two = sum(1 << k for k, v in cnt.items() if v >= 2)
-        kid = int(not any(x in KID_BLOCK or KID_STEM.match(x) for x in w) and not KID_NEVER.search(s.lower()) and not KID_NEVER_PT.search(p.lower()) and (verdict is None or verdict[s][0] == "child"))
+        kid = int(not any(x in KID_BLOCK or KID_STEM.match(x) for x in w) and not KID_NEVER.search(s.lower()) and not KID_NEVER_PT.search(p.lower()))
         cands.append((level_of(w, lex, tags), kid, one, two, tags, s, p, w))
     print("candidates", len(cands), collections.Counter(c[0] for c in cands))
     # Balanced choice: per level, prefer sentences whose words and structures are still under-represented.

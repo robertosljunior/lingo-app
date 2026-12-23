@@ -41,11 +41,12 @@ VOWELS = set("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW".split())
 # expected sound, what Portuguese puts there, where, spelling in the British voice: right -> wrong, how typical it is
 HABITS = [
     ("TH", "S", "ANY", "θ", "s", 2), ("TH", "F", "ANY", "θ", "f", 2), ("TH", "T", "ANY", "θ", "t", 2), ("DH", "D", "ANY", "ð", "d", 2), ("DH", "Z", "ANY", "ð", "z", 1),
-    ("IH", "IY", "ANY", "ɪ", "iː", 2), ("IY", "IH", "ANY", "iː", "ɪ", 1.5), ("AE", "EH", "ANY", "æ", "ɛ", 1.5), ("EH", "AE", "ANY", "ɛ", "æ", 1), ("EH", "EY", "ANY", "ɛ", "eɪ", 1),
+    # Vowels are judged where the word is strong: in "because" and "decide" natives themselves vary.
+    ("IH", "IY", "STRESS", "ɪ", "iː", 2), ("IY", "IH", "STRESS", "iː", "ɪ", 2), ("AE", "EH", "STRESS", "æ", "ɛ", 1.5), ("EH", "AE", "STRESS", "ɛ", "æ", 1), ("EH", "EY", "STRESS", "ɛ", "eɪ", 1),
     ("R", "HH", "FIRST", "ɹ", "h", 2), ("HH", "R", "FIRST", "h", "ɹ", 2), ("HH", "-", "FIRST", "h", "", 1), ("T", "CH", "FRONT", "t", "tʃ", 2), ("D", "JH", "FRONT", "d", "dʒ", 2),
-    ("UH", "UW", "ANY", "ʊ", "uː", 1.5), ("UW", "UH", "ANY", "uː", "ʊ", 1), ("AH", "AA", "STRESS", "ʌ", "ɑː", 1), ("AH", "OW", "STRESS", "ʌ", "əʊ", 1), ("ER", "OW", "STRESS", "ɜː", "əʊ", 1), ("ER", "EH", "STRESS", "ɜː", "ɛ", 1),
+    ("UH", "UW", "STRESS", "ʊ", "uː", 1.5), ("UW", "UH", "STRESS", "uː", "ʊ", 1), ("AH", "AA", "STRESS", "ʌ", "ɑː", 1), ("AH", "OW", "STRESS", "ʌ", "əʊ", 1), ("ER", "OW", "STRESS", "ɜː", "əʊ", 1), ("ER", "EH", "STRESS", "ɜː", "ɛ", 1),
     ("NG", "N", "LAST", "ŋ", "n", 1), ("N", "M", "LAST", "n", "m", 1), ("M", "N", "LAST", "m", "n", 1.5), ("M", "-", "LAST", "m", "", 1.5), ("N", "-", "LAST", "n", "", 1.5), ("L", "UW", "LAST", "l", "uː", 1.5), ("L", "OW", "LAST", "l", "əʊ", 1),
-    ("Z", "S", "LAST", "z", "s", 1), ("SH", "CH", "ANY", "ʃ", "tʃ", 1), ("CH", "SH", "ANY", "tʃ", "ʃ", 1), ("V", "F", "LAST", "v", "f", 1), ("V", "B", "ANY", "v", "b", .5), ("OW", "AA", "ANY", "əʊ", "ɔː", 1), ("EY", "EH", "ANY", "eɪ", "ɛ", 1),
+    ("Z", "S", "LAST", "z", "s", 1), ("SH", "CH", "ANY", "ʃ", "tʃ", 1), ("CH", "SH", "ANY", "tʃ", "ʃ", 1), ("V", "F", "LAST", "v", "f", 1), ("V", "B", "ANY", "v", "b", .5), ("OW", "AA", "STRESS", "əʊ", "ɔː", 1), ("EY", "EH", "STRESS", "eɪ", "ɛ", 1),
     ("Y", "JH", "FIRST", "j", "dʒ", .5), ("W", "-", "FIRST", "w", "", 1), ("K", "-", "LAST", "k", "", .5),
     ("S", "+", "CLUSTER", "s", "ɪs", 2), ("*", "+", "LAST", "", "i", 2),
 ]

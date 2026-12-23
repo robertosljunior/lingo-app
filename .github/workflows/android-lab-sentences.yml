@@ -1,10 +1,9 @@
 # Reads every sentence of the bank before a learner does. See tools/content/review_sentences.py.
 name: Android lab · sentences
 
+# Write the list first: python android/tools/content/build_sentences.py list <tatoeba dir> <lexicon.bin> android/tools/content/to_review.tsv.gz
+# and commit it; afterwards it can go, only reviewed.tsv.gz is needed to build the bank.
 on:
-  push:
-    branches: ["android-next/**"]
-    paths: ["android/tools/content/review_sentences.py", "android/tools/content/to_review.tsv.gz", ".github/workflows/android-lab-sentences.yml"]
   workflow_dispatch:
 
 permissions:
