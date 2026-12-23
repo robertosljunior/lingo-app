@@ -13,6 +13,7 @@ on:
       - "android/tools/lab/posteriors.py"
       - "android/tools/lab/so762_features.py"
       - "android/tools/lab/calibrate.py"
+      - "android/tools/lab/make_fixtures.py"
       - ".github/workflows/android-lab-speech.yml"
   workflow_dispatch:
 
@@ -60,10 +61,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q onnxruntime soundfile numpy
-      - uses: actions/download-artifact@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: "out-${{ matrix.shard }}.npz"
+          key: posteriors-${{ matrix.shard }}-${{ hashFiles('android/tools/lab/export_phone_model.py', 'android/tools/lab/posteriors.py', 'android/tools/lab/prosody.py') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
         with: { name: phone-model, path: model }
-      - run: |
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install -q onnxruntime soundfile numpy
           curl -sSL --retry 5 -o so762.tar.gz "$DATASET_URL"
           echo "$DATASET_SHA256  so762.tar.gz" | sha256sum -c -
           mkdir data && tar -xzf so762.tar.gz -C data
@@ -91,3 +99,29 @@ jobs:
           python android/tools/lab/calibrate.py data/speechocean762 posteriors out
       - uses: actions/upload-artifact@v4
         with: { name: speech-calibration, path: out }
+
+  fixtures:
+    needs: calibrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POCKET: sherpa-onnx-pocket-tts-int8-2026-01-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
+      - uses: actions/download-artifact@v4
+        with: { name: phone-model, path: model }
+      - uses: actions/download-artifact@v4
+        with: { name: speech-calibration, path: cal }
+      - run: |
+          mkdir -p refs tts
+          curl -sSL --retry 5 -o tts.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$POCKET.tar.bz2" && tar -xjf tts.tar.bz2 -C tts
+          for v in p299 p345 p231; do curl -fsSL --retry 5 -o refs/${v}_023_enhanced.wav "https://huggingface.co/kyutai/tts-voices/resolve/main/vctk/${v}_023_enhanced.wav"; done
+          python android/tools/lab/make_fixtures.py model/phone-en.int8.onnx tts/$POCKET refs android/app/src/main/assets/lexicon.bin cal/calibration.json fixtures
+          ls -la fixtures
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-fixtures, path: fixtures }

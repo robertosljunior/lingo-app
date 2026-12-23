@@ -67,13 +67,3 @@ enum class Phone(val ipa: String, val kind: PhoneKind, val example: String) {
         }
     }
 }
-
-/** A canonical phone with its lexical stress (1 primary, 2 secondary, 0 none, -1 consonant). */
-data class StressedPhone(val phone: Phone, val stress: Int)
-
-/** Vowel symbol as shown to the learner: an unstressed AH is a schwa. */
-fun StressedPhone.displayIpa(): String = when {
-    phone == Phone.AH && stress <= 0 -> "ə"
-    phone == Phone.ER && stress <= 0 -> "ɚ"
-    else -> phone.ipa
-}

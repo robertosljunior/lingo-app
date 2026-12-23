@@ -1,0 +1,103 @@
+package app.lingo.core.speech
+
+import kotlinx.serialization.Serializable
+
+/**
+ * NORMAL marks what an expert would call wrong. ADVANCED also marks what an expert would call a
+ * heavy accent, and expects the words, rhythm and melody of a fluent speaker.
+ */
+enum class Strictness { NORMAL, ADVANCED }
+
+/** Why an utterance has no score. The app must say so instead of inventing one. */
+enum class NotAssessedReason { TOO_SHORT, SILENT, TOO_QUIET, CLIPPED, NOISY, DIFFERENT_TEXT, NO_KNOWN_WORDS, MODEL_MISSING }
+
+enum class SoundVerdict { GOOD, ACCENTED, WRONG, MISSING }
+
+/** Judgement of one expected sound. */
+@Serializable
+data class SoundResult(
+    val phone: Phone,
+    val symbol: String,
+    val stress: Int,
+    /** 0..100, how close to what experts call correct. */
+    val score: Int,
+    val verdict: SoundVerdict,
+    /** The sound that explains the audio better than the expected one, when that is clear. */
+    val heardAs: Phone? = null,
+    /** A vowel was added before or after this sound ("eschool", "bigui"). */
+    val extraVowel: ExtraVowel? = null,
+    val startMs: Int,
+    val endMs: Int,
+) {
+    @Serializable
+    enum class ExtraVowel { BEFORE, AFTER }
+}
+
+@Serializable
+data class WordResult(
+    val written: String,
+    val word: String,
+    /** Null when the dictionary does not know the word: it is shown but never judged. */
+    val score: Int?,
+    val sounds: List<SoundResult>,
+    val ipa: String,
+    val startMs: Int,
+    val endMs: Int,
+    /** For words of two or more syllables: did the right one stand out? Null when unclear. */
+    val stressCorrect: Boolean? = null,
+    /** Syllable that sounded strongest, 0-based, when it was not the expected one. */
+    val stressedSyllable: Int? = null,
+    val pauseBeforeMs: Int = 0,
+)
+
+/** Timing of speech, measured rather than guessed. */
+@Serializable
+data class FluencyResult(
+    val syllablesPerSecond: Double,
+    val wordsPerMinute: Int,
+    val pauses: Int,
+    val longestPauseMs: Int,
+    val pauseShare: Double,
+    val pace: Pace,
+) {
+    @Serializable
+    enum class Pace { VERY_SLOW, SLOW, NATURAL, FAST, VERY_FAST }
+}
+
+@Serializable
+data class IntonationResult(
+    /** 10th to 90th percentile span of the voice, in semitones: monotone voices stay under ~4. */
+    val rangeSemitones: Double,
+    /** Movement at the very end: positive rises (like a yes/no question), negative falls. */
+    val finalSemitones: Double,
+    val ending: Ending,
+    val expressive: Boolean,
+    /** Agreement with a reference voice saying the same sentence, 0..100; null without a reference. */
+    val matchesReference: Int? = null,
+) {
+    @Serializable
+    enum class Ending { RISING, FALLING, LEVEL }
+}
+
+@Serializable
+data class SentenceScores(val overall: Int, val pronunciation: Int, val fluency: Int, val rhythmAndMelody: Int)
+
+/** Everything measured in one utterance. Dimensions stay separate: a good transcript never implies good sounds. */
+@Serializable
+sealed interface SpeechAssessment {
+    @Serializable
+    data class NotAssessed(val reason: NotAssessedReason) : SpeechAssessment
+
+    @Serializable
+    data class Assessed(
+        val text: String,
+        val strictness: Strictness,
+        val words: List<WordResult>,
+        val scores: SentenceScores,
+        val fluency: FluencyResult,
+        val intonation: IntonationResult?,
+        /** Share of the words that could be judged. */
+        val coverage: Double,
+        val modelVersion: String,
+    ) : SpeechAssessment
+}

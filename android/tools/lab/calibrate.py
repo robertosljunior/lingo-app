@@ -160,6 +160,41 @@ def detection(pred, human_bad, thr):
             "n": int(len(pred)), "nBad": int(human_bad.sum())}
 
 
+def rater_ceiling(root, utts):
+    """How well one expert agrees with the other four: the most a scorer can be asked for."""
+    d = json.load(open(os.path.join(root, "resource", "scores-detail.json"), encoding="utf8"))
+    res = {}
+    for key, label in (("accuracy", "accuracy"), ("fluency", "fluency"), ("prosodic", "prosody"), ("total", "overall")):
+        m = np.asarray([d[u][key] for u in utts], float)
+        res[label] = round(float(np.mean([pcc(m[:, i], np.delete(m, i, 1).mean(1)) for i in range(m.shape[1])])), 4)
+    return res
+
+
+def stress_features(sounds, seg, f0, db):
+    """Prominence of the vowel that should be stressed minus the strongest other vowel of the word."""
+    st = np.where(f0 > 0, 12 * np.log2(np.where(f0 > 0, f0, 1) / (np.median(f0[f0 > 0]) if (f0 > 0).any() else 1)), np.nan)
+    rows = []
+    for k, (p, s) in enumerate(sounds):
+        if p not in VOWELS or seg[k][0] < 0:
+            continue
+        a, b = max(seg[k][0] * 2 - 2, 0), seg[k][1] * 2 + 8  # 20 ms frames -> 10 ms frames
+        prev = seg[k - 1][1] if k > 0 and seg[k - 1][1] >= 0 else seg[k][0] - 3
+        nxt = seg[k + 1][0] if k + 1 < len(sounds) and seg[k + 1][0] >= 0 else seg[k][1] + 5
+        w = st[a:b]
+        rows.append((s, db[a:b].max() if len(db[a:b]) else -90.0, np.nanmean(w) if len(w) and not np.isnan(w).all() else 0.0, min(nxt - prev, 30) * FRAME))
+    if len(rows) < 2 or not any(r[0] == 1 for r in rows):
+        return None
+    e = [r for r in rows if r[0] == 1][0]
+    o = [r for r in rows if r is not e]
+    return [e[1] - max(r[1] for r in o), e[2] - max(r[2] for r in o), e[3] - max(r[3] for r in o)]
+
+
+def auc(score, bad):
+    r = np.argsort(np.argsort(score))
+    n1, n0 = bad.sum(), (~bad).sum()
+    return float((r[bad].sum() - n1 * (n1 - 1) / 2) / max(n1 * n0, 1))
+
+
 def main():
     root, cache, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
@@ -170,6 +205,7 @@ def main():
         for k in z.files:
             data[k] = z[k]
     phX, phY, phU, phW, phC, wdY, wdS, wdU, utt = [], [], [], [], [], [], [], [], []
+    stress, folded = [], {}
     for split in ("train", "test"):
         u2s = dict(l.split() for l in open(os.path.join(root, split, "utt2spk")))
         age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, split, "spk2age")))}
@@ -188,6 +224,14 @@ def main():
                 continue
             seg = G.viterbi(ph, bl, seq)
             base, ui = len(wdY), len(utt)
+            folded[ui] = (ph, bl, seq, r["can"])
+            k = 0
+            for w in scores[u]["words"]:
+                snd = [(G.PIDX[G.norm_phone(p)], int(p[-1]) if p[-1].isdigit() else -1) for p in w["phones"]]
+                x = stress_features(snd, seg[k:k + len(snd)], data["f0_" + u], data["db_" + u])
+                if x is not None:
+                    stress.append((ui, x, w["stress"]))
+                k += len(snd)
             phX.append(context_rows(phone_rows(r, seg, ph, bl, seq), widx))
             phY += human
             phU += [ui] * len(seq)
@@ -211,8 +255,11 @@ def main():
     spk = sorted({a["spk"] for a in utt if a["train"]})
     held = set(np.random.default_rng(11).permutation(spk)[: len(spk) // 5])
     val_u = np.asarray([a["spk"] in held for a in utt])
+    X = np.concatenate([X, child[phU][:, None].astype(np.float32)], 1)  # the scorer knows whether a child is speaking
     print("utterances", U, "phones", len(y), "held-out speakers", len(held))
     M = {"utterances": U, "phones": int(len(y)), "phone": {}, "word": {}, "utterance": {}}
+    names = np.asarray([a["u"] for a in utt])
+    M["oneExpertAgainstTheOthers"] = {"adults": rater_ceiling(root, names[~is_train & ~child]), "children": rater_ceiling(root, names[~is_train & child])}
 
     # -- phones ----------------------------------------------------------------
     tr = is_train[phU]
@@ -238,6 +285,17 @@ def main():
         thr[mode] = float(best[0])
         for name, m in (("all", te), ("adults", te & ~child[phU]), ("children", te & child[phU])):
             M["phone"][name][mode] = detection(pp[m], bad[m], thr[mode])
+    # "certain": the app may state what it heard instead; everything else is only "worth another try".
+    bad = y < 0.75
+    cand = np.unique(np.quantile(pp[vm], np.linspace(0.0005, 0.05, 200)))
+    good = [t for t in cand if detection(pp[vm], bad[vm], t)["precision"] >= 0.75]
+    thr["certain"] = float(max(good)) if good else float(cand[0])
+    for name, m in (("all", te), ("adults", te & ~child[phU]), ("children", te & child[phU])):
+        M["phone"][name]["certain"] = detection(pp[m], bad[m], thr["certain"])
+        for mode in ("normal", "advanced"):
+            f = m & (pp < thr[mode])
+            M["phone"][name][mode]["flaggedWithAnyDefect"] = round(float((y[f] < 1.9).mean()), 4)
+            M["phone"][name][mode]["flaggedAtLeastHeavyAccent"] = round(float((y[f] < 1.5).mean()), 4)
     per = {}
     for k, name in enumerate(G.PHONES):
         m = te & (phC == k)
@@ -249,7 +307,7 @@ def main():
 
     # -- words -----------------------------------------------------------------
     n_w = len(wdY)
-    wf = np.zeros((n_w, 7), np.float32)
+    wf = np.zeros((n_w, 8), np.float32)
     for i in range(n_w):
         pass
     order = np.argsort(phW, kind="stable")
@@ -258,7 +316,7 @@ def main():
     for i in range(n_w):
         a = pp[order[bounds[i]:bounds[i + 1]]]
         q = X[order[bounds[i]:bounds[i + 1]], 2 * P + 2]
-        wf[i] = [a.mean(), a.min(), np.sort(a)[: max(1, len(a) // 2)].mean(), len(a) / 10, q.max(), q.mean(), umean[wdU[i]]]
+        wf[i] = [a.mean(), a.min(), np.sort(a)[: max(1, len(a) // 2)].mean(), len(a) / 10, q.max(), q.mean(), umean[wdU[i]], child[wdU[i]]]
     wtr = is_train[wdU]
     ww = np.where(wdY < 7, 2.0, 1.0)
     predw, wwd = fit(wf[wtr], wdY[wtr], ww[wtr], val_u[wdU][wtr], 16)
@@ -267,12 +325,12 @@ def main():
         M["word"][name] = {"pcc": round(pcc(pw[m], wdY[m]), 4), "n": int(m.sum())}
 
     # -- sentences ---------------------------------------------------------------
-    uf = np.zeros((U, 8 + len(utt[0]["tim"])), np.float32)
+    uf = np.zeros((U, 9 + len(utt[0]["tim"])), np.float32)
     for u in range(U):
         a = pp[phU == u]
         b = pw[wdU == u]
         uf[u] = np.r_[a.mean(), np.percentile(a, 10), (a < 0.75).mean(), (a < 1.5).mean(), b.mean(), b.min(), b.std(),
-                      utt[u]["can"], utt[u]["tim"]]
+                      utt[u]["can"], utt[u]["tim"], child[u]]
     heads = {}
     for key, label in (("acc", "accuracy"), ("flu", "fluency"), ("pro", "prosody"), ("tot", "overall")):
         t = np.asarray([a[key] for a in utt], np.float32)
@@ -281,7 +339,43 @@ def main():
         heads[label] = pack(wu)
         M["utterance"][label] = {n: round(pcc(pu[m], t[m]), 4) for n, m in
                                  (("all", ~is_train), ("adults", ~is_train & ~child), ("children", ~is_train & child))}
-    json.dump({"version": 1, "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
+    # -- was another sentence said? -------------------------------------------------
+    rng = np.random.default_rng(5)
+    own, other = [], []
+    te_u = np.flatnonzero(~is_train)
+    for u in rng.permutation(te_u)[:900]:
+        ph, bl, seq, can = folded[u]
+        free = np.maximum(ph.max(1), bl).sum()
+        own.append((free - can) / len(seq))
+        for v in rng.permutation(te_u)[:3]:
+            q = folded[v][2]
+            if v != u and abs(len(q) - len(seq)) <= 6 and len(bl) > len(q):
+                r = G.score(ph, bl, q)
+                other.append((free - r["can"]) / len(q))
+                break
+    gap = float(np.quantile(own, 0.995))
+    M["differentText"] = {"gapPerSoundP50": round(float(np.median(own)), 3), "gapPerSoundP995": round(gap, 3),
+                          "otherTextP5": round(float(np.quantile(other, 0.05)), 3), "otherTextCaught": round(float((np.asarray(other) > gap).mean()), 4), "n": len(other)}
+
+    # -- word stress ---------------------------------------------------------------
+    sx = np.asarray([a[1] for a in stress], np.float32)
+    sy = np.asarray([a[2] for a in stress], np.float32)
+    su = np.asarray([a[0] for a in stress])
+    str_, bad_s = is_train[su], sy <= 7.5
+    M["wordStress"] = {"n": int((~str_).sum()), "nWrong": int((bad_s & ~str_).sum())}
+    if (bad_s & str_).sum() >= 15:
+        mu, sd = sx[str_].mean(0), sx[str_].std(0) + 1e-6
+        A = np.c_[(sx - mu) / sd, np.ones(len(sx))]
+        w_ = np.zeros(4)
+        cw = np.where(bad_s, (~bad_s[str_]).sum() / max(bad_s[str_].sum(), 1), 1.0)
+        for _ in range(400):
+            p_ = 1 / (1 + np.exp(-A[str_] @ w_))
+            w_ -= 0.05 * (A[str_] * ((p_ - bad_s[str_]) * cw[str_])[:, None]).mean(0) * 10
+        s_ = A @ w_
+        M["wordStress"].update({"auc": round(auc(s_[~str_], bad_s[~str_]), 4), "weights": [round(float(v), 4) for v in w_],
+                                "mean": [round(float(v), 4) for v in mu], "scale": [round(float(1 / v), 4) for v in sd]})
+
+    json.dump({"version": 2, "differentTextGap": round(gap, 4), "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
                "phone": pack(wph), "word": pack(wwd), "utterance": heads}, open(os.path.join(out, "calibration.json"), "w"))
     json.dump(M, open(os.path.join(out, "metrics.json"), "w"), indent=1)
     print(json.dumps({k: (v if k != "phone" else {a: b for a, b in v.items() if a != "perSound"}) for k, v in M.items()}, indent=1))
