@@ -95,6 +95,13 @@ class Study(
     fun groupScenes(p: Profile): List<GroupScene> = groups.allowed(PlayerContext(p.level, p.isChild))
     suspend fun groupCall(p: Profile, s: GroupScene, personId: String? = null): Scenario = withContext(Dispatchers.Default) { groups.cast(s, player(p), personId) }
 
+    /** A scene of the learner's own, played by [size] people who know each other. */
+    suspend fun ownCall(p: Profile, s: Situation, size: Int, personId: String? = null): Scenario = withContext(Dispatchers.Default) {
+        if (size < 2) return@withContext scenarios.cast(s, player(p), personId?.let(People::get))
+        val people = groups.company(size, player(p), personId?.let(People::get))
+        Scenario(s, people.first().id, opener = "", others = people.drop(1).map { it.id })
+    }
+
     /** One person at a time to begin with; later, now and then, several ring at once. */
     private suspend fun today(p: Profile, player: PlayerContext): Scenario {
         val last = dao.recentCalls(p.id, 3)

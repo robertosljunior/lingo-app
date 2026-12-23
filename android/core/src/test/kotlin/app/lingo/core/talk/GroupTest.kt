@@ -180,6 +180,24 @@ class GroupTest {
     }
 
     @Test
+    fun ownScenesGatherPeopleWhoKnowEachOther() {
+        val f = GroupFactory(book, Random(6))
+        repeat(60) {
+            val adult = f.company(3, PlayerContext(3.0, false))
+            assertEquals(3, adult.toSet().size)
+            assertFalse(adult.first().child)
+            val kid = f.company(2, PlayerContext(1.5, true), People["zoe"])
+            assertTrue(People["zoe"] in kid && People.bond(kid[0].id, kid[1].id) != null)
+        }
+        val s = Prompts.situation(Prompts.SceneDraft("Pedra", "Construir.", "a block game", "a player", "the others", listOf("a", "b", "c"), listOf("x"), "Hi! What are we building?"), 2.0, "custom-1")
+        val own = GroupScene.improvised(app.lingo.core.scenario.Scenario(s, "zoe", opener = "", others = listOf("noah")))
+        val t = GroupTalk(own, listOf(People["zoe"], People["noah"]), "Leo", Random(1))
+        assertEquals("Hi! What are we building?", t.open().single().text)
+        assertTrue(t.moment().isEmpty())
+        assertTrue(t.answer("I want a castle with a red door").ends)
+    }
+
+    @Test
     fun theModelIsToldWhoIsWho() {
         val s = GroupFactory(book, Random(2)).cast(book.scenes.first { it.situation.title == "Domingo em família" }, PlayerContext(2.0, false), "dorothy")
         val p = Prompts.group(s, Learner("Ana", false, 2.4))

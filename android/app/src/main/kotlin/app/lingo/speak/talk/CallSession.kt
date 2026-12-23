@@ -4,7 +4,7 @@ import android.util.Log
 import app.lingo.core.content.Decency
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
-import app.lingo.core.scenario.Audience
+import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
@@ -124,7 +124,7 @@ private class GroupPartner(private val talk: GroupTalk) : Partner {
  * happens next, and the model plays it in its own words around what the learner has just said. When
  * the scene is over they improvise a little more, and the app decides when to say goodbye.
  */
-private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk) : Partner {
+private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk, private val freeTurns: Int) : Partner {
     override var finished = false
     private var free = 0
 
@@ -139,7 +139,7 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
         if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.cast.random(), Prompts.CHARACTER))
         val next = scene.moment()
         if (next.isEmpty()) free++
-        val ends = free > FREE_TURNS
+        val ends = free > freeTurns
         next.filter { it.sound != null }.forEach { emit(it) }
         val written = next.filter { it.who != null && it.text.isNotEmpty() }
         val note = if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
@@ -182,7 +182,6 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
     override fun close() = call.close()
 
     private companion object {
-        const val FREE_TURNS = 3
         const val MOST_LINES = 8
     }
 }
@@ -357,7 +356,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             launch {
                 engines.voices.use { v ->
                     v.learn(who.name)
-                    people.forEach(v::prepare)
+                    v.prepare(people)
                 }
             },
             launch { engines.ears.warm() },
@@ -376,13 +375,14 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** The written scene plays the first moment; from then on the language model improvises, if there is one. */
     private suspend fun group(): Partner {
-        val scene = engines.knowledge.groups[scenario.situation.id] ?: engines.knowledge.groups.scenes.first { it.situation.audience == Audience.ALL && it.casts.any { c -> c.size == people.size } }
+        val written = engines.knowledge.groups[scenario.situation.id]
+        val scene = written ?: GroupScene.improvised(scenario)
         if (!engines.hasMind) return GroupPartner(GroupTalk(scene, people, who.name))
         return runCatching {
-            val written = GroupTalk(scene, people, who.name)
-            val opening = written.open()
+            val talk = GroupTalk(scene, people, who.name)
+            val opening = talk.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
-            GroupMindPartner(engines.mind.use { it.call(Prompts.group(scenario, learner), lines, longest = 190) }, scenario, learner, opening, written)
+            GroupMindPartner(engines.mind.use { it.call(Prompts.group(scenario, learner), lines, longest = 190) }, scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3)
         }.onFailure { Log.w("Lingo", "language model unavailable, playing the written scene", it) }.getOrElse { GroupPartner(GroupTalk(scene, people, who.name)) }
     }
 

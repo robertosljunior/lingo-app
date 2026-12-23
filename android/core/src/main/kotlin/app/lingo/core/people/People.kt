@@ -188,7 +188,7 @@ object People {
             style = "cheerful, patient, loves explaining",
             interests = listOf("trains", "cricket", "engineering", "chess", "city life"),
             localWords = listOf(LocalWord("tiffin", "marmita, lanche"), LocalWord("out of station", "viajando, fora da cidade"), LocalWord("good name", "nome (forma educada)")),
-            greetings = listOf("Hello, my friend! How are you?", "Good to see you! The train is on time today.", "Hello! Come, come, let's talk."),
+            greetings = listOf("Hello, my friend! How are you?", "Good to see you! My train was on time today.", "Hello! Come, come, let's talk."),
             female = false,
         ),
         Person(
@@ -352,7 +352,7 @@ object People {
      * that sounds American would teach the wrong thing.
      */
     val cast: List<Person> = listOf(
-        "grace", "marcus", "olivia", "tom", "aoife", "isla", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
+        "grace", "marcus", "olivia", "tom", "aoife", "isla", "arjun", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
     ).map(byId::getValue)
 
     /** Families and friends, so that people in a group have something to say about each other. */
@@ -367,6 +367,8 @@ object People {
         Bond("grace", "leila", "my best friend", "my best friend", "Grace e Leila são amigas desde a escola"),
         Bond("sofia", "grace", "my running friend", "my running friend", "Sofia e Grace correram uma maratona juntas"),
         Bond("amina", "lindiwe", "my friend", "my friend", "Amina e Lindiwe se conheceram como voluntárias"),
+        Bond("arjun", "priya", "my cousin", "my cousin", "Arjun e Priya são primos"),
+        Bond("arjun", "leila", "my friend", "my friend", "Arjun e Leila se conheceram num trem que quebrou"),
         Bond("isla", "aoife", "my friend", "my friend", "Isla e Aoife se conheceram num festival de música"),
         Bond("isla", "lindiwe", "my friend", "my friend", "Isla e Lindiwe já resgataram uma águia juntas"),
         Bond("priya", "aoife", "my friend", "my friend", "Aoife tem um quadro da Priya na parede do café"),

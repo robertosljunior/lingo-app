@@ -218,6 +218,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
     }
 
     var together by rememberSaveable { mutableStateOf(false) }
+    var company by rememberSaveable { mutableIntStateOf(1) }
     val groups by produceState<List<Scenario>>(emptyList(), p.id, p.isChild, p.level, person) {
         value = person?.let { id -> kit.study.groupScenes(p).filter { g -> g.casts.any { id in it } }.map { kit.study.groupCall(p, it, id) } } ?: kit.study.groupSuggestions(p, 6)
     }
@@ -253,6 +254,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                         wish, { wish = it.take(240) }, Modifier.fillMaxWidth(), placeholder = { Text(if (p.isChild) "conversar com um dragão que perdeu o fogo" else "pedir desconto numa oficina", style = T.body, color = L.c.soft) }, textStyle = T.body, shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 3,
                     )
+                    Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { listOf("Uma pessoa", "Duas", "Três").forEachIndexed { i, n -> Choice(n, company == i + 1) { company = i + 1 } } }
                     problem?.let { Text(it, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp)) }
                     BigButton(if (writing) "Inventando…" else "Criar e ligar", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
                         writing = true
@@ -267,7 +269,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                                 val s = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}")
                                 kit.study.saveScene(p, s)
                                 wish = ""
-                                play(s)
+                                nav.call(kit.study.ownCall(p, s, company, person))
                             }
                         }
                     }

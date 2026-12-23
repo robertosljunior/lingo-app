@@ -4,7 +4,12 @@ O segundo ouvido	Treinado para o Lingo com gravações do LibriSpeech (V. Panayo
 As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101
 A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
 As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts
-As vozes de Olivia e Tom	Piper, treinado com gravações britânicas do Google (OpenSLR 83)	CC BY-SA 4.0	https://www.openslr.org/83
+A voz do Tom	Piper, treinado com gravações britânicas do Google (OpenSLR 83)	CC BY-SA 4.0	https://www.openslr.org/83
+As vozes de quem vive na Inglaterra	Piper, treinado com o CSTR VCTK Corpus (Universidade de Edimburgo). A da Dorothy parte da voz de Cori Samuel, leitora do LibriVox	CC BY 4.0 e domínio público	https://datashare.ed.ac.uk/handle/10283/3443
+As vozes de quem vive nos EUA	Piper, treinado com o LibriTTS-R (Google), feito de audiolivros do LibriVox	CC BY 4.0	https://www.openslr.org/141
+A voz da Aoife	Jenny (Dioco), uma voz irlandesa, com o Piper	Livre com crédito	https://github.com/dioco-group/jenny-tts-dataset
+A voz da Isla	Alba, uma voz escocesa da Universidade de Edimburgo, com o Piper	CC BY 4.0	https://datashare.ed.ac.uk/handle/10283/3270
+Os sons dos lugares	DEMAND (J. Thiemann, N. Ito, E. Vincent) e FSD50K (E. Fonseca e colegas, com sons do Freesound). A lista de quem gravou cada um está abaixo	CC BY 4.0, CC BY 3.0 e CC0	https://zenodo.org/records/1227121
 A conversa livre	Gemma 4 E2B, do Google, com o motor LiteRT-LM	Apache 2.0	https://ai.google.dev/gemma
 As frases e traduções	Tatoeba, só de falantes nativos	CC BY 2.0 FR	https://tatoeba.org
 O dicionário de pronúncia	CMU Pronouncing Dictionary, da Universidade Carnegie Mellon	BSD de 2 cláusulas	http://www.speech.cs.cmu.edu/cgi-bin/cmudict

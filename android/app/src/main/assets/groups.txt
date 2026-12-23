@@ -223,7 +223,7 @@ B: I say I need a dog.
 A: {name}, which animal is most like you? Tell us why.
 ? cat|lion|dog|bird|monkey|sloth|bear|horse => B: Ha! I can see that. Same eyes.
 
-## home | Domingo em família | kitchen | a guest at the family lunch | 2 | all | tom+dorothy, sofia+camila, priya+rohan, marcus+zoe
+## home | Domingo em família | kitchen | a guest at the family lunch | 2 | all | tom+dorothy, sofia+camila, priya+rohan, marcus+zoe, arjun+priya
 mission: Participar do almoço de domingo sem tomar partido (ou tomando).
 goals: Talk about a dish from your family | Say who cooks best at home | Offer to help
 words: recipe, salt, taste, set the table, dessert
@@ -537,7 +537,7 @@ A: It's closed! It's really closed!
 B: Nobody breathe.
 A: {name}, we'll bring you something. What would you like from {place}?
 
-## work | O projeto atrasado | meeting | the person in charge of the website | 3 | adult | priya+mei, priya+marcus+mei, leila+priya, mei+grace+priya
+## work | O projeto atrasado | meeting | the person in charge of the website | 3 | adult | priya+mei, priya+marcus+mei, leila+priya, mei+grace+priya, arjun+mei+priya
 mission: Explicar o atraso e sair da reunião com um plano.
 goals: Explain why the work is late | Ask the team for something you need | Agree on a new date
 words: deadline, delay, finish, priority, on track
@@ -577,7 +577,7 @@ A: Great. Let me check if I understood. Who can sum up the plan?
 B~ Not me, I'm eating.
 A: {name}, would you do it? Just two or three sentences.
 
-## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus
+## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus, arjun+leila
 mission: Convencer a pessoa séria e a pessoa simpática ao mesmo tempo.
 goals: Introduce yourself | Give a real example of something you solved | Ask them a good question
 words: experience, strength, challenge, team, opportunity
@@ -654,7 +654,7 @@ B: We agree? Write down the date!
 *= [laugh]
 A: {name}, what happens next? What do you need from us?
 
-## work | Primeiro dia no time | office | the new person on the team | 2 | adult | mei+priya, grace+leila, marcus+elena, priya+amina
+## work | Primeiro dia no time | office | the new person on the team | 2 | adult | mei+priya, grace+leila, marcus+elena, priya+amina, arjun+priya
 mission: Se apresentar e descobrir como tudo funciona.
 goals: Say what you did before | Ask how something works | Accept an invitation
 words: desk, password, lunch, break, colleague
@@ -693,7 +693,7 @@ A: Would you like to come, {name}?
 A: So, that's everything. Any first impressions of us? Be kind.
 B: Be honest!
 
-## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace, isla+aoife
+## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace, isla+aoife, arjun+priya
 mission: Escolher um presente que agrade a todos, dentro do orçamento.
 goals: Ask who the present is for | Give your opinion about each option | Choose one and say why
 words: present, expensive, useful, wrap, receipt
@@ -815,7 +815,7 @@ A: You have cheese on your nose.
 *= [laugh]
 A: {name}, what's the best thing you ate this week?
 
-## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe, isla+aoife
+## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe, isla+aoife, arjun+leila
 mission: Passar o tempo, resolver o que fazer e não perder o portão.
 goals: Ask what is happening | Suggest something to do while you wait | Decide where to sleep if the flight is cancelled
 words: delayed, gate, boarding, cancelled, luggage
@@ -983,7 +983,7 @@ A: And we're finished! Well done, everybody!
 B: I did it! I'm alive!
 A: {name}, let's set a small goal together. What do you want to be able to do in one month?
 
-## sports | Vendo o jogo juntos | stadium | a fan on the sofa | 2 | all | tom+rohan, marcus+zoe, amina+tom, priya+rohan
+## sports | Vendo o jogo juntos | stadium | a fan on the sofa | 2 | all | tom+rohan, marcus+zoe, amina+tom, priya+rohan, arjun+rohan
 mission: Torcer, discutir o lance e aceitar o resultado.
 goals: Say which team you support | Say what just happened | Say what you think of the referee
 words: goal, score, referee, miss, team
@@ -1183,7 +1183,7 @@ A: You're always sure, and always wrong.
 *= [laugh]
 A: Okay, {name}, tell us. Which one was the lie?
 
-## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia, elena+isla
+## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia, elena+isla, arjun+priya
 mission: Defender a sua opinião num debate entre amigos.
 goals: Give your opinion with a reason | Disagree politely | Change somebody's mind, or change yours
 words: on the other hand, noisy, quality of life, neighbour, I see your point

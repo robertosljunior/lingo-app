@@ -75,7 +75,8 @@ class Tremble(private val rate: Int, private val depth: Float) {
 /** Speaks as one of the people. */
 class Voices(private val dir: File, private val cache: File, private val threads: Int, private val lexicon: () -> Lexicon) : Closeable {
     private var pocket: OfflineTts? = null
-    private val packs = HashMap<Pack, OfflineTts>()
+    /** The three used last: a call never needs more, and each one takes its share of memory. */
+    private val packs = LinkedHashMap<Pack, OfflineTts>(8, 0.75f, true)
     private val references = HashMap<String, Sound>()
 
     /** Words the packs do not have: names, and whatever turns up in a free conversation. */
@@ -88,9 +89,17 @@ class Voices(private val dir: File, private val cache: File, private val threads
 
     private fun throat(p: Person): Throat = CAST[p.id] ?: Throat.Recording
 
-    /** Loads what a person needs, so the first words of a call do not wait. */
-    fun prepare(p: Person) {
-        when (val t = throat(p)) {
+    /** Loads what these people need, so the first words of a call do not wait, and lets go of the rest. */
+    @Synchronized
+    fun prepare(people: List<Person>) {
+        val throats = people.map(::throat)
+        val needed = throats.filterIsInstance<Throat.Speaker>().map { it.pack }.toSet()
+        packs.keys.filter { it !in needed }.forEach { packs.remove(it)?.release() }
+        if (Throat.Recording !in throats) {
+            pocket?.release()
+            pocket = null
+        }
+        for ((p, t) in people.zip(throats)) when (t) {
             is Throat.Speaker -> pack(t.pack)
             Throat.Recording -> {
                 reference(p)
@@ -194,7 +203,12 @@ class Voices(private val dir: File, private val cache: File, private val threads
         )
     }.also { pocket = it }
 
-    private fun pack(p: Pack): OfflineTts = packs.getOrPut(p) {
+    private fun pack(p: Pack): OfflineTts = packs[p] ?: open(p).also { new ->
+        packs[p] = new
+        if (packs.size > 3) packs.remove(packs.keys.first())?.release()
+    }
+
+    private fun open(p: Pack): OfflineTts =
         OfflineTts(
             null,
             OfflineTtsConfig(
@@ -204,7 +218,6 @@ class Voices(private val dir: File, private val cache: File, private val threads
                 ),
             ),
         )
-    }
 
     /** The word list of a pack with the [extra] ones at its end. */
     private fun words(p: Pack): File {

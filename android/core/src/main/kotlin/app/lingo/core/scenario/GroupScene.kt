@@ -35,7 +35,12 @@ class Echo(words: List<String>, val line: ScriptLine) {
 class Beat(val lines: List<ScriptLine>, val echoes: List<Echo>)
 
 /** A call with several people, written so that it works whatever the learner says. */
-class GroupScene(val situation: Situation, val place: Place, val casts: List<List<String>>, val choices: Map<String, List<String>>, val beats: List<Beat>)
+class GroupScene(val situation: Situation, val place: Place, val casts: List<List<String>>, val choices: Map<String, List<String>>, val beats: List<Beat>) {
+    companion object {
+        /** A scene from the learner's own words: only its first line exists, the rest is improvised. */
+        fun improvised(s: Scenario) = GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), listOf(Beat(listOf(ScriptLine('A', Join.AFTER, false, s.situation.lines.first())), emptyList())))
+    }
+}
 
 /** Reads assets/groups.txt; the format is explained at its top. */
 class GroupBook(val scenes: List<GroupScene>) {
@@ -134,6 +139,18 @@ class GroupFactory(private val book: GroupBook, private val random: Random = Ran
             out += c
         }
         return out
+    }
+
+    /** [size] people who know each other, around [person] when somebody was chosen. Children come with their families or among themselves. */
+    fun company(size: Int, player: PlayerContext, person: Person? = null): List<Person> {
+        val first = person ?: People.cast.filter { !it.child || player.isChild }.random(random)
+        val out = arrayListOf(first)
+        while (out.size < size) {
+            val friends = out.flatMap { People.friendsOf(it.id) }.filter { it !in out }
+            out += (friends.ifEmpty { People.cast.filter { it !in out && !it.child } }).random(random)
+        }
+        // The one who calls is a grown-up when the learner is one.
+        return if (player.isChild) out else out.sortedBy { it.child }
     }
 
     /** Chooses who plays, preferring people not met lately, or [with] somebody in particular. */

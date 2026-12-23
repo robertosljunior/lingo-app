@@ -293,7 +293,7 @@ def main():
             sf.write(os.path.join(out, name + ".ogg"), x.astype(np.float32), R, format="OGG", subtype="OPUS", compression_level=.865)
 
     def credit(name, c):
-        credits.append((name, c["title"].strip(), c["by"], c["licence"], f"https://freesound.org/s/{c['id']}/"))
+        credits.append((name, c["title"].strip(), c["by"], "CC0" if c["licence"] == "CC0" else "CC BY 3.0", f"https://freesound.org/s/{c['id']}/"))
 
     far = lambda d: read(os.path.join(demand, d + ".wav"))  # noqa: E731
     beds = {
@@ -354,8 +354,13 @@ def main():
             print(place, "without", missing)
         recipes.append({"place": place, "layers": [{"sound": s, "db": d} for s, d in layers if s in have], "events": [{"sound": s, "every": e, "db": d} for s, e, d in events if s in takes]})
     json.dump({"takes": dict(sorted(takes.items())), "recipes": recipes}, open(os.path.join(out, "places.json"), "w"), separators=(",", ":"))
-    with open(os.path.join(out, "credits.tsv"), "w", encoding="utf8", newline="\n") as f:
-        f.write("\n".join("\t".join(re.sub(r"\s+", " ", x) for x in c) for c in sorted(set(credits))) + "\n")
+    # What the licences ask for: name of the work, author, licence, link, and that it was changed.
+    works = {}
+    for name, title, by, licence, link in sorted(set(credits)):
+        works.setdefault((title, by, licence, link), []).append(name)
+    with open(os.path.join(out, "sounds.txt"), "w", encoding="utf8", newline="\n") as f:
+        f.write("Gravações usadas nos lugares e nas risadas do Lingo. Foram cortadas, filtradas e tiveram o volume igualado. As vozes ao fundo e os avisos de alto-falante são sintéticos; os sons de jogo foram desenhados para o app.\n\n")
+        f.write("\n\n".join(f"“{re.sub(chr(92) + 's+', ' ', t)}”, de {by}. {li}. {link}" for t, by, li, link in works) + "\n")
     size = sum(os.path.getsize(p) for p in glob.glob(os.path.join(out, "*.ogg")))
     print(len(glob.glob(os.path.join(out, "*.ogg"))), "files,", round(size / 1e6, 1), "MB;", len(takes), "kinds of event")
 
