@@ -34,25 +34,25 @@ RECIPES = {
     "home": ([("home", -3)], [("dog", 48, -9), ("birds", 40, -10), ("door", 60, -8), ("car", 45, -13), ("clock", 70, -14), ("cat", 95, -8), ("dishes", 65, -11), ("doorbell", 160, -10)]),
     "kitchen": ([("kitchen", -1)], [("dishes", 13, -5), ("tap", 40, -8), ("frying", 45, -8), ("microwave", 60, -6), ("laugh_group", 50, -11), ("dog", 80, -11), ("chair", 45, -9)]),
     "street": ([("street", 0), ("square", -5)], [("car", 12, -4), ("horn", 24, -7), ("bus", 45, -5), ("steps", 20, -9), ("dog", 45, -8), ("siren", 95, -12), ("bikebell", 50, -7), ("motorbike", 60, -6), ("laugh_group", 60, -10)]),
-    "market": ([("square", 1), ("talk_many", -2)], [("bag", 18, -7), ("coins", 25, -6), ("laugh_group", 35, -8), ("dog", 60, -9), ("kids", 55, -10), ("trolley", 40, -9), ("birds", 45, -11)]),
-    "office": ([("office", 2), ("talk_few", -9)], [("typing", 12, -8), ("phone", 45, -9), ("printer", 60, -8), ("door", 50, -10), ("steps", 35, -10), ("cough", 70, -10), ("chair", 45, -9), ("coffee", 95, -10), ("laugh_group", 80, -13)]),
-    "meeting": ([("office", -1)], [("paper", 22, -7), ("typing", 30, -9), ("chair", 40, -8), ("cough", 50, -9), ("door", 80, -11), ("phone", 110, -13), ("steps", 60, -13)]),
+    "market": ([("square", -3), ("talk_many", -4)], [("say_market", 11, 1), ("bag", 11, -5), ("coins", 15, -4), ("trolley", 28, -7), ("dog", 60, -9), ("kids", 70, -11), ("birds", 35, -10), ("laugh_group", 70, -12), ("steps", 20, -9)]),
+    "office": ([("office", -4), ("talk_few", -12)], [("typing", 5, -2), ("phone", 32, -5), ("printer", 36, -4), ("door", 60, -11), ("steps", 45, -12), ("cough", 80, -11), ("chair", 40, -9), ("page", 30, -9), ("laugh_group", 120, -15)]),
+    "meeting": ([("office", -7)], [("page", 9, -5), ("typing", 26, -8), ("chair", 28, -7), ("cough", 38, -8), ("door", 90, -12), ("phone", 130, -14), ("steps", 80, -14), ("glass", 60, -12)]),
     "school": ([("school", 0), ("talk_kids", -4)], [("kids", 25, -7), ("schoolbell", 110, -7), ("steps", 25, -8), ("door", 35, -7), ("ball", 45, -9), ("laugh_child", 22, -8), ("chair", 40, -8), ("say_school", 80, -7)]),
-    "library": ([("hall", -4)], [("paper", 14, -6), ("steps", 30, -10), ("cough", 45, -9), ("chair", 45, -9), ("typing", 35, -11), ("door", 80, -12)]),
+    "library": ([("hall", -11)], [("page", 6, -3), ("steps", 32, -10), ("cough", 36, -8), ("chair", 34, -7), ("typing", 30, -10), ("door", 90, -13)]),
     "airport": ([("airport", 0), ("talk_many", -6)], [("say_airport", 34, -3), ("trolley", 20, -7), ("plane", 65, -9), ("steps", 25, -8), ("baby", 120, -13), ("laugh_group", 70, -11), ("kids", 90, -13)]),
     "plane": ([("cabin", 2)], [("chime", 70, -9), ("cough", 50, -9), ("baby", 130, -13), ("glass", 45, -8), ("paper", 45, -9), ("talk_bit", 40, -9)]),
     "station": ([("station", 0), ("talk_many", -8)], [("say_station", 34, -3), ("train", 60, -4), ("steps", 18, -8), ("trolley", 40, -9), ("whistle", 120, -12)]),
-    "car": ([("car", 0)], [("car", 22, -6), ("horn", 60, -9), ("motorbike", 70, -9), ("rain", 200, -9)]),
+    "car": ([("car", 0)], [("car", 22, -6), ("horn", 60, -9), ("motorbike", 70, -9)]),
     "restaurant": ([("restaurant", 0), ("talk_many", -4)], [("dishes", 9, -5), ("glass", 20, -6), ("laugh_group", 32, -8), ("chair", 35, -9), ("coffee", 80, -10), ("cough", 90, -12)]),
-    "cafe": ([("cafe", -1), ("talk_many", -6)], [("coffee", 30, -6), ("dishes", 16, -7), ("glass", 28, -8), ("till", 60, -9), ("door", 45, -9), ("laugh_group", 45, -9), ("chair", 40, -9)]),
-    "supermarket": ([("hall", 1), ("fridges", -7), ("talk_few", -7)], [("beep", 6, -9), ("trolley", 18, -7), ("say_shop", 48, -4), ("bag", 24, -8), ("till", 40, -9), ("steps", 25, -10), ("kids", 80, -13), ("coins", 60, -11)]),
-    "store": ([("hall", 0), ("talk_few", -8)], [("till", 38, -9), ("bag", 24, -8), ("steps", 20, -9), ("door", 45, -9), ("laugh_group", 80, -12), ("beep", 30, -13)]),
+    "cafe": ([("canteen", -2), ("talk_few", -5)], [("coffee", 13, -1), ("dishes", 7, -4), ("glass", 14, -6), ("till", 50, -9), ("door", 50, -11), ("laugh_group", 60, -12), ("chair", 30, -9)]),
+    "supermarket": ([("hall", -5), ("fridges", -5), ("talk_few", -9)], [("beep", 2.4, -3), ("trolley", 13, -4), ("say_shop", 42, -2), ("bag", 12, -4), ("till", 24, -5), ("steps", 30, -11), ("kids", 90, -14), ("coins", 34, -7)]),
+    "store": ([("hall", -7), ("talk_few", -9)], [("till", 17, -3), ("bag", 9, -3), ("steps", 14, -6), ("doorbell", 40, -8), ("door", 45, -9), ("beep", 16, -7), ("coins", 30, -6), ("laugh_group", 110, -14)]),
     "park": ([("park", 0)], [("birds", 9, -5), ("dog", 20, -6), ("kids", 26, -8), ("bikebell", 45, -8), ("laugh_child", 45, -10), ("steps", 50, -10), ("ball", 60, -10)]),
     "gym": ([("hall", 0), ("music", -3)], [("weights", 9, -5), ("treadmill", 40, -8), ("ball", 40, -9), ("whistle", 70, -9), ("say_gym", 95, -7), ("cheer", 110, -13), ("steps", 40, -10)]),
     "beach": ([("waves", 0)], [("seagull", 16, -7), ("kids", 35, -9), ("dog", 55, -9), ("laugh_group", 60, -11), ("ball", 70, -11)]),
     "wild": ([("field", -1)], [("birds", 8, -5), ("steps", 40, -9), ("crickets", 60, -10), ("dog", 160, -15)]),
     "clinic": ([("hall", -2), ("talk_few", -11)], [("phone", 38, -10), ("door", 30, -8), ("steps", 22, -9), ("cough", 28, -8), ("typing", 35, -11), ("baby", 110, -13), ("paper", 45, -10)]),
-    "lobby": ([("hall", 0), ("talk_few", -8)], [("trolley", 32, -9), ("steps", 18, -9), ("phone", 45, -10), ("door", 40, -9), ("laugh_group", 80, -12), ("glass", 80, -12)]),
+    "lobby": ([("hall", -1), ("talk_few", -8)], [("trolley", 24, -6), ("steps", 11, -6), ("phone", 36, -8), ("door", 40, -9), ("laugh_group", 80, -12), ("glass", 80, -12), ("chime", 60, -10)]),
     "party": ([("talk_many", 1), ("music", -3)], [("laugh_group", 13, -5), ("glass", 14, -6), ("cheer", 48, -9), ("dishes", 35, -9), ("door", 60, -11)]),
     "stadium": ([("home", -6), ("crowd", -2)], [("cheer", 26, -9), ("whistle", 24, -9), ("bag", 45, -9), ("laugh_group", 60, -11), ("dog", 120, -13)]),
     "ship": ([("waves", -2)], [("creak", 11, -5), ("seagull", 22, -8), ("steps", 40, -9), ("schoolbell", 130, -15)]),
@@ -68,6 +68,7 @@ SAY = {
                            "This train is for London only."]),
     "say_shop": ("us", ["Could a manager please come to checkout number three?", "Fresh bread is now half price at the bakery.", "Cleaning team to aisle five, please.", "This store will close in fifteen minutes."]),
     "say_school": ("us", ["Good morning, everyone. Basketball practice is at four o'clock today.", "Would Daniel Moore please come to the office?", "The science club meets in room twelve after lunch."]),
+    "say_market": ("gb", ["Fresh strawberries! Two boxes for five pounds!", "Lovely apples, come and have a look!", "Last bread of the day, half price!", "Three for two on the tomatoes, my love!"]),
     "say_gym": ("us", ["The yoga class starts in five minutes in studio two.", "Please put the weights back when you finish."]),
 }
 
@@ -200,6 +201,8 @@ class Crowd:
 
 
 def announcement(x, kind):
+    if kind == "say_market":  # nobody needs a loudspeaker to sell strawberries
+        return room(band(x, 250, 5500) * 1.2, .5, .25, 4500)
     x = np.tanh(band(x, 380, 3400) * 5) / 3
     lead = chime(kind)
     y = np.concatenate([lead, np.zeros(int(.25 * R)), x])
@@ -237,6 +240,14 @@ def chime(kind="chime"):
     if kind in ("say_school", "say_gym"):
         return row([tone(523, .35, 5), tone(659, .7, 4)])
     return row([tone(587, .4, 4), tone(740, .4, 4), tone(880, 1.1, 3)])
+
+
+def page(k):
+    """A sheet of paper: a soft sweep of noise, a pause, and the sheet landing."""
+    x = t(.62 * k)
+    rise = np.exp(-((x - .16 * k) / (.07 * k)) ** 2) + .55 * np.exp(-((x - .42 * k) / (.035 * k)) ** 2)
+    grain = .6 + .4 * np.abs(np.interp(x, np.linspace(0, x[-1], 60), rnd.standard_normal(60)))
+    return band(noise(.62 * k)[:len(x)], 1400, 8500) * rise * grain
 
 
 def clank(k):
@@ -294,6 +305,7 @@ def drawn():
         "beep": [room(tone(1960, .11, 2, (1, .2)), .4, .3, 5000), room(tone(1960, .09, 2, (1, .2)), .5, .45, 4500)],
         "zip": [band(noise(.55) * np.linspace(.2, 1, int(.55 * R)) * (1 + .8 * np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(40, 130, int(.55 * R))) / R))), 900, 7000)],
         "chime": [room(chime(), 1.4, .4, 4000), room(row([tone(880, .5, 3), tone(698, 1.1, 3)]), 1.4, .4, 4000)],
+        "page": [page(k) for k in (1.0, .8, 1.25)],
         "weights": [clank(k) for k in (1.0, .86, 1.15, .93)],
         "whistle": [room(referee(d), .8, .35, 6000) for d in (.45, .9)],
         "computer": [room(soft(row([tone(float(f), .09, 8) for f in rnd.choice([880, 988, 1175, 1319, 1480], 4)], .04)), .6, .4, 4000) for _ in range(3)],
@@ -320,7 +332,7 @@ def main():
 
     far = lambda d: read(os.path.join(demand, d + ".wav"))  # noqa: E731
     beds = {
-        "home": ["DLIVING"], "kitchen": ["DKITCHEN"], "office": ["OOFFICE"], "hall": ["OHALLWAY"], "restaurant": ["PRESTO"], "cafe": ["SCAFE"], "station": ["PSTATION"], "square": ["SPSQUARE"], "street": ["STRAFFIC"],
+        "home": ["DLIVING"], "kitchen": ["DKITCHEN"], "office": ["OOFFICE"], "hall": ["OHALLWAY"], "restaurant": ["PRESTO"], "canteen": ["PCAFETER"], "station": ["PSTATION"], "square": ["SPSQUARE"], "street": ["STRAFFIC"],
         "park": ["NPARK"], "field": ["NFIELD"], "car": ["TCAR"],
     }
     for name, d in beds.items():
@@ -329,7 +341,7 @@ def main():
     for name, kind, n in (("airport", "bed_airport", 3), ("school", "bed_school", 3), ("cabin", "bed_cabin", 2), ("waves", "waves", 2), ("crowd", "bed_crowd", 2), ("fire", "bed_fire", 2), ("crickets_long", "crickets", 2)):
         c = found.get(kind, [])[:n]
         if c:
-            save(name, bed(join([x * db(BED - loud(x)) for x in map(clip, c)] * (1 if len(c) > 2 else 2))))
+            save(name, bed(calm(join([x * db(BED - loud(x)) for x in map(clip, c)] * (1 if len(c) > 2 else 2)), 44)))
             [credit(name, x) for x in c]
     long, short = drawn()
     for name, x in long.items():
@@ -351,7 +363,7 @@ def main():
     save("talk_many", bed(spoken("talk_many", lambda c: c.talk(44, 26, space=1.0, wet=.8))))
     save("talk_kids", bed(spoken("talk_kids", lambda c: c.talk(44, 14, pitch=(1.18, 1.25, 1.32), space=.9, wet=.75, dark=3600))))
     short["talk_bit"] = [spoken(f"talk_bit_{i}", lambda c: c.talk(5, 2, space=.4, wet=.6, dark=2000)) for i in range(3)]
-    voices = {"gb": (58, 60, 85), "us": (12, 77, 301)}
+    voices = {"gb": (58, 60, 96), "us": (12, 77, 301)}
     for kind, (who, lines) in SAY.items():
         short[kind] = [announcement(spoken(f"{kind}_{i}", lambda c, i=i, s=s: c.say(who, voices[who][i % 3], s, speed=.95)), kind) for i, s in enumerate(lines)]
     for name, xs in short.items():

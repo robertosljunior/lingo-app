@@ -20,7 +20,7 @@ from scipy.signal import resample_poly
 
 R = 24000
 VOICE, BED, EVENT, LIFT = -20, -26, -20, 5  # as in Ambience.kt
-LEVELS = {"soft": 21, "real": 14, "hard": 8}
+LEVELS = {"soft": 21, "real": 14, "hard": 6}
 DESCRIBE = {
     "home": "a quiet living room at home", "kitchen": "somebody cooking in a kitchen", "street": "a busy street with traffic", "market": "a crowded street market", "office": "an office with people typing", "meeting": "a quiet meeting room",
     "school": "a school full of children", "library": "a silent library", "airport": "a busy airport terminal", "plane": "the inside of a flying aeroplane", "station": "a train station", "car": "the inside of a moving car",

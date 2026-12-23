@@ -108,6 +108,7 @@ class GroupTest {
         assertEquals("ʒ oʊ aʊ n", Names.read("João")!!.sounds.joinToString(" ") { it.symbol })
         assertEquals("l \u02c8 \u025b \u0259 \u028a", Names.symbols(Names.read("L\u00e9o")!!, british = true))
         assertEquals("m \u02c8 e \u026a", Names.symbols(Names.read("Mei")!!, british = false))
+        assertEquals("m \u02c8 e \u026a z", Names.symbols(Names.possessive(Names.read("Mei")!!), british = false))
     }
 
     @Test

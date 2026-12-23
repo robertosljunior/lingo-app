@@ -97,7 +97,7 @@ class Bustle(private val book: SoundBook, private val recipe: Recipe, private va
 
 /** How loud the place is behind the voices. Harder listening for whoever is ready for it. */
 enum class Noise(val title: String, /** Decibels between the voice and the place; null is silence. */ val below: Float?) {
-    OFF("Silêncio", null), SOFT("Suave", 21f), REAL("Real", 14f), HARD("Desafio", 8f);
+    OFF("Silêncio", null), SOFT("Suave", 21f), REAL("Real", 14f), HARD("Desafio", 6f);
 
     companion object {
         /** What suits somebody who never touched the setting: life gets noisier as English gets better. */

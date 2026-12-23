@@ -1,5 +1,6 @@
 package app.lingo.speak.speech
 
+import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Pronunciation
@@ -82,7 +83,17 @@ class Voices(private val dir: File, private val cache: File, private val threads
     private val references = HashMap<String, Sound>()
 
     /** Words the packs do not have: names, and whatever turns up in a free conversation. */
-    private val extra = LinkedHashMap<String, Pronunciation>().apply { Names.known.keys.forEach { put(it, Names.read(it)!!) } }
+    private val extra: LinkedHashMap<String, Pronunciation> by lazy {
+        LinkedHashMap<String, Pronunciation>().apply {
+            Names.known.keys.forEach { put(it, Names.read(it)!!) }
+            // Everybody's name, and what belongs to them.
+            for (n in People.all.map { it.name.lowercase() }) {
+                val p = get(n) ?: lexicon().find(n)?.pronunciations?.first() ?: Names.read(n) ?: continue
+                if (n !in lexicon()) put(n, p)
+                if ("$n's" !in lexicon()) put("$n's", Names.possessive(p))
+            }
+        }
+    }
 
     /** Sentences already spoken in this session; lessons play the same one several times. */
     private val memory = object : LinkedHashMap<String, Sound>(32, 0.75f, true) {
@@ -176,7 +187,11 @@ class Voices(private val dir: File, private val cache: File, private val threads
     /** A voice with a word list skips what is not on it, so nothing unknown may reach it. */
     private fun sayable(text: String): String {
         val said = Names.respell(text, ::knows)
-        for (w in SpokenText.words(said)) if (!knows(w) && !(w.endsWith("'s") && knows(w.dropLast(2)))) Names.guess(w)?.let { add(w, it) }
+        for (w in SpokenText.words(said)) if (!knows(w)) {
+            val base = w.lowercase().removeSuffix("'s")
+            val p = if (base != w.lowercase()) (extra[base] ?: lexicon().find(base)?.pronunciations?.first() ?: Names.guess(base))?.let(Names::possessive) else Names.guess(w)
+            p?.let { add(w, it) }
+        }
         return said
     }
 
@@ -227,8 +242,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
         out.outputStream().buffered(1 shl 16).use { o ->
             File(dir, p.words).inputStream().use { it.copyTo(o) }
             for ((w, s) in extra) {
-                val marks = Names.symbols(s, p.british)
-                o.write("$w || $marks\n$w's || $marks z\n".toByteArray())
+                o.write("$w || ${Names.symbols(s, p.british)}\n".toByteArray())
             }
         }
         return out

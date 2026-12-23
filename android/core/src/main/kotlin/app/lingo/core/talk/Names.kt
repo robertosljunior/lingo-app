@@ -88,6 +88,16 @@ object Names {
 
     private val vowelSounds = setOf("AA", "EH", "EY", "IY", "OW", "UW", "AW", "AY", "OY")
 
+    /** "Zoe" as "Zoe's": the ending follows the last sound. */
+    fun possessive(p: Pronunciation): Pronunciation {
+        val end = when (p.sounds.last().phone) {
+            Phone.S, Phone.Z, Phone.SH, Phone.CH, Phone.JH -> "IH0 Z"
+            Phone.P, Phone.T, Phone.K, Phone.F, Phone.TH -> "S"
+            else -> "Z"
+        }
+        return Pronunciation(p.sounds + Lexicon.pronunciation(end).sounds)
+    }
+
     /** Any other word that no list has, from its spelling. Good enough to be understood, not to judge anybody. */
     fun guess(word: String): Pronunciation? = LetterToSound.guess(word) ?: read(word)
 
