@@ -154,8 +154,11 @@ class GroupTest {
         assertEquals(listOf("Feijoada sounds wonderful!", "I want some!"), cues.map { it.text })
         val t = GroupTalk(book.scenes.first(), listOf(People["mei"], People["noah"]), "Ana", Random(1))
         assertTrue(t.invite(People["mei"]).let { it.who!!.name == "Noah" && it.text.endsWith("?") && "Ana" in it.text || "?" in it.text })
+        assertFalse(t.leaving("Bye!"))
+        assertTrue(listOf("I don't understand", "Can you repeat, please?", "Slower, please").all(t::lost) && !t.lost("I lost my keys at the beach"))
         val all = generateSequence { t.moment().takeIf { it.isNotEmpty() } }.toList()
         assertEquals(book.scenes.first().beats.size, all.size)
+        assertTrue(t.leaving("Okay, I have to go. Bye!") && !t.leaving("I said bye to my friend at the airport and I cried a lot"))
         assertTrue(listOf("Are you real?", "are you a robot", "Are you all real people?").all { Prompts.areYouReal.containsMatchIn(it) } && !Prompts.areYouReal.containsMatchIn("Are you really tired?"))
     }
 
@@ -223,6 +226,24 @@ class GroupTest {
         assertEquals(Place.WILD, at("a park full of dinosaurs"))
         assertEquals(Place.HOME, at("a video call"))
         assertEquals(Place.LOBBY, at("a car rental office"))
+    }
+
+    @Test
+    fun everySoundExists() {
+        val sounds = SoundBook.parse(TestData.asset("places/places.json").readText())
+        val files = TestData.asset("places").list()!!.toSet()
+        assertEquals("places without a sound", Place.entries.map { it.id }.toSet(), sounds.recipes.map { it.place }.toSet())
+        for (r in sounds.recipes) {
+            assertTrue("${r.place} is silent", r.layers.isNotEmpty() && r.events.isNotEmpty())
+            r.layers.forEach { assertTrue("${it.sound} of ${r.place}", "${it.sound}.ogg" in files) }
+            r.events.forEach { assertTrue("${it.sound} of ${r.place}", it.sound in sounds.takes) }
+        }
+        sounds.takes.forEach { (k, n) -> repeat(n) { assertTrue("${k}_$it", "${k}_$it.ogg" in files) } }
+        for (g in book.scenes) for (l in g.beats.flatMap { it.lines }.filter { it.who == '!' }) assertTrue("${g.situation.id} wants the sound of ${l.text}", l.text in sounds.takes)
+        assertTrue(listOf("laugh_woman", "laugh_man", "laugh_child").all { (sounds.takes[it] ?: 0) >= 5 })
+        // Whoever recorded something is named.
+        val credits = TestData.asset("licences/sounds.txt").readText()
+        assertTrue(credits.lines().count { "freesound.org/s/" in it } > 60 && "DEMAND" in credits)
     }
 
     @Test

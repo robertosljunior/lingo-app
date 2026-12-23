@@ -16,6 +16,8 @@ data class DayActivity(val epochDay: Long, val xp: Int = 0, val speakingSeconds:
 data class PlayerStats(
     val xp: Int, val streak: Int, val bestStreak: Int, val speakingSeconds: Int, val calls: Int, val lessons: Int, val accentsMet: Set<Accent>, val peopleMet: Set<String>,
     val skillsMastered: Int, val perfectSentences: Int, val advancedSentences: Int,
+    /** Calls with two or more people. */
+    val groups: Int = 0,
 )
 
 /** Ranks reward time spent speaking, not being right: mistakes are how the app learns what to teach. */
@@ -63,6 +65,9 @@ object Badges {
         Badge("talk-5h", "Papo sem fim", "Fale 5 horas no total") { it.speakingSeconds >= 18000 },
         Badge("accents", "Bom ouvido", "Converse com todos os sotaques") { s -> People.cast.map { it.accent }.all { it in s.accentsMet } },
         Badge("people", "Agenda completa", "Converse com todo mundo") { s -> People.cast.all { it.id in s.peopleMet } },
+        Badge("people-10", "Dez amigos", "Converse com 10 pessoas") { it.peopleMet.size >= 10 },
+        Badge("group-1", "Roda de conversa", "Entre numa ligação em grupo") { it.groups >= 1 },
+        Badge("group-10", "Alma da festa", "Faça 10 ligações em grupo") { it.groups >= 10 },
         Badge("skill-1", "Um a menos", "Domine 1 habilidade") { it.skillsMastered >= 1 },
         Badge("skill-10", "Colecionador", "Domine 10 habilidades") { it.skillsMastered >= 10 },
         Badge("perfect-20", "Na mosca", "20 frases acima de 90") { it.perfectSentences >= 20 },

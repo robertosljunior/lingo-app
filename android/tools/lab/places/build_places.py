@@ -1,11 +1,12 @@
 """Turns real recordings and ready-made voices into the places of the app.
 
-usage: python build_places.py <found.json> <FSD50K clips> <DEMAND folder> <vctk voice folder> <libritts voice folder> <sentences.tsv> <out folder> [only, names]
+usage: python build_places.py <picked.json> <FSD50K clips> <DEMAND folder> <vctk voice folder> <libritts voice folder> <sentences.tsv> <out folder> [only, names]
 
 Each voice folder also has words.txt, written by tools/content/build_voice_words.py.
 Writes one Ogg Opus file per sound and places.json, which app.lingo.core.scenario.SoundBook reads.
 Three kinds of sound:
-  real        places from DEMAND, clips from FSD50K chosen by find_sounds.py (credits in credits.tsv)
+  real        places from DEMAND, clips from FSD50K found by find_sounds.py and kept in picked.json
+              after reading their titles (whoever recorded each one is in sounds.txt)
   spoken      people talking far away and loudspeaker announcements, said by the public voices the
               app already uses: English in the background, and nothing nobody has read
   drawn       game sounds, chimes and hums made here with a few lines of arithmetic
@@ -44,16 +45,16 @@ RECIPES = {
     "car": ([("car", 0)], [("car", 22, -6), ("horn", 60, -9), ("motorbike", 70, -9), ("rain", 200, -9)]),
     "restaurant": ([("restaurant", 0), ("talk_many", -4)], [("dishes", 9, -5), ("glass", 20, -6), ("laugh_group", 32, -8), ("chair", 35, -9), ("coffee", 80, -10), ("cough", 90, -12)]),
     "cafe": ([("cafe", -1), ("talk_many", -6)], [("coffee", 30, -6), ("dishes", 16, -7), ("glass", 28, -8), ("till", 60, -9), ("door", 45, -9), ("laugh_group", 45, -9), ("chair", 40, -9)]),
-    "supermarket": ([("shop", 0), ("talk_few", -8)], [("beep", 6, -9), ("trolley", 18, -7), ("say_shop", 48, -4), ("bag", 24, -8), ("till", 40, -9), ("steps", 25, -10), ("kids", 80, -13), ("coins", 60, -11)]),
+    "supermarket": ([("hall", 1), ("fridges", -7), ("talk_few", -7)], [("beep", 6, -9), ("trolley", 18, -7), ("say_shop", 48, -4), ("bag", 24, -8), ("till", 40, -9), ("steps", 25, -10), ("kids", 80, -13), ("coins", 60, -11)]),
     "store": ([("hall", 0), ("talk_few", -8)], [("till", 38, -9), ("bag", 24, -8), ("steps", 20, -9), ("door", 45, -9), ("laugh_group", 80, -12), ("beep", 30, -13)]),
     "park": ([("park", 0)], [("birds", 9, -5), ("dog", 20, -6), ("kids", 26, -8), ("bikebell", 45, -8), ("laugh_child", 45, -10), ("steps", 50, -10), ("ball", 60, -10)]),
-    "gym": ([("gym", -1), ("music", -4)], [("weights", 9, -5), ("treadmill", 40, -8), ("ball", 40, -9), ("whistle", 70, -9), ("say_gym", 95, -7), ("cheer", 110, -13), ("steps", 40, -10)]),
+    "gym": ([("hall", 0), ("music", -3)], [("weights", 9, -5), ("treadmill", 40, -8), ("ball", 40, -9), ("whistle", 70, -9), ("say_gym", 95, -7), ("cheer", 110, -13), ("steps", 40, -10)]),
     "beach": ([("waves", 0)], [("seagull", 16, -7), ("kids", 35, -9), ("dog", 55, -9), ("laugh_group", 60, -11), ("ball", 70, -11)]),
     "wild": ([("field", -1)], [("birds", 8, -5), ("steps", 40, -9), ("crickets", 60, -10), ("dog", 160, -15)]),
     "clinic": ([("hall", -2), ("talk_few", -11)], [("phone", 38, -10), ("door", 30, -8), ("steps", 22, -9), ("cough", 28, -8), ("typing", 35, -11), ("baby", 110, -13), ("paper", 45, -10)]),
     "lobby": ([("hall", 0), ("talk_few", -8)], [("trolley", 32, -9), ("steps", 18, -9), ("phone", 45, -10), ("door", 40, -9), ("laugh_group", 80, -12), ("glass", 80, -12)]),
     "party": ([("talk_many", 1), ("music", -3)], [("laugh_group", 13, -5), ("glass", 14, -6), ("cheer", 48, -9), ("dishes", 35, -9), ("door", 60, -11)]),
-    "stadium": ([("home", -6), ("crowd", -3)], [("cheer", 26, -9), ("whistle", 24, -9), ("bag", 45, -9), ("laugh_group", 60, -11), ("dog", 120, -13)]),
+    "stadium": ([("home", -6), ("crowd", -2)], [("cheer", 26, -9), ("whistle", 24, -9), ("bag", 45, -9), ("laugh_group", 60, -11), ("dog", 120, -13)]),
     "ship": ([("waves", -2)], [("creak", 11, -5), ("seagull", 22, -8), ("steps", 40, -9), ("schoolbell", 130, -15)]),
     "space": ([("hum", 0)], [("computer", 14, -10), ("door", 80, -13)]),
     "night": ([("fire", -1), ("crickets_long", -9)], [("owl", 60, -12), ("dog", 90, -15)]),
@@ -238,6 +239,24 @@ def chime(kind="chime"):
     return row([tone(587, .4, 4), tone(740, .4, 4), tone(880, 1.1, 3)])
 
 
+def clank(k):
+    """Iron plates meeting: partials that do not agree with each other, and a thump on the floor."""
+    x = t(1.3)
+    one = sum(a * np.sin(2 * np.pi * f * k * x + p) * np.exp(-d * x) for f, a, d, p in ((523, 1, 9, 0), (1187, .8, 11, 1), (1863, .6, 14, 2), (2741, .5, 18, 3), (3910, .35, 24, 4), (5230, .2, 32, 5)))
+    thump = np.sin(2 * np.pi * 68 * x) * np.exp(-16 * x) * 1.6 + band(noise(1.3), 100, 700) * np.exp(-30 * x)
+    y = one + thump
+    late = int(.09 * R)
+    y[late:] += .55 * one[:-late]
+    return room(y, .9, .3, 5000)
+
+
+def referee(seconds):
+    """A whistle with a pea in it: two high notes that flutter."""
+    x = t(seconds)
+    flutter = .55 + .45 * np.sin(2 * np.pi * 34 * x)
+    return (np.sin(2 * np.pi * 2870 * x) + .7 * np.sin(2 * np.pi * 3190 * x) + .12 * noise(seconds)[:len(x)]) * flutter * np.minimum(1, x * 90) * np.minimum(1, (seconds - x) * 40)
+
+
 def drawn():
     soft = lambda x: band(x, 80, 6500)  # noqa: E731
     beat = np.zeros(int(16 * R))
@@ -262,6 +281,8 @@ def drawn():
     return {
         "music": np.tile(band(room(beat, .5, .4, 1800)[:len(beat)], 40, 1700), 3),
         "hum": hum * (1 + .15 * np.sin(2 * np.pi * x / 8)),
+        # A row of open fridges: mains hum and moving air.
+        "fridges": sum(a * np.sin(2 * np.pi * f * x) for f, a in ((60, .7), (120, 1), (240, .35), (360, .2))) * .5 + band(noise(40), 150, 1800) * .8,
     }, {
         "pop": [soft(blip(300 * k, 820 * k, .07)) for k in (1, 1.12)],
         "dig": [np.concatenate([band(noise(.06), 300, 2200) * np.linspace(1, 0, int(.06 * R)) ** 2 if i % 2 == 0 else np.zeros(int(.12 * R)) for i in range(7)]) for _ in range(2)],
@@ -273,6 +294,8 @@ def drawn():
         "beep": [room(tone(1960, .11, 2, (1, .2)), .4, .3, 5000), room(tone(1960, .09, 2, (1, .2)), .5, .45, 4500)],
         "zip": [band(noise(.55) * np.linspace(.2, 1, int(.55 * R)) * (1 + .8 * np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(40, 130, int(.55 * R))) / R))), 900, 7000)],
         "chime": [room(chime(), 1.4, .4, 4000), room(row([tone(880, .5, 3), tone(698, 1.1, 3)]), 1.4, .4, 4000)],
+        "weights": [clank(k) for k in (1.0, .86, 1.15, .93)],
+        "whistle": [room(referee(d), .8, .35, 6000) for d in (.45, .9)],
         "computer": [room(soft(row([tone(float(f), .09, 8) for f in rnd.choice([880, 988, 1175, 1319, 1480], 4)], .04)), .6, .4, 4000) for _ in range(3)],
     }
 
@@ -303,7 +326,7 @@ def main():
     for name, d in beds.items():
         save(name, bed(calm(far(d[0]), 44)))
         credits.append((name, f"DEMAND, {d[0]}, channel 1", "Joachim Thiemann, Nobutaka Ito, Emmanuel Vincent", "CC BY 4.0", "https://zenodo.org/records/1227121"))
-    for name, kind, n in (("airport", "bed_airport", 3), ("school", "bed_school", 3), ("shop", "bed_shop", 2), ("gym", "bed_gym", 3), ("cabin", "bed_cabin", 2), ("waves", "waves", 2), ("crowd", "bed_crowd", 2), ("fire", "bed_fire", 2), ("crickets_long", "crickets", 2)):
+    for name, kind, n in (("airport", "bed_airport", 3), ("school", "bed_school", 3), ("cabin", "bed_cabin", 2), ("waves", "waves", 2), ("crowd", "bed_crowd", 2), ("fire", "bed_fire", 2), ("crickets_long", "crickets", 2)):
         c = found.get(kind, [])[:n]
         if c:
             save(name, bed(join([x * db(BED - loud(x)) for x in map(clip, c)] * (1 if len(c) > 2 else 2))))

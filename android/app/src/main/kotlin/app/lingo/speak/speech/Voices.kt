@@ -32,8 +32,10 @@ enum class Pack(val file: String, val british: Boolean) {
 
 /** Where the voice of a person comes from. Nothing is trained and nobody in particular is imitated. */
 sealed interface Throat {
+    val gain: Float
+
     /** An expressive American voice that starts from a short public recording, voices/people/<id>.wav. */
-    data object Recording : Throat
+    data class Recording(override val gain: Float) : Throat
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
@@ -41,7 +43,7 @@ sealed interface Throat {
      * voice and [gain] evens out the volume. All of it was chosen by measurements, see
      * tools/lab/audition.py and tools/lab/cast_people.py.
      */
-    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, val gain: Float = 1f, val shake: Float = 0f) : Throat
+    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, override val gain: Float = 1f, val shake: Float = 0f) : Throat
 }
 
 /** An old voice sways a little, about five times a second and never quite regularly, in pitch and in loudness. */
@@ -95,13 +97,13 @@ class Voices(private val dir: File, private val cache: File, private val threads
         val throats = people.map(::throat)
         val needed = throats.filterIsInstance<Throat.Speaker>().map { it.pack }.toSet()
         packs.keys.filter { it !in needed }.forEach { packs.remove(it)?.release() }
-        if (Throat.Recording !in throats) {
+        if (throats.none { it is Throat.Recording }) {
             pocket?.release()
             pocket = null
         }
         for ((p, t) in people.zip(throats)) when (t) {
             is Throat.Speaker -> pack(t.pack)
-            Throat.Recording -> {
+            is Throat.Recording -> {
                 reference(p)
                 pocket()
             }
@@ -136,7 +138,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
         val said = if (throat is Throat.Speaker) sayable(clear) else clear
         val tts = if (throat is Throat.Speaker) pack(throat.pack) else pocket()
         val rate = if (throat is Throat.Speaker) (tts.sampleRate() * throat.pitch).toInt() else tts.sampleRate()
-        val gain = (throat as? Throat.Speaker)?.gain ?: 1f
+        val gain = throat.gain
         val shake = (throat as? Throat.Speaker)?.shake?.takeIf { it > 0 }?.let { Tremble(rate, it) }
         val whole = ArrayList<FloatArray>()
         var stopped = false
@@ -157,7 +159,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
         when (throat) {
             // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
             is Throat.Speaker -> tts.generateWithCallback(said, throat.id, throat.pace / throat.pitch, take)
-            Throat.Recording -> reference(p).let { tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = it.pcm, referenceSampleRate = it.sampleRate), take) }
+            is Throat.Recording -> reference(p).let { tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = it.pcm, referenceSampleRate = it.sampleRate), take) }
         }
         problem?.let { throw it }
         val pcm = FloatArray(whole.sumOf { it.size })
@@ -247,7 +249,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording, "marcus" to Throat.Recording,
+            "grace" to Throat.Recording(0.68f), "marcus" to Throat.Recording(0.45f),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

@@ -110,6 +110,8 @@ object Prompts {
         if (next.isEmpty()) "React to what ${l.name} said, talk about it to each other for a moment, and end with a question for ${l.name}."
         else "React to what ${l.name} said. Then, in your own words: " + next.joinToString(" ") { (who, line) -> "$who: \"$line\"" }
 
+    fun again(l: Learner) = "${l.name} did not understand. One person says the last thing again with easier words, in one or two short sentences, and asks the same question again. Nothing new happens."
+
     fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
 
     /** Whether the person on the screen exists is never left to a model: the app answers that by itself, honestly. */

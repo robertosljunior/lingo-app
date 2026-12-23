@@ -1,0 +1,2304 @@
+{
+ "dog": [
+  {
+   "id": "420447",
+   "title": "Barking 4.wav",
+   "by": "Mrthenoronha",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 0.58
+  },
+  {
+   "id": "372525",
+   "title": "Dog Shih Tzu Bark x2 01.wav",
+   "by": "Glitchedtones",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 0.81
+  },
+  {
+   "id": "332175",
+   "title": "Dog_Bark_Light_Agressive.wav",
+   "by": "ivolipa",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 3.27
+  },
+  {
+   "id": "361544",
+   "title": "Small Dog Barking",
+   "by": "josepharaoh99",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 5.89
+  },
+  {
+   "id": "413544",
+   "title": "Dog bark.wav",
+   "by": "tec studios",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 1.15
+  },
+  {
+   "id": "86774",
+   "title": "billy_the_dog_by_xv920_woef_1.wav",
+   "by": "xv920",
+   "licence": "CC0",
+   "p": 0.994,
+   "seconds": 3.43
+  },
+  {
+   "id": "118962",
+   "title": "Dog Bark 2.wav",
+   "by": "esperri",
+   "licence": "CC0",
+   "p": 0.993,
+   "seconds": 2.13
+  },
+  {
+   "id": "155309",
+   "title": "Dog Double Bark",
+   "by": "Jace",
+   "licence": "CC0",
+   "p": 0.991,
+   "seconds": 1.22
+  }
+ ],
+ "cat": [
+  {
+   "id": "333916",
+   "title": "Cat Meowing.mp3",
+   "by": "thearxx08",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 1.38
+  },
+  {
+   "id": "262314",
+   "title": "Cat Meow3.wav",
+   "by": "steffcaffrey",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 0.95
+  },
+  {
+   "id": "220019",
+   "title": "Fiji-meow-01.wav",
+   "by": "Chocktaw",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 1.37
+  },
+  {
+   "id": "218834",
+   "title": "catsmeow.mp3",
+   "by": "kellyconidi",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 1.54
+  }
+ ],
+ "birds": [
+  {
+   "id": "182507",
+   "title": "Bird Chirp",
+   "by": "swiftoid",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 4.73
+  },
+  {
+   "id": "85404",
+   "title": "CanaryArtie-4.wav",
+   "by": "ReadeOnly",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 3.24
+  },
+  {
+   "id": "386697",
+   "title": "big bird.wav",
+   "by": "tommy_mooney",
+   "licence": "CC0",
+   "p": 0.994,
+   "seconds": 10.5
+  },
+  {
+   "id": "351649",
+   "title": "canyon_wren.mp3",
+   "by": "alyceobvious",
+   "licence": "CC0",
+   "p": 0.993,
+   "seconds": 7.5
+  },
+  {
+   "id": "35383",
+   "title": "birdtweet.wav",
+   "by": "UncleSigmund",
+   "licence": "CC0",
+   "p": 0.991,
+   "seconds": 2.0
+  },
+  {
+   "id": "353226",
+   "title": "brd18.mp3",
+   "by": "tec studios",
+   "licence": "CC BY 3.0",
+   "p": 0.999,
+   "seconds": 6.92
+  },
+  {
+   "id": "341896",
+   "title": "ocells M y S.wav",
+   "by": "Baldirideltasona",
+   "licence": "CC BY 3.0",
+   "p": 0.998,
+   "seconds": 5.73
+  },
+  {
+   "id": "216209",
+   "title": "Birds_03.wav",
+   "by": "RSilveira_88",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 6.0
+  },
+  {
+   "id": "51721",
+   "title": "Bird Fly-by.wav",
+   "by": "Willyzwb4twan",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 2.23
+  },
+  {
+   "id": "391336",
+   "title": "20170501_blackbird.alarmed.wav",
+   "by": "dobroide",
+   "licence": "CC BY 3.0",
+   "p": 0.994,
+   "seconds": 9.48
+  }
+ ],
+ "kids": [
+  {
+   "id": "60164",
+   "title": "kids_soccer_practice_coach.mp3",
+   "by": "morgantj",
+   "licence": "CC BY 3.0",
+   "p": 0.921,
+   "seconds": 23.75
+  },
+  {
+   "id": "243406",
+   "title": "kids cheering, unintelligible.wav",
+   "by": "xtrgamr",
+   "licence": "CC BY 3.0",
+   "p": 0.83,
+   "seconds": 3.81
+  },
+  {
+   "id": "49777",
+   "title": "Montreal parc sounds part deux december 01 24 bit.wav",
+   "by": "BoilingSand",
+   "licence": "CC BY 3.0",
+   "p": 0.448,
+   "seconds": 9.82
+  }
+ ],
+ "laugh_group": [
+  {
+   "id": "346682",
+   "title": "Crowd awkward laughter.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.976,
+   "seconds": 5.26
+  },
+  {
+   "id": "124025",
+   "title": "big crowd a little laughter 3.wav",
+   "by": "Kyster",
+   "licence": "CC BY 3.0",
+   "p": 0.992,
+   "seconds": 2.2
+  },
+  {
+   "id": "262974",
+   "title": "Audience_Laughing_Applause07.wav",
+   "by": "Alcappuccino",
+   "licence": "CC0",
+   "p": 0.942,
+   "seconds": 8.66
+  },
+  {
+   "id": "166050",
+   "title": "group laugh4.wav",
+   "by": "Zabuhailo",
+   "licence": "CC BY 3.0",
+   "p": 0.986,
+   "seconds": 2.5
+  },
+  {
+   "id": "179991",
+   "title": "Small group of people laughing 2",
+   "by": "jorickhoofd",
+   "licence": "CC BY 3.0",
+   "p": 0.977,
+   "seconds": 3.43
+  },
+  {
+   "id": "30040",
+   "title": "small group laugh 3.flac",
+   "by": "Corsica_S",
+   "licence": "CC BY 3.0",
+   "p": 0.976,
+   "seconds": 1.91
+  },
+  {
+   "id": "138112",
+   "title": "Small Crowd Laughing",
+   "by": "snakebarney",
+   "licence": "CC0",
+   "p": 0.92,
+   "seconds": 4.57
+  },
+  {
+   "id": "150968",
+   "title": "Laughing_Audience",
+   "by": "unchaz",
+   "licence": "CC BY 3.0",
+   "p": 0.967,
+   "seconds": 6.32
+  },
+  {
+   "id": "30282",
+   "title": "group_laugh_short.aif",
+   "by": "thanvannispen",
+   "licence": "CC BY 3.0",
+   "p": 0.952,
+   "seconds": 3.87
+  },
+  {
+   "id": "259170",
+   "title": "FRIENDS LAUGHING.wav",
+   "by": "xtrgamr",
+   "licence": "CC BY 3.0",
+   "p": 0.932,
+   "seconds": 1.6
+  }
+ ],
+ "laugh_woman": [
+  {
+   "id": "92396",
+   "title": "CLOSE FEMALE LAUGH 037.wav",
+   "by": "sandyrb",
+   "licence": "CC BY 3.0",
+   "p": 0.893,
+   "seconds": 3.18
+  },
+  {
+   "id": "54923",
+   "title": "Female Laugh 2.wav",
+   "by": "digifishmusic",
+   "licence": "CC BY 3.0",
+   "p": 0.803,
+   "seconds": 1.42
+  },
+  {
+   "id": "204496",
+   "title": "female giggle",
+   "by": "holadios",
+   "licence": "CC BY 3.0",
+   "p": 0.794,
+   "seconds": 3.36
+  },
+  {
+   "id": "169807",
+   "title": "Female laugh 06",
+   "by": "missozzy",
+   "licence": "CC BY 3.0",
+   "p": 0.771,
+   "seconds": 2.33
+  },
+  {
+   "id": "192575",
+   "title": "woman laughing.wav",
+   "by": "klankbeeld",
+   "licence": "CC BY 3.0",
+   "p": 0.726,
+   "seconds": 0.98
+  },
+  {
+   "id": "333277",
+   "title": "Girl laugh.ogg",
+   "by": "silversatyr",
+   "licence": "CC BY 3.0",
+   "p": 0.716,
+   "seconds": 1.01
+  },
+  {
+   "id": "213290",
+   "title": "Giggles - teenage girl young lady.wav",
+   "by": "AderuMoro",
+   "licence": "CC BY 3.0",
+   "p": 0.656,
+   "seconds": 5.25
+  },
+  {
+   "id": "119450",
+   "title": "Girl Laugh.wav",
+   "by": "lmbubec",
+   "licence": "CC0",
+   "p": 0.577,
+   "seconds": 1.28
+  },
+  {
+   "id": "93775",
+   "title": "Female Laugh.wav",
+   "by": "rdneubauer",
+   "licence": "CC0",
+   "p": 0.463,
+   "seconds": 3.29
+  },
+  {
+   "id": "152912",
+   "title": "female_short_laugh_02",
+   "by": "fmaudio",
+   "licence": "CC BY 3.0",
+   "p": 0.499,
+   "seconds": 2.52
+  },
+  {
+   "id": "58666",
+   "title": "Laugh_young_girl_boy.mp3",
+   "by": "Gvido",
+   "licence": "CC BY 3.0",
+   "p": 0.462,
+   "seconds": 1.18
+  }
+ ],
+ "laugh_man": [
+  {
+   "id": "166138",
+   "title": "Laugh_cocky_male.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.804,
+   "seconds": 2.08
+  },
+  {
+   "id": "180296",
+   "title": "Loose Chuckles",
+   "by": "jorickhoofd",
+   "licence": "CC BY 3.0",
+   "p": 0.799,
+   "seconds": 2.42
+  },
+  {
+   "id": "380100",
+   "title": "Laughter_man_sqeeek.wav",
+   "by": "sqeeeek",
+   "licence": "CC0",
+   "p": 0.624,
+   "seconds": 4.02
+  },
+  {
+   "id": "131401",
+   "title": "Nerd Laugh 2.wav",
+   "by": "ecfike",
+   "licence": "CC0",
+   "p": 0.617,
+   "seconds": 1.77
+  },
+  {
+   "id": "198259",
+   "title": "Laughter 11",
+   "by": "unfa",
+   "licence": "CC BY 3.0",
+   "p": 0.663,
+   "seconds": 2.28
+  },
+  {
+   "id": "1791",
+   "title": "stevenClayLaughLoop.wav",
+   "by": "nicStage",
+   "licence": "CC BY 3.0",
+   "p": 0.559,
+   "seconds": 2.63
+  },
+  {
+   "id": "203719",
+   "title": "Laughing male.aif",
+   "by": "bwav",
+   "licence": "CC0",
+   "p": 0.387,
+   "seconds": 3.28
+  },
+  {
+   "id": "119459",
+   "title": "Male Laughter.wav",
+   "by": "Eneasz",
+   "licence": "CC0",
+   "p": 0.382,
+   "seconds": 5.54
+  },
+  {
+   "id": "19217",
+   "title": "p1 30 lach man.wav",
+   "by": "WIM",
+   "licence": "CC BY 3.0",
+   "p": 0.413,
+   "seconds": 1.72
+  },
+  {
+   "id": "393342",
+   "title": "timber-chuckling.aiff",
+   "by": "jhx4mp",
+   "licence": "CC0",
+   "p": 0.32,
+   "seconds": 5.22
+  },
+  {
+   "id": "364444",
+   "title": "Burla_s.wav",
+   "by": "Samusasi",
+   "licence": "CC BY 3.0",
+   "p": 0.32,
+   "seconds": 3.03
+  }
+ ],
+ "laugh_child": [
+  {
+   "id": "184616",
+   "title": "Young Female Child Laughing",
+   "by": "kim.headlee",
+   "licence": "CC0",
+   "p": 0.988,
+   "seconds": 1.59
+  },
+  {
+   "id": "365632",
+   "title": "Boy or Young Child Laughing",
+   "by": "OBXJohn",
+   "licence": "CC0",
+   "p": 0.902,
+   "seconds": 4.99
+  },
+  {
+   "id": "371342",
+   "title": "D2_kidslaughing.mp3",
+   "by": "Iamgiorgio",
+   "licence": "CC0",
+   "p": 0.868,
+   "seconds": 3.17
+  },
+  {
+   "id": "430815",
+   "title": "Kids laugh.wav",
+   "by": "Ben Keaton",
+   "licence": "CC0",
+   "p": 0.678,
+   "seconds": 2.48
+  },
+  {
+   "id": "244184",
+   "title": "GIRL'S LAUGH.wav",
+   "by": "tubbers",
+   "licence": "CC0",
+   "p": 0.257,
+   "seconds": 2.63
+  },
+  {
+   "id": "350619",
+   "title": "girlGiggle_B.wav",
+   "by": "fisu",
+   "licence": "CC BY 3.0",
+   "p": 0.286,
+   "seconds": 3.42
+  },
+  {
+   "id": "428753",
+   "title": "girl laughing",
+   "by": "pauliperez1999",
+   "licence": "CC BY 3.0",
+   "p": 0.259,
+   "seconds": 3.81
+  }
+ ],
+ "typing": [
+  {
+   "id": "267504",
+   "title": "Typing2.wav",
+   "by": "purplewalrus23",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 4.36
+  },
+  {
+   "id": "215744",
+   "title": "typing on a laptop keyboard",
+   "by": "supersnd",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 13.61
+  },
+  {
+   "id": "250390",
+   "title": "Keyboard Typing Tapping.wav",
+   "by": "Psykophobia",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 4.14
+  },
+  {
+   "id": "266776",
+   "title": "typing.aiff",
+   "by": "athenspublic",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 4.76
+  },
+  {
+   "id": "388485",
+   "title": "Keyboard Fast Typing.wav",
+   "by": "VeronicaStratton",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 9.26
+  },
+  {
+   "id": "175438",
+   "title": "Keyboard Tapping.wav",
+   "by": "breglad15",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 15.45
+  }
+ ],
+ "phone": [
+  {
+   "id": "345810",
+   "title": "Ringtone: Kitchen phone (take 2)",
+   "by": "knufds",
+   "licence": "CC0",
+   "p": 0.996,
+   "seconds": 11.99
+  },
+  {
+   "id": "371369",
+   "title": "E10_phone ringing.mp3",
+   "by": "Iamgiorgio",
+   "licence": "CC0",
+   "p": 0.994,
+   "seconds": 7.87
+  },
+  {
+   "id": "164690",
+   "title": "Phone_ring.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.99,
+   "seconds": 9.56
+  },
+  {
+   "id": "274288",
+   "title": "rotary phone ring long.wav",
+   "by": "AberNStein",
+   "licence": "CC0",
+   "p": 0.988,
+   "seconds": 8.87
+  },
+  {
+   "id": "245445",
+   "title": "old phone ringtone Poland.wav",
+   "by": "blukotek",
+   "licence": "CC0",
+   "p": 0.982,
+   "seconds": 10.08
+  },
+  {
+   "id": "52287",
+   "title": "phone ringing.aif",
+   "by": "trip2000",
+   "licence": "CC0",
+   "p": 0.975,
+   "seconds": 10.4
+  }
+ ],
+ "printer": [
+  {
+   "id": "403564",
+   "title": "Printer_Operating_Printing.wav",
+   "by": "LamaMakesMusic",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 16.85
+  },
+  {
+   "id": "210362",
+   "title": "20131202_ Printer_ZoomH4nYX.wav",
+   "by": "Soundscape_Leuphana",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 16.2
+  },
+  {
+   "id": "182894",
+   "title": "printer 1 - 16.1.11.wav",
+   "by": "toiletrolltube",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 7.94
+  },
+  {
+   "id": "145266",
+   "title": "printerFax_Copy.wav",
+   "by": "Zabuhailo",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 15.9
+  }
+ ],
+ "door": [
+  {
+   "id": "395655",
+   "title": "Open/close door forcefully 2.MP3",
+   "by": "SoundsForHim",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 4.55
+  },
+  {
+   "id": "361167",
+   "title": "Door Slam.MP3",
+   "by": "FunWithSound",
+   "licence": "CC0",
+   "p": 0.991,
+   "seconds": 3.47
+  },
+  {
+   "id": "151983",
+   "title": "Bedroom Door Shutting.wav",
+   "by": "jpkweli",
+   "licence": "CC0",
+   "p": 0.987,
+   "seconds": 4.44
+  },
+  {
+   "id": "413272",
+   "title": "Door Close",
+   "by": "Timmeh515",
+   "licence": "CC0",
+   "p": 0.971,
+   "seconds": 1.7
+  },
+  {
+   "id": "421477",
+   "title": "Bathroom door shut inside.flac",
+   "by": "vacuumfan7072",
+   "licence": "CC0",
+   "p": 0.97,
+   "seconds": 0.99
+  },
+  {
+   "id": "119077",
+   "title": "Door opening; unlocking_1-2.aif",
+   "by": "domrodrig",
+   "licence": "CC0",
+   "p": 0.948,
+   "seconds": 2.79
+  }
+ ],
+ "steps": [
+  {
+   "id": "430214",
+   "title": "12-Pasos.wav",
+   "by": "LukasEG98",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 2.98
+  },
+  {
+   "id": "148796",
+   "title": "Footsteps, Solid Wood, Female Socks, Jumping.wav",
+   "by": "SpliceSound",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 6.83
+  },
+  {
+   "id": "388504",
+   "title": "Footsteps.wav",
+   "by": "singingmonk02",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 6.6
+  },
+  {
+   "id": "377491",
+   "title": "13FMokroluskyT_podpalubi.WAV",
+   "by": "13FPanska_Mokrolusky_Tomas",
+   "licence": "CC0",
+   "p": 0.985,
+   "seconds": 8.62
+  },
+  {
+   "id": "427684",
+   "title": "03-Pasos Zapato.wav",
+   "by": "efsdcnveoi",
+   "licence": "CC0",
+   "p": 0.982,
+   "seconds": 9.33
+  },
+  {
+   "id": "364244",
+   "title": "18. Pasos 2.wav",
+   "by": "Anaguilar",
+   "licence": "CC0",
+   "p": 0.98,
+   "seconds": 9.66
+  },
+  {
+   "id": "406678",
+   "title": "Male dress shoes_fast walk_draggingly slow.wav",
+   "by": "tlcolbe",
+   "licence": "CC0",
+   "p": 0.973,
+   "seconds": 2.7
+  },
+  {
+   "id": "217901",
+   "title": "ShoesWalkCarpet01.wav",
+   "by": "Otakua",
+   "licence": "CC BY 3.0",
+   "p": 1.0,
+   "seconds": 2.25
+  }
+ ],
+ "dishes": [
+  {
+   "id": "275585",
+   "title": "plate with cutlery.wav",
+   "by": "hinzebeat",
+   "licence": "CC0",
+   "p": 0.975,
+   "seconds": 1.67
+  },
+  {
+   "id": "237383",
+   "title": "Cutlery Grabbing 02",
+   "by": "squareal",
+   "licence": "CC0",
+   "p": 0.974,
+   "seconds": 3.95
+  },
+  {
+   "id": "12825",
+   "title": "besteck - 05.wav",
+   "by": "schluppipuppie",
+   "licence": "CC BY 3.0",
+   "p": 0.975,
+   "seconds": 0.74
+  },
+  {
+   "id": "80118",
+   "title": "pans 09.aif",
+   "by": "volivieri",
+   "licence": "CC BY 3.0",
+   "p": 0.965,
+   "seconds": 2.25
+  },
+  {
+   "id": "20081",
+   "title": "cutlery rummage 3.flac",
+   "by": "clammyhands",
+   "licence": "CC BY 3.0",
+   "p": 0.949,
+   "seconds": 1.94
+  },
+  {
+   "id": "212634",
+   "title": "putting_plate1.mp3",
+   "by": "Taira Komori",
+   "licence": "CC BY 3.0",
+   "p": 0.939,
+   "seconds": 0.74
+  },
+  {
+   "id": "194652",
+   "title": "Knife on steel 3.wav",
+   "by": "S. Dedalus",
+   "licence": "CC BY 3.0",
+   "p": 0.933,
+   "seconds": 0.53
+  },
+  {
+   "id": "429697",
+   "title": "Knife_1.wav",
+   "by": "Ko0kix",
+   "licence": "CC0",
+   "p": 0.88,
+   "seconds": 6.75
+  },
+  {
+   "id": "188762",
+   "title": "cojiendo_cuchillo.wav",
+   "by": "Eirikr",
+   "licence": "CC BY 3.0",
+   "p": 0.893,
+   "seconds": 0.92
+  },
+  {
+   "id": "336586",
+   "title": "knife sharpen 01.wav",
+   "by": "Anthousai",
+   "licence": "CC0",
+   "p": 0.83,
+   "seconds": 1.3
+  },
+  {
+   "id": "406443",
+   "title": "Cutlery-015.wav",
+   "by": "kretopi",
+   "licence": "CC0",
+   "p": 0.805,
+   "seconds": 0.62
+  },
+  {
+   "id": "69483",
+   "title": "knifesha7.wav",
+   "by": "aboe",
+   "licence": "CC BY 3.0",
+   "p": 0.829,
+   "seconds": 0.57
+  }
+ ],
+ "glass": [
+  {
+   "id": "178178",
+   "title": "Wine glass clink deeper.wav",
+   "by": "lmr9",
+   "licence": "CC0",
+   "p": 0.992,
+   "seconds": 2.27
+  },
+  {
+   "id": "426596",
+   "title": "clink.wav",
+   "by": "MootMcnoodles",
+   "licence": "CC0",
+   "p": 0.989,
+   "seconds": 1.9
+  },
+  {
+   "id": "321283",
+   "title": "glass cling 03.wav",
+   "by": "goldendiaphragm",
+   "licence": "CC0",
+   "p": 0.988,
+   "seconds": 0.92
+  },
+  {
+   "id": "406716",
+   "title": "Tea Cups Clinking_quiet and soft.wav",
+   "by": "tlcolbe",
+   "licence": "CC0",
+   "p": 0.982,
+   "seconds": 1.87
+  },
+  {
+   "id": "378847",
+   "title": "20170101 Big Wine Bottle on Ceramic Floor 03",
+   "by": "kijjaz",
+   "licence": "CC0",
+   "p": 0.979,
+   "seconds": 0.5
+  },
+  {
+   "id": "271655",
+   "title": "Clanking glass.wav",
+   "by": "HonorHunter",
+   "licence": "CC0",
+   "p": 0.976,
+   "seconds": 1.66
+  }
+ ],
+ "coffee": [
+  {
+   "id": "347682",
+   "title": "Little blender.mp3",
+   "by": "DimitrisM",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 7.5
+  },
+  {
+   "id": "244797",
+   "title": "Coffee makers bubbling",
+   "by": "TheNightingale",
+   "licence": "CC0",
+   "p": 0.896,
+   "seconds": 21.39
+  },
+  {
+   "id": "233386",
+   "title": "Coffe_machine.wav",
+   "by": "laiaoreka",
+   "licence": "CC BY 3.0",
+   "p": 0.884,
+   "seconds": 20.41
+  },
+  {
+   "id": "216012",
+   "title": "The Making of a Latte .wav",
+   "by": "brainwaves8",
+   "licence": "CC0",
+   "p": 0.286,
+   "seconds": 18.41
+  },
+  {
+   "id": "118202",
+   "title": "Coffee Maker - Water Pour, Steam Hiss.aif",
+   "by": "MegaPenguin13",
+   "licence": "CC0",
+   "p": 0.197,
+   "seconds": 9.71
+  }
+ ],
+ "microwave": [
+  {
+   "id": "345489",
+   "title": "Microwave (finished)",
+   "by": "Braxen",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 3.88
+  },
+  {
+   "id": "219506",
+   "title": "Microwave Bleeps 01.wav",
+   "by": "JarredGibb",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 4.85
+  },
+  {
+   "id": "242006",
+   "title": "microwave beep.wav",
+   "by": "photogtony",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 7.37
+  },
+  {
+   "id": "257435",
+   "title": "Microwave2.wav",
+   "by": "bormane",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 3.02
+  }
+ ],
+ "tap": [
+  {
+   "id": "108466",
+   "title": "Fosset onoffrun.WAV",
+   "by": "rpew1",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 11.22
+  },
+  {
+   "id": "388288",
+   "title": "Bathroom_sink_hand_wash.wav",
+   "by": "pan14",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 11.78
+  },
+  {
+   "id": "363098",
+   "title": "Running Tap 002",
+   "by": "FractalStudios",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 10.63
+  },
+  {
+   "id": "426787",
+   "title": "Sink On.wav",
+   "by": "cMilan",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 5.21
+  }
+ ],
+ "frying": [
+  {
+   "id": "341937",
+   "title": "Sizzling meat 2.wav",
+   "by": "Qwirkie",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 9.6
+  },
+  {
+   "id": "360797",
+   "title": "vlees_bakken_roomboter.wav",
+   "by": "dutchlady",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 9.13
+  },
+  {
+   "id": "239639",
+   "title": "BACON FRYING SIZZLE POP.wav",
+   "by": "applauseav",
+   "licence": "CC0",
+   "p": 0.994,
+   "seconds": 14.91
+  },
+  {
+   "id": "371082",
+   "title": "A5_thgani_thganisma.mp3",
+   "by": "Iamgiorgio",
+   "licence": "CC0",
+   "p": 0.993,
+   "seconds": 8.06
+  }
+ ],
+ "clock": [
+  {
+   "id": "418011",
+   "title": "Clock 2",
+   "by": "derjuli",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 16.67
+  },
+  {
+   "id": "335905",
+   "title": "Ticking.mp3",
+   "by": "LittleRainySeasons",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 8.09
+  }
+ ],
+ "doorbell": [
+  {
+   "id": "371782",
+   "title": "G6_doorbell.mp3",
+   "by": "Iamgiorgio",
+   "licence": "CC0",
+   "p": 0.951,
+   "seconds": 2.26
+  },
+  {
+   "id": "275568",
+   "title": "Doorbell C",
+   "by": "kwahmah_02",
+   "licence": "CC BY 3.0",
+   "p": 0.968,
+   "seconds": 2.38
+  },
+  {
+   "id": "76925",
+   "title": "Bingbong.wav",
+   "by": "Benboncan",
+   "licence": "CC BY 3.0",
+   "p": 0.957,
+   "seconds": 4.97
+  },
+  {
+   "id": "347216",
+   "title": "Signaali, äänimerkki, nopea ding-dong / Signal, fast ding-dong, before an announcement or a call at the airport, turn at a service counter",
+   "by": "YleArkisto",
+   "licence": "CC BY 3.0",
+   "p": 0.954,
+   "seconds": 4.33
+  }
+ ],
+ "bag": [
+  {
+   "id": "119850",
+   "title": "PlasticBaggy.aif",
+   "by": "kbnevel",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 5.84
+  },
+  {
+   "id": "334208",
+   "title": "Rustling Bag",
+   "by": "Sethroph",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 1.76
+  },
+  {
+   "id": "431213",
+   "title": "sounds wrapping something with plastic wrap - homemade.wav",
+   "by": "buzzatsea",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 5.37
+  },
+  {
+   "id": "13847",
+   "title": "6.wav",
+   "by": "adcbicycle",
+   "licence": "CC0",
+   "p": 0.996,
+   "seconds": 4.23
+  },
+  {
+   "id": "119142",
+   "title": "Papebag Cumple.wav",
+   "by": "esperri",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 3.58
+  },
+  {
+   "id": "323764",
+   "title": "plastic4.wav",
+   "by": "Reitanna",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 1.53
+  }
+ ],
+ "coins": [
+  {
+   "id": "336571",
+   "title": "coins 05.wav",
+   "by": "Anthousai",
+   "licence": "CC0",
+   "p": 0.544,
+   "seconds": 0.55
+  },
+  {
+   "id": "325970",
+   "title": "coin.wav",
+   "by": "FatimaSalas94",
+   "licence": "CC BY 3.0",
+   "p": 0.409,
+   "seconds": 3.6
+  },
+  {
+   "id": "156891",
+   "title": "Coins",
+   "by": "lawnjelly",
+   "licence": "CC BY 3.0",
+   "p": 0.307,
+   "seconds": 3.17
+  },
+  {
+   "id": "423337",
+   "title": "Clad Quarter 6",
+   "by": "greenvwbeetle",
+   "licence": "CC0",
+   "p": 0.241,
+   "seconds": 0.51
+  }
+ ],
+ "till": [
+  {
+   "id": "351304",
+   "title": "Cha Ching.wav",
+   "by": "guest",
+   "licence": "CC0",
+   "p": 0.987,
+   "seconds": 3.45
+  },
+  {
+   "id": "378272",
+   "title": "13. Cash-register.wav",
+   "by": "13GPanska_Jirova_Tereza",
+   "licence": "CC0",
+   "p": 0.968,
+   "seconds": 3.06
+  },
+  {
+   "id": "209578",
+   "title": "Cash Register Purchase",
+   "by": "Zott820",
+   "licence": "CC0",
+   "p": 0.941,
+   "seconds": 2.75
+  },
+  {
+   "id": "201159",
+   "title": "Cash Register",
+   "by": "kiddpark",
+   "licence": "CC BY 3.0",
+   "p": 0.988,
+   "seconds": 2.09
+  },
+  {
+   "id": "91924",
+   "title": "Till With Bell.wav",
+   "by": "Benboncan",
+   "licence": "CC BY 3.0",
+   "p": 0.956,
+   "seconds": 2.16
+  },
+  {
+   "id": "140222",
+   "title": "sh_Antique_Cash_Register_Sale_Ringup.wav",
+   "by": "shall555",
+   "licence": "CC BY 3.0",
+   "p": 0.909,
+   "seconds": 4.42
+  }
+ ],
+ "trolley": [
+  {
+   "id": "256826",
+   "title": "all 3.wav",
+   "by": "temawas",
+   "licence": "CC BY 3.0",
+   "p": 0.952,
+   "seconds": 12.75
+  },
+  {
+   "id": "105068",
+   "title": "Skateboard_Geraeusch_XIX.wav",
+   "by": "mbezzola",
+   "licence": "CC0",
+   "p": 0.597,
+   "seconds": 2.0
+  },
+  {
+   "id": "322948",
+   "title": "Door_on_wheels_open_close.wav",
+   "by": "salnier",
+   "licence": "CC BY 3.0",
+   "p": 0.302,
+   "seconds": 10.74
+  }
+ ],
+ "car": [
+  {
+   "id": "233465",
+   "title": "Car by Med Smart Car DonFX.wav",
+   "by": "Donmann",
+   "licence": "CC0",
+   "p": 0.99,
+   "seconds": 8.17
+  },
+  {
+   "id": "207118",
+   "title": "CarPass.aiff",
+   "by": "ahill86",
+   "licence": "CC0",
+   "p": 0.988,
+   "seconds": 8.5
+  },
+  {
+   "id": "223476",
+   "title": "Car passing",
+   "by": "_jack",
+   "licence": "CC0",
+   "p": 0.988,
+   "seconds": 6.72
+  },
+  {
+   "id": "241722",
+   "title": "MERCEDES passing fast.wav",
+   "by": "addiofbaddi",
+   "licence": "CC0",
+   "p": 0.975,
+   "seconds": 8.31
+  },
+  {
+   "id": "156063",
+   "title": "Barcelona traffic.wav",
+   "by": "marcolo91",
+   "licence": "CC0",
+   "p": 0.966,
+   "seconds": 2.88
+  },
+  {
+   "id": "275164",
+   "title": "Car Passing Suburb",
+   "by": "robotjay",
+   "licence": "CC0",
+   "p": 0.966,
+   "seconds": 10.82
+  },
+  {
+   "id": "411841",
+   "title": "CAR PASSAGE - 1",
+   "by": "SamuelGremaud",
+   "licence": "CC0",
+   "p": 0.959,
+   "seconds": 11.71
+  },
+  {
+   "id": "26792",
+   "title": "traffic clip.wav",
+   "by": "Walter_Odington",
+   "licence": "CC0",
+   "p": 0.958,
+   "seconds": 7.8
+  },
+  {
+   "id": "170421",
+   "title": "nissan-leaf",
+   "by": "Eelke",
+   "licence": "CC0",
+   "p": 0.955,
+   "seconds": 9.4
+  },
+  {
+   "id": "364856",
+   "title": "Japan_Kashiwa_Countryside_Car_Passing.wav",
+   "by": "RutgerMuller",
+   "licence": "CC0",
+   "p": 0.954,
+   "seconds": 8.53
+  }
+ ],
+ "horn": [
+  {
+   "id": "164626",
+   "title": "Car_horn_mid.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 2.79
+  },
+  {
+   "id": "433578",
+   "title": "Nissan Altima car horn honk (raw)",
+   "by": "ChrisReierson",
+   "licence": "CC0",
+   "p": 0.993,
+   "seconds": 1.99
+  },
+  {
+   "id": "175855",
+   "title": "120218_01 car horn (2).wav",
+   "by": "toiletrolltube",
+   "licence": "CC0",
+   "p": 0.992,
+   "seconds": 2.48
+  },
+  {
+   "id": "377302",
+   "title": "troub zblízka.wav",
+   "by": "13GPanska_Sekera_Krystof",
+   "licence": "CC0",
+   "p": 0.99,
+   "seconds": 1.23
+  },
+  {
+   "id": "170243",
+   "title": "Car Horn.wav",
+   "by": "BeatsbyCasper",
+   "licence": "CC0",
+   "p": 0.989,
+   "seconds": 0.41
+  },
+  {
+   "id": "254678",
+   "title": "Car Horn Beeps.mp3",
+   "by": "hsaunier10",
+   "licence": "CC0",
+   "p": 0.976,
+   "seconds": 2.51
+  },
+  {
+   "id": "118070",
+   "title": "carhorn.wav",
+   "by": "ipears1",
+   "licence": "CC0",
+   "p": 0.973,
+   "seconds": 2.35
+  },
+  {
+   "id": "349922",
+   "title": "Car Horn Honk.wav",
+   "by": "bigmanjoe",
+   "licence": "CC0",
+   "p": 0.97,
+   "seconds": 3.2
+  }
+ ],
+ "bus": [
+  {
+   "id": "372898",
+   "title": "Bus Passing By",
+   "by": "FairhavenCollection",
+   "licence": "CC0",
+   "p": 0.979,
+   "seconds": 12.28
+  },
+  {
+   "id": "54909",
+   "title": "Bus Motor/Engine Sound Loop",
+   "by": "qubodup",
+   "licence": "CC0",
+   "p": 0.971,
+   "seconds": 11.8
+  },
+  {
+   "id": "432346",
+   "title": "Bus journey and radio Riga.wav",
+   "by": "Vortichez",
+   "licence": "CC0",
+   "p": 0.97,
+   "seconds": 17.07
+  },
+  {
+   "id": "138247",
+   "title": "Bus Passing.wav",
+   "by": "Hupguy",
+   "licence": "CC0",
+   "p": 0.963,
+   "seconds": 18.53
+  }
+ ],
+ "siren": [
+  {
+   "id": "203720",
+   "title": "Ambulance.aif",
+   "by": "bwav",
+   "licence": "CC0",
+   "p": 0.991,
+   "seconds": 11.12
+  },
+  {
+   "id": "159755",
+   "title": "MISC_Police_Siren_In_Stop_Officer_001.wav",
+   "by": "conleec",
+   "licence": "CC0",
+   "p": 0.986,
+   "seconds": 19.91
+  },
+  {
+   "id": "181601",
+   "title": "Error Police Car Sirene",
+   "by": "DaffaUrrofi",
+   "licence": "CC BY 3.0",
+   "p": 0.991,
+   "seconds": 22.99
+  },
+  {
+   "id": "326074",
+   "title": "Megaphone siren.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.928,
+   "seconds": 28.14
+  }
+ ],
+ "bikebell": [
+  {
+   "id": "156126",
+   "title": "bike-bell_5.wav",
+   "by": "JL_barrett",
+   "licence": "CC0",
+   "p": 0.943,
+   "seconds": 0.61
+  },
+  {
+   "id": "156064",
+   "title": "bicycle bell.wav",
+   "by": "marcolo91",
+   "licence": "CC0",
+   "p": 0.942,
+   "seconds": 0.55
+  },
+  {
+   "id": "206082",
+   "title": "20131112_Bicycle_Bell_3",
+   "by": "Soundscape_Leuphana",
+   "licence": "CC0",
+   "p": 0.926,
+   "seconds": 0.78
+  },
+  {
+   "id": "434818",
+   "title": "Bike bell",
+   "by": "dersuperanton",
+   "licence": "CC BY 3.0",
+   "p": 0.971,
+   "seconds": 2.21
+  }
+ ],
+ "motorbike": [
+  {
+   "id": "412437",
+   "title": "Lenznbua Motorbike single 2.mp3",
+   "by": "lenznbua",
+   "licence": "CC0",
+   "p": 0.987,
+   "seconds": 11.44
+  },
+  {
+   "id": "192398",
+   "title": "YZ250-turn2-jump.mp3",
+   "by": "madmini",
+   "licence": "CC BY 3.0",
+   "p": 1.0,
+   "seconds": 7.71
+  },
+  {
+   "id": "353980",
+   "title": "yamaha mt03 roar edhaust 1",
+   "by": "dycmaster",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 8.78
+  },
+  {
+   "id": "432804",
+   "title": "Passing motorcycle.wav",
+   "by": "JanIsAGuy",
+   "licence": "CC0",
+   "p": 0.931,
+   "seconds": 4.88
+  }
+ ],
+ "ball": [
+  {
+   "id": "381410",
+   "title": "Outdoor Basketball Shot.wav",
+   "by": "fattirewhitey",
+   "licence": "CC0",
+   "p": 0.99,
+   "seconds": 12.84
+  }
+ ],
+ "treadmill": [
+  {
+   "id": "243654",
+   "title": "Treadmill",
+   "by": "flunkspagnargel",
+   "licence": "CC0",
+   "p": 0.994,
+   "seconds": 19.44
+  },
+  {
+   "id": "235697",
+   "title": "Human Male Running on Treadmill",
+   "by": "danehager",
+   "licence": "CC BY 3.0",
+   "p": 0.89,
+   "seconds": 19.72
+  }
+ ],
+ "plane": [
+  {
+   "id": "329616",
+   "title": "B-25 TAKEOFF 01.wav",
+   "by": "LOVEBURD",
+   "licence": "CC0",
+   "p": 0.969,
+   "seconds": 25.37
+  },
+  {
+   "id": "219468",
+   "title": "Landing Jet 2.wav",
+   "by": "bigpickle51",
+   "licence": "CC BY 3.0",
+   "p": 0.987,
+   "seconds": 20.0
+  },
+  {
+   "id": "251976",
+   "title": "Takeoff 5 (Distant)",
+   "by": "cliftonmcarlson",
+   "licence": "CC0",
+   "p": 0.932,
+   "seconds": 23.27
+  },
+  {
+   "id": "200436",
+   "title": "B17-140913_Z2.WAV",
+   "by": "ID_23",
+   "licence": "CC BY 3.0",
+   "p": 0.907,
+   "seconds": 16.42
+  },
+  {
+   "id": "143557",
+   "title": "F7F-3 Tigercat Flyby",
+   "by": "Fight2FlyPhoto",
+   "licence": "CC BY 3.0",
+   "p": 0.905,
+   "seconds": 23.82
+  },
+  {
+   "id": "324311",
+   "title": "Plane_Engine_Loop.wav",
+   "by": "kgunessee",
+   "licence": "CC BY 3.0",
+   "p": 0.866,
+   "seconds": 27.77
+  }
+ ],
+ "train": [
+  {
+   "id": "277368",
+   "title": "Train is passing by",
+   "by": "jumpel",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 19.92
+  },
+  {
+   "id": "141272",
+   "title": "Train Pass by",
+   "by": "OroborosNZ",
+   "licence": "CC0",
+   "p": 0.981,
+   "seconds": 12.2
+  },
+  {
+   "id": "160538",
+   "title": "Subway Operator Amb_Interior 03.wav",
+   "by": "swelltoe77",
+   "licence": "CC0",
+   "p": 0.973,
+   "seconds": 13.82
+  },
+  {
+   "id": "34703",
+   "title": "Metro-Arrivee.aif",
+   "by": "roubignolle",
+   "licence": "CC BY 3.0",
+   "p": 0.995,
+   "seconds": 24.69
+  },
+  {
+   "id": "217853",
+   "title": "Passing Trains",
+   "by": "DANMITCH3LL",
+   "licence": "CC BY 3.0",
+   "p": 0.989,
+   "seconds": 14.05
+  },
+  {
+   "id": "340463",
+   "title": "TRAIN_002.wav",
+   "by": "rollingmill",
+   "licence": "CC0",
+   "p": 0.932,
+   "seconds": 19.35
+  }
+ ],
+ "cheer": [
+  {
+   "id": "381358",
+   "title": "Applause 4.mp3",
+   "by": "FunWithSound",
+   "licence": "CC0",
+   "p": 0.996,
+   "seconds": 10.08
+  },
+  {
+   "id": "334941",
+   "title": "Applause ",
+   "by": "Kubuzz",
+   "licence": "CC0",
+   "p": 0.966,
+   "seconds": 7.42
+  },
+  {
+   "id": "391326",
+   "title": "Light Applause",
+   "by": "ojosdedurazno",
+   "licence": "CC0",
+   "p": 0.959,
+   "seconds": 8.67
+  },
+  {
+   "id": "324192",
+   "title": "Applause 01.wav",
+   "by": "kwahmah_02",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 10.98
+  },
+  {
+   "id": "221951",
+   "title": "Suspense ending in cheers",
+   "by": "sonsdebarcelona",
+   "licence": "CC BY 3.0",
+   "p": 0.996,
+   "seconds": 5.97
+  },
+  {
+   "id": "252298",
+   "title": "xlapki+brosok.wav",
+   "by": "esik",
+   "licence": "CC0",
+   "p": 0.946,
+   "seconds": 6.29
+  },
+  {
+   "id": "326761",
+   "title": "applause1.wav",
+   "by": "Trautwein",
+   "licence": "CC BY 3.0",
+   "p": 0.991,
+   "seconds": 7.65
+  }
+ ],
+ "schoolbell": [
+  {
+   "id": "64073",
+   "title": "bell_school_ringing.wav",
+   "by": "vtkproductions.com",
+   "licence": "CC BY 3.0",
+   "p": 0.155,
+   "seconds": 7.08
+  },
+  {
+   "id": "151930",
+   "title": "Sonic Snaps_GPSUK_old bell.wav",
+   "by": "thecityrings",
+   "licence": "CC BY 3.0",
+   "p": 0.917,
+   "seconds": 7.38
+  },
+  {
+   "id": "200318",
+   "title": "Hand Bell.wav",
+   "by": "WebbFilmsUK",
+   "licence": "CC0",
+   "p": 0.687,
+   "seconds": 8.95
+  }
+ ],
+ "chair": [
+  {
+   "id": "120180",
+   "title": "chaise_glisse11.wav",
+   "by": "MaxDemianAGL",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 1.96
+  },
+  {
+   "id": "264156",
+   "title": "creak6.wav",
+   "by": "Reitanna",
+   "licence": "CC0",
+   "p": 0.546,
+   "seconds": 0.72
+  },
+  {
+   "id": "146982",
+   "title": "Chair-Folding_Chair-Metal-Person-Sit-01.wav",
+   "by": "D W",
+   "licence": "CC BY 3.0",
+   "p": 0.296,
+   "seconds": 2.19
+  },
+  {
+   "id": "7038",
+   "title": "050816_chair-02.wav",
+   "by": "yawfle",
+   "licence": "CC BY 3.0",
+   "p": 0.211,
+   "seconds": 0.55
+  },
+  {
+   "id": "216411",
+   "title": "Fork Scrape",
+   "by": "evanmack01",
+   "licence": "CC0",
+   "p": 0.144,
+   "seconds": 0.5
+  },
+  {
+   "id": "117289",
+   "title": "chairsqueak.wav",
+   "by": "Alexsani",
+   "licence": "CC0",
+   "p": 0.127,
+   "seconds": 0.89
+  }
+ ],
+ "paper": [
+  {
+   "id": "10428",
+   "title": "rustle.paper_Tear_9.aif",
+   "by": "batchku",
+   "licence": "CC0",
+   "p": 0.475,
+   "seconds": 0.51
+  },
+  {
+   "id": "324599",
+   "title": "Paper Rip.wav",
+   "by": "royaltyfreesounds",
+   "licence": "CC0",
+   "p": 0.323,
+   "seconds": 1.72
+  },
+  {
+   "id": "111111",
+   "title": "tearing paper_07.wav",
+   "by": "Dymewiz",
+   "licence": "CC BY 3.0",
+   "p": 0.334,
+   "seconds": 0.53
+  },
+  {
+   "id": "343098",
+   "title": "tear paper.wav",
+   "by": "edsward",
+   "licence": "CC0",
+   "p": 0.209,
+   "seconds": 0.8
+  }
+ ],
+ "cough": [
+  {
+   "id": "323511",
+   "title": "ahem.mp3",
+   "by": "yugi16dm",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 1.06
+  },
+  {
+   "id": "189786",
+   "title": "Cough.wav",
+   "by": "dnewtonjr",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 1.42
+  },
+  {
+   "id": "240373",
+   "title": "cough (2).mp3",
+   "by": "mariiao2",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 1.28
+  },
+  {
+   "id": "341086",
+   "title": "Unprocessed_Cough_Rode_NT2000.flac",
+   "by": "cabled_mess",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 1.07
+  }
+ ],
+ "baby": [
+  {
+   "id": "162880",
+   "title": "3_audio_12082012_sound_of_child_2month.wav",
+   "by": "ldezem",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 2.05
+  },
+  {
+   "id": "151085",
+   "title": "01 baby crying hard.wav",
+   "by": "PickleJones",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 10.84
+  }
+ ],
+ "waves": [
+  {
+   "id": "425072",
+   "title": "sea 03.wav",
+   "by": "hmilleo",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 17.83
+  },
+  {
+   "id": "388408",
+   "title": "Waves",
+   "by": "amccoy711",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 20.62
+  },
+  {
+   "id": "171473",
+   "title": "Tide2.WAV",
+   "by": "laugar",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 26.7
+  },
+  {
+   "id": "372020",
+   "title": "20161230 Kijjaz - Pattaya Beach - Far 02",
+   "by": "kijjaz",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 27.75
+  }
+ ],
+ "bed_cabin": [
+  {
+   "id": "325845",
+   "title": "Airplane inside ambient- cessna 414. condenser .mp3",
+   "by": "Daveshu88",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 20.69
+  },
+  {
+   "id": "418385",
+   "title": "Inside Airplane.wav",
+   "by": "Mrthenoronha",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 26.94
+  },
+  {
+   "id": "377239",
+   "title": "AIRPLANE_IN_AIR_05.wav",
+   "by": "Mattix145",
+   "licence": "CC BY 3.0",
+   "p": 0.996,
+   "seconds": 18.98
+  },
+  {
+   "id": "414976",
+   "title": "Airplane, Seat Belt Beep, A.wav",
+   "by": "InspectorJ",
+   "licence": "CC BY 3.0",
+   "p": 0.992,
+   "seconds": 20.67
+  }
+ ],
+ "bed_airport": [
+  {
+   "id": "387463",
+   "title": "people_at_airport_room.wav",
+   "by": "AlienXXX",
+   "licence": "CC BY 3.0",
+   "p": 0.954,
+   "seconds": 15.16
+  },
+  {
+   "id": "376199",
+   "title": "AIRPORT_01.wav",
+   "by": "Mattix145",
+   "licence": "CC BY 3.0",
+   "p": 0.793,
+   "seconds": 29.06
+  }
+ ],
+ "bed_school": [
+  {
+   "id": "422153",
+   "title": "7 - running, children laughing.wav",
+   "by": "14G_Panska_Niklova_Michaela",
+   "licence": "CC0",
+   "p": 0.967,
+   "seconds": 10.93
+  },
+  {
+   "id": "341509",
+   "title": "Sound inside school.wav",
+   "by": "PaSoul",
+   "licence": "CC0",
+   "p": 0.902,
+   "seconds": 17.6
+  },
+  {
+   "id": "361400",
+   "title": "Kids in classroom",
+   "by": "laserlife",
+   "licence": "CC0",
+   "p": 0.641,
+   "seconds": 10.4
+  },
+  {
+   "id": "237022",
+   "title": "Playground assembly at Welsh Medium Primary School",
+   "by": "odilonmarcenaro",
+   "licence": "CC0",
+   "p": 0.592,
+   "seconds": 17.94
+  },
+  {
+   "id": "61503",
+   "title": "playground 1.wav",
+   "by": "cognito perceptu",
+   "licence": "CC0",
+   "p": 0.439,
+   "seconds": 27.88
+  }
+ ],
+ "bed_fire": [
+  {
+   "id": "410404",
+   "title": "Fire.000924_0418.wav",
+   "by": "AlexanderChe",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 16.65
+  },
+  {
+   "id": "158476",
+   "title": "fire burning.mp3",
+   "by": "SoundCollectah",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 13.82
+  },
+  {
+   "id": "191579",
+   "title": "wood fire 1",
+   "by": "TimBahrij",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 18.02
+  },
+  {
+   "id": "418274",
+   "title": "Fire_Wood_Crackle_Dry.WAV",
+   "by": "29chaza",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 17.99
+  }
+ ],
+ "bed_crowd": [
+  {
+   "id": "99170",
+   "title": "23.13_kolejorz_celebration4_150510.mp3",
+   "by": "miastodzwiekow",
+   "licence": "CC BY 3.0",
+   "p": 0.991,
+   "seconds": 16.48
+  },
+  {
+   "id": "237683",
+   "title": "Football Crowd - Near Miss ooh - Southampton Vs Hull at Saint Mary's Stadium.wav",
+   "by": "Quistard",
+   "licence": "CC BY 3.0",
+   "p": 0.948,
+   "seconds": 15.73
+  },
+  {
+   "id": "197100",
+   "title": "nagoya-baseballregion_09.wav",
+   "by": "Tritus",
+   "licence": "CC BY 3.0",
+   "p": 0.947,
+   "seconds": 11.69
+  },
+  {
+   "id": "130568",
+   "title": "RoaringCrowd.wav",
+   "by": "benfree",
+   "licence": "CC0",
+   "p": 0.887,
+   "seconds": 19.29
+  },
+  {
+   "id": "189822",
+   "title": "Foul!",
+   "by": "blaukreuz",
+   "licence": "CC0",
+   "p": 0.883,
+   "seconds": 16.54
+  },
+  {
+   "id": "369419",
+   "title": "Maraca_05.aif",
+   "by": "_vk",
+   "licence": "CC0",
+   "p": 0.862,
+   "seconds": 27.75
+  }
+ ],
+ "crickets": [
+  {
+   "id": "134772",
+   "title": "CricketFallEveningNov2011.wav",
+   "by": "kvgarlic",
+   "licence": "CC0",
+   "p": 0.998,
+   "seconds": 22.56
+  },
+  {
+   "id": "112339",
+   "title": "6_27_07 cricket 1.mp3",
+   "by": "alyceobvious",
+   "licence": "CC0",
+   "p": 0.997,
+   "seconds": 29.28
+  },
+  {
+   "id": "242046",
+   "title": "cricket2.wav",
+   "by": "lezaarth",
+   "licence": "CC0",
+   "p": 0.99,
+   "seconds": 7.36
+  },
+  {
+   "id": "341856",
+   "title": "Cricketsample 2.wav",
+   "by": "nervousneal",
+   "licence": "CC0",
+   "p": 0.977,
+   "seconds": 6.37
+  },
+  {
+   "id": "57324",
+   "title": "Cricket No 127.wav",
+   "by": "digifishmusic",
+   "licence": "CC BY 3.0",
+   "p": 0.998,
+   "seconds": 11.45
+  },
+  {
+   "id": "216214",
+   "title": "Crickets_03.wav",
+   "by": "RSilveira_88",
+   "licence": "CC BY 3.0",
+   "p": 0.997,
+   "seconds": 15.21
+  }
+ ],
+ "seagull": [
+  {
+   "id": "166703",
+   "title": "sea gulls.wav",
+   "by": "Snapper4298",
+   "licence": "CC0",
+   "p": 0.999,
+   "seconds": 7.33
+  },
+  {
+   "id": "240691",
+   "title": "sea.mp3",
+   "by": "mariiao2",
+   "licence": "CC0",
+   "p": 0.98,
+   "seconds": 11.68
+  },
+  {
+   "id": "75656",
+   "title": "newjersey_AC_seagull.mp3",
+   "by": "NoiseCollector",
+   "licence": "CC BY 3.0",
+   "p": 0.993,
+   "seconds": 3.87
+  },
+  {
+   "id": "149249",
+   "title": "Wave Swoosh.aif",
+   "by": "Henrythetrain",
+   "licence": "CC0",
+   "p": 0.85,
+   "seconds": 6.0
+  },
+  {
+   "id": "75195",
+   "title": "Seagull trill and whine.wav",
+   "by": "nigelcoop",
+   "licence": "CC0",
+   "p": 0.454,
+   "seconds": 1.93
+  }
+ ],
+ "owl": [
+  {
+   "id": "415153",
+   "title": "Owl Hooting.mp3",
+   "by": "howebzar",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 5.86
+  },
+  {
+   "id": "71666",
+   "title": "KäuzchenElte(Cut).wav",
+   "by": "eltenjohn",
+   "licence": "CC0",
+   "p": 1.0,
+   "seconds": 8.47
+  },
+  {
+   "id": "164651",
+   "title": "Hoot_1.wav",
+   "by": "Adam_N",
+   "licence": "CC0",
+   "p": 0.995,
+   "seconds": 1.49
+  },
+  {
+   "id": "59517",
+   "title": "Tawny owl calling.wav",
+   "by": "Sparrer",
+   "licence": "CC BY 3.0",
+   "p": 0.889,
+   "seconds": 7.8
+  }
+ ],
+ "creak": [
+  {
+   "id": "234175",
+   "title": "Balloon_Creak_Long_Rub_3.wav",
+   "by": "Terhen",
+   "licence": "CC BY 3.0",
+   "p": 0.947,
+   "seconds": 3.1
+  },
+  {
+   "id": "390124",
+   "title": "Door Creak 01",
+   "by": "XPLOman",
+   "licence": "CC0",
+   "p": 0.462,
+   "seconds": 2.6
+  },
+  {
+   "id": "268238",
+   "title": "Puuovi narisee / A wooden door creaks and squeaks, a short creak.",
+   "by": "YleArkisto",
+   "licence": "CC BY 3.0",
+   "p": 0.377,
+   "seconds": 6.13
+  },
+  {
+   "id": "264143",
+   "title": "creak3.wav",
+   "by": "Reitanna",
+   "licence": "CC0",
+   "p": 0.301,
+   "seconds": 3.48
+  },
+  {
+   "id": "219499",
+   "title": "Door - Creak.wav",
+   "by": "JarredGibb",
+   "licence": "CC0",
+   "p": 0.301,
+   "seconds": 0.96
+  },
+  {
+   "id": "36920",
+   "title": "20070624.creak.wav",
+   "by": "dobroide",
+   "licence": "CC BY 3.0",
+   "p": 0.293,
+   "seconds": 1.59
+  }
+ ]
+}

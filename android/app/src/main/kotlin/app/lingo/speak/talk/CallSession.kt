@@ -126,6 +126,7 @@ private class GroupPartner(private val talk: GroupTalk) : Partner {
  */
 private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk, private val freeTurns: Int) : Partner {
     override var finished = false
+    override var slow = false
     private var free = 0
 
     override fun open() = opening
@@ -137,12 +138,13 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
 
     override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
         if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.cast.random(), Prompts.CHARACTER))
-        val next = scene.moment()
-        if (next.isEmpty()) free++
-        val ends = free > freeTurns
+        slow = scene.lost(heard)
+        val next = if (slow || scene.leaving(heard)) emptyList() else scene.moment()
+        if (next.isEmpty() && !slow) free++
+        val ends = !slow && (free > freeTurns || scene.leaving(heard))
         next.filter { it.sound != null }.forEach { emit(it) }
         val written = next.filter { it.who != null && it.text.isNotEmpty() }
-        val note = if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
+        val note = if (slow) Prompts.again(learner) else if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
         var last: Cue? = null
         var asked = false
         play(Prompts.heard(learner, heard, note), heard) {

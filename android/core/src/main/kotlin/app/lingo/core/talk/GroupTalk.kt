@@ -32,6 +32,12 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     /** The next written moment, for a language model to play in its own words; empty when the scene is over. */
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
 
+    /** The learner said goodbye, and not in the first minute by mistake. */
+    fun leaving(heard: String): Boolean = SpokenText.words(heard).size <= 7 && at >= 3 && Talk.bye.containsMatchIn(heard.lowercase())
+
+    /** The learner is lost or wants to hear it again: the scene waits for them. */
+    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
+
     /** Hands the floor to the learner when nobody else did. */
     fun invite(not: Person?): Cue = Cue(cast.filter { it != not }.random(random), invitations.random(random).replace("{name}", learner))
 
@@ -39,7 +45,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
-        if (Talk.bye.containsMatchIn(text) && words.size <= 7 && at >= 3) return finish(emptyList())
+        if (leaving(heard)) return finish(emptyList())
         when {
             Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)

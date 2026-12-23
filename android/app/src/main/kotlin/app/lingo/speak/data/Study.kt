@@ -277,13 +277,14 @@ class Study(
 
     suspend fun stats(p: Profile): PlayerStats {
         val days = dao.daysNow(p.id)
-        val people = (dao.peopleMet(p.id) + dao.groupCalls(p.id).flatMap { it.scenario()?.others.orEmpty() }).toSet()
+        val groups = dao.groupCalls(p.id)
+        val people = (dao.peopleMet(p.id) + groups.flatMap { it.scenario()?.others.orEmpty() }).toSet()
         val practised = days.filter { it.xp > 0 }.map { it.epochDay }
         return PlayerStats(
             xp = days.sumOf { it.xp }, streak = Streak.current(practised, today()), bestStreak = Streak.best(practised), speakingSeconds = (days.sumOf { it.speakingMs } / 1000).toInt(), calls = days.sumOf { it.calls },
             lessons = days.sumOf { it.lessons }, accentsMet = people.map { People[it].accent }.toSet(), peopleMet = people,
             skillsMastered = model(p).all().count { it.mastered }, perfectSentences = dao.allTurns(p.id).count { t -> (t.speech() as? SpeechAssessment.Assessed)?.let { it.scores.overall >= 90 && it.words.size >= 4 } == true },
-            advancedSentences = dao.advancedSentences(p.id),
+            advancedSentences = dao.advancedSentences(p.id), groups = groups.size,
         )
     }
 

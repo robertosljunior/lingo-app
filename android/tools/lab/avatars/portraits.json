@@ -27,6 +27,7 @@
     {"id": "noah", "who": "an 11-year-old Chinese American boy, short straight slightly messy black hair, round face, wearing a green and white striped t-shirt", "where": "a living room in San Francisco with a bookshelf, toy robots and a lamp", "child": true},
     {"id": "lily", "who": "a 9-year-old English girl, strawberry blonde hair in two braids, freckles, wearing a yellow knitted jumper", "where": "a playroom in London with books, toy dinosaurs and a globe", "child": true},
     {"id": "rohan", "who": "a 12-year-old British Indian boy, short wavy black hair, brown skin, wearing a plain red hoodie", "where": "a bedroom in Leicester with a telescope, planet posters and a desk lamp", "child": true},
-    {"id": "camila", "who": "an 8-year-old Mexican American girl, long dark brown hair with a purple headband, warm tan skin, wearing a purple jumper", "where": "a sunny kitchen in San Diego with colourful magnets on the fridge and a fruit bowl", "child": true}
+    {"id": "camila", "who": "an 8-year-old Mexican American girl, long dark brown hair with a purple headband, warm tan skin, wearing a purple jumper", "where": "a sunny kitchen in San Diego with colourful magnets on the fridge and a fruit bowl", "child": true},
+    {"id": "isla", "who": "a 37-year-old Scottish woman, mountain rescuer, wavy chestnut hair in a loose low ponytail, light skin with wind-flushed cheeks and a few freckles, grey-green eyes, wearing a forest green fleece jacket over a grey t-shirt", "where": "a cosy stone cottage near the mountains with a wooden shelf, a map on the wall, coiled climbing ropes and a small window with grey light"}
   ]
 }
