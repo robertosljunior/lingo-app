@@ -284,7 +284,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         engines.busy = true
         quiet.ask(::pause)
         BlackBox.note("ligação: ${scenario.situation.id} com ${people.joinToString("+") { it.id }}, ${scenario.soundsLike.id}, ${BlackBox.memory()}")
-        scope.launch { state.map { it.phase }.distinctUntilChanged().collect { BlackBox.note("ligação: $it") } }
+        scope.launch { state.map { it.phase }.distinctUntilChanged().collect { BlackBox.note("ligação: $it${if (it == CallPhase.THINKING) ", ${BlackBox.memory()}" else ""}") } }
         main = scope.launch {
             try {
                 ring()
@@ -375,6 +375,12 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             null
         } ?: GuidedPartner(scenario, who.name)
         ready.joinAll()
+        if (minded && engines.gasping()) {
+            partner?.close()
+            engines.mind.free()
+            minded = false
+            partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name)
+        }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
     }
 

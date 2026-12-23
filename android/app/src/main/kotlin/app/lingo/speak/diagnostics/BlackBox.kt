@@ -25,9 +25,15 @@ class Failure(val at: Long, val kind: Kind, val file: File) {
     enum class Kind(val title: String, /** What it means, for whoever is holding the phone. */ val plain: String) {
         ERROR("Erro no app", "Uma parte do Lingo falhou e ele fechou."),
         NATIVE("Falha interna", "Um dos motores de voz ou de conversa falhou e levou o app junto."),
-        MEMORY("Faltou memória", "O celular ficou sem memória e fechou o Lingo."),
+        MEMORY("Faltou memória", "O Lingo precisou de mais memória do que o celular podia dar, e o Android o fechou."),
         FROZEN("O app travou", "O Lingo parou de responder e o Android o fechou."),
         KILLED("Fechado pelo sistema", "O Android encerrou o Lingo sem ele pedir."),
+    }
+
+    companion object {
+        /** Where the notes of that run begin, and where the warnings of the system do. */
+        const val NOTES = "--- últimas anotações dessa vez"
+        const val SYSTEM = "Avisos do sistema:"
     }
 }
 
@@ -40,6 +46,8 @@ object BlackBox {
     private const val LONGEST = 300_000L
     private const val SESSIONS = 4
     private const val KEPT = 12
+    /** ApplicationExitInfo.REASON_MEMORY_LIMITER, from Android 17 QPR2 on. */
+    private const val MEMORY_LIMITER = 17
     private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
     private val day = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
@@ -54,6 +62,12 @@ object BlackBox {
 
     /** The app closed by itself and nobody has been told yet. */
     val unseen: StateFlow<Boolean> = news
+
+    /** Ways of ending that have to do with memory. Phones that cannot tell just say "signal". */
+    val starved = setOf("falta de memória", "limite de memória", "encerrado por sinal")
+
+    /** Ways of ending that say nothing bad about the app. */
+    val harmless = setOf("fechado por alguém", "saiu sozinho", "permissão mudou", "app atualizado", "usuário parado")
 
     /** How the last run of the app ended, when the system knows. Null while unknown or on old phones. */
     @Volatile var lastEnd: String? = null
@@ -71,7 +85,7 @@ object BlackBox {
             out = FileOutputStream(notes(0), true)
         }
         note("=== Lingo ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}${if (BuildConfig.DEBUG) ", teste" else ""}), ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.SUPPORTED_ABIS.firstOrNull()}, ${Runtime.getRuntime().availableProcessors()} núcleos, ${day.format(Date())}")
-        note(memory())
+        note(memory() + runCatching { share(info().totalMem shr 20) }.getOrNull()?.let { ", o Android 17 permite até $it MB por app" }.orEmpty())
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashed(t, e) }
@@ -109,29 +123,62 @@ object BlackBox {
     }
 
     fun note(what: String, e: Throwable) {
-        Log.w("Lingo", what, e)
-        note("! $what: ${e.stackTraceToString().lines().take(14).joinToString("\n    ")}")
+        note("! $what: ${trace(e).lines().take(14).joinToString("\n    ")}")
     }
+
+    /** A message about text that could not be read quotes the text, which may be the learner's. */
+    private fun trace(e: Throwable) = quoted.replace(e.stackTraceToString(), "JSON input: [...]")
+    private val quoted = Regex("JSON input:.*?(?=\\n\\s+at |\\nCaused by|$)", RegexOption.DOT_MATCHES_ALL)
+
+    private fun info() = ActivityManager.MemoryInfo().also { app!!.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+
+    /** What this app takes, in megabytes: now, at most since it started, and the part nobody else can use. */
+    private class Own(val now: Long, val most: Long, val held: Long)
+    private fun own(): Own {
+        val s = File("/proc/self/status").readLines().associate { it.substringBefore(':') to it.substringAfter(':').filter(Char::isDigit) }
+        fun mb(k: String) = (s[k]?.toLongOrNull() ?: 0L) shr 10
+        return Own(mb("VmRSS"), mb("VmHWM"), mb("RssAnon") + mb("VmSwap"))
+    }
+
+    /**
+     * From Android 17 on, an app on the screen that takes more than its share is closed. The share, in
+     * megabytes, follows the memory of the phone (source.android.com/docs/core/perf/memory-limiter).
+     */
+    private fun share(total: Long): Long? = if (Build.VERSION.SDK_INT < 37) null else when {
+        total >= 18_432 -> null
+        total >= 14_336 -> 10_240
+        total >= 9_216 -> 8_192
+        total >= 6_800 -> 5_120
+        total >= 4_800 -> 4_096
+        total >= 3_200 -> 2_048
+        else -> null
+    }
+
+    /** The phone, or the share of it this app may take, is nearly used up. */
+    fun gasping(): Boolean = runCatching {
+        val m = info()
+        m.lowMemory || m.availMem < m.threshold + 250_000_000L || share(m.totalMem shr 20)?.let { own().held > it * 0.8 } == true
+    }.getOrDefault(false)
 
     /** What is left for everybody, and what this app takes. */
     fun memory(): String = runCatching {
-        val m = ActivityManager.MemoryInfo().also { app!!.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        val resident = File("/proc/self/statm").readText().split(' ')[1].toLong() * 4096
+        val m = info()
+        val o = own()
         val java = Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() }
-        "memória: livre ${m.availMem shr 20} de ${m.totalMem shr 20} MB${if (m.lowMemory) " (POUCA)" else ""}, Lingo usa ${resident shr 20} MB (nativo ${Debug.getNativeHeapAllocatedSize() shr 20}, java ${java shr 20})"
+        "memória: livre ${m.availMem shr 20} de ${m.totalMem shr 20} MB${if (m.lowMemory) " (POUCA)" else ""}, Lingo usa ${o.now} MB (nativo ${Debug.getNativeHeapAllocatedSize() shr 20}, java ${java shr 20}, só dele ${o.held}, pico ${o.most})"
     }.getOrDefault("memória: ?")
 
     // -- failures -------------------------------------------------------------------------------------
 
     private fun crashed(t: Thread, e: Throwable) {
         note("!!! o app vai fechar por um erro na linha ${t.name}")
-        save(System.currentTimeMillis(), Failure.Kind.ERROR, "${e.javaClass.simpleName}: ${e.message.orEmpty().take(200)}\n${memory()}\n\n${e.stackTraceToString()}", notes(0))
+        save(System.currentTimeMillis(), Failure.Kind.ERROR, "${memory()}\n\n${trace(e)}", notes(0))
     }
 
     private fun save(at: Long, kind: Failure.Kind, details: String, session: File) {
         val d = dir ?: return
         val tail = runCatching { session.readText().takeLast(24_000) }.getOrDefault("")
-        File(d, "failure-$at-${kind.name}.txt").writeText("${kind.title}, ${day.format(Date(at))}\n$details\n\n--- últimas anotações dessa vez\n$tail\n")
+        File(d, "failure-$at-${kind.name}.txt").writeText("${kind.title}, ${day.format(Date(at))}\n$details\n\n${Failure.NOTES}\n$tail\n")
         File(d, "unseen").writeText("1")
     }
 
@@ -144,12 +191,12 @@ object BlackBox {
         val exits = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 12)
         val memo = File(dir, "last-exit")
         val known = runCatching { memo.readText().trim().toLong() }.getOrDefault(0L)
-        lastEnd = exits.firstOrNull()?.let { name(it.reason) }
+        lastEnd = exits.firstOrNull()?.let(::name)
         val caught = dir!!.listFiles().orEmpty().filter { it.name.startsWith("failure-") }.mapNotNull { it.name.split('-').getOrNull(1)?.toLongOrNull() }
         for ((i, x) in exits.withIndex()) {
             if (x.timestamp <= known) continue
-            note("antes: ${name(x.reason)} em ${day.format(Date(x.timestamp))}, ${x.description.orEmpty()}, importância ${x.importance}, ${x.rss shr 10} MB")
-            val kind = when (x.reason) {
+            note("antes: ${name(x)} em ${day.format(Date(x.timestamp))}, ${x.description.orEmpty()}, importância ${x.importance}, ${x.rss shr 10} MB")
+            val kind = if (limited(x)) Failure.Kind.MEMORY else when (x.reason) {
                 ApplicationExitInfo.REASON_CRASH -> Failure.Kind.ERROR
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> Failure.Kind.NATIVE
                 ApplicationExitInfo.REASON_LOW_MEMORY -> Failure.Kind.MEMORY
@@ -165,7 +212,7 @@ object BlackBox {
                     if (kind == Failure.Kind.NATIVE) Tombstone.read(s.readBytes()) else frozen(s.bufferedReader().readText())
                 }
             }.getOrNull()
-            val what = "Motivo: ${name(x.reason)}. ${x.description.orEmpty()}\nEstado ${x.status}, importância ${x.importance}, memória ${x.rss shr 10} MB residentes, ${x.pss shr 10} MB proporcionais"
+            val what = "Motivo: ${name(x)}. ${x.description.orEmpty()}\nEstado ${x.status}, importância ${x.importance}, memória ${x.rss shr 10} MB residentes, ${x.pss shr 10} MB proporcionais"
             save(x.timestamp, kind, what + trace?.let { "\n\n$it" }.orEmpty(), notes(i + 1))
         }
         exits.maxOfOrNull { it.timestamp }?.let { memo.writeText("$it") }
@@ -177,19 +224,26 @@ object BlackBox {
         return (blocks.filter { it.trimStart().startsWith("\"main\"") } + blocks.filter { "app.lingo" in it && !it.trimStart().startsWith("\"main\"") }.take(8)).joinToString("\n\n") { b -> b.lines().take(40).joinToString("\n") }
     }
 
+    /** The first versions of Android 17 only say it in the description. */
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun name(reason: Int) = when (reason) {
+    private fun limited(x: ApplicationExitInfo) = x.reason == MEMORY_LIMITER || "MemoryLimiter" in x.description.orEmpty()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun name(x: ApplicationExitInfo) = if (limited(x)) "limite de memória" else when (x.reason) {
         ApplicationExitInfo.REASON_CRASH -> "erro no app"
         ApplicationExitInfo.REASON_CRASH_NATIVE -> "falha nativa"
         ApplicationExitInfo.REASON_LOW_MEMORY -> "falta de memória"
         ApplicationExitInfo.REASON_ANR -> "app travado"
         ApplicationExitInfo.REASON_USER_REQUESTED -> "fechado por alguém"
+        ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "permissão mudou"
+        ApplicationExitInfo.REASON_FREEZER -> "congelado em segundo plano"
+        ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE, ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "app atualizado"
         ApplicationExitInfo.REASON_USER_STOPPED -> "usuário parado"
         ApplicationExitInfo.REASON_SIGNALED -> "encerrado por sinal"
         ApplicationExitInfo.REASON_EXIT_SELF -> "saiu sozinho"
         ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "uso excessivo"
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "falha ao iniciar"
-        else -> "motivo $reason"
+        else -> "motivo ${x.reason}"
     }
 
     private fun list() {
@@ -289,7 +343,7 @@ internal object Tombstone {
         }
         (threads[tid] ?: threads.values.firstOrNull())?.let { out.append(it) }
         // Warnings and errors only: ordinary messages of other people's libraries may quote a conversation.
-        if (logs.isNotEmpty()) out.append("\nAvisos do sistema:\n").append(logs.takeLast(40).joinToString("\n"))
+        if (logs.isNotEmpty()) out.append("\n${Failure.SYSTEM}\n").append(logs.takeLast(40).joinToString("\n"))
         return out.toString()
     }
 

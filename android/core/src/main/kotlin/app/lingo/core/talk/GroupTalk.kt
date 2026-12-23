@@ -105,6 +105,14 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             k == "name" -> learner
             k.length == 1 && k[0] in 'A'..'C' -> People.names(speaker.id, (people.getOrNull(k[0] - 'A') ?: people.first()).id)
             k.length == 3 && k[1] == '>' -> People.calls(people[k[0] - 'A'].id, people[k[2] - 'A'].id)
+            k.length > 2 && k[k.length - 2] == ' ' -> (people.getOrNull(k.last() - 'A') ?: people.first()).female.let { woman ->
+                when (val word = k.dropLast(2)) {
+                    "she" -> if (woman) "she" else "he"
+                    "her" -> if (woman) "her" else "his"
+                    "him" -> if (woman) "her" else "him"
+                    else -> error("unknown word $word in a scene")
+                }
+            }
             '/' in k -> k.split('/').random(random)
             else -> chosen.getValue(k)
         }

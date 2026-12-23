@@ -5,6 +5,7 @@
 # A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
 # [laugh] laughs   ! sound, played by the game or the place
 # {A} {B} {C} names   {A>B} what A calls B   {name} the learner   {one/two} picks one
+# {she B} {her B} {him B} the right word for B: she or he, her or his, her or him
 # ? word|word => A: said only when the learner used one of these words
 # --  the learner speaks here
 # Lines of C are dropped when only two people play.
@@ -324,7 +325,7 @@ A: Good, {name} is here. We need a judge. Somebody broke my favourite vase.
 B: It wasn't me!
 A~ I didn't say it was you.
 B: Well, your eyes said it.
-A: {name}, ask {B} where they were this morning. Go on, please.
+A: {name}, ask {B} where {she B} was this morning. Go on, please.
 ? where|what => B: I was in my room. All morning. Reading. Very quietly.
 --
 A: Reading? The book was upside down!
@@ -1224,12 +1225,12 @@ B= A week!
 A: Three days. Final offer.
 B: {name}, did we change your mind about anything today?
 
-## friends | Histórias que ele não queria que você soubesse | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila, isla+aoife
+## friends | Segredos engraçados | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila, isla+aoife
 mission: Descobrir os segredos engraçados dos dois.
 goals: Ask for the end of a story | Tell a funny story about somebody you know | Say who you believe
 words: embarrassing, promise, actually, remember, secret
 story: got locked in a museum / sang at the wrong wedding / got on the wrong bus and ended up at the sea / waved at a stranger for five minutes
-A: {name}, has {B} ever told you about the time {B} {story}?
+A: {name}, has {B} ever told you about the time {she B} {story}?
 B: Don't. Don't you dare.
 A~ It's a lovely story!
 B: It's a terrible story!

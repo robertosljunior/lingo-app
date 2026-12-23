@@ -112,6 +112,14 @@ class GroupTest {
     }
 
     @Test
+    fun peopleAreSheOrHe() {
+        val g = book.scenes.first { it.situation.title == "Segredos engraçados" }
+        fun first(vararg who: String) = GroupTalk(g, who.map { People[it] }, "Ana", Random(1)).open().first { it.text.isNotEmpty() }.text
+        assertTrue(first("tom", "dorothy"), "has Mum ever told you about the time she " in first("tom", "dorothy"))
+        assertTrue(first("mei", "noah"), "has Noah ever told you about the time he " in first("mei", "noah"))
+    }
+
+    @Test
     fun reactionsFollowWhatWasSaid() {
         val g = book.scenes.first { it.situation.title == "Uma pizza para todos" }
         fun first(answer: String) = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1)).let { t -> t.open(); t.answer(answer).cues.first() }

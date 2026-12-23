@@ -3,6 +3,7 @@ package app.lingo.speak.talk
 import android.content.Context
 import app.lingo.core.scenario.Prompts
 import app.lingo.speak.diagnostics.BlackBox
+import app.lingo.speak.diagnostics.Failure
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -188,9 +189,9 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
 
 /**
  * Remembers whether the app fell while the language model was working, and makes the next attempt
- * gentler: first its cache is made again, since a file cut in half would fall for ever; then it runs on
- * the processor instead of the graphics chip; at last the calls go on without it. One good call wipes
- * the slate.
+ * gentler: first its cache is made again, since a file cut in half would fall for ever, and it only
+ * starts with more memory to spare; then it runs on the processor instead of the graphics chip, unless
+ * memory was the problem; at last the calls go on without it. One good call wipes the slate.
  */
 class MindGuard(context: Context) {
     private val memo = context.getSharedPreferences("mind-guard", Context.MODE_PRIVATE)
@@ -201,13 +202,26 @@ class MindGuard(context: Context) {
     val cpuOnly: Boolean get() = falls >= 2
     val allowed: Boolean get() = falls < 3
 
-    /** Called when the app starts, before the model may be used. [end] is how the last run ended, when the system knows. */
-    fun review(end: String?) {
+    /**
+     * Called when the app starts, before the model may be used. [end] is how the last run ended, when
+     * the system knows. The first time, what older versions left behind counts too: a fall inside the
+     * graphics chip will happen again, so that phone starts on the processor; one for lack of memory
+     * asks for more room before the next try.
+     */
+    fun review(end: String?, past: List<Failure>) {
+        if (!memo.contains(FALLS)) {
+            val chip = past.any { f -> f.kind == Failure.Kind.NATIVE && runCatching { inTheChip.containsMatchIn(f.file.readText().substringBefore(Failure.SYSTEM).substringBefore(Failure.NOTES)) }.getOrDefault(false) }
+            val hungry = past.any { it.kind == Failure.Kind.MEMORY || it.kind == Failure.Kind.KILLED }
+            memo.edit().putInt(FALLS, if (chip) 2 else if (hungry) 1 else 0).commit()
+            if (past.isNotEmpty()) cache.deleteRecursively()
+            BlackBox.note("quedas de versões anteriores: ${past.size}${if (chip) ", alguma na placa de vídeo: conversa livre no processador" else if (hungry) ", alguma por memória: conversa livre só com folga" else ""}")
+        }
         if (!memo.getBoolean(BUSY, false)) return
         memo.edit().putBoolean(BUSY, false).commit()
-        // Closed by a person in the middle of a call: nobody's fault.
-        if (end == "fechado por alguém" || end == "saiu sozinho") return
-        val n = falls + 1
+        // Closed by a person in the middle of a call, or by an update: nobody's fault.
+        if (end in BlackBox.harmless) return
+        // The processor takes more of the app's memory than the graphics chip: no way out when memory was missing.
+        val n = if (falls == 1 && end in BlackBox.starved) 3 else falls + 1
         memo.edit().putInt(FALLS, n).commit()
         cache.deleteRecursively()
         BlackBox.note("o app caiu com o modelo de linguagem trabalhando ($n): " + when (n) { 1 -> "cache refeito"; 2 -> "agora no processador"; else -> "conversa livre em repouso" })
@@ -235,6 +249,8 @@ class MindGuard(context: Context) {
     }
 
     private companion object {
+        /** Libraries of the language model and of the graphics chips, as they appear in the list of a fall. */
+        val inTheChip = Regex("lib(litert|OpenCL|GLES|mali|gsl|llvm-qcom|CB\\.so|PVR)|adreno|vulkan", RegexOption.IGNORE_CASE)
         const val BUSY = "busy"
         const val FALLS = "falls"
     }

@@ -290,9 +290,8 @@ class AvatarRenderer(/** Null for somebody who has no face yet. */ private val r
 
             void main() {
                 // The portrait covers the screen like the picture of a video call, head in the upper half.
-                // Never closer than a face at arm's length: below a short portrait there is only the dark
-                // end of the screen, where its last line goes on.
-                float k = min(max(view.x / image.x, view.y / image.y), max(view.x / (image.x * 0.5), view.x / image.x));
+                // Never closer than a face at arm's length; a tile, being smaller, may come a little closer.
+                float k = min(max(view.x / image.x, view.y / image.y), view.x / (image.x * (radius > 0.0 ? 0.44 : 0.5)));
                 vec2 shown = view / k;
                 vec2 px = vec2((image.x - shown.x) * 0.5, max(0.0, (image.y - shown.y) * 0.35)) + uv * shown;
                 vec2 at = (px - toImage.yz) / toImage.x;
@@ -315,6 +314,9 @@ class AvatarRenderer(/** Null for somebody who has no face yet. */ private val r
                     inside += texture(patches, (place[i].xy + 0.5 + q * (place[i].zw - 1.0)) / atlas) * weight[i];
                 }
                 c = c * (1.0 - min(inside.a, 1.0)) + inside.rgb;
+
+                // A short portrait does not reach the floor: it ends in the dark.
+                if (shown.y > image.y) c = mix(c, behind, smoothstep(image.y - 90.0, image.y - 6.0, px.y));
 
                 // The faint noise of a small camera keeps the picture from looking painted.
                 float n = fract(sin(dot(floor(px * 1.5), vec2(12.9898, 78.233)) + time * 43.7) * 43758.5453);

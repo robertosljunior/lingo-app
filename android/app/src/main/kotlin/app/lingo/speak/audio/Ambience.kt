@@ -35,7 +35,8 @@ class Sounds(private val context: Context) {
     /** The recording at [RATE], one channel; null when it cannot be read, and the scene goes on without it. */
     fun load(name: String): ShortArray? {
         synchronized(memory) { memory[name] }?.let { return it }
-        return runCatching { decode("places/$name.ogg") }.onFailure { BlackBox.note("som $name", it) }.getOrNull()?.also { synchronized(memory) { memory[name] = it } }
+        // The decoder belongs to the system, which now and then takes it back in the middle of the work.
+        return runCatching { decode("places/$name.ogg") }.recoverCatching { decode("places/$name.ogg") }.onFailure { BlackBox.note("som $name", it) }.getOrNull()?.also { synchronized(memory) { memory[name] = it } }
     }
 
     fun take(kind: String, i: Int): ShortArray? = load("${kind}_$i")
@@ -43,6 +44,7 @@ class Sounds(private val context: Context) {
     /** Only if it was loaded before: whoever is playing cannot stop to read a file. */
     fun ready(kind: String, i: Int): ShortArray? = synchronized(memory) { memory["${kind}_$i"] }
 
+    @Synchronized
     private fun decode(path: String): ShortArray {
         val x = MediaExtractor()
         val codec: MediaCodec
