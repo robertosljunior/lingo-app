@@ -9,11 +9,11 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.util.Log
 import app.lingo.core.scenario.Bustle
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.scenario.SoundBook
+import app.lingo.speak.diagnostics.BlackBox
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
@@ -35,7 +35,7 @@ class Sounds(private val context: Context) {
     /** The recording at [RATE], one channel; null when it cannot be read, and the scene goes on without it. */
     fun load(name: String): ShortArray? {
         synchronized(memory) { memory[name] }?.let { return it }
-        return runCatching { decode("places/$name.ogg") }.onFailure { Log.w("Lingo", "sound $name", it) }.getOrNull()?.also { synchronized(memory) { memory[name] = it } }
+        return runCatching { decode("places/$name.ogg") }.onFailure { BlackBox.note("som $name", it) }.getOrNull()?.also { synchronized(memory) { memory[name] = it } }
     }
 
     fun take(kind: String, i: Int): ShortArray? = load("${kind}_$i")
@@ -133,7 +133,7 @@ class Ambience(context: Context, private val sounds: Sounds) {
     fun start(place: Place, noise: Noise) {
         stop()
         set(noise)
-        val t = Thread({ runCatching { run(place) }.onFailure { Log.w("Lingo", "ambience", it) } }, "ambience")
+        val t = Thread({ runCatching { run(place) }.onFailure { BlackBox.note("som do lugar", it) } }, "ambience")
         target = 1f
         thread = t
         t.start()
@@ -160,7 +160,7 @@ class Ambience(context: Context, private val sounds: Sounds) {
     }
 
     /** A sound that cannot be read is a pity, never the end of a call. */
-    private fun later(work: () -> Unit) = loader.execute { runCatching(work).onFailure { Log.w("Lingo", "sounds", it) } }
+    private fun later(work: () -> Unit) = loader.execute { runCatching(work).onFailure { BlackBox.note("sons", it) } }
 
     /** Reads the sounds of a scene before they are needed. */
     fun prepare(kinds: Collection<String>) = later { for (k in kinds) repeat(sounds.book.takes[k] ?: 0) { sounds.take(k, it) } }

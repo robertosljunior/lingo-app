@@ -1,6 +1,5 @@
 package app.lingo.speak.talk
 
-import android.util.Log
 import app.lingo.core.content.Decency
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
@@ -23,6 +22,8 @@ import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,16 +37,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.random.Random
 
 enum class CallPhase { RINGING, SPEAKING, LISTENING, WRITING, THINKING, PAUSED, WRAPPING_UP, DONE, FAILED }
 
@@ -74,7 +76,6 @@ private interface Partner {
     fun silence(times: Int): Flow<Cue>?
     val finished: Boolean
     val slow: Boolean get() = false
-    fun stop() {}
     fun close() {}
 }
 
@@ -180,7 +181,6 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
         if (!lines.overstepped) (lines.add(raw.substring(shown.coerceAtMost(raw.length))) + lines.rest()).forEach { say(it) }
     }
 
-    override fun stop() = call.stop()
     override fun close() = call.close()
 
     private companion object {
@@ -225,7 +225,6 @@ private class MindPartner(private val call: Mind.Call, private val scenario: Sce
         finished = Prompts.clean(raw.toString()).second && turn >= Prompts.MIN_TURNS || turn >= LONG_CALL + 1
     }
 
-    override fun stop() = call.stop()
     override fun close() = call.close()
 
     private companion object {
@@ -259,6 +258,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val judging = ArrayList<Job>()
     private val later = ArrayList<suspend () -> Unit>()
     private var partner: Partner? = null
+
+    /** The language model takes part in this call. */
+    @Volatile private var minded = false
     private var learner = Learner(who.name, who.isChild, who.level)
     private var main: Job? = null
     private var position = 0
@@ -281,6 +283,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (main != null) return
         engines.busy = true
         quiet.ask(::pause)
+        BlackBox.note("ligação: ${scenario.situation.id} com ${people.joinToString("+") { it.id }}, ${scenario.soundsLike.id}, ${BlackBox.memory()}")
+        scope.launch { state.map { it.phase }.distinctUntilChanged().collect { BlackBox.note("ligação: $it") } }
         main = scope.launch {
             try {
                 ring()
@@ -288,7 +292,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("Lingo", "call failed", e)
+                BlackBox.note("a ligação falhou", e)
                 view.update { it.copy(phase = CallPhase.FAILED, problem = "A ligação caiu. O que você já falou está salvo.") }
             } finally {
                 withContext(NonCancellable) {
@@ -305,10 +309,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** "I'm done": ends the learner's turn without waiting for silence, or interrupts the other person. */
     fun tap() {
         tapped = true
-        if (view.value.phase == CallPhase.SPEAKING) {
-            partner?.stop()
-            stage.hush()
-        }
+        BlackBox.note("toque durante ${view.value.phase}")
+        if (view.value.phase == CallPhase.SPEAKING) stage.hush()
     }
 
     fun end() {
@@ -365,9 +367,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
         )
         ambience.prepare(Stage.SCENE_SOUNDS)
-        partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (engines.hasMind) {
+        minded = engines.hasMind && engines.roomForMind()
+        partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (minded) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }
-                .onFailure { Log.w("Lingo", "language model unavailable, playing the guided scene", it) }.getOrNull()
+                .onFailure { BlackBox.note("sem modelo de linguagem, sigo o roteiro", it); minded = false }.getOrNull()
         } else {
             null
         } ?: GuidedPartner(scenario, who.name)
@@ -379,13 +382,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun group(): Partner {
         val written = engines.knowledge.groups[scenario.situation.id]
         val scene = written ?: GroupScene.improvised(scenario)
-        if (!engines.hasMind) return GroupPartner(GroupTalk(scene, people, who.name))
+        if (!minded) return GroupPartner(GroupTalk(scene, people, who.name))
         return runCatching {
             val talk = GroupTalk(scene, people, who.name)
             val opening = talk.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
             GroupMindPartner(engines.mind.use { it.call(Prompts.group(scenario, learner), lines, longest = 190) }, scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3)
-        }.onFailure { Log.w("Lingo", "language model unavailable, playing the written scene", it) }.getOrElse { GroupPartner(GroupTalk(scene, people, who.name)) }
+        }.onFailure { BlackBox.note("sem modelo de linguagem, sigo a cena escrita", it); minded = false }.getOrElse { GroupPartner(GroupTalk(scene, people, who.name)) }
     }
 
     private suspend fun talk() {
@@ -395,7 +398,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         speak(p.open().asFlow(), slow = false)
         stage.greeting = false
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
-        if (engines.hasMind) scope.launch(Dispatchers.Default) { fillers.forEach { f -> runCatching { engines.voices.use { it.speak(people.first(), f) { _, _ -> !hangUp } } } } }
+        if (minded) scope.launch(Dispatchers.Default) { fillers.forEach { f -> runCatching { engines.voices.use { it.speak(people.first(), f) { _, _ -> !hangUp } } } } }
         var silences = 0
         while (!hangUp && !p.finished) {
             if (away) hold()
@@ -457,7 +460,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val text = coroutineScope {
             val words = async { engines.transcribe(pcm) }
             // People make a little sound while they think; here it also hides the time of the model.
-            if (engines.hasMind && Random.nextFloat() < 0.6f) fillers.random().let { f ->
+            if (minded && Random.nextFloat() < 0.6f) fillers.random().let { f ->
                 if (engines.voices.use { it.ready(people.first(), f) } != null) stage.perform(flowOf(Cue(people.first(), f)), who.voiceSpeed, { cut }) { }
             }
             words.await()
@@ -481,11 +484,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private fun judge(at: Int, text: String, pcm: FloatArray?) {
         val session = view.value.sessionId
         suspend fun work() {
-            val grammar = runCatching { engines.check(text) }.onFailure { Log.w("Lingo", "grammar", it) }.getOrNull()
-            val speech = pcm?.let { runCatching { engines.judge(text, it, who) }.onFailure { e -> Log.w("Lingo", "judge", e) }.getOrNull() }
+            val grammar = runCatching { engines.check(text) }.onFailure { BlackBox.note("gramática", it) }.getOrNull()
+            val speech = pcm?.let { runCatching { engines.judge(text, it, who) }.onFailure { e -> BlackBox.note("avaliação da fala", e) }.getOrNull() }
             study.saveJudgement(session, at, speech, grammar)
         }
-        if (!engines.roomy) {
+        if (!engines.roomy(minded)) {
             later += ::work
             return
         }
@@ -534,17 +537,19 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
             return
         }
-        val review = if (engines.hasMind && spoke >= 2) {
+        val review = if (minded && spoke >= 2) {
             runCatching {
                 engines.mind.use { m -> Prompts.decode(m.ask("You help a learner of English after a conversation. Reply with JSON only.", Prompts.review(turns, learner, people.names("and")), Prompts.REVIEW_SCHEMA), Prompts.CallReview.serializer()) }
-            }.onFailure { Log.w("Lingo", "review", it) }.getOrNull()
+            }.onFailure { BlackBox.note("revisão da conversa", it) }.getOrNull()
         } else {
             null
         }
-        if (!engines.roomy) engines.mind.free()
+        if (!engines.roomy(minded)) engines.mind.free()
         later.forEach { it() }
         judging.joinAll()
         study.finishCall(dao.profileNow(who.id) ?: who, view.value.sessionId, goals.achieved, review)
+        if (minded && spoke >= 3) engines.guard.worked()
+        BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
         view.update { it.copy(phase = CallPhase.DONE) }
     }
 

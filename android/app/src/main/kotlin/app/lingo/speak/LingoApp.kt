@@ -2,10 +2,9 @@ package app.lingo.speak
 
 import android.app.Application
 import android.content.ComponentCallbacks2
-import android.util.Log
 import androidx.room.withTransaction
-import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Ambience
+import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Quiet
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.data.LingoDao
@@ -13,10 +12,12 @@ import app.lingo.speak.data.LingoDb
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Settings
 import app.lingo.speak.data.Study
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelCatalog
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import java.io.File
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,12 +27,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** The app's parts, built once. Small enough to wire by hand. */
 class Kit(app: Application) {
     /** For work nobody waits for. A failure there is written down and never takes the app with it. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("Lingo", "in the background", e) })
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> BlackBox.note("em segundo plano", e) })
     val settings = Settings(app)
     private val db = LingoDb.open(app)
     val dao: LingoDao = db.dao()
@@ -56,7 +56,9 @@ class LingoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        BlackBox.open(this)
         kit = Kit(this)
+        kit.engines.guard.review(BlackBox.lastEnd)
         // The dictionaries are ready before anybody taps anything.
         kit.scope.launch {
             kit.knowledge.lexicon
@@ -69,6 +71,7 @@ class LingoApp : Application() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        BlackBox.note("o Android pediu memória de volta (nível $level), ${BlackBox.memory()}")
         // Only when the app is out of sight: during a call the models are in use.
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) kit.scope.launch { kit.engines.rest() }
     }

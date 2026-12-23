@@ -2,6 +2,14 @@ package app.lingo.speak.models
 
 import android.content.Context
 import android.net.ConnectivityManager
+import app.lingo.speak.diagnostics.BlackBox
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -14,13 +22,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import kotlin.coroutines.coroutineContext
 
 /** One file of a model, pinned by size and SHA-256 so nothing else can take its place. */
 @Serializable
@@ -88,7 +89,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
 
     /** Gives back the space of files that an older version of the app needed and this one does not. */
     fun tidy() {
-        val known = catalog.packs.flatMap { it.files }.flatMap { listOf(file(it.path), part(it)) }.toSet()
+        val known = catalog.packs.flatMap { it.files }.flatMap { listOf(file(it.path), part(it)) }.toSet() + file("mind/dev.litertlm")
         root.walkBottomUp().filter { it.isFile && it !in known }.forEach(File::delete)
     }
 
@@ -110,7 +111,10 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     private suspend fun fetch(p: ModelPack, allowMobileData: Boolean) {
         val total = p.bytes
         fun done() = p.files.sumOf { f -> file(f.path).length().takeIf { it == f.bytes } ?: part(f).length() }
-        fun fail(r: PackState.Reason) = set(p.id, PackState.Failed(r, done(), total))
+        fun fail(r: PackState.Reason) {
+            BlackBox.note("download de ${p.id} parou: $r em ${done() shr 20} de ${total shr 20} MB")
+            set(p.id, PackState.Failed(r, done(), total))
+        }
         try {
             val net = context.getSystemService(ConnectivityManager::class.java)
             if (net.activeNetwork == null) return fail(PackState.Reason.NO_NETWORK)
@@ -128,6 +132,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
                 check(part(f).renameTo(file(f.path))) { "cannot store ${f.path}" }
             }
             set(p.id, PackState.Ready)
+            BlackBox.note("baixado: ${p.id}")
         } catch (e: CancellationException) {
             set(p.id, PackState.Missing)
             throw e

@@ -6,16 +6,16 @@ import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
-import android.util.Log
 import app.lingo.core.talk.Pose
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import app.lingo.speak.diagnostics.BlackBox
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.abs
 import kotlin.math.min
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * One person ready to be animated: a sharp portrait, motion fields measured in the laboratory and
@@ -181,7 +181,7 @@ class AvatarRenderer(/** Null for somebody who has no face yet. */ private val r
             params(GL_TEXTURE_2D_ARRAY)
         }
         val e = glGetError()
-        if (e != GL_NO_ERROR) Log.w("Lingo", "face setup: GL error $e")
+        BlackBox.note("rostos: ${rigs.count { it != null }} em ${glGetString(GL_RENDERER)}${if (e != GL_NO_ERROR) ", erro $e" else ""}")
         last = 0L
     }
 

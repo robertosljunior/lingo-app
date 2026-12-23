@@ -21,14 +21,16 @@ import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.talk.Mind
+import app.lingo.speak.talk.MindGuard
 import app.lingo.speak.talk.mindFile
+import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.Closeable
 
 /** Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use. */
 class Knowledge(private val context: Context) {
@@ -48,19 +50,31 @@ class Knowledge(private val context: Context) {
 }
 
 /** A model that is loaded when first needed and used by one task at a time. */
-class Slot<T : Closeable>(private val load: () -> T) {
+class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
     private val lock = Mutex()
     private var value: T? = null
     val loaded: Boolean get() = value != null
 
-    suspend fun <R> use(block: (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(value ?: load().also { value = it }) } }
+    private fun get(): T = value ?: run {
+        val t = System.nanoTime()
+        BlackBox.note("carregando $name, ${BlackBox.memory()}")
+        load().also {
+            value = it
+            BlackBox.note("$name pronto em ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
+        }
+    }
 
-    suspend fun <R> useSuspending(block: suspend (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(value ?: load().also { value = it }) } }
+    suspend fun <R> use(block: (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(get()) } }
+
+    suspend fun <R> useSuspending(block: suspend (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(get()) } }
 
     suspend fun warm() = use { }
 
     suspend fun free() = lock.withLock {
-        value?.close()
+        value?.let {
+            withContext(Dispatchers.Default) { it.close() }
+            BlackBox.note("$name solto, ${BlackBox.memory()}")
+        }
         value = null
     }
 }
@@ -69,18 +83,29 @@ class Slot<T : Closeable>(private val load: () -> T) {
 class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
-    val ears = Slot { Ears(store.file("ears"), threads) }
-    val phones = Slot { PhoneModel(store.file("phones/phone-en.int8.onnx"), threads) }
-    val voices = Slot { Voices(store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
-    val grammar = Slot { GrammarModel(store.file("grammar/grammar-encoder.int8.onnx"), store.file("grammar/grammar-decoder.int8.onnx"), knowledge.pieces, 2) }
-    val mind = Slot { Mind(context, checkNotNull(mindFile(store)) { "no language model" }) }
+    val ears = Slot("ouvido") { Ears(store.file("ears"), threads) }
+    val phones = Slot("fonética") { PhoneModel(store.file("phones/phone-en.int8.onnx"), threads) }
+    val voices = Slot("vozes") { Voices(store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    val grammar = Slot("gramática") { GrammarModel(store.file("grammar/grammar-encoder.int8.onnx"), store.file("grammar/grammar-decoder.int8.onnx"), knowledge.pieces, 2) }
+    val guard = MindGuard(context)
+    val mind = Slot("modelo de linguagem") { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
-    /** Phones with little memory judge the sounds after the call, when the language model is gone. */
-    val roomy: Boolean by lazy {
-        val m = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        m.totalMem > 7_000_000_000L
-    }
-    val hasMind: Boolean get() = mindFile(store) != null
+    private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+    private val total by lazy { memory().totalMem }
+
+    /**
+     * Phones with little memory judge the sounds after the call, when the other models are gone. The
+     * language model takes as much as everything else together, so next to it only the largest phones
+     * can do both at once.
+     */
+    fun roomy(withMind: Boolean): Boolean = total > if (withMind) 11_000_000_000L else 7_000_000_000L
+    val hasMind: Boolean get() = mindFile(store) != null && guard.allowed && total > 5_000_000_000L
+
+    /** It is on the phone but was put to rest after taking the app down. */
+    val mindResting: Boolean get() = mindFile(store) != null && !guard.allowed
+
+    /** Asked right before a call: other apps may have taken the memory the language model needs. */
+    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
 
     private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
         val t = System.nanoTime()

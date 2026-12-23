@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -28,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
 import kotlinx.serialization.Serializable
 
 val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
@@ -40,6 +42,7 @@ val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
 @Serializable data object Models
 @Serializable data object Options
 @Serializable data object About
+@Serializable data object Failures
 @Serializable data class CallRoute(/** A scenario, ready to be played. */ val scenarioJson: String)
 @Serializable data class Report(val session: Long, val fresh: Boolean = false)
 @Serializable data class Lesson(val module: String)
@@ -62,6 +65,7 @@ fun Shell() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val here = entry?.destination
+    LaunchedEffect(here) { here?.route?.let { BlackBox.note("tela: ${it.substringAfterLast('.').substringBefore('/').substringBefore('?')}") } }
     val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
     Scaffold(
         containerColor = L.c.bg,
@@ -88,6 +92,7 @@ fun Shell() {
             composable<Progress> { WithProfile { ProgressScreen(it, nav) } }
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
             composable<About> { AboutScreen(nav::popBackStack) }
+            composable<Failures> { FailuresScreen(nav::popBackStack) }
             composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.popBackStack() }) } }
             composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
             composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }

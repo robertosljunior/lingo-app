@@ -370,6 +370,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                 }
             }
         }
+        QuietButton("Registro de falhas", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(Failures) }
         QuietButton("Fontes e licenças", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(About) }
         Text("Notas e níveis são estimativas do Lingo, não um certificado. As pessoas das ligações são fictícias.", style = T.small, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 26.dp).fillMaxWidth())
     }

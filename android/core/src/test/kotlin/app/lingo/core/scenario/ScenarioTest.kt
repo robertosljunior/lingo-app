@@ -89,7 +89,7 @@ class ScenarioTest {
     fun everybodyIsWhoTheySay() {
         assertTrue(People.cast.count { it.female } >= 12 && People.cast.count { it.child } >= 5)
         assertEquals(People.all.size, People.all.map { it.id }.toSet().size)
-        People.bonds.forEach { b -> assertTrue("${b.a} and ${b.b}", listOf(b.a, b.b).all { x -> People.cast.any { it.id == x } }) }
+        People.bonds.forEach { b -> assertTrue("${b.a} and ${b.b}", listOf(b.a, b.b).all { x -> x in People.WAITING || People.cast.any { it.id == x } }) }
         // Whoever is from one country and sounds like another says so.
         People.cast.filter { it.flag != it.accent.flag }.forEach { assertTrue(it.id, it.origin!!.text.length > 20) }
         for (a in Accent.entries) assertTrue(a.label, People.with(a).isNotEmpty())

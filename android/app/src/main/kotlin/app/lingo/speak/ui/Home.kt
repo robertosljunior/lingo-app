@@ -63,6 +63,7 @@ import app.lingo.core.scenario.tie
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionRow
 import app.lingo.speak.data.Study.Companion.scenario
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.rescue
 import java.time.LocalTime
@@ -110,6 +111,18 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
         }
 
+        val fell by BlackBox.unseen.collectAsStateWithLifecycle()
+        if (fell) {
+            val last = BlackBox.failures.collectAsStateWithLifecycle().value.firstOrNull()
+            Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
+                Text("O Lingo fechou sozinho", style = T.strong, color = L.c.ink)
+                Text("${last?.kind?.plain.orEmpty()} Guardei um registro técnico que ajuda a consertar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuietButton("Ver e enviar") { BlackBox.seen(); nav.navigate(Failures) }
+                    QuietButton("Agora não") { BlackBox.seen() }
+                }
+            }
+        }
         val packs by kit.store.state.collectAsStateWithLifecycle()
         val missing = remember(packs) { kit.store.catalog.packs.filter { it.required && !kit.store.ready(it.id) } }
         if (missing.isNotEmpty()) {
@@ -273,6 +286,9 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                             }
                         }
                     }
+                } else if (kit.engines.mindResting) {
+                    Text("A conversa livre fechou o app algumas vezes neste celular e está em repouso. As ligações continuam, com roteiro.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    QuietButton("Ver o que houve") { nav.navigate(Failures) }
                 } else {
                     Text("Com o pacote “Conversa livre” você descreve qualquer situação e o Lingo improvisa com você.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                     QuietButton("Ver o pacote", icon = Icons.Download) { nav.navigate(Models) }
@@ -322,7 +338,7 @@ private fun About(q: Person, p: Profile) {
         Text("${q.flag} ${q.fullName}, ${q.age} anos", style = T.heading)
         Text("${q.job.replaceFirstChar { it.uppercase() }}. Mora em ${q.city}. Sotaque ${q.accent.label.lowercase()}.", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
         Text(listOfNotNull(q.about, q.origin?.text).joinToString(" "), style = T.body, modifier = Modifier.padding(top = 10.dp))
-        val ties = People.bonds.filter { it.a == q.id || it.b == q.id }
+        val ties = People.bonds.filter { (it.a == q.id || it.b == q.id) && it.a !in People.WAITING && it.b !in People.WAITING }
         if (ties.isNotEmpty()) Text(ties.joinToString(". ", postfix = ".") { it.text }, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
         q.voice?.let { Text("Voz: $it", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
         QuietButton("Ouvir a voz", Modifier.padding(top = 12.dp), Icons.Sound) { scope.launch { booth.say(q, q.greetings.random()) } }

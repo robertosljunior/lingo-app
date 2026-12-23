@@ -54,7 +54,7 @@
   {
    "id": "voices",
    "title": "Vozes",
-   "about": "Vinte pessoas dos EUA, da Inglaterra, da Irlanda, da Escócia e da Índia.",
+   "about": "As pessoas que ligam para você, cada uma com a sua voz.",
    "required": true,
    "licence": "CC BY 4.0, CC BY-SA 4.0 e livres com crédito",
    "source": "Kyutai Pocket TTS, Piper, VCTK, LibriTTS-R, Jenny (Dioco), Alba, Hi-Fi TTS e CMU ARCTIC",

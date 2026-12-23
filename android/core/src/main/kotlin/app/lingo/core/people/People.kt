@@ -350,13 +350,16 @@ object People {
 
     private val byId = all.associateBy { it.id }
 
+    /** They have a voice and scenes of their own, but no face yet. */
+    val WAITING: Set<String> get() = setOf("isla", "arjun")
+
     /**
      * Who can call today. The others wait for a voice that really has their accent: an Irish voice
      * that sounds American would teach the wrong thing.
      */
     val cast: List<Person> = listOf(
         "grace", "marcus", "olivia", "tom", "aoife", "isla", "arjun", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
-    ).map(byId::getValue)
+    ).filter { it !in WAITING }.map(byId::getValue)
 
     /** Families and friends, so that people in a group have something to say about each other. */
     val bonds: List<Bond> = listOf(

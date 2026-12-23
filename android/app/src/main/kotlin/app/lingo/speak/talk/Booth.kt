@@ -1,9 +1,8 @@
 package app.lingo.speak.talk
 
-import android.util.Log
 import app.lingo.core.grammar.GrammarResult
-import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.Person
@@ -11,19 +10,20 @@ import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.talk.TurnDetector
+import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Sound
-import app.lingo.speak.Kit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
 
 /** One try at saying something, fully looked at. */
 class Take(
@@ -82,7 +82,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("Lingo", "in the booth", e)
+            BlackBox.note("na cabine de treino", e)
             if (current()) trouble.value = excuse
             null
         } finally {
