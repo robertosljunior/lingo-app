@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import androidx.room.withTransaction
 import app.lingo.speak.audio.Listener
+import app.lingo.speak.audio.Quiet
 import app.lingo.speak.data.LingoDao
 import app.lingo.speak.data.LingoDb
 import app.lingo.speak.data.Profile
@@ -35,6 +36,7 @@ class Kit(app: Application) {
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     val study = Study(dao, settings, knowledge, recordings, { work -> db.withTransaction { work() } })
     val listener: Listener by lazy { Listener(app) }
+    val quiet = Quiet(app)
 
     /** Whoever is studying now; null before the first profile exists. */
     @OptIn(ExperimentalCoroutinesApi::class)

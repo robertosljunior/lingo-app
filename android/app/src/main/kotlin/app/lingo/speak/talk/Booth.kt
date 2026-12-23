@@ -49,13 +49,21 @@ class Booth(private val kit: Kit, private val who: Profile) {
     val hearing: StateFlow<Hearing> = ear.asStateFlow()
 
     @Volatile private var stop = false
+    private var quiet = false
+
+    /** Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard. */
+    private fun begin(s: State) {
+        if (!quiet) kit.quiet.ask { quiet = false; hush() }
+        quiet = true
+        stop = false
+        now.value = s
+    }
 
     var spokenMs = 0L
         private set
 
     suspend fun say(p: Person, text: String, slow: Boolean = false) {
-        stop = false
-        now.value = State.SPEAKING
+        begin(State.SPEAKING)
         try {
             var open = false
             kit.engines.speak(p, text) { part, rate ->
@@ -73,8 +81,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 
     suspend fun play(s: Sound) {
-        stop = false
-        now.value = State.SPEAKING
+        begin(State.SPEAKING)
         try {
             speaker.open(s.sampleRate)
             speaker.write(s.pcm)
@@ -98,8 +105,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
 
     /** Records and judges [target], or a free answer when it is null. Null means nobody spoke. */
     suspend fun take(target: String?, key: String? = null): Take? {
-        stop = false
-        now.value = State.LISTENING
+        begin(State.LISTENING)
         try {
             val pcm = kit.listener.listen(TurnDetector(who.level, who.isChild), 8000, { stop }) { ear.value = it } ?: return null
             spokenMs += pcm.size * 1000L / MIC_RATE
@@ -124,7 +130,11 @@ class Booth(private val kit: Kit, private val who: Profile) {
         return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty()
     }
 
-    fun close() = hush()
+    fun close() {
+        hush()
+        if (quiet) kit.quiet.leave()
+        quiet = false
+    }
 }
 
 /** Why there is no mark, in words that help. */

@@ -155,7 +155,7 @@ class CallModel : ViewModel() {
     var session: CallSession? = null
         private set
 
-    fun start(kit: Kit, p: Profile, json: String): CallSession = session ?: CallSession(kit.engines, kit.study, kit.dao, kit.listener, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), viewModelScope).also {
+    fun start(kit: Kit, p: Profile, json: String): CallSession = session ?: CallSession(kit.engines, kit.study, kit.dao, kit.listener, kit.quiet, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), viewModelScope).also {
         session = it
         it.start()
     }

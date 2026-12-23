@@ -17,6 +17,7 @@ import app.lingo.core.talk.Starters
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Listener
+import app.lingo.speak.audio.Quiet
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.data.LingoDao
 import app.lingo.speak.data.Profile
@@ -117,7 +118,7 @@ private class MindPartner(private val call: Mind.Call, private val learner: Lear
  * background while the other person speaks, so the talk never stops to give marks.
  */
 class CallSession(
-    private val engines: Engines, private val study: Study, private val dao: LingoDao, private val listener: Listener, private val who: Profile, val scenario: Scenario, private val scope: CoroutineScope,
+    private val engines: Engines, private val study: Study, private val dao: LingoDao, private val listener: Listener, private val quiet: Quiet, private val who: Profile, val scenario: Scenario, private val scope: CoroutineScope,
 ) {
     val person: Person = scenario.person
     val actor = Actor(person.id.hashCode())
@@ -150,6 +151,7 @@ class CallSession(
     fun start() {
         if (main != null) return
         engines.busy = true
+        quiet.ask(::pause)
         main = scope.launch {
             try {
                 ring()
@@ -164,6 +166,7 @@ class CallSession(
                     speaker.close()
                     partner?.close()
                     engines.busy = false
+                    quiet.leave()
                 }
             }
         }
@@ -201,7 +204,9 @@ class CallSession(
     }
 
     fun resume() {
-        if (view.value.phase == CallPhase.PAUSED) view.update { it.copy(phase = CallPhase.LISTENING) }
+        if (view.value.phase != CallPhase.PAUSED) return
+        quiet.ask(::pause)
+        view.update { it.copy(phase = CallPhase.LISTENING) }
     }
 
     private suspend fun hold() {
