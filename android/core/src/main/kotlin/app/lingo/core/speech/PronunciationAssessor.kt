@@ -31,6 +31,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         strictness: Strictness = Strictness.NORMAL,
         accent: AccentTarget = AccentTarget.ANY,
         isChild: Boolean = false,
+        ear: SecondEar? = null,
     ): AssessedSpeech {
         AudioCheck.problem(pcm, pitch)?.let { return AssessedSpeech(SpeechAssessment.NotAssessed(it), null) }
 
@@ -59,7 +60,8 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf)
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
-        val slips = seq.indices.map { i -> units[wordOf[i]].takeIf { it.known }?.let { habits.at(i, i - starts[wordOf[i]], it.sounds, ratios) } }
+        val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
+        val slips = seq.indices.map { i -> units[wordOf[i]].takeIf { it.known }?.let { habits.at(i, i - starts[wordOf[i]], it.sounds, ratios, opinions?.get(i)) } }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
         val mean = phoneScores.average()
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }

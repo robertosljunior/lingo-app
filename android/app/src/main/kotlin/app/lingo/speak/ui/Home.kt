@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -129,12 +128,14 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
 fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onOther: (() -> Unit)? = null) {
     val p = s.person
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(p.skyNow()))) {
-        PersonFace(p, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f).aspectRatio(0.86f))
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x1A000000), 0.35f to Color(0x00000000), 0.62f to Color(0xB3070B1E), 1f to Color(0xF2070B1E))))
+        PersonFace(p, Modifier.matchParentSize())
+        // The light of the hour where they are falls on the picture.
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(p.skyNow().map { it.copy(alpha = 0.26f) })))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x8C070B1E), 0.2f to Color(0x00070B1E), 0.42f to Color(0x00070B1E), 0.66f to Color(0xC7070B1E), 1f to Color(0xF5070B1E))))
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text("${p.accent.flag} ${GuidedCity.of(p)}, ${p.now().format(clock)}", style = T.label, color = Color.White)
             Text(p.accent.dialCode, style = T.small, color = Color(0xCCFFFFFF))
-            Spacer(Modifier.height(168.dp))
+            Spacer(Modifier.height(212.dp))
             Text("${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
             Text(s.situation.title, style = T.hero, color = Color.White, modifier = Modifier.padding(top = 2.dp))
             Text(s.situation.mission, style = T.body, color = Color(0xE6FFFFFF), modifier = Modifier.padding(top = 6.dp))

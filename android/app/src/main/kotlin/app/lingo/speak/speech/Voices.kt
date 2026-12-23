@@ -72,6 +72,10 @@ class Voices(private val dir: File, private val threads: Int) : Closeable {
         return Sound(a.samples, a.sampleRate).also { if (!stopped) memory[key] = it }
     }
 
+    /** Something short that was already voiced, ready this instant; null when there is nothing. */
+    @Synchronized
+    fun ready(p: Person, text: String): Sound? = memory["${p.id}|$text"]
+
     private fun reference(p: Person): Sound = references.getOrPut(p.id) {
         val w = WaveReader.readWave(File(dir, "people/${p.id}.wav").path)
         if (w.samples.isEmpty()) throw IOException("no voice for ${p.id}")

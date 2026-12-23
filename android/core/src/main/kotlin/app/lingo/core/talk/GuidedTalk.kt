@@ -98,7 +98,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         }
 
         /** What people say while they think; also hides the time the models need. */
-        val fillers = listOf("Mm-hm.", "Right.", "I see.", "Okay.", "Hmm, let me think.")
+        val fillers = listOf("Mm-hm.", "Okay, right.", "Hmm, I see.")
 
         private val notHeard = listOf("Sorry, I didn't catch that.", "Hmm, I couldn't hear you.", "Oh, the line is bad. Say it again?")
         private val more = listOf("Tell me a bit more!", "Oh? Go on, I'm listening.", "And why is that?", "Interesting. Can you give me an example?")

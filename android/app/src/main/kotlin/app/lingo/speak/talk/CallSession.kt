@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -203,6 +204,8 @@ class CallSession(
         val p = partner!!
         actor.turn(Mood.GREETING)
         speak(listOf(scenario.opener).let { f -> flow { f.forEach { emit(it) } } }, slow = false)
+        // Prepared while the learner gives the first answer, when nobody else needs the voice.
+        if (engines.hasMind) scope.launch(Dispatchers.Default) { fillers.forEach { f -> runCatching { engines.voices.use { it.speak(person, f) { _, _ -> !hangUp } } } } }
         var silences = 0
         while (!hangUp && !p.finished) {
             val pcm = hear()
@@ -237,7 +240,20 @@ class CallSession(
         actor.nod()
         actor.turn(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), caption = "") }
-        val text = engines.transcribe(pcm)
+        val text = coroutineScope {
+            val words = async { engines.transcribe(pcm) }
+            // People make a little sound while they think; here it also hides the time of the model.
+            if (engines.hasMind && Random.nextFloat() < 0.6f) fillers.randomOrNull()?.let { f ->
+                engines.voices.use { it.ready(person, f) }?.let { s ->
+                    withContext(Dispatchers.IO) {
+                        speaker.open(s.sampleRate, who.voiceSpeed)
+                        speaker.write(s.pcm)
+                    }
+                    speaker.finish()
+                }
+            }
+            words.await()
+        }
         if (text.isBlank()) return speak(flow { emit("Sorry, I didn't catch that. Could you say it again?") }, slow = false)
         turns += Turn(true, text)
         goals.hear(text, turns.count { it.byLearner } - 1)
@@ -340,6 +356,7 @@ class CallSession(
     }
 
     private companion object {
+        val fillers = GuidedTalk.fillers
         const val RING_MS = 2600L
     }
 }

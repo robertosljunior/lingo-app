@@ -39,6 +39,8 @@ class Knowledge(private val context: Context) {
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
+    /** Null until the limits of [Habits] are measured with it. */
+    val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 
@@ -90,7 +92,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment {
         if (SpokenText.words(text).isEmpty()) return SpeechAssessment.NotAssessed(NotAssessedReason.NO_KNOWN_WORDS)
         val post = timed("sounds", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
-        return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild).result }
+        return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
     }
 
     /** Speaks through [onPart] while the voice is still being made. */

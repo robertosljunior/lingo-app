@@ -256,7 +256,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
 fun OptionsScreen(p: Profile, nav: NavHostController) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
-    val profiles by kit.dao.profiles().collectAsStateWithLifecycle(emptyList())
+    val profiles by remember { kit.dao.profiles() }.collectAsStateWithLifecycle(emptyList())
     val states by kit.store.state.collectAsStateWithLifecycle()
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
     val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)

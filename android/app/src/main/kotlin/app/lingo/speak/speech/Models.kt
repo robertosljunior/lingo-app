@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtSession
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.PhonePosteriors
+import app.lingo.core.speech.SecondEar
 import app.lingo.core.speech.TokenLayout
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -64,6 +65,29 @@ class PhoneModel(file: File, threads: Int) : Closeable {
             intArrayOf(0, 10, 16, 40, 41),
         )
     }
+}
+
+/** Hears one sound at a time and never guesses the word; small enough to live inside the app. */
+class SoundEar(model: ByteArray) : SecondEar, Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val session = OrtSession.SessionOptions().use { o ->
+        o.setIntraOpNumThreads(2)
+        env.createSession(model, o)
+    }
+
+    override fun listen(windows: Array<FloatArray>): Array<FloatArray> {
+        val flat = FloatBuffer.allocate(windows.size * SecondEar.WINDOW)
+        windows.forEach(flat::put)
+        flat.rewind()
+        return OnnxTensor.createTensor(env, flat, longArrayOf(windows.size.toLong(), SecondEar.WINDOW.toLong())).use { t ->
+            session.run(mapOf("windows" to t)).use { r ->
+                val b = (r[0] as OnnxTensor).floatBuffer
+                Array(windows.size) { FloatArray(b.remaining() / (windows.size - it)).also(b::get) }
+            }
+        }
+    }
+
+    override fun close() = session.close()
 }
 
 /** Turns speech into words. */
