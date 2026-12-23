@@ -83,7 +83,9 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
         }
         Text(if (r.fresh) "Que conversa!" else s.title, style = T.hero, color = L.c.ink)
-        Text("${if (r.fresh) s.title + " com " else "Com "}${person.name}, ${mine.size} falas suas em ${duration(s.speakingMs)}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        val silent = s.speakingMs == 0L
+        val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
+        Text("${if (r.fresh) s.title + " com " else "Com "}${person.name}, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         if (notes.praise.isNotBlank()) Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
 
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +97,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                 Dimension("Gramática", s.grammar)
             }
         }
-        if (s.overall == null) Text("Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+        if (s.overall == null) Text(if (silent) "Escrevendo não há sons para avaliar. Quando puder, responda em voz alta." else "Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         if (s.wordsPerMinute != null) Pace(mine)
 
         val goals = s.scenario()?.situation?.goals.orEmpty()

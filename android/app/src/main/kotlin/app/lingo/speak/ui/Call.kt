@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +39,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,6 +60,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -68,6 +75,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,6 +93,7 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Pose
 import app.lingo.speak.Kit
+import app.lingo.speak.audio.Hearing
 import app.lingo.speak.avatar.AvatarRenderer
 import app.lingo.speak.avatar.Rig
 import app.lingo.speak.data.Profile
@@ -91,6 +101,7 @@ import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -248,7 +259,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
         } ?: Presence(person, pose, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.2f to Color(0x00070B1E), 0.52f to Color(0x00070B1E), 0.8f to Color(0xD9070B1E), 1f to Color(0xF7070B1E))))
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(person.name, style = T.title, color = Color.White)
@@ -284,16 +295,20 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 else -> {
                     if (captions && v.caption.isNotEmpty()) Text(v.caption, style = T.speech, color = Color.White, modifier = Modifier.fillMaxWidth())
                     if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
-                    if (v.hints.isNotEmpty()) {
+                    if (v.hints.isNotEmpty() && v.phase != CallPhase.WRITING) {
                         Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(14.dp)) {
                             Text("Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
                             v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
                         }
                     }
-                    TalkBar(v.phase, v.hearing.level, v.hearing.speaking, person.name, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() })
+                    if (v.phase == CallPhase.WRITING) {
+                        WriteBar(onSend = session::send, onSpeak = { session.write(false) })
+                    } else {
+                        TalkBar(v.phase, session.hearing, person.name, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, onWrite = { goalsOpen = false; session.write(true) })
+                    }
                 }
             }
-            if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED) {
+            if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED && v.phase != CallPhase.WRITING) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                     RoundButton(Icons.Bulb, "Uma ajuda", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { session.askForHints() }
                     RoundButton(Icons.HangUp, "Desligar", size = 70.dp, color = Color(0xFFD93A2B), tint = Color.White) { if (v.turns == 0) { session.end(); onLeave() } else session.end() }
@@ -343,11 +358,13 @@ private fun Ringing(s: CallSession) {
 
 /** Shows whose turn it is. A tap says "I'm done" or "let me speak". */
 @Composable
-private fun TalkBar(phase: CallPhase, level: Float, speaking: Boolean, name: String, onTap: () -> Unit) {
+private fun TalkBar(phase: CallPhase, hearing: StateFlow<Hearing>, name: String, onTap: () -> Unit, onWrite: () -> Unit) {
     val listening = phase == CallPhase.LISTENING
-    val l by animateFloatAsState(if (listening) level else 0f, tween(90), label = "level")
-    val t = rememberInfiniteTransition(label = "wait")
-    val wave by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "wait")
+    val h by hearing.collectAsStateWithLifecycle()
+    val speaking = listening && h.speaking
+    val l by animateFloatAsState(if (listening) h.level else 0f, tween(90), label = "level")
+    // Nothing moves when nothing happens: the face is drawn elsewhere and the battery is not for free.
+    val wave = if (phase == CallPhase.THINKING || speaking) rememberInfiniteTransition(label = "wait").animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "wait") else null
     val text = when (phase) {
         CallPhase.LISTENING -> if (speaking) "Ouvindo. Toque quando terminar." else "Sua vez. Pode falar."
         CallPhase.SPEAKING -> "$name está falando. Toque para interromper."
@@ -361,11 +378,12 @@ private fun TalkBar(phase: CallPhase, level: Float, speaking: Boolean, name: Str
         Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(38.dp)) {
             val n = 23
             val step = size.width / n
+            val at = wave?.value ?: 0f
             repeat(n) { i ->
                 val mid = 1 - kotlin.math.abs(i - n / 2) / (n / 2f)
                 val v = when (phase) {
-                    CallPhase.LISTENING -> 0.1f + l * mid * (0.65f + 0.35f * kotlin.math.sin(i * 1.7f + wave * 6.28f * 3))
-                    CallPhase.THINKING -> 0.1f + 0.3f * (0.5f + 0.5f * kotlin.math.sin(wave * 6.28f - i * 0.5f))
+                    CallPhase.LISTENING -> 0.1f + l * mid * (0.65f + 0.35f * kotlin.math.sin(i * 1.7f + at * 6.28f * 3))
+                    CallPhase.THINKING -> 0.1f + 0.3f * (0.5f + 0.5f * kotlin.math.sin(at * 6.28f - i * 0.5f))
                     else -> 0.1f
                 }.coerceIn(0.08f, 1f)
                 val h = size.height * v
@@ -373,5 +391,23 @@ private fun TalkBar(phase: CallPhase, level: Float, speaking: Boolean, name: Str
             }
         }
         Text(text, style = T.label, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+        if (listening && !speaking) Text("Prefiro escrever", style = T.small, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onWrite).padding(horizontal = 12.dp, vertical = 6.dp))
+    }
+}
+
+/** For a bus, a waiting room or a sleeping house. */
+@Composable
+private fun WriteBar(onSend: (String) -> Unit, onSpeak: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        RoundButton(Icons.Mic, "Voltar a falar", size = 48.dp, color = Color(0x40FFFFFF), tint = Color.White, onClick = onSpeak)
+        OutlinedTextField(
+            text, { text = it.take(240) }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Escreva em inglês", style = T.body, color = Color(0xB3FFFFFF)) }, textStyle = T.body.copy(color = Color.White), shape = RoundedCornerShape(24.dp), maxLines = 3,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.White, unfocusedBorderColor = Color(0x66FFFFFF), cursorColor = Color.White, focusedContainerColor = Color(0x8C070B1E), unfocusedContainerColor = Color(0x8C070B1E)),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend(text) }),
+        )
+        RoundButton(Icons.Send, "Enviar", size = 48.dp, color = if (text.isBlank()) Color(0x40FFFFFF) else Color.White, tint = if (text.isBlank()) Color.White else Color(0xFF11162A)) { onSend(text) }
     }
 }

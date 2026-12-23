@@ -2,6 +2,7 @@ package app.lingo.speak
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import androidx.room.withTransaction
 import app.lingo.speak.audio.Listener
 import app.lingo.speak.data.LingoDao
 import app.lingo.speak.data.LingoDb
@@ -26,12 +27,13 @@ import java.io.File
 class Kit(app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = Settings(app)
-    val dao: LingoDao = LingoDb.open(app).dao()
+    private val db = LingoDb.open(app)
+    val dao: LingoDao = db.dao()
     val store = ModelStore(app, ModelCatalog.read(app))
     val knowledge = Knowledge(app)
     val engines = Engines(app, store, knowledge)
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
-    val study = Study(dao, settings, knowledge, recordings)
+    val study = Study(dao, settings, knowledge, recordings, { work -> db.withTransaction { work() } })
     val listener: Listener by lazy { Listener(app) }
 
     /** Whoever is studying now; null before the first profile exists. */

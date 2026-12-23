@@ -15,8 +15,11 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
  * its posteriors, so this class is fully covered by JVM tests.
  */
-class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, private val modelVersion: String) {
+class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String) {
     private val pronouncer = Pronouncer(lexicon)
+
+    /** Written into every result, so that marks of different versions are never compared by accident. */
+    val version = "$modelVersion+cal${calibration.version}"
 
     private class Unit(val token: SpokenToken, val word: String, val variants: List<Variant>, val known: Boolean) {
         var pick = 0
@@ -92,7 +95,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             fluency = fluency(timing, units.size, strictness),
             intonation = Intonation.describe(pitch, strictness),
             coverage = units.count { it.known } / units.size.toDouble(),
-            modelVersion = "$modelVersion+cal${calibration.version}",
+            modelVersion = version,
         )
         return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs))
     }

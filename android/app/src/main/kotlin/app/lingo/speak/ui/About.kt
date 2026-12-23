@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.lingo.speak.BuildConfig
 
 private val texts = listOf(
     "Apache 2.0" to "apache-2.0.txt", "MIT (ONNX Runtime)" to "onnxruntime-MIT.txt", "MIT (Silero VAD)" to "silero-MIT.txt", "BSD (CMU Dictionary)" to "cmudict.txt",
@@ -45,6 +46,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text(from, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
                 Text("$licence · ${link.substringAfter("://")}", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
             }
+        }
+        item {
+            val kit = LocalKit.current
+            Text("Lingo ${BuildConfig.VERSION_NAME}, régua ${kit.knowledge.assessor.version}, modelos versão ${kit.store.catalog.version}.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
         }
         item { Section("Textos completos") }
         items(texts) { (name, file) ->

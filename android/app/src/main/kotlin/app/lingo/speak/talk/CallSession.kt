@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
-enum class CallPhase { RINGING, SPEAKING, LISTENING, THINKING, PAUSED, WRAPPING_UP, DONE, FAILED }
+enum class CallPhase { RINGING, SPEAKING, LISTENING, WRITING, THINKING, PAUSED, WRAPPING_UP, DONE, FAILED }
 
 data class CallView(
     val phase: CallPhase = CallPhase.RINGING,
@@ -50,7 +50,6 @@ data class CallView(
     val caption: String = "",
     /** The learner's last words, as understood. */
     val heard: String = "",
-    val hearing: Hearing = Hearing(0f, false, 0),
     val goals: List<Boolean> = emptyList(),
     val hints: List<String> = emptyList(),
     val thinkingOfHints: Boolean = false,
@@ -125,6 +124,10 @@ class CallSession(
     private val speaker = Speaker()
     private val view = MutableStateFlow(CallView(goals = scenario.situation.goals.map { false }))
     val state: StateFlow<CallView> = view.asStateFlow()
+    private val heardNow = MutableStateFlow(Hearing(0f, false, 0))
+
+    /** The microphone changes thirty times a second, so it is kept apart: only its little meter has to follow. */
+    val hearing: StateFlow<Hearing> = heardNow.asStateFlow()
 
     private val goals = GoalTracker(scenario.situation.goals)
     private val turns = ArrayList<Turn>()
@@ -138,6 +141,8 @@ class CallSession(
     @Volatile private var tapped = false
     @Volatile private var hangUp = false
     @Volatile private var away = false
+    @Volatile private var writing = false
+    @Volatile private var written: String? = null
     private val cut: Boolean get() = tapped || hangUp || away
 
     fun mouth(): Mouth = speaker.mouth()
@@ -178,9 +183,19 @@ class CallSession(
         tap()
     }
 
+    /** For places where nobody can speak aloud: the talk goes on, but there are no sounds to judge. */
+    fun write(on: Boolean) {
+        writing = on
+        if (on) tapped = true
+    }
+
+    fun send(text: String) {
+        if (text.isNotBlank()) written = text.trim()
+    }
+
     /** Another app came to the front, maybe a real phone call: the talk waits for the learner. */
     fun pause() {
-        if (view.value.phase !in setOf(CallPhase.RINGING, CallPhase.SPEAKING, CallPhase.LISTENING, CallPhase.THINKING)) return
+        if (view.value.phase !in setOf(CallPhase.RINGING, CallPhase.SPEAKING, CallPhase.LISTENING, CallPhase.WRITING, CallPhase.THINKING)) return
         away = true
         tap()
     }
@@ -227,9 +242,17 @@ class CallSession(
         var silences = 0
         while (!hangUp && !p.finished) {
             if (away) hold()
+            if (writing) {
+                read()?.let { text ->
+                    silences = 0
+                    writing = false
+                    reply(text, null, p)
+                }
+                continue
+            }
             val pcm = hear()
             if (hangUp) break
-            if (away) continue
+            if (away || writing) continue
             if (pcm == null) {
                 // Silence is not a mistake: first a hint, then an invitation, then the call waits.
                 when (++silences) {
@@ -248,11 +271,21 @@ class CallSession(
         finish()
     }
 
+    /** What the learner writes, or null when they want to speak again. */
+    private suspend fun read(): String? {
+        written = null
+        actor.turn(Mood.LISTENING)
+        view.update { it.copy(phase = CallPhase.WRITING) }
+        while (writing && !hangUp && !away) written?.let { return it } ?: delay(80)
+        return null
+    }
+
     private suspend fun hear(): FloatArray? {
         tapped = false
         actor.turn(Mood.LISTENING)
-        view.update { it.copy(phase = CallPhase.LISTENING, hearing = Hearing(0f, false, 0)) }
-        return listener.listen(TurnDetector(who.level, who.isChild), if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }) { h -> view.update { it.copy(hearing = h) } }
+        heardNow.value = Hearing(0f, false, 0)
+        view.update { it.copy(phase = CallPhase.LISTENING) }
+        return listener.listen(TurnDetector(who.level, who.isChild), if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }) { heardNow.value = it }
     }
 
     private suspend fun think(pcm: FloatArray, p: Partner) {
@@ -274,6 +307,12 @@ class CallSession(
             words.await()
         }
         if (text.isBlank()) return speak(flow { emit("Sorry, I didn't catch that. Could you say it again?") }, slow = false)
+        reply(text, pcm, p)
+    }
+
+    private suspend fun reply(text: String, pcm: FloatArray?, p: Partner) {
+        actor.turn(Mood.THINKING)
+        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), caption = "") }
         turns += Turn(true, text)
         goals.hear(text, turns.count { it.byLearner } - 1)
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
@@ -283,11 +322,11 @@ class CallSession(
         speak(p.answer(text, turns.count { it.byLearner }), p.slow)
     }
 
-    private fun judge(at: Int, text: String, pcm: FloatArray) {
+    private fun judge(at: Int, text: String, pcm: FloatArray?) {
         val session = view.value.sessionId
         suspend fun work() {
             val grammar = runCatching { engines.check(text) }.onFailure { Log.w("Lingo", "grammar", it) }.getOrNull()
-            val speech = runCatching { engines.judge(text, pcm, who) }.onFailure { Log.w("Lingo", "judge", it) }.getOrNull()
+            val speech = pcm?.let { runCatching { engines.judge(text, it, who) }.onFailure { e -> Log.w("Lingo", "judge", e) }.getOrNull() }
             study.saveJudgement(session, at, speech, grammar)
         }
         if (engines.roomy) judging += scope.launch(Dispatchers.Default) { work() } else later += ::work

@@ -55,7 +55,12 @@ data class CallNotes(
 class ReviewTask(val row: ReviewRow, val sentence: String, val translation: String?, val sentenceId: Int?)
 
 /** Remembers what each learner did and decides what is worth doing next. */
-class Study(private val dao: LingoDao, private val settings: Settings, private val knowledge: Knowledge, private val recordings: File, private val clock: () -> Long = System::currentTimeMillis) {
+class Study(
+    private val dao: LingoDao, private val settings: Settings, private val knowledge: Knowledge, private val recordings: File,
+    /** Runs everything inside or nothing at all. */
+    private val together: suspend (suspend () -> Unit) -> Unit,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val scenarios by lazy { ScenarioFactory(knowledge.situations) }
     private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon) }
@@ -127,7 +132,12 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
     }
 
     /** Closes a call: numbers, evidence, level, new lessons, things to review, points and badges. */
-    suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?): SessionRow = withContext(Dispatchers.Default) {
+    suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?) = withContext(Dispatchers.Default) {
+        // Cut off in the middle, the call stays open and can be rescued without counting anything twice.
+        together { close(p, sessionId, goals, review) }
+    }
+
+    private suspend fun close(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?) {
         val now = clock()
         val row = dao.session(sessionId)!!
         val turns = dao.turns(sessionId).filter { it.byLearner }
@@ -153,7 +163,7 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
         dao.update(done)
         val badges = award(p)
         val notes = CallNotes(review?.praise.orEmpty(), review?.betterWays.orEmpty(), made.map { it.id }, goals, badges.map { it.id }, p.level, level)
-        done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)).also { dao.update(it) }
+        dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 
     private suspend fun learn(p: Profile, session: Long?, evidence: List<Evidence>) {
