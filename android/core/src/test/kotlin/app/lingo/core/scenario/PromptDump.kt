@@ -20,7 +20,7 @@ class PromptDump {
 
     @Serializable
     class Group(
-        val id: String, val people: List<String>, val name: String, val child: Boolean, val level: Double, val system: String, val opener: String, val learnerRole: String, val goals: List<String>, val wrapUp: String,
+        val id: String, val people: List<String>, val name: String, val child: Boolean, val level: Double, val system: String, val opener: String, val learnerRole: String, val goals: List<String>, val notes: List<String>,
     )
 
     @Serializable
@@ -50,8 +50,11 @@ class PromptDump {
             val name = if (child) "Leo" else "Ana"
             val l = Learner(name, child, level)
             val s = gf.cast(scene, PlayerContext(level, child))
-            val opener = GroupTalk(scene, s.cast, name, Random(3)).open().filter { it.who != null && it.text.isNotEmpty() }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
-            Group(s.situation.id, s.cast.map { it.name }, name, child, level, Prompts.group(s, l), opener, s.situation.learnerRole, s.situation.goals, Prompts.wrapUp(l))
+            val talk = GroupTalk(scene, s.cast, name, Random(3))
+            val opener = talk.open().filter { it.who != null && it.text.isNotEmpty() }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
+            Group(s.situation.id, s.cast.map { it.name }, name, child, level, Prompts.group(s, l), opener, s.situation.learnerRole, s.situation.goals,
+                generateSequence { talk.moment().takeIf { it.isNotEmpty() } }.map { m -> Prompts.moment(l, m.filter { it.who != null && it.text.isNotEmpty() }.map { it.who!!.name to it.text }) }.toList() + Prompts.moment(l, emptyList()) + Prompts.farewell(l),
+            )
         }
         val adult = Learner("Ana", false, 2.6)
         val child = Learner("Leo", true, 1.6)

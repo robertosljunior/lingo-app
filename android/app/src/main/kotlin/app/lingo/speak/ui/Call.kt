@@ -413,8 +413,9 @@ private fun Table(session: CallSession, me: Profile, camera: Boolean, modifier: 
         fun Frame(i: Int, m: Modifier) {
             val on = people[i].id in speaking
             val edge by animateFloatAsState(if (on) 1f else 0f, tween(160), label = "edge")
-            if (rememberPortrait(people[i].id) == null) Box(m.fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Color(0xFF26305C)), Alignment.Center) { Text(people[i].name.take(1), style = T.number, color = Color.White) }
-            Box(m.fillMaxHeight().border(3.dp, voices[i].copy(alpha = edge), RoundedCornerShape(22.dp)).padding(10.dp), Alignment.BottomStart) {
+            val faceless = rememberPortrait(people[i].id) == null
+            Box(m.fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(if (faceless) Color(0xFF26305C) else Color.Transparent).border(3.dp, voices[i].copy(alpha = edge), RoundedCornerShape(22.dp)).padding(10.dp), Alignment.BottomStart) {
+                if (faceless) Text(people[i].name.take(1), style = T.number, color = Color.White, modifier = Modifier.align(Alignment.Center))
                 Text(people[i].name, style = T.label, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x99070B1E)).padding(horizontal = 10.dp, vertical = 4.dp))
             }
         }

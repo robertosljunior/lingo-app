@@ -91,7 +91,7 @@ class GroupTest {
     @Test
     fun everyWordCanBeSpoken() {
         val texts = book.scenes.flatMap { g -> g.beats.flatMap { b -> b.lines + b.echoes.map { it.line } }.filter { it.who != '!' }.map { it.text } + g.choices.values.flatten() } +
-            TestData.book.situations.flatMap { it.lines } + People.cast.flatMap { it.greetings } + People.cast.map { it.name + " " + it.cityInEnglish }
+            TestData.book.situations.flatMap { it.lines } + People.cast.flatMap { it.greetings } + People.cast.map { it.name + " " + it.cityInEnglish } + People.bonds.mapNotNull { it.title }
         fun knows(w: String) = w in TestData.lexicon || w.lowercase() in Names.known
         val unknown = texts.flatMap { t -> SpokenText.words(Names.respell(t.replace(Regex("\\{[^}/]*}('s)?"), " "), ::knows)).map { it to t } }.filter { (w, _) -> !knows(w) }.groupBy({ it.first.lowercase() }, { it.second })
         assertTrue("no pronunciation for ${unknown.map { (w, t) -> "$w (${t.first().take(60)})" }.joinToString("; ")}", unknown.isEmpty())
@@ -122,9 +122,20 @@ class GroupTest {
     }
 
     @Test
+    fun childrenDoNotCallTheirParentsByName() {
+        assertEquals("Dad", People.names("zoe", "marcus"))
+        assertEquals("Marcus", People.names("mei", "marcus"))
+        assertEquals("Mum", People.names("tom", "dorothy"))
+        val g = book.scenes.first { "marcus" in it.casts.flatten() && it.situation.title == "Corrida de kart" }
+        val lines = List(8) { play(GroupTalk(g, listOf(People["marcus"], People["zoe"]), "Leo", Random(it)), Random(it)) }.flatten().filter { it.who?.id == "zoe" }.map { it.text }
+        assertTrue(lines.none { "Marcus" in it })
+        assertTrue(lines.any { "Dad" in it })
+    }
+
+    @Test
     fun theLinesOfAModelFindTheirOwners() {
         val cast = listOf(People["mei"], People["noah"])
-        val g = GroupLines(cast, "Ana", Random(3))
+        val g = GroupLines(cast, "Ana", "I like it", Random(3))
         val raw = "Mei: Hi, Ana! We are ready.\nNoah: [laughs] No way! She is never ready.\n**Mei:** Be nice, Noah: it's Ana's turn. What do you want to build?\nAna: I want a castle.\nMei: Great!"
         val cues = raw.chunked(7).flatMap(g::add) + g.rest()
         assertEquals(listOf("Mei", "Mei", "Noah", "Noah", "Mei", "Mei"), cues.map { it.who!!.name })
@@ -133,6 +144,19 @@ class GroupTest {
         assertTrue("spoke for the learner: ${cues.map { it.text }}", cues.none { it.text.contains("castle") || it.text == "Great!" })
         assertTrue(cues.none { it.text.contains("Mei") || it.text.contains('*') || it.text.contains('[') })
         assertEquals("Be nice, Noah: it's Ana's turn.", cues[4].text)
+    }
+
+    @Test
+    fun repeatingTheLearnerIsNotSpeakingForThem() {
+        val g = GroupLines(listOf(People["priya"], People["rohan"]), "Ana", "My mom makes great feijoada", Random(3))
+        val cues = g.add("Priya: Feijoada sounds wonderful!\nAna: My mom makes great feijoada.\nRohan: I want some!\n") + g.rest()
+        assertFalse(g.overstepped)
+        assertEquals(listOf("Feijoada sounds wonderful!", "I want some!"), cues.map { it.text })
+        val t = GroupTalk(book.scenes.first(), listOf(People["mei"], People["noah"]), "Ana", Random(1))
+        assertTrue(t.invite(People["mei"]).let { it.who!!.name == "Noah" && it.text.endsWith("?") && "Ana" in it.text || "?" in it.text })
+        val all = generateSequence { t.moment().takeIf { it.isNotEmpty() } }.toList()
+        assertEquals(book.scenes.first().beats.size, all.size)
+        assertTrue(listOf("Are you real?", "are you a robot", "Are you all real people?").all { Prompts.areYouReal.containsMatchIn(it) } && !Prompts.areYouReal.containsMatchIn("Are you really tired?"))
     }
 
     @Test
@@ -159,7 +183,7 @@ class GroupTest {
     fun theModelIsToldWhoIsWho() {
         val s = GroupFactory(book, Random(2)).cast(book.scenes.first { it.situation.title == "Domingo em família" }, PlayerContext(2.0, false), "dorothy")
         val p = Prompts.group(s, Learner("Ana", false, 2.4))
-        assertTrue(p, "Tom calls Dorothy \"my mum\"" in p && "Dorothy calls Tom \"my son\"" in p)
+        assertTrue(p, "For Tom, Dorothy is \"my mum\". For Dorothy, Tom is \"my son\"." in p && "Tom never says \"Dorothy\", but \"Mum\"." in p)
         assertTrue(p, "The note for Dorothy says: \"You are a retired postwoman" in p)
         assertTrue("too long: ${p.length}", p.length < 5200)
     }

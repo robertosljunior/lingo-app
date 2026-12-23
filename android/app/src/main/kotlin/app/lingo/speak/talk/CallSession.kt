@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -120,21 +119,44 @@ private class GroupPartner(private val talk: GroupTalk) : Partner {
     }
 }
 
-/** Several people played by the language model; the written scene steps in when it has nothing to say. */
-private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val spare: GroupPartner) : Partner {
+/**
+ * Several people played by the language model. The written scene is the skeleton: it says what
+ * happens next, and the model plays it in its own words around what the learner has just said. When
+ * the scene is over they improvise a little more, and the app decides when to say goodbye.
+ */
+private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk) : Partner {
     override var finished = false
+    private var free = 0
 
     override fun open() = opening
     override fun silence(times: Int): Flow<Cue>? = when (times) {
-        1 -> spare.silence(1)
-        2 -> ask("(${learner.name} says nothing. Go on talking to each other for a moment, then ask ${learner.name} something easier.)", 0) { emptyFlow() }
+        1 -> scene.silence(1).cues.asFlow()
+        2 -> scene.moment().asFlow()
         else -> null
     }
 
-    override fun answer(heard: String, turn: Int): Flow<Cue> = ask(if (turn >= LONG_CALL) "$heard ${Prompts.wrapUp(learner)}" else heard, turn) { spare.answer(heard, turn) }
+    override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
+        if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.cast.random(), Prompts.CHARACTER))
+        val next = scene.moment()
+        if (next.isEmpty()) free++
+        val ends = free > FREE_TURNS
+        next.filter { it.sound != null }.forEach { emit(it) }
+        val written = next.filter { it.who != null && it.text.isNotEmpty() }
+        val note = if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
+        var last: Cue? = null
+        var asked = false
+        play(Prompts.heard(learner, heard, note), heard) {
+            asked = '?' in it.text || asked && last?.who == it.who
+            last = it
+            emit(it)
+        }
+        // Nothing usable came: the scene goes on as it was written.
+        if (last == null) (if (ends || written.isEmpty()) scene.answer(heard).cues else next.filter { it.sound == null }).forEach { emit(it) } else if (!ends && !asked) emit(scene.invite(last!!.who))
+        finished = ends
+    }
 
-    private fun ask(text: String, turn: Int, otherwise: () -> Flow<Cue>): Flow<Cue> = flow {
-        val lines = GroupLines(scenario.cast, learner.name)
+    private suspend fun play(message: String, heard: String, onCue: suspend (Cue) -> Unit) {
+        val lines = GroupLines(scenario.cast, learner.name, heard)
         val raw = StringBuilder()
         var shown = 0
         var said = 0
@@ -142,9 +164,9 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
         suspend fun say(c: Cue) {
             if (said >= MOST_LINES || !Decency.fits(c.text, careful)) return
             said++
-            emit(c)
+            onCue(c)
         }
-        call.say(text).collect { piece ->
+        call.say(message).collect { piece ->
             raw.append(piece)
             // The end mark may arrive cut in two, so nothing after an open bracket is read yet.
             val safe = raw.lastIndexOf("[").let { if (it < 0 || raw.indexOf("]", it) >= 0) raw.length else it }
@@ -154,16 +176,14 @@ private class GroupMindPartner(private val call: Mind.Call, private val scenario
             }
         }
         if (!lines.overstepped) (lines.add(raw.substring(shown.coerceAtMost(raw.length))) + lines.rest()).forEach { say(it) }
-        if (said == 0) emitAll(otherwise())
-        finished = Prompts.clean(raw.toString()).second && turn >= Prompts.MIN_TURNS || turn >= LONG_CALL + 1
     }
 
     override fun stop() = call.stop()
     override fun close() = call.close()
 
     private companion object {
-        const val LONG_CALL = 12
-        const val MOST_LINES = 7
+        const val FREE_TURNS = 3
+        const val MOST_LINES = 8
     }
 }
 
@@ -178,6 +198,7 @@ private class MindPartner(private val call: Mind.Call, private val scenario: Sce
     }
 
     override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
+        if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.person, Prompts.CHARACTER))
         val s = SentenceSplitter()
         val raw = StringBuilder()
         var shown = 0
@@ -343,7 +364,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
         )
         ambience.prepare(Stage.SCENE_SOUNDS)
-        partner = if (scenario.isGroup) group() else if (engines.hasMind) {
+        partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (engines.hasMind) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }
                 .onFailure { Log.w("Lingo", "language model unavailable, playing the guided scene", it) }.getOrNull()
         } else {
@@ -356,9 +377,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** The written scene plays the first moment; from then on the language model improvises, if there is one. */
     private suspend fun group(): Partner {
         val scene = engines.knowledge.groups[scenario.situation.id] ?: engines.knowledge.groups.scenes.first { it.situation.audience == Audience.ALL && it.casts.any { c -> c.size == people.size } }
-        val written = GroupPartner(GroupTalk(scene, people, who.name))
-        if (!engines.hasMind) return written
+        if (!engines.hasMind) return GroupPartner(GroupTalk(scene, people, who.name))
         return runCatching {
+            val written = GroupTalk(scene, people, who.name)
             val opening = written.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
             GroupMindPartner(engines.mind.use { it.call(Prompts.group(scenario, learner), lines, longest = 190) }, scenario, learner, opening, written)

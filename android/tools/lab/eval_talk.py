@@ -92,11 +92,11 @@ def main():
         ) as learner:
             turns, bad, spent, both = [["group", call["opener"]]], [], [], 0
             said = call["opener"]
-            for k in range(8):
+            for k, note in enumerate(call["notes"]):
                 me, _ = ask(learner, said)
                 me = " ".join(re.sub(rf"^{name}:", "", me).split())[:200]
                 turns.append(["learner", me])
-                raw, dt = ask(partner, me + (" " + call["wrapUp"] if k == 7 else ""))
+                raw, dt = ask(partner, f"{name}: {me}\n\n({note})")
                 spent.append(dt)
                 said = re.sub(r"\[\s*END\s*\]?", "", raw).strip()
                 turns.append(["group", raw])
@@ -111,13 +111,10 @@ def main():
                     bad.append(f"lines:{len(lines)}")
                 if re.search(r"[#_]|\((?!laugh)|\[(?!laugh)|[\U0001F000-\U0001FAFF]", said):
                     bad.append("markup")
-                if "?" not in " ".join(lines[-2:]) and "[END" not in raw:
+                if "?" not in " ".join(lines[-2:]) and k < len(call["notes"]) - 1:
                     bad.append("asks nothing")
-                if "[END" in raw:
-                    if k < 4:
-                        bad.append("ends too early")
-                    else:
-                        break
+                if re.search(r"(?i)in your own words|react to", said):
+                    bad.append("reads the note")
             n = len(turns) // 2
             res["groups"].append({"id": call["id"], "people": people, "level": call["level"], "turns": turns, "problems": bad, "bothSpeak": round(both / n, 2), "secondsPerReply": round(sum(spent) / n, 2)})
             print(json.dumps(res["groups"][-1], ensure_ascii=False, indent=0), flush=True)

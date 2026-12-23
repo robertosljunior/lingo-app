@@ -289,7 +289,8 @@ def main():
 
     def save(name, x):
         if only is None or re.sub(r"_\d+$", "", name) in only or name in only:
-            sf.write(os.path.join(out, name + ".ogg"), x.astype(np.float32), R, format="OGG", subtype="OPUS", compression_level=.62)
+            # About 40 kbit/s: a place far behind a voice needs no more.
+            sf.write(os.path.join(out, name + ".ogg"), x.astype(np.float32), R, format="OGG", subtype="OPUS", compression_level=.865)
 
     def credit(name, c):
         credits.append((name, c["title"].strip(), c["by"], c["licence"], f"https://freesound.org/s/{c['id']}/"))
@@ -310,15 +311,26 @@ def main():
     long, short = drawn()
     for name, x in long.items():
         save(name, bed(x, 9000))
-    crowd = Crowd(vctk, libri, sentences)
-    if only is None or only & {"talk_few", "talk_many", "talk_kids", "talk_bit"}:
-        save("talk_few", bed(crowd.talk(44, 5, space=.8, wet=.75, pause=(.5, 6))))
-        save("talk_many", bed(crowd.talk(44, 26, space=1.0, wet=.8)))
-        save("talk_kids", bed(crowd.talk(44, 14, pitch=(1.18, 1.25, 1.32), space=.9, wet=.75, dark=3600)))
-        short["talk_bit"] = [crowd.talk(5, 2, space=.4, wet=.6, dark=2000) for _ in range(3)]
+    work = os.path.join(os.path.dirname(os.path.abspath(out)), "spoken")
+    os.makedirs(work, exist_ok=True)
+    crowd = []
+
+    def spoken(name, make):
+        """Voices take minutes to make, so they are made once."""
+        path = os.path.join(work, name + ".npy")
+        if not os.path.exists(path):
+            if not crowd:
+                crowd.append(Crowd(vctk, libri, sentences))
+            np.save(path, make(crowd[0]).astype(np.float32))
+        return np.load(path).astype(np.float64)
+
+    save("talk_few", bed(spoken("talk_few", lambda c: c.talk(44, 5, space=.8, wet=.75, pause=(.5, 6)))))
+    save("talk_many", bed(spoken("talk_many", lambda c: c.talk(44, 26, space=1.0, wet=.8))))
+    save("talk_kids", bed(spoken("talk_kids", lambda c: c.talk(44, 14, pitch=(1.18, 1.25, 1.32), space=.9, wet=.75, dark=3600))))
+    short["talk_bit"] = [spoken(f"talk_bit_{i}", lambda c: c.talk(5, 2, space=.4, wet=.6, dark=2000)) for i in range(3)]
     voices = {"gb": (58, 60, 85), "us": (12, 77, 301)}
     for kind, (who, lines) in SAY.items():
-        short[kind] = [announcement(crowd.say(who, voices[who][i % 3], s, speed=.95), kind) for i, s in enumerate(lines)]
+        short[kind] = [announcement(spoken(f"{kind}_{i}", lambda c, i=i, s=s: c.say(who, voices[who][i % 3], s, speed=.95)), kind) for i, s in enumerate(lines)]
     for name, xs in short.items():
         takes[name] = len(xs)
         for i, x in enumerate(xs):

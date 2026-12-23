@@ -1,6 +1,6 @@
 """Finds everyday sounds with a free licence among the 51,197 clips of FSD50K.
 
-usage: python find_sounds.py <folder with FSD50K metadata and labels> <work folder> <out.json>
+usage: python find_sounds.py <folder with FSD50K metadata and labels> <work folder> <out.json> [kinds, by commas]
 
 Titles lie and nobody can listen to thousands of clips, so a model that knows both sounds and words
 (CLAP) says how much each clip sounds like its description, against the descriptions of all the other
@@ -74,6 +74,12 @@ KINDS = {
     "bed_shop": ("", "supermarket|grocery|\\bstore\\b|\\bshop\\b|\\bmall\\b|market|shopping", "the inside of a busy supermarket", 4, 12, 31),
     "bed_gym": ("", "\\bgym|fitness|sports hall|swimming pool|basketball", "the inside of a gym where people are training", 3, 10, 31),
     "bed_cafe": ("Chatter Conversation", "", "many people talking in a busy cafe", 5, 15, 31),
+    "bed_fire": ("Fire Crackle", "fire", "a fire crackling in a fireplace", 2, 10, 31),
+    "bed_crowd": ("Crowd Cheering", "stadium|football|soccer|match|game|arena", "the crowd of a football stadium", 3, 10, 31),
+    "crickets": ("Cricket", "", "crickets singing at night", 3, 3, 31),
+    "seagull": ("Gull_and_seagull", "", "seagulls crying near the sea", 3, .8, 12),
+    "owl": ("Bird Wild_animals", "\\bowl", "an owl hooting at night", 2, .8, 12),
+    "creak": ("", "creak", "the old wood of a ship creaking", 3, .6, 8),
     "bed_hall": ("", "\\bhall\\b|lobby|museum|library|corridor", "the quiet hall of a big building with a few people", 3, 15, 31),
 }
 PEOPLE = {"kids", "laugh_group", "laugh_woman", "laugh_man", "laugh_child", "cheer", "cough", "baby"}
@@ -117,11 +123,13 @@ def fetch(job):
 
 def main():
     folder, work, out = sys.argv[1:4]
+    asked = sys.argv[4].split(",") if len(sys.argv) > 4 else list(KINDS)
     os.makedirs(work, exist_ok=True)
     info, labels = pool(folder)
     text = {k: (v["title"] + " " + " ".join(v["tags"]) + " " + v["description"]).lower() for k, v in info.items()}
     wanted = {}
-    for kind, (labs, words, _, n, lo, hi) in KINDS.items():
+    for kind in asked:
+        labs, words, _, n, lo, hi = KINDS[kind]
         labs = set(labs.split())
         # Titles say more than long descriptions, which may talk about something else.
         fits = [k for k in info if k in labels and (not labs or labels[k] & labs) and (not words or re.search(words, text[k])) and not AVOID.search(info[k]["title"] + " " + " ".join(info[k]["tags"]))]
@@ -185,6 +193,8 @@ def main():
             print(n, "heard", flush=True)
     result, kinds = {}, list(KINDS)
     for i, kind in enumerate(kinds):
+        if kind not in asked:
+            continue
         bed = kind.startswith("bed_") or kind in ("rain", "waves")
         rows = []
         for k in wanted[kind]:

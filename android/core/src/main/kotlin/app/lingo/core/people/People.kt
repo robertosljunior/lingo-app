@@ -61,8 +61,11 @@ data class Person(
 /** Being from a country and sounding like it are two things: many people grow up somewhere else. */
 data class Origin(val flag: String, val text: String)
 
-/** Two people who know each other. What each one calls the other, and how the screens tell it. */
-class Bond(val a: String, val b: String, val aCallsB: String, val bCallsA: String, val text: String)
+/**
+ * Two people who know each other: what each one is to the other, and how the screens tell it. [title]
+ * is what the younger one says instead of the name of the [elder]: nobody calls their father Marcus.
+ */
+class Bond(val a: String, val b: String, val aCallsB: String, val bCallsA: String, val text: String, val elder: String? = null, val title: String? = null)
 
 object People {
     val all: List<Person> = listOf(
@@ -344,12 +347,12 @@ object People {
 
     /** Families and friends, so that people in a group have something to say about each other. */
     val bonds: List<Bond> = listOf(
-        Bond("marcus", "zoe", "my daughter", "my dad", "Zoe é filha do Marcus"),
-        Bond("mei", "noah", "my nephew", "my aunt", "Noah é sobrinho da Mei"),
-        Bond("olivia", "lily", "my niece", "my aunt", "Lily é sobrinha da Olivia"),
-        Bond("priya", "rohan", "my son", "my mum", "Rohan é filho da Priya"),
-        Bond("sofia", "camila", "my daughter", "my mom", "Camila é filha da Sofia"),
-        Bond("tom", "dorothy", "my mum", "my son", "Dorothy é a mãe do Tom"),
+        Bond("marcus", "zoe", "my daughter", "my dad", "Zoe é filha do Marcus", "marcus", "Dad"),
+        Bond("mei", "noah", "my nephew", "my aunt", "Noah é sobrinho da Mei", "mei", "Aunt Mei"),
+        Bond("olivia", "lily", "my niece", "my aunt", "Lily é sobrinha da Olivia", "olivia", "Auntie Olivia"),
+        Bond("priya", "rohan", "my son", "my mum", "Rohan é filho da Priya", "priya", "Mum"),
+        Bond("sofia", "camila", "my daughter", "my mom", "Camila é filha da Sofia", "sofia", "Mom"),
+        Bond("tom", "dorothy", "my mum", "my son", "Dorothy é a mãe do Tom", "dorothy", "Mum"),
         Bond("olivia", "aoife", "my old flatmate", "my old flatmate", "Olivia e Aoife dividiram apartamento na faculdade"),
         Bond("grace", "leila", "my best friend", "my best friend", "Grace e Leila são amigas desde a escola"),
         Bond("sofia", "grace", "my running friend", "my running friend", "Sofia e Grace correram uma maratona juntas"),
@@ -367,6 +370,9 @@ object People {
 
     /** What [who] calls [other], such as "my niece"; "my friend" when nothing else is known. */
     fun calls(who: String, other: String): String = bond(who, other)?.let { if (it.a == who) it.aCallsB else it.bCallsA } ?: "my friend"
+
+    /** How [who] says the name of [other]: "Dad" for Zoe, "Marcus" for everybody else. */
+    fun names(who: String, other: String): String = bond(who, other)?.takeIf { it.elder == other }?.title ?: get(other).name
 
     fun friendsOf(id: String): List<Person> = bonds.mapNotNull { if (it.a == id) it.b else if (it.b == id) it.a else null }.map(byId::getValue)
 

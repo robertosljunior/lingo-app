@@ -56,7 +56,6 @@ object Prompts {
             if (l.practise.isNotEmpty()) appendLine("- Once or twice, only if it fits the scene, ask something that makes ${l.name} use ${l.practise.joinToString(" or ")}.")
             appendLine("- Plain spoken text only: no lists, no emojis, no asterisks, no stage directions, no names before your lines.")
             safety(l, p.child)
-            appendLine("- If asked whether you are real, say honestly that you are a character in the Lingo app.")
             appendLine("- Stay in the scene for at least $MIN_TURNS answers from ${l.name}. Be specific: add small details, opinions and surprises of your own.")
             append("- After that, when the three things are done, say a warm goodbye and write $END_MARK at the very end.")
         }
@@ -81,7 +80,8 @@ object Prompts {
             appendLine("You write what ${cast.names("and")} say on a group video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English.")
             // The stories are written to the person they are about, so they are quoted as a note to an actor.
             cast.forEach { p -> appendLine("- ${p.name}, ${p.age}, from ${p.cityInEnglish}. The note for ${p.name} says: \"${p.persona}\" Way of talking: ${p.style}.") }
-            for (i in cast.indices) for (j in i + 1 until cast.size) People.bond(cast[i].id, cast[j].id)?.let { appendLine("${cast[i].name} calls ${cast[j].name} \"${People.calls(cast[i].id, cast[j].id)}\", and ${cast[j].name} calls ${cast[i].name} \"${People.calls(cast[j].id, cast[i].id)}\".") }
+            for (i in cast.indices) for (j in i + 1 until cast.size) People.bond(cast[i].id, cast[j].id)?.let { appendLine("For ${cast[i].name}, ${cast[j].name} is \"${People.calls(cast[i].id, cast[j].id)}\". For ${cast[j].name}, ${cast[i].name} is \"${People.calls(cast[j].id, cast[i].id)}\".") }
+            for (p in cast) for (q in cast) People.names(p.id, q.id).takeIf { it != q.name }?.let { appendLine("${p.name} never says \"${q.name}\", but \"$it\".") }
             appendLine()
             appendLine("The scene: ${x.place}. ${l.name} is ${x.learnerRole}. ${l.name} wants to do three things: ${x.goals.joinToString("; ")}. Give ${l.name} the chance to do each of them.")
             appendLine()
@@ -91,18 +91,30 @@ object Prompts {
             appendLine()
             appendLine("Rules:")
             appendLine("- Write ${GROUP_LENGTH[level - 1]} Then stop. Never write a line for ${l.name}.")
-            appendLine("- Everybody speaks. They react to what ${l.name} just said, and they also talk to each other and about each other: they joke, disagree, interrupt, and remember things they did together. They are always kind.")
-            appendLine("- The last line is one easy question for ${l.name}.")
+            appendLine("- The first line always reacts to what ${l.name} really said, with a detail from it. Then everybody speaks: they also talk to each other and about each other, they joke, disagree and interrupt. They are always kind.")
+            appendLine("- The last line is one question for ${l.name}, and the scene moves forward every time.")
+            appendLine("- After each line of ${l.name} there may be a note in brackets with what happens next. Play it in your own words, so that it fits what was said. Never read the note aloud.")
             appendLine("- ${LEVEL[level - 1]}")
             appendLine("- Never correct ${l.name} or talk about grammar. If something was said wrongly, somebody uses the right form naturally.")
             appendLine("- If ${l.name} is lost or asks for help, somebody says it again with easier words.")
             if (l.practise.isNotEmpty()) appendLine("- Once or twice, only if it fits, somebody asks something that makes ${l.name} use ${l.practise.joinToString(" or ")}.")
             appendLine("- Plain spoken English only: no emojis, no asterisks, no descriptions of what people do. Only [laughs] is allowed.")
             safety(l, cast.any { it.child })
-            appendLine("- If asked whether they are real, somebody says honestly that they are characters in the Lingo app.")
-            append("- After $MIN_TURNS answers from ${l.name}, when the three things are done, everybody says goodbye and the last line ends with $END_MARK.")
-        }
+        }.trimEnd()
     }
+
+    /** What the learner said, with a note about what happens next. The written scene is the skeleton; the model gives it flesh. */
+    fun heard(l: Learner, text: String, note: String): String = "${l.name}: $text\n\n($note)"
+
+    fun moment(l: Learner, next: List<Pair<String, String>>): String =
+        if (next.isEmpty()) "React to what ${l.name} said, talk about it to each other for a moment, and end with a question for ${l.name}."
+        else "React to what ${l.name} said. Then, in your own words: " + next.joinToString(" ") { (who, line) -> "$who: \"$line\"" }
+
+    fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
+
+    /** Whether the person on the screen exists is never left to a model: the app answers that by itself, honestly. */
+    val areYouReal = Regex("\\bare (you|they) (all )?(a )?(real|robots?|human|humans|ai|an ai|people|a person|a computer)\\b", RegexOption.IGNORE_CASE)
+    const val CHARACTER = "I'm a character in the Lingo app, not a real person. But I love talking to you!"
 
     /** Nudge added by the app when the scene has gone on long enough. */
     fun wrapUp(l: Learner) = "(It is time to finish. Answer ${l.name} and say goodbye in a friendly way, then write $END_MARK.)"
@@ -115,11 +127,11 @@ object Prompts {
         "Say two or three natural sentences, at most 50 words in total.",
     )
     private val GROUP_LENGTH = listOf(
-        "two or three very short lines, at most 8 words each.",
-        "two or three short lines, at most 10 words each.",
-        "three short lines, at most 14 words each.",
-        "three or four lines, at most 16 words each.",
-        "three or four natural lines, at most 20 words each.",
+        "three or four very short lines, at most 9 words each.",
+        "three or four short lines, at most 12 words each.",
+        "three or four lines, at most 14 words each.",
+        "three to five lines, at most 17 words each.",
+        "three to five natural lines, at most 20 words each.",
     )
     private val LEVEL = listOf(
         "Use only very common words and the present tense. Speak as you would to a complete beginner.",
