@@ -22,7 +22,7 @@ Escrever um motor novo em `android/core`, aproveitando os princípios do V2 e n�
 |---|---|
 | Evidência é gravada uma vez e nunca editada | tabela `evidence`; tudo o que a tela mostra pode ser recalculado |
 | Revisar não é repetir uma palavra, é recuperar um uso | palavra difícil volta dentro de uma frase nova; frase errada volta corrigida |
-| Conteúdo escrito por gente, nunca montado por encaixe | 15.500 frases de nativos (Tatoeba) com tradução, indexadas por som e estrutura |
+| Conteúdo escrito por gente, nunca montado por encaixe | 14.915 frases de nativos (Tatoeba) com tradução, indexadas por som e estrutura |
 | Sem nota quando não há medida | estados explícitos de “não avaliado” em sons, gramática e relatório |
 
 O que é novo:
@@ -41,4 +41,4 @@ O que é novo:
   intacto e com os próprios testes.
 - O histórico do PWA não é importado. São modelos de aluno diferentes, e misturá-los daria números
   sem sentido.
-- A meta de variedade do plano foi mantida: 225 textos diferentes em 240 atividades (meta: 200).
+- A meta de variedade do plano foi mantida: 223 textos diferentes em 240 atividades (meta: 200).

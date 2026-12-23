@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Evidence
@@ -116,6 +118,7 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
     var count by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
     LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
 
     fun advance(r: StepResult) {
@@ -166,6 +169,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     val scope = rememberCoroutineScope()
     val state by booth.state.collectAsStateWithLifecycle()
     val hearing by booth.hearing.collectAsStateWithLifecycle()
+    val problem by booth.problem.collectAsStateWithLifecycle()
     var take by remember { mutableStateOf<Take?>(null) }
     var picked by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -177,12 +181,12 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         job = scope.launch { booth.say(teacher, text, slow) }
     }
     fun listen() {
-        if (state == Booth.State.LISTENING) return booth.hush()
+        if (state == Booth.State.LISTENING) return booth.done()
         job?.cancel()
         booth.hush()
         job = scope.launch {
             val t = booth.take(if (s.kind == StepKind.ANSWER) null else s.text.replace(",", ""), if (s.kind == StepKind.GAP) s.answer else null)
-            take = t
+            take = t ?: take
             if (t != null) onEvidence(booth.evidence(t, setting))
         }
     }
@@ -267,7 +271,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                 BigButton("Ligar agora", Modifier.fillMaxWidth(), Icons.Call, onClick = onCall)
                 QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { onNext(StepResult(skipped = true)) }
             }
-            else -> SayBar(state, hearing.level, take != null, onMic = ::listen, onNext = {
+            else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = take
                 if (t == null) onNext(StepResult(skipped = true)) else onNext(StepResult(t.score, t.weak, t.grammar?.takeIf { !it.isCorrect }?.corrected, t.heard))
             })
@@ -339,7 +343,7 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
 }
 
 @Composable
-private fun SayBar(state: Booth.State, level: Float, done: Boolean, onMic: () -> Unit, onNext: () -> Unit) {
+private fun SayBar(state: Booth.State, level: Float, done: Boolean, problem: String?, onMic: () -> Unit, onNext: () -> Unit) {
     val listening = state == Booth.State.LISTENING
     val s by animateFloatAsState(if (listening) 1f + level * 0.22f else 1f, tween(90), label = "mic")
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -347,9 +351,9 @@ private fun SayBar(state: Booth.State, level: Float, done: Boolean, onMic: () ->
             when (state) {
                 Booth.State.LISTENING -> "Ouvindo. Toque quando terminar."
                 Booth.State.JUDGING -> "Escutando com atenção…"
-                else -> if (done) "Quer tentar de novo?" else "Toque e fale"
+                else -> problem ?: if (done) "Quer tentar de novo?" else "Toque e fale"
             },
-            style = T.label, color = L.c.soft,
+            style = T.label, color = if (problem != null && state == Booth.State.IDLE) L.c.miss else L.c.soft, textAlign = TextAlign.Center,
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Spacer(Modifier.size(104.dp, 1.dp))
@@ -372,6 +376,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
     var i by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         val list = tasks
@@ -394,6 +399,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                 var take by remember(i) { mutableStateOf<Take?>(null) }
                 val state by booth.state.collectAsStateWithLifecycle()
                 val hearing by booth.hearing.collectAsStateWithLifecycle()
+                val problem by booth.problem.collectAsStateWithLifecycle()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(if (t.row.kind == ReviewKind.FIX) "Você disse assim um dia" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
                     if (t.row.kind == ReviewKind.FIX) {
@@ -407,8 +413,8 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                     if (t.row.kind != ReviewKind.FIX || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
                     take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), Modifier.padding(top = 18.dp), { w -> scope.launch { booth.say(teacher, w) } }, { a, b -> scope.launch { booth.playMine(x.pcm, a, b) } }) }
                 }
-                SayBar(state, hearing.level, take != null, onMic = {
-                    if (state == Booth.State.LISTENING) booth.hush() else { booth.hush(); scope.launch { take = booth.take(t.sentence) } }
+                SayBar(state, hearing.level, take != null, problem, onMic = {
+                    if (state == Booth.State.LISTENING) booth.done() else scope.launch { take = booth.take(t.sentence) ?: take }
                 }, onNext = {
                     val x = take
                     scope.launch {

@@ -84,9 +84,13 @@ class Listener(private val context: Context) {
     }
 }
 
-/** Plays speech as it is produced and knows, at every moment, how the mouth should look. */
+/**
+ * Plays speech as it is produced and knows, at every moment, how the mouth should look. The learner
+ * may interrupt at any instant, from another thread than the one that writes: a track that was just
+ * closed plays nothing and says so, instead of taking the app down.
+ */
 class Speaker {
-    private var track: AudioTrack? = null
+    @Volatile private var track: AudioTrack? = null
     private var lips = LipSync(24_000)
     private val mouths = ArrayList<Mouth>()
     private var written = 0L
@@ -96,7 +100,6 @@ class Speaker {
     fun open(sampleRate: Int, speed: Float = 1f) {
         close()
         lips = LipSync(sampleRate)
-        synchronized(mouths) { mouths.clear() }
         hop = lips.hopSamples
         written = 0
         val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
@@ -109,6 +112,13 @@ class Speaker {
             }
     }
 
+    /** Samples already heard; none once the track is closed. */
+    private fun AudioTrack.heard(): Long = try {
+        playbackHeadPosition.toLong() and 0xffffffffL
+    } catch (_: IllegalStateException) {
+        0
+    }
+
     /** Queues audio; waits while the buffer is full. Returns false when playback was closed. */
     fun write(pcm: FloatArray): Boolean {
         val t = track ?: return false
@@ -116,7 +126,11 @@ class Speaker {
         synchronized(mouths) { mouths += m }
         var o = 0
         while (o < pcm.size) {
-            val n = t.write(pcm, o, min(pcm.size - o, 4096), AudioTrack.WRITE_BLOCKING)
+            val n = try {
+                t.write(pcm, o, min(pcm.size - o, 4096), AudioTrack.WRITE_BLOCKING)
+            } catch (_: IllegalStateException) {
+                return false
+            }
             if (n <= 0) return false
             o += n
             written += n
@@ -130,33 +144,32 @@ class Speaker {
         val m = lips.finish()
         synchronized(mouths) { mouths += m }
         val end = written
-        t.stop()
         var last = -1L
         var still = 0
-        while (currentCoroutineContext().isActive) {
-            val at = t.playbackHeadPosition.toLong() and 0xffffffffL
-            if (at >= end || track == null) break
-            // Some phones stop counting a little before the end.
-            if (at == last && ++still > 12) break
-            if (at != last) still = 0
-            last = at
-            delay(20)
+        if (runCatching { t.stop() }.isSuccess) {
+            while (currentCoroutineContext().isActive && track === t) {
+                val at = t.heard()
+                if (at >= end) break
+                // Some phones stop counting a little before the end.
+                if (at == last && ++still > 12) break
+                if (at != last) still = 0
+                last = at
+                delay(20)
+            }
         }
-        close()
+        // Somebody may have opened the next sentence in the meantime.
+        if (track === t) close()
     }
-
-    /** Seconds of speech already heard. */
-    val playedSeconds: Float get() = track?.let { (it.playbackHeadPosition.toLong() and 0xffffffffL) / it.sampleRate.toFloat() } ?: 0f
 
     fun mouth(): Mouth {
         val t = track ?: return Mouth.CLOSED
-        val i = ((t.playbackHeadPosition.toLong() and 0xffffffffL) / hop).toInt()
+        val i = (t.heard() / hop).toInt()
         return synchronized(mouths) { mouths.getOrNull(i) } ?: Mouth.CLOSED
     }
 
     fun close() {
-        track?.let { t ->
-            track = null
+        val t = synchronized(this) { track.also { track = null } }
+        if (t != null) {
             runCatching { t.pause() }
             runCatching { t.flush() }
             t.release()

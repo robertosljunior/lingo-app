@@ -1,5 +1,6 @@
 package app.lingo.speak.talk
 
+import android.util.Log
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.Evidence
@@ -16,9 +17,13 @@ import app.lingo.speak.data.Profile
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Sound
 import app.lingo.speak.Kit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /** One try at saying something, fully looked at. */
 class Take(
@@ -38,57 +43,78 @@ class Take(
             .sortedBy { it.score }.map { it.word.lowercase() }
 }
 
-/** A quiet place to listen to a sentence, say it and hear yourself: used by lessons and reviews. */
+/**
+ * A quiet place to listen to a sentence, say it and hear yourself: used by lessons and reviews. It
+ * does one thing at a time: whatever begins tells the one before to stop.
+ */
 class Booth(private val kit: Kit, private val who: Profile) {
     enum class State { IDLE, SPEAKING, LISTENING, JUDGING }
 
     private val speaker = Speaker()
     private val now = MutableStateFlow(State.IDLE)
     private val ear = MutableStateFlow(Hearing(0f, false, 0))
+    private val trouble = MutableStateFlow<String?>(null)
     val state: StateFlow<State> = now.asStateFlow()
     val hearing: StateFlow<Hearing> = ear.asStateFlow()
 
-    @Volatile private var stop = false
+    /** What went wrong with the last try, in words that help. */
+    val problem: StateFlow<String?> = trouble.asStateFlow()
+
+    private val turn = AtomicInteger()
     private var quiet = false
 
-    /** Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard. */
-    private fun begin(s: State) {
-        if (!quiet) kit.quiet.ask { quiet = false; hush() }
-        quiet = true
-        stop = false
-        now.value = s
-    }
+    @Volatile private var enough = false
 
     var spokenMs = 0L
         private set
 
+    private suspend fun <R> alone(s: State, excuse: String, work: suspend (current: () -> Boolean) -> R): R? {
+        val mine = turn.incrementAndGet()
+        val current = { turn.get() == mine }
+        // Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard.
+        if (!quiet) kit.quiet.ask { quiet = false; hush() }
+        quiet = true
+        enough = false
+        trouble.value = null
+        now.value = s
+        return try {
+            work(current)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Lingo", "in the booth", e)
+            if (current()) trouble.value = excuse
+            null
+        } finally {
+            if (current()) rest()
+        }
+    }
+
+    private fun rest() {
+        speaker.close()
+        now.value = State.IDLE
+        ear.value = Hearing(0f, false, 0)
+    }
+
     suspend fun say(p: Person, text: String, slow: Boolean = false) {
-        begin(State.SPEAKING)
-        try {
+        alone(State.SPEAKING, NO_SOUND) { current ->
             var open = false
             kit.engines.speak(p, text) { part, rate ->
-                if (!open) {
+                if (!open && current()) {
                     open = true
                     speaker.open(rate, if (slow) 0.72f else who.voiceSpeed)
                 }
-                !stop && speaker.write(part)
+                current() && speaker.write(part)
             }
-            if (!stop) speaker.finish()
-        } finally {
-            speaker.close()
-            now.value = State.IDLE
+            if (current()) speaker.finish()
         }
     }
 
     suspend fun play(s: Sound) {
-        begin(State.SPEAKING)
-        try {
+        alone(State.SPEAKING, NO_SOUND) { current ->
             speaker.open(s.sampleRate)
-            speaker.write(s.pcm)
-            if (!stop) speaker.finish()
-        } finally {
-            speaker.close()
-            now.value = State.IDLE
+            withContext(Dispatchers.IO) { speaker.write(s.pcm) }
+            if (current()) speaker.finish()
         }
     }
 
@@ -98,31 +124,32 @@ class Booth(private val kit: Kit, private val who: Profile) {
         if (b > a) play(Sound(pcm.copyOfRange(a, b), MIC_RATE))
     }
 
+    /** "I'm done": what was said so far is judged, without waiting for the silence. */
+    fun done() {
+        enough = true
+    }
+
+    /** Stops everything and keeps nothing. */
     fun hush() {
-        stop = true
-        speaker.close()
+        turn.incrementAndGet()
+        rest()
     }
 
     /** Records and judges [target], or a free answer when it is null. Null means nobody spoke. */
-    suspend fun take(target: String?, key: String? = null): Take? {
-        begin(State.LISTENING)
-        try {
-            val pcm = kit.listener.listen(TurnDetector(who.level, who.isChild), 8000, { stop }) { ear.value = it } ?: return null
-            spokenMs += pcm.size * 1000L / MIC_RATE
-            now.value = State.JUDGING
-            val heard = kit.engines.transcribe(pcm)
-            if (target == null) {
-                val grammar = if (heard.isBlank()) null else kit.engines.check(heard)
-                return Take(pcm, heard, if (heard.isBlank()) null else kit.engines.judge(heard, pcm, who), grammar, null)
-            }
-            val c = SpokenAnswer.compare(target, heard, key)
-            // Another sentence was said: saying so is fair, a mark would not be.
-            if (c.matched < 0.34 && target.contains(' ')) return Take(pcm, heard, SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null, c.matched, c.missing)
-            return Take(pcm, heard, kit.engines.judge(target, pcm, who), null, c.matched, c.missing)
-        } finally {
-            now.value = State.IDLE
-            ear.value = Hearing(0f, false, 0)
+    suspend fun take(target: String?, key: String? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
+        val pcm = kit.listener.listen(TurnDetector(who.level, who.isChild), 8000, { enough || !current() }) { if (current()) ear.value = it }
+        if (pcm == null || !current()) return@alone null
+        spokenMs += pcm.size * 1000L / MIC_RATE
+        now.value = State.JUDGING
+        val heard = kit.engines.transcribe(pcm)
+        if (target == null) {
+            val grammar = if (heard.isBlank()) null else kit.engines.check(heard)
+            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.engines.judge(heard, pcm, who), grammar, null)
         }
+        val c = SpokenAnswer.compare(target, heard, key)
+        // Another sentence was said: saying so is fair, a mark would not be.
+        if (c.matched < 0.34 && target.contains(' ')) return@alone Take(pcm, heard, SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null, c.matched, c.missing)
+        Take(pcm, heard, kit.engines.judge(target, pcm, who), null, c.matched, c.missing)
     }
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
@@ -134,6 +161,11 @@ class Booth(private val kit: Kit, private val who: Profile) {
         hush()
         if (quiet) kit.quiet.leave()
         quiet = false
+    }
+
+    private companion object {
+        const val NO_SOUND = "Não consegui tocar o som agora. Tente de novo."
+        const val NO_EARS = "Não consegui ouvir. Feche outros apps que usam o microfone e tente de novo."
     }
 }
 

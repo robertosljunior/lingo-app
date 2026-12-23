@@ -2,6 +2,7 @@ package app.lingo.speak
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.util.Log
 import androidx.room.withTransaction
 import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Quiet
@@ -14,6 +15,7 @@ import app.lingo.speak.models.ModelCatalog
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +28,8 @@ import java.io.File
 
 /** The app's parts, built once. Small enough to wire by hand. */
 class Kit(app: Application) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** For work nobody waits for. A failure there is written down and never takes the app with it. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("Lingo", "in the background", e) })
     val settings = Settings(app)
     private val db = LingoDb.open(app)
     val dao: LingoDao = db.dao()

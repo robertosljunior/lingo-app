@@ -143,7 +143,7 @@ object BrazilianHabits {
         },
         Rule("grm.question", "^what means (.+?)\\?*$") { m -> "what does ${m.groupValues[1]} mean?" },
         Rule("grm.question", "^how (?:do you|can I|I) (?:say|call) (.+?) in english\\??$") { m -> "how do you say ${m.groupValues[1]} in English?" },
-        Rule("grm.say_tell", "\\b(explain|explained) (me|him|her|us|them) ([^,.;?!]+?)(?=[,.;?!]|$| (?:and|but|because|so|when|before|after|if)\\b)") { m -> "${m.groupValues[1]} ${m.groupValues[3]} to ${m.groupValues[2]}" },
+        Rule("grm.say_tell", "\\b(explain|explained) (me|him|us|them|her(?= (?:a|an|the|this|that|what|how|why|where|when|my|our|everything|it)\\b)) ([^,.;?!]+?)(?=[,.;?!]|$| (?:and|but|because|so|when|before|after|if)\\b)") { m -> "${m.groupValues[1]} ${m.groupValues[3]} to ${m.groupValues[2]}" },
         Rule("grm.say_tell", "\\b(say|said) (me|him|her|us|them)\\b") { m -> "${if (m.groupValues[1].equals("say", true)) "tell" else "told"} ${m.groupValues[2]}" },
         Rule("grm.say_tell", "\\b(I|he|she|we|they|you) told that\\b") { m -> "${m.groupValues[1]} said that" },
         Rule("grm.word_choice", "\\b(lose|lost|losing) (the|my|our|his|her) (bus|train|flight|plane|class|metro|subway)\\b(?! of)") { m ->
