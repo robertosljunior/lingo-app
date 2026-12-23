@@ -51,7 +51,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val ratios = CtcScorer.score(post, seq)
         val spans = CtcScorer.align(post, seq)
         if (ratios == null || spans == null) return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.TOO_SHORT), null)
-        if (freeGapPerSound(post, ratios, seq.size) > MAX_FREE_GAP) {
+        if (freeGapPerSound(post, ratios, seq.size) > calibration.differentTextGap) {
             return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null)
         }
 
@@ -133,12 +133,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
                 else -> SoundVerdict.GOOD
             }
             var heard: Phone? = null
-            if (verdict != SoundVerdict.GOOD) {
+            val certain = score < calibration.thresholds.certain
+            if (certain) {
                 if (del > CLEAR && del >= ratio) verdict = SoundVerdict.MISSING else if (ratio > CLEAR) heard = alt
             }
             val span = spans[i]
             SoundResult(
-                phone = s.phone, symbol = s.symbol, stress = s.stress, score = (score * 50).roundToInt().coerceIn(0, 100), verdict = verdict,
+                phone = s.phone, symbol = s.symbol, stress = s.stress, score = (score * 50).roundToInt().coerceIn(0, 100), verdict = verdict, certain = certain,
                 heardAs = heard, extraVowel = extraVowel(i, idx, u, units.getOrNull(w + 1), r),
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
             )
@@ -185,7 +186,6 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         private const val CLEAR = 0.7
         private const val EXTRA_VOWEL = 2.0
         private const val VARIANT_COST = 0.4
-        private const val MAX_FREE_GAP = 4.5
 
         /** Experts' 0..10 to percent; the advanced scale is deliberately harsher for the same evidence. */
         fun percent(score: Double, strictness: Strictness): Int {

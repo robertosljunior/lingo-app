@@ -22,6 +22,8 @@ data class SoundResult(
     /** 0..100, how close to what experts call correct. */
     val score: Int,
     val verdict: SoundVerdict,
+    /** True when the evidence is strong enough to state what went wrong, not just to suggest another try. */
+    val certain: Boolean = false,
     /** The sound that explains the audio better than the expected one, when that is clear. */
     val heardAs: Phone? = null,
     /** A vowel was added before or after this sound ("eschool", "bigui"). */

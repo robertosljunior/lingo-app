@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  */
 internal object ScoringFeatures {
     private const val P = 37
-    const val PHONE_INPUTS = 2 * P + 8 + 4
+    const val PHONE_INPUTS = 2 * P + 8 + 4 + 4
     private const val FRAME_S = 0.02
 
     private fun clip(v: Double) = min(20.0, max(-20.0, v))
@@ -74,6 +74,21 @@ internal object ScoringFeatures {
             rows[i][o + 9] = if (before) rows[i - 1][o] else -2f
             rows[i][o + 10] = if (after) rows[i + 1][o + 1] else -2f
             rows[i][o + 11] = if (after) rows[i + 1][o] else -2f
+        }
+        // How the whole sentence and the whole word went: one slip among clear sounds is not the
+        // same as one more unclear sound.
+        val top = rows.map { it[o + 1].toDouble() }.average().toFloat()
+        val doubt = rows.map { it[o + 2].toDouble() }.average().toFloat()
+        for (w in wordOf.distinct()) {
+            val idx = (0 until l).filter { wordOf[it] == w }
+            val mean = idx.map { rows[it][o + 2].toDouble() }.average().toFloat()
+            val worst = idx.maxOf { rows[it][o + 2] }
+            for (i in idx) {
+                rows[i][o + 12] = top
+                rows[i][o + 13] = doubt
+                rows[i][o + 14] = mean
+                rows[i][o + 15] = worst
+            }
         }
         return rows
     }

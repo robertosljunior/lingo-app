@@ -14,12 +14,18 @@ class Calibration(
     val phones: List<String>,
     val insertable: List<String>,
     val thresholds: Thresholds,
+    /** Above this free-listening advantage per sound, another sentence was said. */
+    val differentTextGap: Double,
     val phone: Net,
     val word: Net,
     val utterance: Heads,
 ) {
     @Serializable
-    class Thresholds(val normal: Double, val advanced: Double)
+    class Thresholds(
+        val normal: Double, val advanced: Double,
+        /** Below this the app may say what it heard; above, only that the sound deserves another try. */
+        val certain: Double,
+    )
 
     @Serializable
     class Heads(val accuracy: Net, val fluency: Net, val prosody: Net, val overall: Net)

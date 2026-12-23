@@ -1,0 +1,864 @@
+# Situations Lingo can play. Format:
+# ## domain | title (pt) | place | who the learner is | who the other person is | level 1-5 | kid or adult or all
+# mission: what the learner has to achieve (pt)
+# goals: three things to do while talking (en)
+# words: useful words
+# - lines of the other person, in order. Each works whatever the learner answered.
+
+## travel | Check-in no hotel | the front desk of a small hotel | a guest who has just arrived | the receptionist | 2 | all
+mission: Fazer o check-in e conseguir um quarto tranquilo.
+goals: Say you have a booking and give your name | Ask what is included | Ask for a quiet room
+words: booking, key card, floor, breakfast, quiet
+- Good evening, and welcome! Do you have a booking with us?
+- Lovely. How many nights are you staying?
+- And what brings you to the city?
+- I have a room near the lift or one with a view of the garden. Which one would you like?
+- Breakfast is from seven to ten. Is there anything you can't eat?
+- Here's your key card. Is there anything else I can help you with?
+
+## travel | Mala perdida | the lost luggage desk at an airport | a traveller whose bag did not arrive | the airline employee | 3 | all
+mission: Descrever sua mala e descobrir quando ela chega.
+goals: Explain what happened | Describe your bag in detail | Ask when and how you will get it back
+words: suitcase, flight number, tag, deliver, describe
+- Hello there. You look worried. What happened?
+- Oh no, I'm sorry to hear that. Which flight were you on?
+- Can you describe the bag for me? Colour, size, anything special about it?
+- Is there anything inside that you need today?
+- We usually find bags within a day. Where should we deliver it?
+- Is there a phone number we can call you on?
+
+## travel | Pedindo informações na rua | a busy street in the old town | a tourist looking for the main square | a friendly local | 1 | all
+mission: Chegar ao lugar certo sem usar o mapa.
+goals: Ask how to get there | Check that you understood | Ask how long it takes
+words: turn left, straight on, corner, traffic lights, far
+- Hi! You look a bit lost. Can I help you?
+- Ah, that's not far. Are you walking or taking the bus?
+- Go straight on, turn left at the bank, and it's next to the big church. Can you say that back to me?
+- Is it your first time here?
+- What have you liked most so far?
+- If you get hungry, there's a great bakery on that corner. What kind of food do you like?
+
+## travel | Entrevista na imigração | passport control at the airport | a visitor arriving in the country | the immigration officer | 3 | adult
+mission: Responder com calma e clareza e ser liberado.
+goals: Explain the reason for your trip | Say where you are staying and for how long | Talk about your work back home
+words: purpose, stay, return ticket, address, occupation
+- Good morning. Passport, please. What's the purpose of your visit?
+- How long are you planning to stay?
+- Where will you be staying?
+- What do you do for a living back home?
+- Do you have a return ticket?
+- Have you been to this country before?
+
+## travel | Aluguel de carro | a car rental office | a customer who booked a small car | the rental agent | 4 | adult
+mission: Pegar o carro certo sem pagar por extras.
+goals: Say which car you booked | Ask what the insurance covers | Refuse an extra politely
+words: insurance, fuel, deposit, damage, unlimited
+- Hi there! Do you have a reservation?
+- I'm afraid we've run out of small cars. Would you be happy with a bigger one?
+- Have you thought about extra insurance? It covers tyres and windows.
+- Will anyone else be driving?
+- Please bring it back with a full tank. Where are you planning to go?
+- Just sign here. Do you have any questions about the contract?
+
+## travel | Conversa no avião | a long flight | a passenger in the middle seat | the passenger next to you | 2 | all
+mission: Quebrar o gelo e conhecer quem está ao lado.
+goals: Say where you are going and why | Ask about the other person's trip | Share something you like doing on flights
+words: window seat, land, trip, visit, nervous
+- Hello! Looks like we're neighbours for the next few hours. Where are you heading?
+- Oh, nice. Is it for work or for fun?
+- I always get a little nervous when we take off. How about you?
+- What do you usually do to pass the time on a flight?
+- If you could go anywhere in the world tomorrow, where would you go?
+- It was lovely talking to you. What's the first thing you'll do when we land?
+
+## travel | Trem cancelado | a train station platform | a traveller whose train was cancelled | the station assistant | 3 | all
+mission: Descobrir outro jeito de chegar a tempo.
+goals: Explain where you need to be and when | Ask about other options | Ask if you can get your money back
+words: cancelled, delay, platform, connection, refund
+- I'm sorry, the ten fifteen has been cancelled. Where are you trying to get to?
+- And what time do you need to be there?
+- There's a coach in twenty minutes, or a train in an hour. Which one is better for you?
+- Do you have much luggage with you?
+- You can ask for a refund online. Would you like me to explain how?
+- Is somebody waiting for you there?
+
+## travel | Planejando uma viagem dos sonhos | a video call with a friend | someone planning a holiday | a friend who loves travelling | 2 | all
+mission: Montar juntos o roteiro de uma viagem.
+goals: Say where you want to go | Agree on what to do there | Decide what to take with you
+words: beach, mountains, pack, budget, itinerary
+- Okay, I'm so excited. Beach, mountains or a big city?
+- Good choice! What would you like to do on the first day?
+- How long should we stay?
+- What's one thing you never travel without?
+- What about food? Are you brave enough to try something strange?
+- So, what's our plan? Tell me everything from the beginning.
+
+## food | Pedindo no restaurante | a small family restaurant | a customer having dinner | the waiter | 1 | all
+mission: Pedir um prato, uma bebida e a conta.
+goals: Order something to eat and drink | Ask what a dish is | Ask for the bill
+words: menu, starter, main course, still water, bill
+- Good evening! Here's the menu. Can I get you something to drink?
+- Of course. Are you ready to order, or do you need a minute?
+- Great choice. Would you like rice or potatoes with that?
+- How is everything?
+- Can I tempt you with a dessert? The apple pie is homemade.
+- Did you enjoy your meal?
+
+## food | Prato errado | a restaurant on a busy night | a customer who got the wrong dish | the manager | 3 | adult
+mission: Reclamar com educação e resolver o problema.
+goals: Explain the problem politely | Say what you ordered | Accept or refuse the solution
+words: order, instead, undercooked, replace, apologise
+- Good evening, I'm the manager. I understand there's a problem?
+- Oh, I'm very sorry about that. What did you order?
+- I can ask the kitchen to make it right away, or bring you something else. What would you prefer?
+- How long have you been waiting?
+- Let me offer you a drink while you wait. What would you like?
+- Again, I'm really sorry. Is everything all right now?
+
+## food | Ensinando uma receita | a kitchen, on a video call | the cook who knows the recipe | a friend who wants to learn it | 3 | all
+mission: Ensinar um prato brasileiro passo a passo.
+goals: Say what ingredients are needed | Explain the steps in order | Warn about a common mistake
+words: chop, stir, boil, a pinch of, until golden
+- I've got my apron on! What are we cooking today?
+- Sounds delicious. What do I need to buy?
+- Okay, I have everything. What do I do first?
+- And then? How long does that take?
+- Oh no, I think I made a mistake. What usually goes wrong?
+- It smells amazing. When do people eat this in Brazil?
+
+## food | No café | a cosy coffee shop | a customer | the barista | 1 | all
+mission: Fazer um pedido do seu jeito.
+goals: Order a drink and something to eat | Say how you like it | Say if it is to take away
+words: small, large, with milk, to go, cake
+- Hi! What can I get for you?
+- Sure. Small, medium or large?
+- Would you like something to eat with that? The carrot cake is really good.
+- Is that for here or to go?
+- What name should I write on the cup?
+- Here you go! Have you got any plans for today?
+
+## food | Piquenique no parque | a sunny park | someone organising a picnic | a friend helping you | 1 | kid
+mission: Decidir o que levar para o piquenique.
+goals: Say what food you like | Choose three things to bring | Pick a game to play
+words: sandwich, juice, blanket, ants, share
+- Yay, a picnic! What food should we bring?
+- Yum! And what should we drink?
+- What food do you really not like?
+- Oh no, there are ants on the blanket! What should we do?
+- After we eat, what game should we play?
+- That was fun! What was the best part?
+
+## work | Apresentação no primeiro dia | an office on a Monday morning | the new person on the team | a colleague who shows you around | 2 | adult
+mission: Causar uma boa primeira impressão.
+goals: Say who you are and what you will do | Ask how the team works | Find out something personal about your colleague
+words: team, desk, meeting, lunch break, responsible for
+- Hey, you must be the new one! Welcome. What's your name?
+- Nice to meet you. So what will you be working on?
+- What did you do before you joined us?
+- We usually have lunch together around noon. Would you like to come?
+- Is there anything you'd like to know about the team?
+- One last question: tea or coffee?
+
+## work | Entrevista de emprego | a video interview | a candidate for a job you want | the interviewer | 4 | adult
+mission: Convencer o entrevistador de que a vaga é sua.
+goals: Talk about your experience with an example | Explain a weakness honestly | Ask a smart question about the job
+words: experience, strengths, challenge, achieve, opportunity
+- Thanks for joining me today. Could you start by telling me a little about yourself?
+- That's interesting. What made you apply for this position?
+- Can you tell me about a difficult situation at work and how you handled it?
+- What would your colleagues say is your biggest weakness?
+- Where do you see yourself in a few years?
+- Do you have any questions for me?
+
+## work | Pedindo aumento | your manager's office | an employee who deserves a raise | your manager | 4 | adult
+mission: Defender seu aumento com bons argumentos.
+goals: Explain what you have achieved | Say clearly what you want | React calmly to a "not now"
+words: raise, results, responsibilities, market, consider
+- Come in, have a seat. You said you wanted to talk about something?
+- I see. Tell me, what have you achieved this year that you're most proud of?
+- I agree, you've done good work. But the budget is tight. Why should we do it now?
+- How much did you have in mind?
+- What if I can't give you an answer today?
+- Let's agree on a next step. What do you suggest?
+
+## work | Reunião de status | a weekly team meeting | the person responsible for a project | the project leader | 3 | adult
+mission: Dar notícias do projeto, inclusive as ruins.
+goals: Say what is done | Explain what is late and why | Say what you need from the others
+words: deadline, on track, behind schedule, blocker, update
+- Good morning. Shall we start with you? How is the project going?
+- Good. And what's still missing?
+- What's the reason for the delay?
+- What do you need from us to finish on time?
+- When can we expect the next version?
+- Is there any risk we should know about?
+
+## work | Telefonema de um cliente bravo | a customer service desk | the person who answers the phone | an upset customer | 4 | adult
+mission: Acalmar o cliente e oferecer uma solução.
+goals: Show that you understand | Ask questions to find the problem | Offer a solution with a date
+words: apologise, look into it, right away, compensation, understand
+- Finally, a real person! I've been waiting for twenty minutes. Can you please help me?
+- I ordered a washing machine two weeks ago and it still hasn't arrived. What are you going to do about it?
+- I took a day off work to receive it! Do you know how frustrating that is?
+- So what are you going to do about it?
+- And how do I know it will really happen this time?
+- All right. Can you confirm everything for me once more?
+
+## work | Conversa de corredor | the office kitchen | an employee making coffee | a colleague from another team | 2 | adult
+mission: Manter um papo leve por alguns minutos.
+goals: Talk about your weekend | Show interest in the other person | End the conversation politely
+words: weekend, busy, plans, by the way, catch up
+- Morning! How was your weekend?
+- Sounds good. Did you do anything special?
+- Mine was quiet. I tried to fix my bike and made it worse. Are you good at fixing things?
+- By the way, have you tried the new place across the street?
+- How are things in your team? Busy as usual?
+- Anyway, I should get back. What are your plans for tonight?
+
+## work | Reagendando uma reunião | a phone call | someone who can't make a meeting | a business partner | 3 | adult
+mission: Mudar a data sem criar mal-estar.
+goals: Apologise and give a reason | Suggest two other times | Confirm the new date
+words: reschedule, available, slot, suit, confirm
+- Hello! I was just preparing for our meeting tomorrow. Is everything okay?
+- I see, these things happen. When would work for you?
+- Hmm, I'm travelling on that day. Do you have another option?
+- Would it be better to meet online or in person?
+- How much time do you think we need?
+- Perfect. Could you repeat the day and time, just to be sure?
+
+## work | Apresentando sua ideia | a meeting room | someone with a new idea | an investor who likes short answers | 5 | adult
+mission: Vender sua ideia em poucos minutos.
+goals: Explain the problem and your solution | Say why people would pay for it | Answer a tough question
+words: customers, profit, compete, launch, investment
+- You have my attention. In one sentence, what's the idea?
+- Who has this problem, and how do they solve it today?
+- What makes yours better than what already exists?
+- How would you make money with it?
+- What's the biggest thing that could go wrong?
+- Let's say I give you the money tomorrow. What do you do first?
+
+## health | Consulta médica | a doctor's office | a patient who isn't feeling well | the doctor | 2 | all
+mission: Explicar o que você sente e entender o tratamento.
+goals: Describe how you feel | Say when it started | Ask what you should do
+words: headache, fever, sore throat, since, medicine
+- Good morning. Please take a seat. What seems to be the problem?
+- I'm sorry to hear that. When did it start?
+- Does it hurt when you move or when you eat?
+- Are you taking any medicine at the moment?
+- I think you need some rest and plenty of water. Can you stay at home tomorrow?
+- Do you have any questions for me?
+
+## health | Na farmácia | a pharmacy | a customer looking for something for a cold | the pharmacist | 2 | all
+mission: Sair com o remédio certo e saber como tomar.
+goals: Say what you need | Mention an allergy | Ask how often to take it
+words: cough, tablets, allergic, twice a day, side effects
+- Hello, how can I help you today?
+- Is it for you or for somebody else?
+- Do you have any allergies?
+- These should help. Do you prefer tablets or syrup?
+- Take one in the morning and one at night. Can you repeat that for me?
+- If you don't feel better in three days, see a doctor. Anything else?
+
+## health | Primeira aula na academia | a gym | a new member | the trainer | 2 | all
+mission: Combinar um plano de treino que dê para cumprir.
+goals: Explain your goal | Talk about your habits | Mention something that hurts
+words: strength, stretch, sore, twice a week, warm up
+- Welcome! Is this your first time in a gym?
+- Great. What would you like to achieve?
+- How active are you during a normal week?
+- Any injuries or pain I should know about?
+- How many days a week can you really come? Be honest!
+- Okay, let's warm up. How are you feeling?
+
+## health | No dentista | a dentist's chair | a patient who hates going to the dentist | a very kind dentist | 2 | all
+mission: Contar o que dói e superar o medo.
+goals: Say which tooth hurts | Say how you feel about dentists | Ask what will happen
+words: tooth, sensitive, brush, floss, numb
+- Come in, come in. Don't worry, I don't bite! How are you today?
+- So, which tooth is giving you trouble?
+- Does it hurt more with cold things or hot things?
+- Tell me the truth: how often do you brush your teeth?
+- I'm going to take a quick look. Are you okay?
+- All done! Was it as bad as you thought?
+
+## health | Emergência por telefone | an emergency call | a person who saw an accident | the emergency operator | 4 | adult
+mission: Passar as informações certas sob pressão.
+goals: Say exactly where you are | Describe what happened | Follow the instructions
+words: injured, breathing, conscious, junction, ambulance
+- Emergency services, which service do you need?
+- Okay, stay calm. Where exactly are you?
+- What happened?
+- How many people are hurt? Are they awake?
+- Help is on the way. Can you see any danger near them, like traffic?
+- You're doing really well. Please stay with them. What can you see now?
+
+## shopping | Comprando roupa | a clothes shop | a customer looking for something new | the shop assistant | 1 | all
+mission: Achar a peça certa no tamanho certo.
+goals: Say what you are looking for | Ask for another size or colour | Ask the price
+words: size, try on, fitting room, too small, cheaper
+- Hi! Are you looking for anything special?
+- Nice. What size do you wear?
+- We have it in blue, black and green. Which colour do you like?
+- The fitting rooms are over there. How does it fit?
+- It looks great on you! Would you like to see anything else?
+- Would you like a bag for that?
+
+## shopping | Trocando um produto | the returns desk of a store | a customer with a faulty headphone | the assistant | 3 | all
+mission: Conseguir a troca ou o dinheiro de volta.
+goals: Explain what is wrong | Say when you bought it | Say what you want
+words: receipt, faulty, exchange, refund, warranty
+- Hi there. How can I help you?
+- Oh, I see. What exactly is wrong with it?
+- When did you buy it? Do you have the receipt?
+- Did you drop it, or did it just stop working?
+- I can exchange it or give you your money back. Which would you like?
+- Is there anything else you'd like to tell us about the product?
+
+## shopping | Pechinchando na feira | a street market | a visitor who loves antiques | the stall owner | 3 | all
+mission: Levar o objeto pelo menor preço possível.
+goals: Ask about the object | Offer a lower price | Close the deal
+words: antique, handmade, deal, bargain, how about
+- Ah, you have a good eye! Do you know what that is?
+- It's very old and very special. What would you use it for?
+- For you, only fifty pounds. What do you say?
+- Oh, you're breaking my heart! What's your best offer?
+- Hmm. If you take two, I can do something. What do you say?
+- All right, all right. Shake hands? Tell me how you'll take it home.
+
+## shopping | Supermercado | a supermarket | a shopper who can't find anything | a helpful employee | 1 | all
+mission: Achar três coisas da sua lista.
+goals: Ask where things are | Ask about a product | Thank the person
+words: aisle, shelf, fresh, on sale, basket
+- Hello! Can I help you find something?
+- That's in aisle four, next to the bread. What else is on your list?
+- We don't have that today, sorry. Would you like to try something similar?
+- Are you cooking something special?
+- How many people is it for?
+- Do you need any help carrying your bags?
+
+## shopping | Loja de brinquedos | a big toy shop | someone choosing a birthday present | the shop owner | 1 | kid
+mission: Escolher o presente perfeito para um amigo.
+goals: Say who the present is for | Describe what they like | Choose one toy
+words: present, robot, puzzle, birthday, wrap
+- Welcome to my toy shop! What are you looking for today?
+- A present! Who is it for?
+- What does your friend like to play with?
+- I have a robot that dances and a puzzle with a thousand pieces. Which one is better?
+- What colour paper should I use to wrap it?
+- What would you like for your own birthday?
+
+## home | Alugando um apartamento | an empty flat | a person looking for a place to live | the landlord | 3 | adult
+mission: Descobrir tudo antes de assinar.
+goals: Ask about the rent and bills | Ask about the neighbours or the noise | Talk about yourself as a tenant
+words: rent, bills, furnished, deposit, move in
+- Hello, come in! What do you think? Nice and bright, isn't it?
+- Are you looking for yourself or for a family?
+- The rent is nine hundred a month. Does that work for you?
+- What do you do for work?
+- Do you have any pets?
+- When would you like to move in?
+
+## home | Vizinho barulhento | the hallway of your building | someone who can't sleep because of the noise | your neighbour | 3 | adult
+mission: Resolver o barulho sem criar inimigos.
+goals: Explain the problem kindly | Say when it happens | Agree on a solution
+words: loud, wall, late, turn down, mind
+- Oh, hi! You're from next door, right?
+- Really? I had no idea. What time was that?
+- I'm so sorry. I'm learning to play the drums. Do you play anything?
+- What would be a good time for me to practise?
+- Would it help if I put a carpet down?
+- Thanks for telling me nicely. Would you like to come in for a coffee?
+
+## home | Chamando o encanador | your kitchen, with water everywhere | someone with a broken pipe | the plumber on the phone | 3 | adult
+mission: Explicar a emergência e combinar a visita.
+goals: Describe what is happening | Follow an instruction | Agree on a time and a price
+words: leak, pipe, sink, turn off, fix
+- Hello, quick fix plumbing. What's going on?
+- Oh dear. Where is the water coming from?
+- First, you need to turn off the water. Can you see a tap under the sink?
+- Good job. How long has it been leaking?
+- I can be there at four. Where do you live?
+- It'll be about eighty dollars. Is that okay for you?
+
+## home | Meu quarto novo | an empty bedroom | someone decorating a new room | a designer friend | 1 | kid
+mission: Montar o quarto dos seus sonhos.
+goals: Say what you want in the room | Choose the colours | Say where things go
+words: bed, wall, lamp, next to, under
+- Look at this big empty room! What should we put in it first?
+- Cool! What colour should the walls be?
+- Where should the bed go?
+- You can have one crazy thing in your room. What is it?
+- And what about your toys and books?
+- I love it! Tell me what your room looks like now.
+
+## home | Passeio com o cachorro | a park with many dogs | a person walking a dog | another dog owner | 1 | all
+mission: Fazer amizade falando de bichos.
+goals: Talk about an animal you have or want | Ask about the other dog | Tell a funny story
+words: puppy, bark, feed, leash, tail
+- Hello! What a beautiful dog. What's its name?
+- How old is it?
+- Mine eats everything, even shoes! What does yours like to eat?
+- Who takes care of the pets in your home?
+- If you could have any animal in the world, what would it be?
+- They're friends already! Do you come here every day?
+
+## school | Primeiro dia de aula | a new school | a new student | a classmate who wants to be friends | 1 | kid
+mission: Fazer um amigo novo.
+goals: Say your name and age | Say what you like | Ask your new friend a question
+words: classroom, favourite, break, lunch, teacher
+- Hi! Are you new here? What's your name?
+- Cool! How old are you?
+- What do you like to do after school?
+- What's your favourite subject?
+- At break we play football or draw. What do you want to do?
+- Do you want to ask me something?
+
+## school | Projeto de ciências | the school science fair | a student with a great project | the judge | 2 | kid
+mission: Explicar seu experimento e ganhar um prêmio.
+goals: Say what your project is about | Explain how it works | Say what you learned
+words: experiment, water, light, because, result
+- Wow, look at this! What is your project about?
+- Interesting! What did you use to make it?
+- How does it work?
+- What was the most difficult part?
+- What did you learn?
+- If you had more time, what would you do next?
+
+## school | Conversa com a professora | a parent and teacher meeting | a parent | the teacher | 3 | adult
+mission: Entender como seu filho está indo na escola.
+goals: Ask how your child is doing | Talk about habits at home | Agree on how to help
+words: behaviour, homework, improve, shy, confident
+- Good afternoon, thanks for coming. How are you?
+- Your child is a lovely student. What does he say about school at home?
+- He's great at maths but shy when he has to speak. Is he like that at home too?
+- How much time does he spend on homework?
+- What does he enjoy most?
+- What do you think we could do together to help him?
+
+## school | Trabalho em grupo | the school library | a student working on a group project | a teammate who hasn't started yet | 3 | all
+mission: Dividir as tarefas e terminar no prazo.
+goals: Say what needs to be done | Give each person a task | Agree on a deadline
+words: slides, research, divide, on time, chapter
+- Okay, so the project is for Friday. What do we have to do?
+- Oh wow, that's a lot. What have you done so far?
+- I'm not good at writing. What could I do instead?
+- When should we meet again?
+- What if we don't finish on time?
+- Fine, let's make a plan. Who does what?
+
+## school | Curso de inglês no exterior | a language school in another country | a student on the first day | the coordinator | 2 | all
+mission: Entrar no nível certo e saber como tudo funciona.
+goals: Talk about how you learned English | Say what is difficult for you | Ask about the classes
+words: level, improve, class, practise, schedule
+- Hello and welcome! How was your trip?
+- How long have you been learning English?
+- What's the hardest part for you: speaking, listening or grammar?
+- Why do you want to improve your English?
+- Classes start at nine. How are you getting here every day?
+- What would you like to ask me about the school?
+
+## friends | Colocando o papo em dia | a video call | an old friend | a friend you haven't seen for a year | 2 | all
+mission: Contar as novidades do último ano.
+goals: Tell your news | Ask what is new with your friend | Make a plan to meet
+words: lately, still, move, change, miss
+- I can't believe it's been a year! How have you been?
+- So what's new? Tell me everything.
+- And how's your family?
+- You look different! Have you changed something?
+- Do you still do that thing you loved? What was it again?
+- We can't wait another year. When are we going to see each other?
+
+## friends | Convite para uma festa | a phone call | someone organising a party | a friend who asks a lot of questions | 1 | all
+mission: Convencer seu amigo a ir à festa.
+goals: Say when and where it is | Say what will happen | Ask the friend to bring something
+words: party, bring, start, invite, address
+- Hey! What's up?
+- A party? I love parties! When is it?
+- Where is it going to be?
+- Who else is coming?
+- What should I bring?
+- What if it rains?
+
+## friends | Conselho para um amigo | a park bench | a good listener | a friend with a problem at work | 4 | adult
+mission: Ouvir de verdade e dar um bom conselho.
+goals: Show that you understand | Ask a question before giving advice | Give advice with "should" or "if I were you"
+words: advice, should, upset, quit, deserve
+- Thanks for meeting me. I've had a horrible week. Can I tell you about it?
+- My boss gave my project to somebody else, and nobody told me why. What would you do?
+- What would you do if you were me?
+- I'm thinking about quitting. Do you think that's crazy?
+- Has something like that ever happened to you?
+- You're right. What should I do first?
+
+## friends | Pedindo desculpas | a cafe | someone who forgot a friend's birthday | the friend who was hurt | 3 | all
+mission: Se desculpar de verdade e fazer as pazes.
+goals: Apologise clearly | Explain without excuses | Offer to make up for it
+words: forgot, hurt, make it up to you, promise, honest
+- Oh. Hi. I wasn't sure you would come. What did you want to tell me?
+- I waited for your call all day, you know?
+- Why didn't you say anything?
+- How would you feel if I did that to you?
+- So how are you going to make it up to me?
+- Okay. I missed you too. What have you been doing?
+
+## friends | Escolhendo um filme | a sofa and a lot of popcorn | someone who loves films | a friend who has seen everything | 2 | all
+mission: Escolher um filme que os dois queiram ver.
+goals: Say what kind of films you like | Describe a film without saying its name | Agree on one
+words: scary, funny, plot, character, ending
+- Movie night! What are you in the mood for?
+- Good idea. What's the best film you've ever seen?
+- What is it about? Don't tell me the ending!
+- I don't like scary films. Do you?
+- Who's your favourite character of all time, and why?
+- Okay, decision time. What are we watching?
+
+## friends | Jogo das duas verdades | a game night | a player | another player who is good at lying | 3 | all
+mission: Enganar o outro jogador com uma mentira boa.
+goals: Tell two true things and one lie about you | Answer questions about them | Guess the other player's lie
+words: true, lie, guess, believe, actually
+- Let's play two truths and a lie. You start! Tell me three things about you.
+- Hmm. Tell me more about the first one.
+- Really? When did that happen?
+- I think the second one is the lie. Am I right?
+- My turn! I've met a prime minister, I can't swim and I once ate a scorpion. Which one is false?
+- Why do you think so?
+
+## tech | Suporte técnico | a help desk call | a customer whose internet isn't working | the support technician | 3 | all
+mission: Resolver a internet seguindo instruções.
+goals: Describe the problem | Say what you have already tried | Follow the steps and report back
+words: router, restart, cable, slow, light
+- Technical support, how can I help you today?
+- I see. When did the problem start?
+- What have you tried so far?
+- Can you see any lights on the router? What colour are they?
+- Please unplug it, count to ten and plug it back in. Tell me what happens.
+- Is there anything else that isn't working?
+
+## tech | O mundo daqui a cem anos | a radio programme about the future | a guest with strong opinions | the presenter | 4 | all
+mission: Defender sua visão do futuro.
+goals: Make a prediction | Explain why you believe it | Say what worries you
+words: robots, replace, probably, climate, invention
+- Welcome to the show! So, what will the world look like in a hundred years?
+- Interesting. Which jobs do you think will disappear?
+- Will people still go to school?
+- What invention would change your life the most?
+- What worries you about the future?
+- If you could send one message to people in a hundred years, what would you say?
+
+## tech | Celular quebrado | a phone repair shop | a customer with a broken screen | the technician | 2 | all
+mission: Consertar o celular sem gastar demais.
+goals: Explain how it broke | Ask how much and how long | Decide if it is worth it
+words: screen, drop, crack, repair, battery
+- Hello! Oh dear, what happened to your phone?
+- Does it still turn on?
+- How long have you had it?
+- I can fix the screen for a hundred dollars, or you could buy a new one. What do you think?
+- Did you save your photos somewhere?
+- It'll be ready on Thursday. How will you survive without a phone?
+
+## services | No banco | a bank branch | someone opening an account | the bank clerk | 3 | adult
+mission: Abrir uma conta e entender as taxas.
+goals: Say what kind of account you need | Ask about fees | Give your details
+words: account, fee, savings, transfer, ID
+- Good morning. How can I help you?
+- Certainly. Is it for everyday use or for savings?
+- Do you have some ID and proof of address with you?
+- How much would you like to put in today?
+- There's a small monthly fee. Would you like me to explain it?
+- Do you usually pay with your card or your phone?
+
+## services | Corte de cabelo | a hairdresser's | a customer who wants a change | the hairdresser | 2 | all
+mission: Sair com o corte que você imaginou.
+goals: Say what you want | Say what you don't want | Make small talk
+words: short, fringe, trim, sides, wash
+- Hi there, take a seat. What are we doing today?
+- How short would you like it?
+- When was your last haircut?
+- So, do you live near here?
+- Have you got anything special coming up?
+- What do you think? Be honest!
+
+## services | Correio | a post office | someone sending a parcel abroad | the clerk | 2 | all
+mission: Enviar um presente para outro país.
+goals: Say where it is going | Describe what is inside | Choose how fast it goes
+words: parcel, fragile, stamp, abroad, weigh
+- Next, please! Hello. What can I do for you?
+- Where is it going?
+- What's inside? I have to ask.
+- Is it fragile?
+- It takes three days by air or three weeks by sea. Which one do you want?
+- Would you like to write a card to go with it?
+
+## services | Achados e perdidos | a lost and found office | someone who lost a backpack on a bus | the clerk | 2 | all
+mission: Provar que a mochila é sua.
+goals: Say where and when you lost it | Describe it | Say what is inside
+words: backpack, seat, zip, inside, belong
+- Good afternoon. What have you lost?
+- I'm sorry to hear that. Where did you have it last?
+- What does it look like?
+- We have three like that! What's inside yours?
+- Is there anything with your name on it?
+- I think this is the one. How did you lose it?
+
+## culture | Guia por um dia | your own city | a local showing a visitor around | a curious tourist | 3 | all
+mission: Mostrar o melhor da sua cidade.
+goals: Suggest places to see | Explain a local tradition | Recommend something to eat
+words: neighbourhood, famous, tradition, taste, crowded
+- I have only one day here. Where should we start?
+- What makes this place special?
+- I'm getting hungry. What should I try?
+- What do people here do on Sundays?
+- What do tourists always get wrong about your country?
+- Thank you! What should I buy to remember this day?
+
+## culture | Visita ao museu | an art museum | a visitor in front of a strange painting | a museum guide | 3 | all
+mission: Dizer o que você vê e sente diante de uma obra.
+goals: Describe a picture | Say what you think it means | Say if you like it and why
+words: painting, colours, strange, remind, artist
+- Hello! I see you've been looking at this one for a while. What do you see?
+- And how does it make you feel?
+- What do you think the artist wanted to say?
+- Do you prefer modern art or older paintings?
+- If you could take one thing home from this museum, what would it be?
+- Do you like to draw or paint?
+
+## culture | Festa tradicional | a street party | a visitor from Brazil | a local who loves traditions | 2 | all
+mission: Trocar tradições dos dois países.
+goals: Describe a Brazilian celebration | Ask about a local one | Compare them
+words: celebrate, costume, fireworks, midnight, family
+- Welcome to the party! Do you have something like this in Brazil?
+- What do people wear?
+- What do you eat on special days?
+- What's your favourite day of the year?
+- How did you celebrate when you were a child?
+- Next year I want to go to Brazil. When should I visit?
+
+## culture | Clube do livro | a book club meeting | a reader | the club organiser | 4 | all
+mission: Recomendar uma história que você ama.
+goals: Tell the story in a few sentences | Say why it matters to you | Disagree politely with someone
+words: chapter, hero, chapter by chapter, disagree, ending
+- Good evening, everyone. Who wants to recommend something? You?
+- Lovely. What's it about, without spoiling it?
+- Which character did you like the most?
+- Honestly, I think stories like that are a bit sad. Don't you?
+- Did it change the way you think about something?
+- Who should read it, and who shouldn't?
+
+## sports | Depois do jogo | a sports bar | a fan | a fan of the other team | 2 | all
+mission: Defender seu time com bom humor.
+goals: Say what happened in the game | Explain why your team is better | Make a friendly bet
+words: score, goal, referee, win, unlucky
+- Did you watch the game last night?
+- What a match! What did you think of it?
+- Come on, that was never a penalty! What do you think?
+- Who's the best player in the world right now?
+- Do you play, or do you just watch?
+- Let's make a bet for the next game. What do I win?
+
+## sports | Trilha na montanha | a mountain trail | a hiker | the guide | 2 | all
+mission: Chegar ao topo em segurança.
+goals: Say how you are feeling | Ask about the weather or animals | Describe what you see
+words: path, steep, view, tired, storm
+- Morning! Are you ready for a long walk?
+- What did you pack in your bag?
+- It gets steep from here. How are your legs?
+- Look, up there! What can you see?
+- The weather is changing. Should we go on or go back?
+- We made it! How do you feel?
+
+## sports | Aula de surfe | a beach with small waves | a beginner | the surf teacher | 1 | all
+mission: Perder o medo e ficar de pé na prancha.
+goals: Say if you can swim | Say what scares you | Repeat an instruction
+words: wave, board, stand up, balance, sand
+- Good morning! Can you swim?
+- Have you ever tried surfing before?
+- Is there anything you're afraid of?
+- First you lie on the board, then you push up and stand. What do you do first?
+- Whoa, big splash! Are you okay?
+- You did it! How was it?
+
+## nature | Resgate de animal | a wildlife clinic | a person who found a hurt bird | the vet | 2 | all
+mission: Ajudar a salvar um passarinho.
+goals: Say where you found it | Describe what is wrong | Ask how you can help
+words: wing, box, gentle, feed, release
+- Oh, what do you have in that box?
+- Poor little thing. Where did you find it?
+- Can it move its wing?
+- Did you give it any water or food?
+- I'm going to be very gentle. Would you like to help me?
+- What name should we give it?
+
+## nature | Mergulho com tubarões | a boat in the middle of the ocean | a brave visitor | a marine biologist | 2 | all
+mission: Fazer perguntas e entrar na água.
+goals: Ask two questions about sharks | Say how you feel | Describe what you saw
+words: shark, teeth, deep, swim, safe
+- Welcome on board! How do you feel about sharks?
+- Most of them are shy, really. What would you like to know about them?
+- Before we go in, can you show me the sign for "okay"? Tell me what else we need.
+- There's one, right below us! What does it look like?
+- Were you scared?
+- If you could be a sea animal, which one would you be?
+
+## nature | Safári | an open jeep in a national park | a visitor on a safari | the wildlife guide | 1 | all
+mission: Encontrar três animais e descrevê-los.
+goals: Say what animals you want to see | Describe an animal | Ask a question about it
+words: lion, elephant, stripes, tall, quiet
+- Hello and welcome to the safari! What animal do you want to see most?
+- Shh, be very quiet. Look over there! What is it doing?
+- How many are there? Can you count them?
+- It's coming closer. What should we do?
+- What's the difference between this animal and your pet?
+- What was the best part of today?
+
+## nature | Cuidando do planeta | a town meeting | a citizen with an idea | the mayor | 4 | all
+mission: Convencer a prefeita a aprovar seu projeto verde.
+goals: Explain a problem in your town | Propose a solution | Answer an objection
+words: pollution, recycle, plant, cost, neighbours
+- Good evening. I hear you have an idea for our town?
+- What problem would it solve?
+- That sounds expensive. Who would pay for it?
+- What if people don't want to change their habits?
+- How would we know it's working?
+- All right, you've almost convinced me. What's the first step?
+
+## adventure | Missão a Marte | a spaceship | the captain of the ship | the ship's computer | 1 | kid
+mission: Pousar em Marte e encontrar vida.
+goals: Give orders to the ship | Describe what you see outside | Decide what to do with an alien
+words: planet, land, button, stars, alien
+- Good morning, captain! We are flying to Mars. How are you today?
+- Captain, there's a big rock in front of us! What should we do?
+- Good job! We are landing. What do you see outside the window?
+- Look! Something small and green is waving at us. What do you say to it?
+- It wants to give us a present. What do you think it is?
+- Time to go home, captain. What will you tell your friends?
+
+## adventure | Parque dos dinossauros | a park full of dinosaurs | a young explorer | the park ranger | 1 | kid
+mission: Ajudar o bebê dinossauro a achar a mãe.
+goals: Say which dinosaur you like | Describe the baby dinosaur | Choose the way to go
+words: big, teeth, egg, footprints, loud
+- Welcome to Dinosaur Park! What's your favourite dinosaur?
+- Look, a baby dinosaur! It's crying. What does it look like?
+- I think it wants its mum. Which way should we go: the river or the forest?
+- I can hear something very big. What do you think it is?
+- What do dinosaurs eat? What can we give the baby?
+- We found her! What should we name the baby?
+
+## adventure | O caso do biscoito roubado | a detective's office | a famous young detective | your assistant | 2 | kid
+mission: Descobrir quem comeu os biscoitos.
+goals: Ask questions about the crime | Describe a clue | Say who did it and why
+words: clue, footprint, suspect, crumbs, because
+- Detective, thank goodness you're here! Someone ate all the cookies. What should we do first?
+- Look, there are small footprints on the floor. What do you think they mean?
+- We have three suspects: the cat, the baby and the postman. Who should we talk to first?
+- What question should we ask?
+- Hmm, there's chocolate on somebody's face! Whose face is it?
+- Amazing, detective! How did you know?
+
+## adventure | Ilha do tesouro | a pirate ship | a pirate with a treasure map | the ship's cook | 1 | kid
+mission: Seguir o mapa até o tesouro.
+goals: Say where to go | Say what you see | Decide what to do with the treasure
+words: map, island, left, dig, gold
+- Ahoy, captain! You have the map. Where are we going?
+- There's a big storm coming! What do we do?
+- Land! I can see the island. What's on it?
+- The map says ten steps to the left. Can you count them for me?
+- We found the box! What's inside?
+- What are you going to do with all that gold?
+
+## adventure | Escola de magia | a magic school | a new student with a wand | a funny old teacher | 2 | kid
+mission: Inventar e testar um feitiço.
+goals: Invent a magic word | Say what your spell does | Fix a spell that went wrong
+words: spell, wand, turn into, invisible, mix
+- Welcome, welcome! What kind of magic do you want to learn?
+- Every spell needs a magic word. What's yours?
+- And what happens when you say it?
+- Oh dear, you turned my hat into a chicken! How do we change it back?
+- What animal would you like to turn into for one day?
+- You passed! What will you do with your magic?
+
+## adventure | Super-herói por um dia | the top of a tall building | a new superhero | the city's radio reporter | 2 | kid
+mission: Contar seus poderes e salvar a cidade.
+goals: Say your superhero name and power | Explain how you will solve a problem | Say what your weakness is
+words: fly, strong, rescue, secret, cape
+- We're live with a new superhero! What's your name?
+- And what's your superpower?
+- Breaking news! A cat is stuck on top of the tower. What are you going to do?
+- Every hero has a weakness. What's yours?
+- Who is your best helper?
+- What do you want to say to all the children in the city?
+
+## adventure | Restaurante de monstros | a restaurant where the customers are monsters | the waiter | a very hungry monster | 1 | kid
+mission: Servir o monstro sem virar o jantar.
+goals: Offer something to eat | Say what is not on the menu | Keep the monster happy
+words: soup, spicy, hungry, dessert, menu
+- Hello, small human. I'm very hungry. What do you have today?
+- Hmm. Is it slimy? I like slimy food.
+- I don't want vegetables! What else do you have?
+- And what can I drink?
+- That was yummy. Do you have a dessert for monsters?
+- You are a good waiter. What's your favourite food?
+
+## stories | Conte uma história da sua vida | a quiet evening by the fire | someone with a good story | a very good listener | 3 | all
+mission: Contar algo que aconteceu com você, do começo ao fim.
+goals: Set the scene: when and where | Tell what happened in order | Say how you felt
+words: suddenly, at first, in the end, laugh, remember
+- It's a perfect night for a story. Tell me about something funny that happened to you.
+- When was that? Who were you with?
+- And then what happened?
+- No way! What did you do?
+- How did it end?
+- What did you learn from it?
+
+## stories | Infância | an old photo album | someone looking at old photos | a new friend | 2 | all
+mission: Falar do passado usando o passado.
+goals: Describe where you grew up | Say what you used to do | Compare it with today
+words: used to, when I was, neighbour, play, grow up
+- Oh, is that you in the photo? How old were you?
+- Where did you grow up?
+- What did you use to play with your friends?
+- Were you a good student?
+- Who was your hero when you were little?
+- What's the biggest difference between then and now?
+
+## stories | Opinião forte | a friendly debate night | a speaker with an opinion | a friend who disagrees with everything | 4 | all
+mission: Defender uma opinião com bons argumentos.
+goals: Say your opinion clearly | Give two reasons | Disagree politely
+words: I believe, on the other hand, for example, prove, point
+- Tonight's question: is it better to live in a big city or in the countryside? What do you think?
+- I completely disagree. Give me one good reason.
+- But what about the noise and the traffic?
+- Can you give me an example from your own life?
+- What would make you change your mind?
+- Okay, last word is yours. Convince me.
+
+## stories | Entrevista para um podcast | a podcast studio | the special guest | the host | 4 | all
+mission: Contar sua trajetória de um jeito interessante.
+goals: Talk about what you do and why | Tell a turning point | Give advice to listeners
+words: passion, turning point, mistake, proud, advice
+- Welcome to the show. For people who don't know you, who are you?
+- How did you get into what you do today?
+- Was there a moment when everything changed?
+- What's a mistake that taught you something?
+- What does a normal day look like for you?
+- One piece of advice for our listeners?
+
+## stories | Notícia do dia | a TV studio | a reporter | the news presenter | 3 | all
+mission: Noticiar algo que aconteceu na sua semana como se fosse manchete.
+goals: Say what happened, where and when | Describe the scene | Say what people think about it
+words: breaking news, according to, witness, crowd, reporter
+- We're live in three, two, one. Good evening! What's happening where you are?
+- Incredible. When did it start?
+- Can you describe the scene for our viewers?
+- Did you talk to anybody who saw it?
+- What will happen next?
+- Thank you. Any final words before we go?
+
+## stories | Sonhos e planos | a rooftop at night | someone thinking about the future | a close friend | 3 | all
+mission: Falar do futuro e do que falta para chegar lá.
+goals: Say what you want to do | Explain what is stopping you | Say your first step
+words: dream, one day, hope, afraid, goal
+- Look at those stars. If you could do anything in the next five years, what would it be?
+- Why is that important to you?
+- So what's stopping you?
+- Who could help you with that?
+- What's the smallest first step you could take this week?
+- I'll remember this conversation. How will we celebrate when you do it?

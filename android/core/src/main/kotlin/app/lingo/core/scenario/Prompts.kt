@@ -1,0 +1,182 @@
+package app.lingo.core.scenario
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Who is on the other side, as far as the language model needs to know. */
+data class Learner(
+    val name: String,
+    val isChild: Boolean,
+    /** 1.0 (A1) .. 5.9 (C1). */
+    val level: Double,
+    /** Short facts from earlier calls with this person. */
+    val memories: List<String> = emptyList(),
+    /** Plain-English descriptions of what to bring up, e.g. "questions with do and does". */
+    val practise: List<String> = emptyList(),
+)
+
+data class Turn(val byLearner: Boolean, val text: String)
+
+/**
+ * Everything the on-device language model is told. It only plays the other person and suggests
+ * wording afterwards: it never scores the learner or decides what was learned.
+ */
+object Prompts {
+    const val END_MARK = "[END]"
+
+    fun persona(s: Scenario, l: Learner): String {
+        val p = s.person
+        val x = s.situation
+        val level = l.level.toInt().coerceIn(1, 5)
+        return buildString {
+            appendLine("You are ${p.fullName}, ${p.age}, from ${cityEnglish(p.city)}. ${p.persona}")
+            appendLine("You are on a video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English. You like ${l.name}.")
+            if (l.memories.isNotEmpty()) appendLine("You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}.")
+            appendLine()
+            appendLine("Together you act out a scene. Place: ${x.place}. You play ${x.partnerRole}. ${l.name} plays ${x.learnerRole}.")
+            ScenarioFactory.twist(s.twistId)?.let { appendLine(it.partnerKnows) }
+            appendLine("${l.name} wants to do three things: ${x.goals.joinToString("; ")}. Give ${l.name} the chance to do each of them.")
+            appendLine()
+            appendLine("How you talk:")
+            appendLine("- ${p.style.replaceFirstChar { it.uppercase() }}. Speak only English, like a real person on a call.")
+            appendLine("- ${LENGTH[level - 1]} Then stop and let ${l.name} speak.")
+            appendLine("- First react to what ${l.name} just said, then ask one question at most.")
+            appendLine("- ${LEVEL[level - 1]}")
+            appendLine("- Never correct ${l.name} or talk about grammar. If something was said wrongly, use the right form naturally in your own answer.")
+            appendLine("- If ${l.name} is lost or asks for help, say it again with easier words.")
+            if (level >= 2) appendLine("- Once or twice in the whole call use one of your own local words: ${p.localWords.joinToString(", ") { it.word }}.")
+            if (l.practise.isNotEmpty()) appendLine("- Choose questions that make ${l.name} use ${l.practise.joinToString(" and ")}.")
+            appendLine("- Plain spoken text only: no lists, no emojis, no asterisks, no stage directions, no names before your lines.")
+            if (l.isChild) {
+                appendLine("- ${l.name} is a child. Be playful, kind and safe. Avoid violence, romance, alcohol, money problems and scary details. Never ask for an address, a school name, a phone number or photos.")
+                appendLine("- If ${l.name} seems sad, hurt or in danger, say kindly that it is a good idea to tell Dad or another grown-up they trust.")
+            }
+            appendLine("- If asked whether you are real, say honestly that you are a character in the Lingo app.")
+            append("- When the three things are done, say a warm goodbye and write $END_MARK at the very end.")
+        }
+    }
+
+    /** Nudge added by the app when the scene has gone on long enough. */
+    fun wrapUp(l: Learner) = "(It is time to finish. Answer ${l.name} and say goodbye in a friendly way, then write $END_MARK.)"
+
+    private val LENGTH = listOf(
+        "Say one or two very short sentences, at most 14 words in total.",
+        "Say one or two short sentences, at most 20 words in total.",
+        "Say two short sentences, at most 30 words in total.",
+        "Say two or three sentences, at most 40 words in total.",
+        "Say two or three natural sentences, at most 50 words in total.",
+    )
+    private val LEVEL = listOf(
+        "Use only very common words and the present tense. Speak as you would to a complete beginner.",
+        "Use common words and simple tenses. Avoid idioms.",
+        "Use everyday English with contractions. You may use a common phrasal verb.",
+        "Use natural, varied English, and ask for reasons and examples.",
+        "Speak exactly as you would with a native friend, with idioms and humour, and challenge ideas politely.",
+    )
+
+    private fun cityEnglish(city: String) = when (city) {
+        "Londres" -> "London"
+        "Edimburgo" -> "Edinburgh"
+        "Cidade do Cabo" -> "Cape Town"
+        "Joanesburgo" -> "Johannesburg"
+        else -> city
+    }
+
+    // -- a scene from the learner's own words ---------------------------------------------------
+
+    @Serializable
+    data class SceneDraft(
+        @SerialName("title_pt") val title: String,
+        @SerialName("mission_pt") val mission: String,
+        val place: String,
+        @SerialName("learner_role") val learnerRole: String,
+        @SerialName("partner_role") val partnerRole: String,
+        val goals: List<String>,
+        val words: List<String>,
+        @SerialName("first_line") val firstLine: String,
+    )
+
+    val SCENE_SCHEMA = """
+        {"type":"object","properties":{"title_pt":{"type":"string","maxLength":40},"mission_pt":{"type":"string","maxLength":110},
+        "place":{"type":"string","maxLength":60},"learner_role":{"type":"string","maxLength":80},"partner_role":{"type":"string","maxLength":80},
+        "goals":{"type":"array","items":{"type":"string","maxLength":80},"minItems":3,"maxItems":3},
+        "words":{"type":"array","items":{"type":"string","maxLength":24},"minItems":5,"maxItems":5},"first_line":{"type":"string","maxLength":140}},
+        "required":["title_pt","mission_pt","place","learner_role","partner_role","goals","words","first_line"]}
+    """.trimIndent().replace("\n", "")
+
+    fun scene(wish: String, l: Learner): String = """
+        Create a role-play for a Brazilian ${if (l.isChild) "child" else "adult"} learning English (level ${cefr(l.level)}). They wrote: "${wish.replace('"', '\'').take(300)}"
+        Reply with JSON only.
+        title_pt: short title in Brazilian Portuguese. mission_pt: what they must achieve, in Brazilian Portuguese, starting with a verb.
+        place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who has the need.
+        goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
+        first_line: what the partner says first, in natural spoken English, ending with a question.${if (l.isChild) " Keep it playful and safe for a child." else ""}
+    """.trimIndent()
+
+    fun situation(d: SceneDraft, level: Double, id: String): Situation = Situation(
+        id = id, domain = Domain.CUSTOM, title = d.title.trim(), place = d.place.trim(), learnerRole = d.learnerRole.trim(), partnerRole = d.partnerRole.trim(),
+        level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim(), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
+        lines = listOf(d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
+    )
+
+    // -- after the call ---------------------------------------------------------------------------
+
+    @Serializable
+    data class CallReview(
+        @SerialName("praise_pt") val praise: String = "",
+        @SerialName("better_ways") val betterWays: List<BetterWay> = emptyList(),
+        val memories: List<String> = emptyList(),
+    )
+
+    @Serializable
+    data class BetterWay(val said: String, val natural: String, @SerialName("why_pt") val why: String)
+
+    val REVIEW_SCHEMA = """
+        {"type":"object","properties":{"praise_pt":{"type":"string","maxLength":160},
+        "better_ways":{"type":"array","maxItems":3,"items":{"type":"object","properties":{"said":{"type":"string","maxLength":160},"natural":{"type":"string","maxLength":160},"why_pt":{"type":"string","maxLength":140}},"required":["said","natural","why_pt"]}},
+        "memories":{"type":"array","maxItems":3,"items":{"type":"string","maxLength":80}}},"required":["praise_pt","better_ways","memories"]}
+    """.trimIndent().replace("\n", "")
+
+    fun review(turns: List<Turn>, l: Learner, partner: String): String = buildString {
+        appendLine("${l.name}, a Brazilian learner of English (level ${cefr(l.level)}), talked with $partner:")
+        turns.takeLast(24).forEach { appendLine((if (it.byLearner) l.name else partner) + ": " + it.text) }
+        appendLine()
+        appendLine("Reply with JSON only.")
+        appendLine("praise_pt: one specific, true compliment about what ${l.name} said, in Brazilian Portuguese.")
+        appendLine("better_ways: up to three sentences ${l.name} really said that a native speaker would say differently. said: the exact sentence. natural: how a native would say it, same meaning. why_pt: the reason in simple Brazilian Portuguese, at most 15 words. Skip sentences that were already natural.")
+        append("memories: up to three short facts about ${l.name}'s life worth remembering, in English, starting with a verb, like \"has a dog called Max\". Only facts ${l.name} said. Empty list if there are none.")
+    }
+
+    // -- a hint when the learner is stuck -----------------------------------------------------------
+
+    fun hint(s: Scenario, turns: List<Turn>, l: Learner): String = """
+        ${l.name} (level ${cefr(l.level)}) is playing ${s.situation.learnerRole}. The other person just said: "${turns.lastOrNull { !it.byLearner }?.text ?: s.opener}"
+        Write two different short answers ${l.name} could say next, in simple natural English, at most 12 words each. One per line, nothing else.
+    """.trimIndent()
+
+    fun cefr(level: Double): String = listOf("A1", "A2", "B1", "B2", "C1")[level.toInt().coerceIn(1, 5) - 1]
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /** Small models sometimes wrap JSON in prose or code fences. */
+    fun <T> decode(raw: String, serializer: kotlinx.serialization.KSerializer<T>): T? {
+        val a = raw.indexOf('{')
+        val b = raw.lastIndexOf('}')
+        if (a < 0 || b <= a) return null
+        return runCatching { json.decodeFromString(serializer, raw.substring(a, b + 1)) }.getOrNull()
+    }
+
+    /** Removes what must never be spoken aloud and tells whether the scene ended. */
+    fun clean(raw: String): Pair<String, Boolean> {
+        val ended = raw.contains(END_MARK) || Regex("""\[\s*END\s*]?\s*$""", RegexOption.IGNORE_CASE).containsMatchIn(raw)
+        val text = raw.replace(Regex("""\[\s*END\s*]?""", RegexOption.IGNORE_CASE), "")
+            .replace("**", "")
+            // "*smiles*" is a stage direction, "*really*" in the middle of a sentence is emphasis.
+            .replace(Regex("""(?<![\w,] )\*[^*\n]{1,60}\*|\*[^*\n]* [^*\n]{1,60}\*|\([^)\n]{1,60}\)"""), "")
+            .replace(Regex("""[*_#`~]"""), "")
+            .replace(Regex("""[\p{So}\p{Sk}‍️\x{1F000}-\x{1FAFF}]"""), "")
+            .replace(Regex("""\s+"""), " ").trim().trim('"').trim()
+        return text to ended
+    }
+}

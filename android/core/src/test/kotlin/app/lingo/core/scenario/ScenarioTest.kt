@@ -1,0 +1,129 @@
+package app.lingo.core.scenario
+
+import app.lingo.core.TestData
+import app.lingo.core.people.Accent
+import app.lingo.core.people.People
+import app.lingo.core.speech.SpokenText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+import kotlin.random.Random
+
+class ScenarioTest {
+    private val book = TestData.book
+    private val invites = Regex("(?i)\\b(tell|give) me\\b")
+
+    @Test
+    fun everySituationIsComplete() {
+        assertTrue(book.situations.size >= 78)
+        assertEquals(book.situations.size, book.situations.map { it.id }.toSet().size)
+        for (s in book.situations) {
+            assertEquals(s.id, 3, s.goals.size)
+            assertEquals(s.id, 5, s.words.size)
+            assertEquals(s.id, 6, s.lines.size)
+            assertTrue(s.id, s.level in 1..5)
+            assertTrue("${s.id} must keep the talk going", s.lines.dropLast(1).all { '?' in it || invites.containsMatchIn(it) })
+            assertTrue(s.id, s.mission.endsWith("."))
+        }
+        for (d in Domain.entries - Domain.CUSTOM) assertTrue(d.id, book.situations.any { it.domain == d })
+    }
+
+    @Test
+    fun thereIsPlentyForBothOfThem() {
+        val f = ScenarioFactory(book, Random(1))
+        val child = f.allowed(PlayerContext(1.5, true))
+        val adult = f.allowed(PlayerContext(3.0, false))
+        assertTrue(child.size >= 30)
+        assertTrue(adult.size >= 50)
+        assertTrue(child.none { it.audience == Audience.ADULT })
+        assertTrue(adult.none { it.audience == Audience.KID })
+        assertTrue(child.count { it.level <= 2 } >= 15)
+    }
+
+    @Test
+    fun callsDoNotRepeat() {
+        val f = ScenarioFactory(book, Random(3))
+        val played = ArrayList<Scenario>()
+        repeat(60) {
+            played += f.next(PlayerContext(3.0, false, recentSituations = played.map { it.situation.id }.reversed(), recentPeople = played.map { it.personId }.reversed()))
+        }
+        // No situation comes back within twelve calls and everybody gets to call.
+        for (i in played.indices) for (j in i + 1..minOf(i + 10, played.lastIndex)) assertFalse(played[i].situation.id == played[j].situation.id)
+        assertEquals(People.all.size, played.map { it.personId }.toSet().size)
+        assertEquals(played.size, played.map { Triple(it.situation.id, it.personId, it.twistId) }.toSet().size)
+    }
+
+    @Test
+    fun levelIsRespected() {
+        val f = ScenarioFactory(book, Random(5))
+        val easy = List(200) { f.next(PlayerContext(1.0, false)).situation.level }
+        assertTrue(easy.count { it >= 3 } <= 12)
+        val adultTwists = List(300) { f.next(PlayerContext(5.0, true)).twistId }.filterNotNull().mapNotNull(ScenarioFactory::twist)
+        assertTrue(adultTwists.none { it.adultOnly })
+    }
+
+    @Test
+    fun suggestionsAreDifferentFromEachOther() {
+        val s = ScenarioFactory(book, Random(9)).suggestions(PlayerContext(2.5, false), 6)
+        assertEquals(6, s.map { it.situation.id }.toSet().size)
+        assertTrue(s.map { it.situation.domain }.toSet().size >= 4)
+        assertTrue(s.map { it.personId }.toSet().size >= 5)
+    }
+
+    @Test
+    fun openersSoundNatural() {
+        val f = ScenarioFactory(book, Random(11))
+        for (s in book.situations) for (p in People.all) {
+            val o = f.cast(s, PlayerContext(3.0, false), p).opener
+            assertTrue(o, o.count { it == '?' } in 1..3 || invites.containsMatchIn(o))
+            assertFalse(o, Regex("(?i)^(hello|hi|hey)[^.?!]*[.?!] (hello|hi|hey|good evening|good morning)\\b").containsMatchIn(o))
+            assertTrue(o, SpokenText.words(o).size <= 45)
+        }
+    }
+
+    @Test
+    fun everybodyIsWhoTheySay() {
+        assertEquals(12, People.all.size)
+        for (a in Accent.entries) assertTrue(a.label, People.with(a).isNotEmpty())
+        People.all.forEach { assertNotNull(ZoneId.of(it.timeZone)) }
+        assertTrue(People.all.all { it.greetings.size >= 3 && it.localWords.size >= 3 })
+    }
+
+    @Test
+    fun childInstructionsKeepTheChildSafe() {
+        val s = ScenarioFactory(book, Random(2)).next(PlayerContext(1.5, true))
+        val kid = Prompts.persona(s, Learner("Leo", true, 1.5))
+        assertTrue("Never ask for an address" in kid && "grown-up" in kid && "at most 14 words" in kid)
+        val adult = Prompts.persona(s, Learner("Ana", false, 4.2, memories = listOf("has a dog called Max"), practise = listOf("negative sentences")))
+        assertFalse("is a child" in adult)
+        assertTrue("has a dog called Max" in adult && "negative sentences" in adult && s.person.fullName in adult)
+        assertTrue("Never correct" in adult)
+    }
+
+    @Test
+    fun modelRepliesAreCleanedBeforeBeingSpoken() {
+        assertEquals("Great to see you! Bye!" to true, Prompts.clean("*smiles* Great to see you! 😀 Bye! [END]"))
+        assertEquals("So, what happened next?" to false, Prompts.clean("\"So, what happened **next**?\""))
+        assertEquals("Hello there" to true, Prompts.clean("Hello there [end"))
+    }
+
+    @Test
+    fun modelJsonIsReadEvenWhenWrapped() {
+        val raw = "Sure!\n```json\n{\"praise_pt\":\"Boa!\",\"better_ways\":[{\"said\":\"I have hungry\",\"natural\":\"I'm hungry\",\"why_pt\":\"Fome usa to be.\"}],\"memories\":[\"has a dog\"]}\n```"
+        val r = Prompts.decode(raw, Prompts.CallReview.serializer())!!
+        assertEquals("I'm hungry", r.betterWays.single().natural)
+        assertNull(Prompts.decode("no json here", Prompts.CallReview.serializer()))
+        val d = Prompts.decode(
+            """{"title_pt":"Pizza na lua","mission_pt":"Pedir uma pizza.","place":"a pizzeria on the moon","learner_role":"a hungry astronaut","partner_role":"the cook","goals":["Order","Ask","Pay"],"words":["a","b","c","d","e"],"first_line":"Hi! Hungry?"}""",
+            Prompts.SceneDraft.serializer(),
+        )!!
+        val s = Prompts.situation(d, 2.4, "custom-1")
+        assertEquals(Domain.CUSTOM, s.domain)
+        assertEquals(6, s.lines.size)
+        assertEquals(2, s.level)
+    }
+}
