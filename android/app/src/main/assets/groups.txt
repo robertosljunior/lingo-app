@@ -188,7 +188,7 @@ B: I knew it! I said it! Did you hear me?
 A: [laugh] You were so sure, and nobody listened.
 B: {name}, are you good at lying, or does your face tell everything?
 
-## friends | Que bicho eu sou? | home | the one who guesses | 2 | all | lindiwe+amina, lily+rohan, olivia+lily, marcus+zoe, dorothy+tom
+## friends | Que bicho eu sou? | home | the one who guesses | 2 | all | lindiwe+amina, lily+rohan, olivia+lily, marcus+zoe, dorothy+tom, isla+lindiwe
 mission: Adivinhar os animais e inventar um para eles adivinharem.
 goals: Ask yes or no questions | Make a guess | Describe an animal without saying its name
 words: wild, heavy, feathers, dangerous, guess
@@ -269,7 +269,7 @@ A: This is nice. All of us at the same table. Well, almost.
 B: Next time {name} brings the food!
 A: What do you think, {name}? What would you cook for us, and how do you make it?
 
-## friends | Festa surpresa | home | the third member of the secret team | 2 | all | olivia+aoife, marcus+zoe, grace+leila, mei+noah, amina+lindiwe
+## friends | Festa surpresa | home | the third member of the secret team | 2 | all | olivia+aoife, marcus+zoe, grace+leila, mei+noah, amina+lindiwe, isla+aoife
 mission: Planejar a festa sem que o aniversariante descubra.
 goals: Suggest a place or a day | Offer to bring something | Help to keep the secret
 words: surprise, cake, invite, hide, keep a secret
@@ -360,7 +360,7 @@ B: What?
 *= [laugh]
 A: {name}, is there something in your house that you secretly don't like?
 
-## friends | Que filme vamos ver? | home | a friend on the sofa | 1 | all | grace+leila, marcus+zoe, tom+dorothy, olivia+aoife, sofia+camila
+## friends | Que filme vamos ver? | home | a friend on the sofa | 1 | all | grace+leila, marcus+zoe, tom+dorothy, olivia+aoife, sofia+camila, isla+olivia
 mission: Fazer todo mundo concordar com um filme.
 goals: Say what kind of film you like | Say why you don't like one | Help them choose
 words: funny, scary, boring, actor, popcorn
@@ -693,7 +693,7 @@ A: Would you like to come, {name}?
 A: So, that's everything. Any first impressions of us? Be kind.
 B: Be honest!
 
-## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace
+## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace, isla+aoife
 mission: Escolher um presente que agrade a todos, dentro do orçamento.
 goals: Ask who the present is for | Give your opinion about each option | Choose one and say why
 words: present, expensive, useful, wrap, receipt
@@ -815,7 +815,7 @@ A: You have cheese on your nose.
 *= [laugh]
 A: {name}, what's the best thing you ate this week?
 
-## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe
+## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe, isla+aoife
 mission: Passar o tempo, resolver o que fazer e não perder o portão.
 goals: Ask what is happening | Suggest something to do while you wait | Decide where to sleep if the flight is cancelled
 words: delayed, gate, boarding, cancelled, luggage
@@ -857,7 +857,7 @@ A: Walk, {B}. They won't leave without the pilot.
 B= Run!
 A: {name}, tell us when we land: what's the first thing you want to do there?
 
-## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia
+## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia, isla+lindiwe
 mission: Guiar o carro até o lugar certo sem brigas.
 goals: Give directions | Say what you can see on the map | Choose a place to stop
 words: turn, left, right, straight, stop
@@ -900,7 +900,7 @@ B: We're at the wrong house, {A}.
 *= [laugh]
 A: {name}, that was a great trip. Where do you want to go next, and who sits in front?
 
-## travel | Praia ou montanha? | home | the friend who breaks the tie | 3 | all | grace+sofia+leila, olivia+aoife+priya, marcus+mei+leila, amina+lindiwe+olivia
+## travel | Praia ou montanha? | home | the friend who breaks the tie | 3 | all | grace+sofia+leila, olivia+aoife+priya, marcus+mei+leila, amina+lindiwe+olivia, isla+aoife+olivia
 mission: Decidir a viagem do grupo quando ninguém concorda.
 goals: Say which one you prefer and why | Compare two places | Convince somebody to change their mind
 words: rather, cheaper, crowded, relax, adventure
@@ -1107,7 +1107,7 @@ A: That's the bell. We have to go.
 B: Sit with us tomorrow! Do you want to?
 A: {name}, what do you want to play tomorrow?
 
-## stories | História em roda | night | one of the storytellers | 3 | all | olivia+lily, aoife+priya, dorothy+tom, olivia+aoife+lindiwe, lily+rohan
+## stories | História em roda | night | one of the storytellers | 3 | all | olivia+lily, aoife+priya, dorothy+tom, olivia+aoife+lindiwe, lily+rohan, isla+aoife
 mission: Inventar juntos uma história, uma frase de cada vez.
 goals: Add something surprising to the story | Describe a character | Invent the ending
 words: suddenly, once, meanwhile, door, ending
@@ -1146,7 +1146,7 @@ C= Bravo!
 B: I'm not going to sleep tonight.
 A: {name}, do you prefer happy endings, or strange ones? Why?
 
-## friends | Duas verdades e uma mentira | cafe | one of the players | 3 | all | aoife+olivia, leila+grace, amina+lindiwe, tom+priya, mei+marcus
+## friends | Duas verdades e uma mentira | cafe | one of the players | 3 | all | aoife+olivia, leila+grace, amina+lindiwe, tom+priya, mei+marcus, isla+lindiwe
 mission: Descobrir as mentiras e enganar os outros.
 goals: Say which one is the lie and why | Tell two true things and one lie about you | Ask for more details
 words: truth, lie, believe, actually, trick
@@ -1183,7 +1183,7 @@ A: You're always sure, and always wrong.
 *= [laugh]
 A: Okay, {name}, tell us. Which one was the lie?
 
-## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia
+## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia, elena+isla
 mission: Defender a sua opinião num debate entre amigos.
 goals: Give your opinion with a reason | Disagree politely | Change somebody's mind, or change yours
 words: on the other hand, noisy, quality of life, neighbour, I see your point
@@ -1224,7 +1224,7 @@ B= A week!
 A: Three days. Final offer.
 B: {name}, did we change your mind about anything today?
 
-## friends | Histórias que ele não queria que você soubesse | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila
+## friends | Histórias que ele não queria que você soubesse | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila, isla+aoife
 mission: Descobrir os segredos engraçados dos dois.
 goals: Ask for the end of a story | Tell a funny story about somebody you know | Say who you believe
 words: embarrassing, promise, actually, remember, secret

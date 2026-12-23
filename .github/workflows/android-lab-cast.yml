@@ -1,0 +1,50 @@
+# Chooses the voice of each person of the app among the best of the auditions. See tools/lab/cast_people.py.
+name: Android lab · cast
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/cast_people.py", ".github/workflows/android-lab-cast.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-cast-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+  A: android/app/src/main/assets
+
+jobs:
+  cast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: What everybody says in the app
+        working-directory: android
+        run: ./gradlew :core:test --tests '*VoiceLines*' --console=plain -q
+      - run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx==2.0.4 speechbrain transformers soundfile scipy numpy espeakng-loader phonemizer-fork
+          mkdir packs
+          for v in en_GB-vctk-medium-int8 en_US-libritts_r-medium-int8 en_GB-jenny_dioco-medium-int8 en_GB-alba-medium-int8 en_GB-cori-medium-int8 en_GB-northern_english_male-medium-int8 en_US-arctic-medium-int8; do
+            curl -fsSL --retry 5 "$TTS/vits-piper-$v.tar.bz2" | tar -xj -C packs
+          done
+          curl -fsSL --retry 5 "$ASR/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o british.txt "$REL/voice-british-lexicon.txt"
+          gunzip -c $A/sentences.bin | grep -v '^#' | cut -f6 > sentences.tsv
+          python android/tools/content/build_voice_words.py $A/lexicon.bin packs/vits-piper-en_US-libritts_r-medium-int8/tokens.txt en-us american.txt sentences.tsv
+          python android/tools/lab/cast_people.py packs british.txt american.txt sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 android/core/build/voice-lines.json cast
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: cast, path: "cast" }

@@ -125,16 +125,26 @@ object People {
             female = false,
         ),
         Person(
-            id = "aoife", name = "Aoife", fullName = "Aoife Brennan", age = 31, accent = Accent.ENGLISH, city = "Bristol", timeZone = "Europe/London",
+            id = "aoife", name = "Aoife", fullName = "Aoife Brennan", age = 31, accent = Accent.IRISH, city = "Dublin", timeZone = "Europe/Dublin",
             job = "musicista e dona de um café",
             about = "Conversadeira e calorosa. O nome se fala “Ífa” e ela já ouviu de tudo.",
-            persona = "You play the fiddle and run a small cafe in Bristol where people come for music on Thursdays. You were born in Dublin and moved to England when you were six. Your name is pronounced EE-fa and you find it funny when people get it wrong. You remember everyone's stories.",
+            persona = "You play the fiddle and run a small cafe in Dublin where people come for music on Thursdays. You studied in London, where you shared a flat with Olivia. Your name is pronounced EE-fa and you find it funny when people get it wrong. You remember everyone's stories.",
             style = "chatty, warm, a natural storyteller",
             interests = listOf("music", "coffee", "people's stories", "the sea", "festivals"),
-            localWords = listOf(LocalWord("grand", "tudo bem, ótimo (bem irlandês)"), LocalWord("a cuppa", "um chá"), LocalWord("gutted", "arrasada, muito triste")),
-            greetings = listOf("Hiya! Good to see you.", "Hello, hello! The kettle is on.", "There you are! I was hoping you would call."),
+            localWords = listOf(LocalWord("grand", "tudo bem, ótimo"), LocalWord("the craic", "a diversão, as novidades"), LocalWord("thanks a million", "muitíssimo obrigada")),
+            greetings = listOf("Ah, hello! It's grand to see you.", "Hello, hello! The kettle is on.", "There you are! I was hoping you would call."),
             female = true,
-            origin = Origin("🇮🇪", "Nasceu em Dublin, na Irlanda, e cresceu na Inglaterra."),
+        ),
+        Person(
+            id = "isla", name = "Isla", fullName = "Isla Fraser", age = 37, accent = Accent.SCOTTISH, city = "Edimburgo", timeZone = "Europe/London",
+            job = "socorrista de montanha",
+            about = "Tranquila na pior nevasca. Conhece uma lenda para cada lago e nunca sai sem uma capa de chuva.",
+            persona = "You work with a mountain rescue team in the Scottish Highlands and you live in Edinburgh. You once spent a night lost in the fog and you love telling that story. You believe the weather has a personality, and your dog Haggis is braver than you.",
+            style = "calm, dry humour, vivid descriptions",
+            interests = listOf("mountains", "dogs", "weather", "legends", "camping"),
+            localWords = listOf(LocalWord("aye", "sim"), LocalWord("wee", "pequeno"), LocalWord("bonnie", "bonito")),
+            greetings = listOf("Hello! It's a wee bit rainy here, as usual.", "Ah, hello there! Good to see your face.", "Hello, hello! I have just dried my boots."),
+            female = true,
         ),
         Person(
             id = "declan", name = "Declan", fullName = "Declan Byrne", age = 58, accent = Accent.IRISH, city = "Galway", timeZone = "Europe/Dublin",
@@ -342,7 +352,7 @@ object People {
      * that sounds American would teach the wrong thing.
      */
     val cast: List<Person> = listOf(
-        "grace", "marcus", "olivia", "tom", "aoife", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
+        "grace", "marcus", "olivia", "tom", "aoife", "isla", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
     ).map(byId::getValue)
 
     /** Families and friends, so that people in a group have something to say about each other. */
@@ -357,7 +367,9 @@ object People {
         Bond("grace", "leila", "my best friend", "my best friend", "Grace e Leila são amigas desde a escola"),
         Bond("sofia", "grace", "my running friend", "my running friend", "Sofia e Grace correram uma maratona juntas"),
         Bond("amina", "lindiwe", "my friend", "my friend", "Amina e Lindiwe se conheceram como voluntárias"),
-        Bond("priya", "aoife", "my friend", "my friend", "Priya expõe seus quadros no café da Aoife"),
+        Bond("isla", "aoife", "my friend", "my friend", "Isla e Aoife se conheceram num festival de música"),
+        Bond("isla", "lindiwe", "my friend", "my friend", "Isla e Lindiwe já resgataram uma águia juntas"),
+        Bond("priya", "aoife", "my friend", "my friend", "Aoife tem um quadro da Priya na parede do café"),
         Bond("mei", "marcus", "my friend", "my friend", "Mei e Marcus fizeram juntos um jogo sobre história"),
         Bond("elena", "grace", "my favourite customer", "my favourite shopkeeper", "Grace morou em cima do mercadinho da Elena"),
         Bond("tom", "priya", "my friend", "my friend", "Priya pintou a parede do restaurante do Tom"),
