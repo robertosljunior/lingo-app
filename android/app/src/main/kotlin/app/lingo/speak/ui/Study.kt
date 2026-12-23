@@ -55,22 +55,25 @@ import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.Streak
 import app.lingo.core.people.People
+import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.names
 import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.data.Backup
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionKind
+import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.models.PackState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val PT = Locale.forLanguageTag("pt-BR")
 
@@ -240,7 +243,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
                         Icon(when (s.kind) { SessionKind.CALL -> Icons.Call; SessionKind.LESSON -> Icons.School; SessionKind.REVIEW -> Icons.Again }, null, Modifier.size(20.dp), L.c.soft)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(s.title, style = T.strong)
-                            Text(listOfNotNull(s.personId?.let { People[it].name }, when_).joinToString(", "), style = T.small, color = L.c.soft)
+                            Text(listOfNotNull(s.scenario()?.cast?.names() ?: s.personId?.let { People[it].name }, when_).joinToString(", "), style = T.small, color = L.c.soft)
                         }
                         s.overall?.let { Text("$it", style = T.heading, color = scoreColor(it)) }
                     }
@@ -262,6 +265,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
     val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
+    val chosenNoise by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
+    val noise = chosenNoise ?: Noise.forLevel(p.level, p.isChild)
     var deleting by remember { mutableStateOf(false) }
     fun save(q: Profile) = scope.launch { kit.dao.update(q) }
 
@@ -300,6 +305,9 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Slider(speed, { speed = it }, valueRange = 0.7f..1.1f, steps = 7, onValueChangeFinished = { save(p.copy(voiceSpeed = speed)) })
             Text(if (speed < 0.85f) "Bem devagar" else if (speed < 0.97f) "Um pouco devagar" else "Natural", style = T.small, color = L.c.soft)
             Toggle("Legendas na ligação", "Mostra o que a pessoa diz.", p.captions) { save(p.copy(captions = it)) }
+            Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
+            Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
             Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam 30 dias, só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }

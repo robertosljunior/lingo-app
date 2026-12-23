@@ -10,6 +10,7 @@ import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.people.Person
+import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
@@ -38,6 +39,7 @@ class Knowledge(private val context: Context) {
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
+    val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
     /** Null until the limits of [Habits] are measured with it. */
@@ -69,7 +71,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
 
     val ears = Slot { Ears(store.file("ears"), threads) }
     val phones = Slot { PhoneModel(store.file("phones/phone-en.int8.onnx"), threads) }
-    val voices = Slot { Voices(store.file("voices"), threads) }
+    val voices = Slot { Voices(store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
     val grammar = Slot { GrammarModel(store.file("grammar/grammar-encoder.int8.onnx"), store.file("grammar/grammar-decoder.int8.onnx"), knowledge.pieces, 2) }
     val mind = Slot { Mind(context, checkNotNull(mindFile(store)) { "no language model" }) }
 

@@ -49,9 +49,17 @@ data class Scenario(
     val twistId: String? = null,
     /** Skills the generator wants to bring up naturally (see core.learning.Skill). */
     val focusSkillIds: List<String> = emptyList(),
+    /** Empty in a group: its first moments come from the scene. */
     val opener: String,
+    /** Everybody else on the call, when it is a group. */
+    val others: List<String> = emptyList(),
+    /** Null in calls saved by older versions. */
+    val place: Place? = null,
 ) {
     val person: Person get() = People[personId]
+    val cast: List<Person> get() = listOf(person) + others.map(People::get)
+    val isGroup: Boolean get() = others.isNotEmpty()
+    val soundsLike: Place get() = place ?: Place.of(situation.place, situation.domain)
 }
 
 /** Reads assets/scenarios.txt. */
@@ -108,19 +116,13 @@ data class PlayerContext(
 )
 
 /**
- * Builds calls that do not run out: 78 situations x 12 people x twists x practice focus, always at
+ * Builds calls that do not run out: 78 situations x people x twists x practice focus, always at
  * the learner's level and never repeating what was just played. With the language model the same
  * scene also unfolds differently every time.
  */
 class ScenarioFactory(private val book: ScenarioBook, private val random: Random = Random.Default, private val people: List<Person> = People.cast) {
 
-    fun allowed(player: PlayerContext): List<Situation> = book.situations.filter {
-        when (it.audience) {
-            Audience.ALL -> true
-            Audience.KID -> player.isChild
-            Audience.ADULT -> !player.isChild
-        }
-    }
+    fun allowed(player: PlayerContext): List<Situation> = book.situations.filter { it.audience.fits(player.isChild) }
 
     fun next(player: PlayerContext, domain: Domain? = null, person: Person? = null): Scenario {
         val pool = allowed(player).filter { domain == null || it.domain == domain }.ifEmpty { allowed(player) }
@@ -143,10 +145,12 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
     }
 
     fun cast(s: Situation, player: PlayerContext, person: Person?): Scenario {
-        val p = person ?: pick(people) { q ->
+        // A child can be a friend or a dragon, but not a dentist; and only children get calls from children.
+        val able = people.filter { !it.child || player.isChild && (s.audience == Audience.KID || friendly.containsMatchIn(s.partnerRole)) }
+        val p = person ?: pick(able) { q ->
             val recent = player.recentPeople.indexOf(q.id)
             val interest = q.interests.count { i -> i.split(' ').any { w -> w.length > 3 && w in (s.place + " " + s.partnerRole + " " + s.words.joinToString(" ")) } }
-            (1.0 + interest) * if (recent < 0) 1.0 else 0.08 + 0.12 * recent.coerceAtMost(5)
+            (1.0 + interest) * (if (q.child) 1.8 else 1.0) * if (recent < 0) 1.0 else 0.08 + 0.12 * recent.coerceAtMost(5)
         }
         val twist = twists.filter { player.level >= it.minLevel && !(it.adultOnly && player.isChild) }.takeIf { it.isNotEmpty() && random.nextDouble() < 0.7 }?.random(random)
         return Scenario(s, p.id, twist?.id, player.weakSkills.take(2), opener(s, p))
@@ -176,15 +180,7 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
         return level * fresh * liked * kid
     }
 
-    private fun <T> pick(items: List<T>, weight: (T) -> Double): T {
-        val w = items.map { weight(it).coerceAtLeast(1e-6) }
-        var r = random.nextDouble() * w.sum()
-        for (i in items.indices) {
-            r -= w[i]
-            if (r <= 0) return items[i]
-        }
-        return items.last()
-    }
+    private fun <T> pick(items: List<T>, weight: (T) -> Double): T = weighted(items, random, weight)
 
     companion object {
         private val friendly = Regex("friend|neighbour|cousin|uncle|aunt|brother|sister|grand|classmate|teammate|flatmate", RegexOption.IGNORE_CASE)

@@ -53,7 +53,7 @@ class ScenarioTest {
         }
         // No situation comes back within twelve calls and everybody gets to call.
         for (i in played.indices) for (j in i + 1..minOf(i + 10, played.lastIndex)) assertFalse(played[i].situation.id == played[j].situation.id)
-        assertEquals(People.cast.map { it.id }.toSet(), played.map { it.personId }.toSet())
+        assertEquals(People.cast.filter { !it.child }.map { it.id }.toSet(), played.map { it.personId }.toSet())
         assertTrue(played.map { Triple(it.situation.id, it.personId, it.twistId) }.toSet().size >= played.size - 1)
     }
 
@@ -71,7 +71,7 @@ class ScenarioTest {
         val s = ScenarioFactory(book, Random(9)).suggestions(PlayerContext(2.5, false), 6)
         assertEquals(6, s.map { it.situation.id }.toSet().size)
         assertTrue(s.map { it.situation.domain }.toSet().size >= 4)
-        assertEquals(People.cast.size, s.map { it.personId }.toSet().size)
+        assertEquals(6, s.map { it.personId }.toSet().size)
     }
 
     @Test
@@ -87,7 +87,11 @@ class ScenarioTest {
 
     @Test
     fun everybodyIsWhoTheySay() {
-        assertEquals(12, People.all.size)
+        assertTrue(People.cast.count { it.female } >= 12 && People.cast.count { it.child } >= 5)
+        assertEquals(People.all.size, People.all.map { it.id }.toSet().size)
+        People.bonds.forEach { b -> assertTrue("${b.a} and ${b.b}", listOf(b.a, b.b).all { x -> People.cast.any { it.id == x } }) }
+        // Whoever is from one country and sounds like another says so.
+        People.cast.filter { it.flag != it.accent.flag }.forEach { assertTrue(it.id, it.origin!!.text.length > 20) }
         for (a in Accent.entries) assertTrue(a.label, People.with(a).isNotEmpty())
         People.all.forEach { assertNotNull(ZoneId.of(it.timeZone)) }
         assertTrue(People.all.all { it.greetings.size >= 3 && it.localWords.size >= 3 })
@@ -99,7 +103,7 @@ class ScenarioTest {
         val kid = Prompts.persona(s, Learner("Leo", true, 1.5))
         assertTrue("Never ask for an address" in kid && "grown-up" in kid && "at most 14 words" in kid)
         val adult = Prompts.persona(s, Learner("Ana", false, 4.2, memories = listOf("has a dog called Max"), practise = listOf("negative sentences")))
-        assertFalse("is a child" in adult)
+        assertFalse("Ana is a child" in adult)
         assertTrue("has a dog called Max" in adult && "negative sentences" in adult && s.person.fullName in adult)
         assertTrue("Never correct" in adult)
     }

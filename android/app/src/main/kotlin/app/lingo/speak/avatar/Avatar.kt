@@ -139,49 +139,55 @@ class Mix(private val rig: Rig) {
     }
 }
 
+/** Where a person is drawn, in pixels from the top left corner. */
+class Cell(val x: Int, val y: Int, val width: Int, val height: Int, /** Rounded corners, in pixels. */ val radius: Float = 0f)
+
 /**
- * Draws the person at 30 frames per second, the speed of a video call. Motion is added, not faded:
- * first the head is turned, then the face moves inside it, then teeth and eyelids are laid on top.
+ * Draws everybody on the call at 30 frames per second, the speed of a video call. Motion is added,
+ * not faded: first the head is turned, then the face moves inside it, then teeth and eyelids are laid
+ * on top.
  */
-class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : GLSurfaceView.Renderer {
+class AvatarRenderer(/** Null for somebody who has no face yet. */ private val rigs: List<Rig?>, private val cells: (Int, Int) -> List<Cell>, private val next: (Int, Float) -> Pose) : GLSurfaceView.Renderer {
     private var program = 0
-    private val textures = IntArray(3)
-    private val mix = Mix(rig)
+    private val textures = IntArray(3 * rigs.size)
+    private val mixes = rigs.map { r -> r?.let(::Mix) }
+    private var places: List<Cell> = emptyList()
     private var last = 0L
-    private var width = 1
     private var height = 1
     private var time = 0f
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         program = link(VERTEX, FRAGMENT)
-        glGenTextures(3, textures, 0)
+        glGenTextures(textures.size, textures, 0)
         fun params(target: Int) {
             glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
             glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
             glTexParameteri(target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         }
-        listOf(rig.face, rig.patches).forEachIndexed { i, b ->
-            glActiveTexture(GL_TEXTURE0 + i)
-            glBindTexture(GL_TEXTURE_2D, textures[i])
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
-            params(GL_TEXTURE_2D)
-        }
-        glActiveTexture(GL_TEXTURE2)
-        glBindTexture(GL_TEXTURE_2D_ARRAY, textures[2])
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
-        rig.fields.position(0)
-        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG8_SNORM, rig.info.grid, rig.info.grid, rig.info.states.size, 0, GL_RG, GL_BYTE, rig.fields)
-        params(GL_TEXTURE_2D_ARRAY)
+        rigs.forEachIndexed { n, rig ->
+            if (rig != null) listOf(rig.face, rig.patches).forEachIndexed { i, b ->
+                glActiveTexture(GL_TEXTURE0 + i)
+                glBindTexture(GL_TEXTURE_2D, textures[n * 3 + i])
+                GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
+                params(GL_TEXTURE_2D)
+            }
+            if (rig == null) return@forEachIndexed
+            glActiveTexture(GL_TEXTURE2)
+            glBindTexture(GL_TEXTURE_2D_ARRAY, textures[n * 3 + 2])
+            rig.fields.position(0)
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG8_SNORM, rig.info.grid, rig.info.grid, rig.info.states.size, 0, GL_RG, GL_BYTE, rig.fields)
+            params(GL_TEXTURE_2D_ARRAY)
+        }
         val e = glGetError()
         if (e != GL_NO_ERROR) Log.w("Lingo", "face setup: GL error $e")
         last = 0L
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
-        glViewport(0, 0, w, h)
-        width = w
         height = h
+        places = cells(w, h)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -191,22 +197,37 @@ class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : 
         val step = if (last == 0L) 0.033f else ((System.nanoTime() - last) / 1e9f).coerceAtMost(0.1f)
         last = System.nanoTime()
         time += step
-        val pose = next(step)
-        mix.set(pose)
-
+        glClearColor(BEHIND[0], BEHIND[1], BEHIND[2], 1f)
+        glClear(GL_COLOR_BUFFER_BIT)
         glUseProgram(program)
+        for (i in rigs.indices) places.getOrNull(i)?.let { draw(i, it, next(i, step)) }
+    }
+
+    private fun draw(n: Int, cell: Cell, pose: Pose) {
+        val rig = rigs[n] ?: return
+        val mix = mixes[n]!!
+        mix.set(pose)
+        glViewport(cell.x, height - cell.y - cell.height, cell.width, cell.height)
+        for (i in 0..1) {
+            glActiveTexture(GL_TEXTURE0 + i)
+            glBindTexture(GL_TEXTURE_2D, textures[n * 3 + i])
+        }
+        glActiveTexture(GL_TEXTURE2)
+        glBindTexture(GL_TEXTURE_2D_ARRAY, textures[n * 3 + 2])
         fun at(n: String) = glGetUniformLocation(program, n)
         glUniform1i(at("face"), 0)
         glUniform1i(at("patches"), 1)
         glUniform1i(at("fields"), 2)
-        glUniform2f(at("view"), width.toFloat(), height.toFloat())
+        glUniform2f(at("view"), cell.width.toFloat(), cell.height.toFloat())
+        glUniform1f(at("radius"), cell.radius)
+        glUniform3f(at("behind"), BEHIND[0], BEHIND[1], BEHIND[2])
         glUniform2f(at("image"), rig.info.image[0].toFloat(), rig.info.image[1].toFloat())
         glUniform3f(at("toImage"), rig.info.toImage[0], rig.info.toImage[1], rig.info.toImage[2])
         glUniform2f(at("atlas"), rig.info.atlas[0].toFloat(), rig.info.atlas[1].toFloat())
         glUniform1f(at("frame"), rig.info.frame.toFloat())
         glUniform1f(at("chin"), rig.info.chin)
         glUniform1f(at("breath"), pose.breath)
-        glUniform1f(at("time"), time % 97f)
+        glUniform1f(at("time"), (time + n * 7.3f) % 97f)
         glUniform2fv(at("head"), Mix.HEAD, mix.head, 0)
         glUniform2fv(at("moves"), Mix.FACE, mix.face, 0)
         glUniform4fv(at("place"), Mix.PATCHES, mix.place, 0)
@@ -235,8 +256,11 @@ class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : 
         return p
     }
 
-    private companion object {
-        const val VERTEX = """#version 300 es
+    companion object {
+        /** The colour of the room between the faces, the same as the call screen. */
+        val BEHIND = floatArrayOf(0.027f, 0.043f, 0.118f)
+
+        private const val VERTEX = """#version 300 es
             out vec2 uv;
             void main() {
                 vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
@@ -244,7 +268,7 @@ class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : 
                 gl_Position = vec4(p, 0.0, 1.0);
             }"""
 
-        val FRAGMENT = """#version 300 es
+        private val FRAGMENT = """#version 300 es
             precision highp float;
             precision highp sampler2DArray;
             in vec2 uv;
@@ -254,7 +278,8 @@ class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : 
             uniform sampler2DArray fields;
             uniform vec2 view, image, atlas;
             uniform vec3 toImage;
-            uniform float frame, chin, breath, time;
+            uniform float frame, chin, breath, time, radius;
+            uniform vec3 behind;
             uniform vec2 head[${Mix.HEAD}];
             uniform vec2 moves[${Mix.FACE}];
             uniform vec4 place[${Mix.PATCHES}];
@@ -291,7 +316,9 @@ class AvatarRenderer(private val rig: Rig, private val next: (Float) -> Pose) : 
 
                 // The faint noise of a small camera keeps the picture from looking painted.
                 float n = fract(sin(dot(floor(px * 1.5), vec2(12.9898, 78.233)) + time * 43.7) * 43758.5453);
-                color = vec4(c + (n - 0.5) * 0.018, 1.0);
+                c += (n - 0.5) * 0.018;
+                vec2 corner = max(abs(uv * view - view * 0.5) - view * 0.5 + radius, 0.0);
+                color = vec4(mix(c, behind, radius > 0.0 ? smoothstep(radius - 1.0, radius + 1.0, length(corner)) : 0.0), 1.0);
             }"""
     }
 }

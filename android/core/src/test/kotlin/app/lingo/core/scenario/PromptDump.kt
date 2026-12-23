@@ -2,6 +2,7 @@ package app.lingo.core.scenario
 
 import app.lingo.core.TestData
 import app.lingo.core.people.People
+import app.lingo.core.talk.GroupTalk
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertTrue
@@ -18,10 +19,15 @@ class PromptDump {
     )
 
     @Serializable
+    class Group(
+        val id: String, val people: List<String>, val name: String, val child: Boolean, val level: Double, val system: String, val opener: String, val learnerRole: String, val goals: List<String>, val wrapUp: String,
+    )
+
+    @Serializable
     class Scene(val wish: String, val child: Boolean, val prompt: String)
 
     @Serializable
-    class Dump(val calls: List<Call>, val scenes: List<Scene>, val sceneSchema: String, val review: String, val reviewSchema: String, val hint: String)
+    class Dump(val calls: List<Call>, val groups: List<Group>, val scenes: List<Scene>, val sceneSchema: String, val review: String, val reviewSchema: String, val hint: String)
 
     @Test
     fun dump() {
@@ -37,6 +43,16 @@ class PromptDump {
                 limits[level.toInt().coerceIn(1, 5) - 1], Prompts.wrapUp(l),
             )
         }
+        val gf = GroupFactory(TestData.groups, Random(4))
+        val groups = listOf("O mundo de blocos" to 1.6, "Domingo em família" to 2.3, "Quem é o espião?" to 3.2, "O projeto atrasado" to 3.6, "Voo atrasado" to 2.8, "Corrida de kart" to 1.9).map { (title, level) ->
+            val scene = TestData.groups.scenes.first { it.situation.title == title }
+            val child = scene.situation.audience == Audience.KID || level < 2
+            val name = if (child) "Leo" else "Ana"
+            val l = Learner(name, child, level)
+            val s = gf.cast(scene, PlayerContext(level, child))
+            val opener = GroupTalk(scene, s.cast, name, Random(3)).open().filter { it.who != null && it.text.isNotEmpty() }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
+            Group(s.situation.id, s.cast.map { it.name }, name, child, level, Prompts.group(s, l), opener, s.situation.learnerRole, s.situation.goals, Prompts.wrapUp(l))
+        }
         val adult = Learner("Ana", false, 2.6)
         val child = Learner("Leo", true, 1.6)
         val scenes = listOf(
@@ -48,7 +64,7 @@ class PromptDump {
             Turn(false, "That sounds lovely! What did you eat?"), Turn(true, "We ate sandwich and my dog Max stealed one sandwich of me."),
             Turn(false, "Ha! Naughty Max. How old is he?"), Turn(true, "He has three years. I am very happy with him."),
         )
-        val d = Dump(calls, scenes, Prompts.SCENE_SCHEMA, Prompts.review(turns, adult, "Grace"), Prompts.REVIEW_SCHEMA, Prompts.hint(f.next(PlayerContext(2.0, false)), turns.dropLast(1), adult))
+        val d = Dump(calls, groups, scenes, Prompts.SCENE_SCHEMA, Prompts.review(turns, adult, "Grace"), Prompts.REVIEW_SCHEMA, Prompts.hint(f.next(PlayerContext(2.0, false)), turns.dropLast(1), adult))
         File("build").mkdirs()
         File("build/prompts.json").writeText(Json { prettyPrint = true }.encodeToString(Dump.serializer(), d))
         assertTrue(calls.all { it.system.length < 4000 })

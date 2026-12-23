@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
+import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.SecondEar
@@ -28,6 +29,7 @@ object TestData {
     val bank: SentenceBank by lazy { asset("sentences.bin").inputStream().use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(asset("minimal_pairs.tsv").readText()) }
     val book: ScenarioBook by lazy { ScenarioBook.parse(asset("scenarios.txt").readText()) }
+    val groups: GroupBook by lazy { GroupBook.parse(asset("groups.txt").readText()) }
 
     /**
      * The network that ships in the app, on the computer. Null with a Java for Windows that brings a

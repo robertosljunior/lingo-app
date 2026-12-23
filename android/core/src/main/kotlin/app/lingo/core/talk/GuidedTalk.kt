@@ -5,6 +5,18 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.speech.SpokenText
 import kotlin.random.Random
 
+/** What a learner may say in any conversation, and what it means for whoever listens. */
+internal object Talk {
+    val bye = Regex("\\b(bye|goodbye|see you|have to go|need to go|got to go|gotta go)\\b")
+    val slowDown = Regex("\\b(repeat|again please|say (it|that) again|slower|slowly|slow down|one more time|pardon)\\b")
+    val lost = Regex("\\b(don't|do not|didn't|not) (understand|get it|know what)\\b|^(help|help me|i'm lost|what|sorry|excuse me)$")
+    val meaning = Regex("\\bwhat (?:does|is|means?) (?:the word )?(\\w+) mean|^what (?:does )?means? (\\w+)")
+    val yesNo = Regex("(?i)(^|[.!?] )(do|does|did|is|are|was|were|can|could|will|would|should|have|has)\\b[^.?!]*\\?\\s*$")
+    val asksSomething = Regex("^(what|where|when|why|how|who|which|can|could|do|does|did|is|are|would|will|may)\\b")
+    val sad = Regex("\\b(sad|bad|terrible|awful|sick|ill|died|death|lost|problem|hurt|pain|worried|afraid|angry|hate|difficult|horrible|tired|broken)\\b")
+    val happy = Regex("\\b(love|loved|great|good|happy|amazing|beautiful|fun|funny|excited|best|wonderful|nice|won|enjoy|enjoyed|delicious|cool)\\b")
+}
+
 /** What the partner says next and whether the call is over. */
 data class Reply(val text: String, val ends: Boolean = false, /** Say it slowly: the learner asked for help. */ val slow: Boolean = false)
 
@@ -29,12 +41,12 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         val text = words.joinToString(" ")
         if (words.isEmpty()) return Reply(pick(notHeard) + " " + question(last), slow = true)
 
-        if (bye.containsMatchIn(text) && words.size <= 7 && next >= 3) return finish()
+        if (Talk.bye.containsMatchIn(text) && words.size <= 7 && next >= 3) return finish()
         when {
-            slowDown.containsMatchIn(text) -> return Reply("Of course. $last", slow = true)
-            lost.containsMatchIn(text) -> return Reply("No problem. " + simpler(), slow = true)
+            Talk.slowDown.containsMatchIn(text) -> return Reply("Of course. $last", slow = true)
+            Talk.lost.containsMatchIn(text) -> return Reply("No problem. " + simpler(), slow = true)
         }
-        meaning.find(text)?.let { m ->
+        Talk.meaning.find(text)?.let { m ->
             val w = m.groupValues[1]
             person.localWords.firstOrNull { it.word.contains(w, true) }?.let { return Reply("Ah, that's a word we use here. You'll see it in your notes after the call. " + question(last)) }
             return Reply("Good question! I'll put \"$w\" in your notes. " + question(last))
@@ -42,13 +54,13 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         personal(text)?.let { return Reply("$it " + if (random.nextBoolean()) "How about you?" else question(last)) }
 
         // A very short answer to an open question gets a friendly push, twice per call at most.
-        if (words.size <= 2 && pushes < 2 && !yesNo.containsMatchIn(last) && next > 1) {
+        if (words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(last) && next > 1) {
             pushes++
             return Reply(pick(more))
         }
         if (next >= lines.size) return finish()
         val line = lines[next++]
-        val lead = reaction(text, words, asked = heard.trim().endsWith("?") || asksSomething.containsMatchIn(text))
+        val lead = reaction(text, words, asked = heard.trim().endsWith("?") || Talk.asksSomething.containsMatchIn(text))
         last = line
         return Reply(if (startsWithReaction.containsMatchIn(line)) line else "$lead $line".trim())
     }
@@ -57,8 +69,8 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
     private fun reaction(text: String, words: List<String>, asked: Boolean): String = when {
         asked -> pick(answers)
-        sad.containsMatchIn(text) -> pick(sorry)
-        happy.containsMatchIn(text) -> pick(great)
+        Talk.sad.containsMatchIn(text) -> pick(sorry)
+        Talk.happy.containsMatchIn(text) -> pick(great)
         words.first() in setOf("no", "nope", "not", "never") -> pick(noted)
         words.size >= 14 -> pick(impressed)
         else -> pick(neutral)
@@ -67,7 +79,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** Simple questions about the partner have real answers. */
     private fun personal(text: String): String? = when {
         Regex("\\bhow old are you\\b").containsMatchIn(text) -> "I'm ${SpokenText.number(person.age.toLong()).joinToString("-")}. Don't tell anyone!"
-        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> "I live in ${english(person.city)}."
+        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> "I live in ${person.cityInEnglish}."
         Regex("\\bwhat('s| is) your name\\b|\\bwho are you\\b").containsMatchIn(text) -> "I'm ${person.name}."
         Regex("\\bhow are you\\b(?!.*\\b(going|getting)\\b)").containsMatchIn(text) && text.split(' ').size <= 9 -> "I'm very well, thank you."
         Regex("\\bare you (a )?(real|robot|human|ai|an ai|a robot|a person)\\b").containsMatchIn(text) -> "I'm a character in the Lingo app, but I love talking to you."
@@ -89,14 +101,6 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     }
 
     companion object {
-        fun english(city: String) = when (city) {
-            "Londres" -> "London"
-            "Edimburgo" -> "Edinburgh"
-            "Cidade do Cabo" -> "Cape Town"
-            "Joanesburgo" -> "Johannesburg"
-            else -> city
-        }
-
         /** What people say while they think; also hides the time the models need. */
         val fillers = listOf("Mm-hm.", "Okay, right.", "Hmm, I see.")
 
@@ -112,14 +116,6 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         private val goodbyes = listOf(
             "It was lovely talking to you, {name}. See you soon!", "Well, {name}, that was fun. Take care and call me again!", "Thank you, {name}. You did really well. Bye for now!",
         )
-        private val bye = Regex("\\b(bye|goodbye|see you|have to go|need to go|got to go|gotta go)\\b")
-        private val slowDown = Regex("\\b(repeat|again please|say (it|that) again|slower|slowly|slow down|one more time|pardon)\\b")
-        private val lost = Regex("\\b(don't|do not|didn't|not) (understand|get it|know what)\\b|^(help|help me|i'm lost|what|sorry|excuse me)$")
-        private val meaning = Regex("\\bwhat (?:does|is|means?) (?:the word )?(\\w+) mean|^what (?:does )?means? (\\w+)")
-        private val yesNo = Regex("(?i)(^|[.!?] )(do|does|did|is|are|was|were|can|could|will|would|should|have|has)\\b[^.?!]*\\?\\s*$")
-        private val asksSomething = Regex("^(what|where|when|why|how|who|which|can|could|do|does|did|is|are|would|will|may)\\b")
-        private val sad = Regex("\\b(sad|bad|terrible|awful|sick|ill|died|death|lost|problem|hurt|pain|worried|afraid|angry|hate|difficult|horrible|tired|broken)\\b")
-        private val happy = Regex("\\b(love|loved|great|good|happy|amazing|beautiful|fun|funny|excited|best|wonderful|nice|won|enjoy|enjoyed|delicious|cool)\\b")
         private val startsWithReaction = Regex("^(oh|ah|wow|great|good|lovely|nice|okay|right|i see|all right|of course|hmm|haha|ha|perfect|excellent|brilliant|thank|sorry|i'm sorry|no way|really|interesting|well)\\b", RegexOption.IGNORE_CASE)
     }
 }

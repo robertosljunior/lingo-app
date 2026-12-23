@@ -1,0 +1,220 @@
+package app.lingo.speak.talk
+
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.Join
+import app.lingo.core.talk.Actor
+import app.lingo.core.talk.Cue
+import app.lingo.core.talk.Mood
+import app.lingo.core.talk.Mouth
+import app.lingo.speak.audio.Ambience
+import app.lingo.speak.audio.Sounds
+import app.lingo.speak.audio.Speaker
+import app.lingo.speak.speech.Engines
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
+
+/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
+class Seat(val person: Person) {
+    val actor = Actor(person.id.hashCode())
+    internal val voice = Speaker()
+    internal val laughter = Speaker()
+
+    fun mouth(): Mouth {
+        val a = voice.mouth()
+        val b = laughter.mouth()
+        return if (b.open > a.open) b else a
+    }
+
+    internal fun close() {
+        voice.close()
+        laughter.close()
+    }
+}
+
+/**
+ * Plays what one or several people say. Each line becomes sound while the one before it is heard, so
+ * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
+ */
+class Stage(people: List<Person>, private val engines: Engines, private val sounds: Sounds, private val ambience: Ambience) {
+    val seats: List<Seat> = people.map(::Seat)
+    private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Who is being heard at this moment. */
+    val speaking: StateFlow<Set<String>> = speakingNow
+
+    /** Set for the very first words: people greet before they talk. */
+    @Volatile var greeting = false
+
+    fun mood(m: Mood) = seats.forEach { it.actor.turn(m) }
+    fun nod() = seats.random().actor.nod()
+    fun hush() = seats.forEach { it.close() }
+
+    private class Take(val cue: Cue) {
+        val parts = Channel<Pair<FloatArray, Int>>(Channel.UNLIMITED)
+        @Volatile var complete = false
+    }
+
+    /** Lines of one person that follow each other are played as a single breath. */
+    private class Run(val seat: Seat) {
+        val takes = Channel<Take>(Channel.UNLIMITED)
+        @Volatile var closed = false
+        /** The last sound of the run was handed over: from here on what is left to hear is known. */
+        @Volatile var ending = false
+        lateinit var job: Job
+        fun close() {
+            closed = true
+            takes.close()
+        }
+    }
+
+    /** Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts. */
+    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) = coroutineScope {
+        val takes = Channel<Take>(Channel.UNLIMITED)
+        val maker = launch {
+            val written = Channel<Cue>(Channel.UNLIMITED)
+            launch {
+                cues.collect { written.send(it) }
+                written.close()
+            }
+            for (c in written) {
+                val t = Take(c)
+                takes.send(t)
+                val who = c.who
+                if (who != null && c.text.isNotEmpty()) engines.speak(who, c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                t.complete = true
+                t.parts.close()
+                if (cut()) break
+            }
+            takes.close()
+        }
+        val runs = ArrayList<Run>()
+        val laughs = ArrayList<Job>()
+        var last: Run? = null
+        var all = 0
+        for (t in takes) {
+            if (cut()) break
+            val c = t.cue
+            val seat = seats.firstOrNull { it.person.id == c.who?.id }
+            if (seat == null) {
+                c.sound?.let { ambience.play(it) }
+                continue
+            }
+            val same = last
+            if (c.join == Join.AFTER && !c.laugh && same != null && same.seat === seat && !same.closed && same.job.isActive) {
+                same.takes.send(t)
+                continue
+            }
+            when (c.join) {
+                Join.AFTER -> runs.onEach { it.close() }.map { it.job }.joinAll()
+                Join.OVER -> last?.let { r ->
+                    r.close()
+                    while (r.job.isActive && !cut() && !(r.ending && r.seat.voice.left() < OVERLAP)) delay(25)
+                }
+                Join.WITH -> delay(30L + Random.nextLong(130))
+            }
+            if (cut()) break
+            if (c.laugh) {
+                laughs += launch { laugh(seat, cut) }
+                all = if (c.join == Join.WITH) all + 1 else 1
+                if (c.text.isEmpty()) {
+                    // A shared laugh gets its moment before the talk goes on.
+                    if (all == seats.size) delay(500)
+                    continue
+                }
+                delay(420)
+            }
+            // Nobody talks over themselves.
+            runs.filter { it.seat === seat }.onEach { it.close() }.map { it.job }.joinAll()
+            if (cut()) break
+            val run = Run(seat)
+            run.takes.send(t)
+            run.job = launch { play(run, speed, cut, onLine) }
+            runs.removeAll { !it.job.isActive }
+            runs += run
+            last = run
+        }
+        runs.onEach { it.close() }.map { it.job }.joinAll()
+        if (cut()) hush()
+        laughs.joinAll()
+        maker.cancel()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun CoroutineScope.play(run: Run, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) {
+        val seat = run.seat
+        var open = false
+        try {
+            lines@ for (t in run.takes) {
+                var started = false
+                for ((pcm, rate) in t.parts) {
+                    if (cut()) break@lines
+                    if (!open) {
+                        withContext(Dispatchers.IO) { seat.voice.open(rate, speed) }
+                        open = true
+                        seat.actor.turn(if (greeting) Mood.GREETING else Mood.SPEAKING)
+                        speakingNow.update { it + seat.person.id }
+                        seats.filter { it !== seat && it.person.id !in speakingNow.value }.forEach { it.actor.turn(Mood.LISTENING) }
+                    }
+                    if (!started) {
+                        started = true
+                        onLine(t.cue)
+                    }
+                    run.ending = run.closed && t.complete && t.parts.isEmpty && run.takes.isEmpty
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) break@lines
+                }
+            }
+            if (open && !cut()) seat.voice.finish() else seat.voice.close()
+        } finally {
+            speakingNow.update { it - seat.person.id }
+            if (open) seat.actor.turn(Mood.LISTENING)
+        }
+    }
+
+    private suspend fun laugh(seat: Seat, cut: () -> Boolean) {
+        val l = LAUGHS[seat.person.id] ?: return
+        val pcm = withContext(Dispatchers.IO) { runCatching { sounds.book.takes[l.kind]?.let { sounds.take(l.kind, (l.first + Random.nextInt(2)) % it) } }.getOrNull() } ?: return
+        if (cut()) return
+        val before = if (seat.person.id in speakingNow.value) Mood.SPEAKING else Mood.LISTENING
+        seat.actor.turn(Mood.LAUGHING)
+        try {
+            val sound = FloatArray(pcm.size) { pcm[it] / 32768f * LAUGH_GAIN }
+            withContext(Dispatchers.IO) { seat.laughter.open((Sounds.RATE * l.pitch).toInt()) }
+            withContext(Dispatchers.IO) { seat.laughter.write(sound) }
+            if (cut()) seat.laughter.close() else seat.laughter.finish()
+        } finally {
+            seat.actor.turn(before)
+        }
+    }
+
+    /** Everybody laughs in their own way: two takes per person, tuned to their voice. */
+    private class Laugh(val kind: String, val first: Int, val pitch: Float = 1f)
+
+    companion object {
+        /** Seconds of two people talking at once when somebody cuts in. */
+        private const val OVERLAP = 0.42f
+        private const val LAUGH_GAIN = 0.8f
+
+        /** Sounds that only exist inside games and scenes, read before the scene starts. */
+        val SCENE_SOUNDS = listOf("pop", "dig", "hurt", "levelup", "beep", "coin", "win", "zip", "chime")
+
+        private val LAUGHS = mapOf(
+            "grace" to Laugh("laugh_woman", 0), "olivia" to Laugh("laugh_woman", 2), "aoife" to Laugh("laugh_woman", 4), "priya" to Laugh("laugh_woman", 1, 0.96f), "lindiwe" to Laugh("laugh_woman", 3, 0.94f),
+            "mei" to Laugh("laugh_woman", 5, 1.06f), "sofia" to Laugh("laugh_woman", 0, 1.05f), "leila" to Laugh("laugh_woman", 2, 0.92f), "elena" to Laugh("laugh_woman", 4, 0.9f), "amina" to Laugh("laugh_woman", 1, 1.05f),
+            "dorothy" to Laugh("laugh_woman", 3, 0.87f), "marcus" to Laugh("laugh_man", 0), "tom" to Laugh("laugh_man", 2),
+            "zoe" to Laugh("laugh_child", 0), "noah" to Laugh("laugh_child", 2, 0.95f), "lily" to Laugh("laugh_child", 4), "rohan" to Laugh("laugh_child", 1, 0.93f), "camila" to Laugh("laugh_child", 3, 1.05f),
+        )
+    }
+}

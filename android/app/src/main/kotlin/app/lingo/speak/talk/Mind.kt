@@ -44,12 +44,12 @@ class Mind(context: Context, model: MindFile) : Closeable {
     }
 
     /** One call. The opener was already spoken by the app, so the model starts from there. */
-    fun call(instructions: String, opener: String) = Call(
+    fun call(instructions: String, opener: String, longest: Int = 120) = Call(
         engine.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(instructions),
                 initialMessages = listOf(Message.user(Prompts.CONNECT), Message.model(opener)),
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.8), thinkingConfig = ThinkingConfig(enableThinking = false), maxOutputToken = 120,
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.8), thinkingConfig = ThinkingConfig(enableThinking = false), maxOutputToken = longest,
             ),
         ),
     )

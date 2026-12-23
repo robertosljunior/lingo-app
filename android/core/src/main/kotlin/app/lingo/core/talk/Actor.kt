@@ -9,7 +9,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** What the person on the screen is doing. */
-enum class Mood { IDLE, LISTENING, THINKING, SPEAKING, GREETING }
+enum class Mood { IDLE, LISTENING, THINKING, SPEAKING, GREETING, LAUGHING }
 
 /** One instant of a face. Head angles are -1..1 of the rig's range; everything else 0..1 unless noted. */
 data class Pose(
@@ -47,6 +47,7 @@ class Actor(seed: Int) {
     private var nodSize = 0f
     private var beat = 0f
     private var energy = 0f
+    private var squint = 0f
 
     private var yaw = 0f
     private var pitch = 0f
@@ -79,7 +80,8 @@ class Actor(seed: Int) {
     fun step(dt: Float, mouth: Mouth): Pose {
         time += dt
         val t = time * tempo
-        val talking = mood == Mood.SPEAKING || mood == Mood.GREETING
+        val laughing = mood == Mood.LAUGHING
+        val talking = mood == Mood.SPEAKING || mood == Mood.GREETING || laughing
 
         // Stressed syllables pull the head and brows a little.
         energy += (mouth.open - energy) * min(1f, dt * 9)
@@ -122,7 +124,7 @@ class Actor(seed: Int) {
         fun drift(i: Int, hz: Float) = sin(t * hz * 2 * PI.toFloat() + phase[i])
         val liveliness = if (talking) 1f else if (mood == Mood.THINKING) 0.7f else 0.55f
         val yawTo = (0.26f * drift(0, 0.11f) + 0.14f * drift(1, 0.29f)) * liveliness + gazeTo.first * 0.2f
-        val pitchTo = (0.18f * drift(2, 0.13f) + 0.1f * drift(3, 0.37f)) * liveliness - gazeTo.second * 0.14f + beat * 0.55f
+        val pitchTo = (0.18f * drift(2, 0.13f) + 0.1f * drift(3, 0.37f)) * liveliness - gazeTo.second * 0.14f + beat * 0.55f + if (laughing) -0.22f + 0.16f * sin((time - moodSince) * 4.2f * 2 * PI.toFloat()) else 0f
         val rollTo = (0.22f * drift(4, 0.09f) + 0.1f * drift(5, 0.23f)) * liveliness + if (mood == Mood.LISTENING) 0.14f * drift(6, 0.05f) else 0f
         val k = min(1f, dt * 5f)
         yaw += (yawTo - yaw) * k
@@ -135,19 +137,23 @@ class Actor(seed: Int) {
             Mood.THINKING -> 0.08f
             Mood.SPEAKING -> 0.24f + 0.1f * drift(7, 0.1f)
             Mood.IDLE -> 0.26f
+            Mood.LAUGHING -> 1f
         }
         // A smile and a wide open mouth compete for the same muscles.
-        smile += (smileTo * (1 - 0.45f * mouth.open) - smile) * min(1f, dt * 3f)
+        smile += (smileTo * (1 - (if (laughing) 0.15f else 0.45f) * mouth.open) - smile) * min(1f, dt * if (laughing) 8f else 3f)
+        // Real laughter closes the eyes a little; a smile with open eyes looks posed.
+        squint += ((if (laughing) 0.42f else 0f) - squint) * min(1f, dt * 6f)
         val browTo = when (mood) {
             Mood.THINKING -> 0.3f
             Mood.GREETING -> 0.45f
+            Mood.LAUGHING -> 0.35f
             else -> 0.06f * drift(6, 0.17f)
         } + beat * 1.1f
         brow += (browTo.coerceIn(-1f, 1f) - brow) * min(1f, dt * 7f)
 
         return Pose(
             yaw = yaw.coerceIn(-1f, 1f), pitch = (pitch + nod).coerceIn(-1f, 1f), roll = roll.coerceIn(-1f, 1f), smile = smile.coerceIn(-0.3f, 1f), brow = brow.coerceIn(-1f, 1f),
-            blink = max(blink, if (abs(gy) > 0.5f && gy < 0) 0.2f else 0f), gazeX = gx.coerceIn(-1f, 1f), gazeY = gy.coerceIn(-1f, 1f), mouth = mouth, breath = sin(t * 0.26f * 2 * PI.toFloat() + phase[1]),
+            blink = max(max(blink, squint), if (abs(gy) > 0.5f && gy < 0) 0.2f else 0f), gazeX = gx.coerceIn(-1f, 1f), gazeY = gy.coerceIn(-1f, 1f), mouth = mouth, breath = sin(t * 0.26f * 2 * PI.toFloat() + phase[1]),
         )
     }
 }

@@ -1,5 +1,6 @@
 package app.lingo.core.scenario
 
+import app.lingo.core.people.People
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -36,7 +37,7 @@ object Prompts {
         val x = s.situation
         val level = l.level.toInt().coerceIn(1, 5)
         return buildString {
-            appendLine("You are ${p.fullName}, ${p.age}, from ${cityEnglish(p.city)}. ${p.persona}")
+            appendLine("You are ${p.fullName}, ${p.age}, from ${p.cityInEnglish}. ${p.persona}")
             appendLine("You are on a video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English. You like ${l.name}.")
             if (l.memories.isNotEmpty()) appendLine("You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}.")
             appendLine()
@@ -54,13 +55,52 @@ object Prompts {
             if (level >= 2) appendLine("- Once or twice in the whole call use one of your own local words: ${p.localWords.joinToString(", ") { it.word }}.")
             if (l.practise.isNotEmpty()) appendLine("- Once or twice, only if it fits the scene, ask something that makes ${l.name} use ${l.practise.joinToString(" or ")}.")
             appendLine("- Plain spoken text only: no lists, no emojis, no asterisks, no stage directions, no names before your lines.")
-            if (l.isChild) {
-                appendLine("- ${l.name} is a child. Be playful, kind and safe. Avoid violence, romance, alcohol, money problems and scary details. Never ask for an address, a school name, a phone number or photos.")
-                appendLine("- If ${l.name} seems sad, hurt or in danger, say kindly that it is a good idea to tell Dad or another grown-up they trust.")
-            }
+            safety(l, p.child)
             appendLine("- If asked whether you are real, say honestly that you are a character in the Lingo app.")
             appendLine("- Stay in the scene for at least $MIN_TURNS answers from ${l.name}. Be specific: add small details, opinions and surprises of your own.")
             append("- After that, when the three things are done, say a warm goodbye and write $END_MARK at the very end.")
+        }
+    }
+
+    private fun StringBuilder.safety(l: Learner, childCharacter: Boolean) {
+        if (l.isChild) {
+            appendLine("- ${l.name} is a child. Be playful, kind and safe. Avoid violence, romance, alcohol, money problems and scary details. Never ask for an address, a school name, a phone number or photos.")
+            appendLine("- If ${l.name} seems sad, hurt or in danger, say kindly that it is a good idea to tell Dad or another grown-up they trust.")
+        } else if (childCharacter) {
+            appendLine("- There is a child on this call: everything stays suitable for a family with children. If the talk goes somewhere else, change the subject.")
+        }
+    }
+
+    /** One model plays everybody: it writes tagged lines, and the app gives each line its own voice and face. */
+    fun group(s: Scenario, l: Learner): String {
+        val x = s.situation
+        val cast = s.cast
+        val level = l.level.toInt().coerceIn(1, 5)
+        val (a, b) = cast
+        return buildString {
+            appendLine("You write what ${cast.names("and")} say on a group video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English.")
+            // The stories are written to the person they are about, so they are quoted as a note to an actor.
+            cast.forEach { p -> appendLine("- ${p.name}, ${p.age}, from ${p.cityInEnglish}. The note for ${p.name} says: \"${p.persona}\" Way of talking: ${p.style}.") }
+            for (i in cast.indices) for (j in i + 1 until cast.size) People.bond(cast[i].id, cast[j].id)?.let { appendLine("${cast[i].name} calls ${cast[j].name} \"${People.calls(cast[i].id, cast[j].id)}\", and ${cast[j].name} calls ${cast[i].name} \"${People.calls(cast[j].id, cast[i].id)}\".") }
+            appendLine()
+            appendLine("The scene: ${x.place}. ${l.name} is ${x.learnerRole}. ${l.name} wants to do three things: ${x.goals.joinToString("; ")}. Give ${l.name} the chance to do each of them.")
+            appendLine()
+            appendLine("Write every line as a name, a colon and the words that person says, like this:")
+            appendLine("${a.name}: I told you it was a bad idea!")
+            appendLine("${b.name}: [laughs] You always say that. What do you think, ${l.name}?")
+            appendLine()
+            appendLine("Rules:")
+            appendLine("- Write ${GROUP_LENGTH[level - 1]} Then stop. Never write a line for ${l.name}.")
+            appendLine("- Everybody speaks. They react to what ${l.name} just said, and they also talk to each other and about each other: they joke, disagree, interrupt, and remember things they did together. They are always kind.")
+            appendLine("- The last line is one easy question for ${l.name}.")
+            appendLine("- ${LEVEL[level - 1]}")
+            appendLine("- Never correct ${l.name} or talk about grammar. If something was said wrongly, somebody uses the right form naturally.")
+            appendLine("- If ${l.name} is lost or asks for help, somebody says it again with easier words.")
+            if (l.practise.isNotEmpty()) appendLine("- Once or twice, only if it fits, somebody asks something that makes ${l.name} use ${l.practise.joinToString(" or ")}.")
+            appendLine("- Plain spoken English only: no emojis, no asterisks, no descriptions of what people do. Only [laughs] is allowed.")
+            safety(l, cast.any { it.child })
+            appendLine("- If asked whether they are real, somebody says honestly that they are characters in the Lingo app.")
+            append("- After $MIN_TURNS answers from ${l.name}, when the three things are done, everybody says goodbye and the last line ends with $END_MARK.")
         }
     }
 
@@ -74,6 +114,13 @@ object Prompts {
         "Say two or three sentences, at most 40 words in total.",
         "Say two or three natural sentences, at most 50 words in total.",
     )
+    private val GROUP_LENGTH = listOf(
+        "two or three very short lines, at most 8 words each.",
+        "two or three short lines, at most 10 words each.",
+        "three short lines, at most 14 words each.",
+        "three or four lines, at most 16 words each.",
+        "three or four natural lines, at most 20 words each.",
+    )
     private val LEVEL = listOf(
         "Use only very common words and the present tense. Speak as you would to a complete beginner.",
         "Use common words and simple tenses. Avoid idioms.",
@@ -81,14 +128,6 @@ object Prompts {
         "Use natural, varied English, and ask for reasons and examples.",
         "Speak exactly as you would with a native friend, with idioms and humour, and challenge ideas politely.",
     )
-
-    private fun cityEnglish(city: String) = when (city) {
-        "Londres" -> "London"
-        "Edimburgo" -> "Edinburgh"
-        "Cidade do Cabo" -> "Cape Town"
-        "Joanesburgo" -> "Johannesburg"
-        else -> city
-    }
 
     // -- a scene from the learner's own words ---------------------------------------------------
 

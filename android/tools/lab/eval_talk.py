@@ -26,13 +26,13 @@ def main():
     limit = int(sys.argv[4]) if len(sys.argv) > 4 else 99
     lm.set_min_log_severity(lm.LogSeverity.ERROR)
     engine = lm.Engine(path, backend=lm.Backend.CPU(), max_num_tokens=int(sys.argv[5]) if len(sys.argv) > 5 else 4096)
-    res = {"calls": [], "scenes": []}
+    res = {"calls": [], "groups": [], "scenes": []}
 
-    def converse(system, structured=False, opener=None):
+    def converse(system, structured=False, opener=None, tokens=110):
         # The app opens the call itself, so the model has to believe it already spoke.
         first = [{"role": "user", "content": "(The call connects.)"}, {"role": "assistant", "content": opener}] if opener else None
         return engine.create_conversation(
-            system_message=system, messages=first, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=420 if structured else 110,
+            system_message=system, messages=first, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=420 if structured else tokens,
             sampler_config=lm.SamplerConfig(top_k=40, top_p=0.95, temperature=0.3 if structured else 0.8, seed=7),
             constrained_decoding_config=lm.ConstrainedDecodingConfig(True, lm.LiteRtLmConstraintProviderType.LL_GUIDANCE) if structured else None)
 
@@ -82,6 +82,51 @@ def main():
                                  "meanWords": round(sum(len(words(t)) for w, t in turns[1:] if w == "partner") / max(1, len(turns) // 2), 1), "limit": call["wordLimit"],
                                  "secondsPerReply": round(sum(t_first) / len(t_first), 2), "ended": "[END" in turns[-1][1]})
             print(json.dumps(res["calls"][-1], ensure_ascii=False, indent=0), flush=True)
+    def play_group(call):
+        """One model plays two or three people; the app only needs every line to start with a name."""
+        name, people = call["name"], call["people"]
+        tags = "|".join(people)
+        with converse(call["system"], opener=call["opener"], tokens=190) as partner, converse(
+            f"You are {name}, a Brazilian {'child' if call['child'] else 'adult'} learning English, on a group video call with {' and '.join(people)}. You are {call['learnerRole']}. "
+            f"You want to: {'; '.join(call['goals'])}. Answer in English with at most 15 simple words, like a real learner, sometimes with a small mistake. Only your words, no names in front."
+        ) as learner:
+            turns, bad, spent, both = [["group", call["opener"]]], [], [], 0
+            said = call["opener"]
+            for k in range(8):
+                me, _ = ask(learner, said)
+                me = " ".join(re.sub(rf"^{name}:", "", me).split())[:200]
+                turns.append(["learner", me])
+                raw, dt = ask(partner, me + (" " + call["wrapUp"] if k == 7 else ""))
+                spent.append(dt)
+                said = re.sub(r"\[\s*END\s*\]?", "", raw).strip()
+                turns.append(["group", raw])
+                lines = [l.strip() for l in said.splitlines() if l.strip()]
+                own = [l for l in lines if re.match(rf"\**({tags})\**:", l)]
+                both += len({re.match(rf"\**({tags})", l).group(1) for l in own}) > 1
+                if re.search(rf"(?m)^\**{name}\**:", said):
+                    bad.append("speaks for the learner")
+                if len(own) < len([l for l in lines if not re.match(rf"\**{name}", l)]):
+                    bad.append("line without a name")
+                if len(lines) > 5:
+                    bad.append(f"lines:{len(lines)}")
+                if re.search(r"[#_]|\((?!laugh)|\[(?!laugh)|[\U0001F000-\U0001FAFF]", said):
+                    bad.append("markup")
+                if "?" not in " ".join(lines[-2:]) and "[END" not in raw:
+                    bad.append("asks nothing")
+                if "[END" in raw:
+                    if k < 4:
+                        bad.append("ends too early")
+                    else:
+                        break
+            n = len(turns) // 2
+            res["groups"].append({"id": call["id"], "people": people, "level": call["level"], "turns": turns, "problems": bad, "bothSpeak": round(both / n, 2), "secondsPerReply": round(sum(spent) / n, 2)})
+            print(json.dumps(res["groups"][-1], ensure_ascii=False, indent=0), flush=True)
+    for call in d.get("groups", []):
+        try:
+            play_group(call)
+        except lm.LiteRtLmError as err:
+            print("FAILED", call["id"], str(err)[:200], flush=True)
+            res["groups"].append({"id": call["id"], "turns": [], "problems": ["crash"]})
     for call in d["calls"][:limit]:
         try:
             play(call)
@@ -102,6 +147,8 @@ def main():
     with converse("You suggest answers to a learner of English.") as c:
         res["hint"], _ = ask(c, d["hint"])
     print("REVIEW", res["review"], "\nHINT", res["hint"], flush=True)
+    n = sum(len(c["turns"]) // 2 for c in res["groups"])
+    print(f"group replies {n}, with a broken rule {sum(len(c['problems']) for c in res['groups'])}", [(c["id"], c["problems"], c.get("bothSpeak")) for c in res["groups"]])
     n = sum(len(c["turns"]) // 2 for c in res["calls"])
     print(f"replies {n}, with a broken rule {sum(len(c['problems']) for c in res['calls'])}, calls that ended by themselves {sum(c['ended'] for c in res['calls'])}/{len(res['calls'])}")
     json.dump(res, open(out, "w", encoding="utf8"), ensure_ascii=False, indent=1)

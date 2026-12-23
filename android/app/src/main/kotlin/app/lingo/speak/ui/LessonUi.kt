@@ -70,6 +70,8 @@ import app.lingo.core.learning.StepKind
 import app.lingo.core.learning.StepResult
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
+import app.lingo.core.scenario.Noise
+import app.lingo.core.scenario.Place
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.data.Profile
@@ -111,7 +113,7 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
     val flow = remember { LessonFlow(m, kit.knowledge.connected) }
-    val teacher = remember { People.cast.random() }
+    val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
     val evidence = remember { ArrayList<Evidence>() }
     val scores = remember { ArrayList<Int>() }
     var step by remember { mutableStateOf(flow.current) }
@@ -190,6 +192,15 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             if (t != null) onEvidence(booth.evidence(t, setting))
         }
     }
+    // Whoever understands well in silence trains the ear where people really talk.
+    val kit = LocalKit.current
+    val place = remember { if (s.kind == StepKind.LISTEN_PICK && p.level >= 2.5) listOf(Place.CAFE, Place.STREET, Place.STATION, Place.RESTAURANT, Place.PARK, Place.AIRPORT, Place.SUPERMARKET).random() else null }
+    val chosen by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
+    val noise = chosen ?: Noise.forLevel(p.level, p.isChild)
+    if (place != null && noise != Noise.OFF) DisposableEffect(noise, picked == null) {
+        if (picked == null) kit.ambience.start(place, noise)
+        onDispose { kit.ambience.stop() }
+    }
     // What should be heard before being said is played by itself, as a teacher would.
     LaunchedEffect(Unit) { if (s.kind in setOf(StepKind.LISTEN_PICK, StepKind.CHUNK, StepKind.LINKED, StepKind.SHADOW, StepKind.WORDS)) say() }
 
@@ -207,6 +218,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     if (m.examples.any { it.better != null }) m.examples.first { it.better != null }.let { Text("Você disse: ${it.said}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
                 }
                 StepKind.LISTEN_PICK -> {
+                    if (place != null && noise != Noise.OFF) Text("Agora com barulho de verdade: ${place.title}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(bottom = 12.dp))
                     QuietButton("Ouvir de novo", icon = Icons.Sound) { say() }
                     Column(Modifier.padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
                         s.options.forEach { o ->
@@ -371,7 +383,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
-    val teacher = remember { People.cast.random() }
+    val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
     val tasks by produceState<List<ReviewTask>?>(null) { value = kit.study.reviews(p) }
     var i by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }

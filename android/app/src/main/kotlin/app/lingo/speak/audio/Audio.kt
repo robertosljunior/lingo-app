@@ -94,14 +94,20 @@ class Speaker {
     private var lips = LipSync(24_000)
     private val mouths = ArrayList<Mouth>()
     private var written = 0L
+    @Volatile private var queued = 0L
 
     @Volatile private var hop = 480
+    @Volatile private var rate = 24_000
+    @Volatile private var pace = 1f
 
     fun open(sampleRate: Int, speed: Float = 1f) {
         close()
         lips = LipSync(sampleRate)
         hop = lips.hopSamples
         written = 0
+        queued = 0
+        rate = sampleRate
+        pace = speed
         val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
         track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -119,9 +125,13 @@ class Speaker {
         0
     }
 
+    /** Seconds already queued and not heard yet. */
+    fun left(): Float = track?.let { (queued - it.heard()).coerceAtLeast(0) / (rate * pace) } ?: 0f
+
     /** Queues audio; waits while the buffer is full. Returns false when playback was closed. */
     fun write(pcm: FloatArray): Boolean {
         val t = track ?: return false
+        queued += pcm.size
         val m = lips.feed(pcm)
         synchronized(mouths) { mouths += m }
         var o = 0

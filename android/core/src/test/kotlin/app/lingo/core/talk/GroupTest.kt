@@ -1,0 +1,199 @@
+package app.lingo.core.talk
+
+import app.lingo.core.TestData
+import app.lingo.core.content.Decency
+import app.lingo.core.people.People
+import app.lingo.core.scenario.Audience
+import app.lingo.core.scenario.Bustle
+import app.lingo.core.scenario.GroupFactory
+import app.lingo.core.scenario.GroupScene
+import app.lingo.core.scenario.Join
+import app.lingo.core.scenario.Learner
+import app.lingo.core.scenario.Noise
+import app.lingo.core.scenario.Place
+import app.lingo.core.scenario.PlayerContext
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.Recipe
+import app.lingo.core.scenario.ScenarioFactory
+import app.lingo.core.scenario.SoundBook
+import app.lingo.core.speech.SpokenText
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class GroupTest {
+    private val book = TestData.groups
+    private val invites = Regex("[?]|[{]name[}]|\\b([Tt]ell us|[Ss]ay)\\b")
+    private val answers = listOf(
+        "Yes, I think so.", "No, I don't like it.", "I want to build a castle because it is safe.", "I like cheese and chicken.", "What do you think?", "My brother is very funny and we always play together after school.", "Maybe.",
+        "I went to the beach with my family last year and we ate fish.", "It's a good idea.", "Can you repeat, please?", "I don't understand.", "The cat did it!", "I am sad today.", "I love it!", "Two.",
+    )
+
+    private fun plays(g: GroupScene): List<Pair<List<String>, GroupTalk>> = g.casts.flatMap { c -> List(6) { seed -> c to GroupTalk(g, c.map { People[it] }, "Ana", Random(seed)) } }
+
+    /** Everything said in one call, with a learner who answers anything at all. */
+    private fun play(t: GroupTalk, r: Random, silent: Boolean = false): List<Cue> {
+        val out = ArrayList(t.open())
+        repeat(40) { i ->
+            val a = if (silent) t.silence(1 + i % 2) else t.answer(answers.random(r))
+            out += a.cues
+            if (a.ends) return out
+        }
+        error("a call that never ends")
+    }
+
+    @Test
+    fun everySceneIsWellFormed() {
+        assertTrue("only ${book.scenes.size} scenes", book.scenes.size >= 30)
+        assertEquals("two scenes share an id", book.scenes.size, book.scenes.map { it.situation.id }.toSet().size)
+        for (g in book.scenes) {
+            val id = g.situation.id
+            assertTrue("$id is too short", g.beats.size >= 5)
+            assertEquals(id, 3, g.situation.goals.size)
+            assertTrue(id, g.situation.words.size in 4..6 && g.situation.mission.endsWith("."))
+            for (c in g.casts) {
+                assertTrue("$id has an unknown person in $c", c.size in 2..3 && c.all { p -> People.cast.any { it.id == p } })
+                assertTrue("$id: nobody plays C", c.size == 2 || g.beats.any { b -> b.lines.any { it.who == 'C' } })
+                if (g.situation.audience == Audience.ADULT) assertTrue("$id is for adults and has a child", c.none { People[it].child })
+            }
+            g.beats.forEachIndexed { i, b ->
+                val end = b.lines.filter { it.text.isNotEmpty() && it.who != '!' }.takeLast(3)
+                assertTrue("$id, beat $i ends with a line that may be dropped", end.last().who != 'C')
+                assertTrue("$id, beat $i leaves nothing to answer: ${end.last().text}", end.any { invites.containsMatchIn(it.text) })
+                assertTrue("$id, beat $i starts by cutting somebody", b.lines.first { it.who != '!' }.join == Join.AFTER)
+                b.lines.filter { it.who != '!' }.forEach { l -> assertTrue("$id: too long to say at once: ${l.text}", SpokenText.words(l.text).size <= 40) }
+            }
+        }
+    }
+
+    @Test
+    fun everyCallMakesSenseUntilTheEnd() {
+        val r = Random(5)
+        val said = HashMap<String, HashSet<String>>()
+        for (g in book.scenes) for ((c, t) in plays(g)) for (cues in listOf(play(t, r), play(GroupTalk(g, c.map { People[it] }, "Ana", Random(9)), r, silent = true))) {
+            for (q in cues) {
+                assertFalse("${g.situation.id}: hole left in ${q.text}", q.text.contains('{') || q.text.contains('}') || q.text.contains('['))
+                assertTrue("${g.situation.id}: nothing happens", q.text.isNotEmpty() || q.laugh || q.sound != null)
+                if (g.situation.audience != Audience.ADULT) assertTrue("not for children: ${q.text}", Decency.fits(q.text, child = true))
+            }
+            c.forEach { p -> assertTrue("${g.situation.id}: $p says almost nothing", cues.count { it.who?.id == p && it.text.isNotEmpty() } >= 2) }
+            assertTrue("${g.situation.id}: nobody talks over anybody", cues.any { it.join != Join.AFTER && it.sound == null })
+            said.getOrPut(g.situation.id) { HashSet() } += cues.joinToString("\n") { it.text }
+        }
+        // The same scene is never the same call.
+        said.forEach { (id, v) -> assertTrue("$id repeats itself: ${v.size}", v.size >= 10) }
+    }
+
+    /** A word without a pronunciation would disappear from the voice without anybody noticing. */
+    @Test
+    fun everyWordCanBeSpoken() {
+        val texts = book.scenes.flatMap { g -> g.beats.flatMap { b -> b.lines + b.echoes.map { it.line } }.filter { it.who != '!' }.map { it.text } + g.choices.values.flatten() } +
+            TestData.book.situations.flatMap { it.lines } + People.cast.flatMap { it.greetings } + People.cast.map { it.name + " " + it.cityInEnglish }
+        fun knows(w: String) = w in TestData.lexicon || w.lowercase() in Names.known
+        val unknown = texts.flatMap { t -> SpokenText.words(Names.respell(t.replace(Regex("\\{[^}/]*}('s)?"), " "), ::knows)).map { it to t } }.filter { (w, _) -> !knows(w) }.groupBy({ it.first.lowercase() }, { it.second })
+        assertTrue("no pronunciation for ${unknown.map { (w, t) -> "$w (${t.first().take(60)})" }.joinToString("; ")}", unknown.isEmpty())
+    }
+
+    @Test
+    fun wordsOutsideTheDictionaryAreStillSpoken() {
+        fun knows(w: String) = w in TestData.lexicon || w.lowercase() in Names.known
+        assertEquals("Who can summarize it? The post woman has goose bumps.", Names.respell("Who can summarise it? The postwoman has goosebumps.", ::knows))
+        assertEquals("I love Aoife's soup, Tom.", Names.respell("I love Aoife's soup, Tom.", ::knows))
+        // Names as a kind English speaker would say them.
+        for ((name, sounds) in listOf("Thiago" to "T IY AA G OW", "L\u00e9o" to "L EH OW", "Let\u00edcia" to "L EY T IY S IY AH", "Guilherme" to "G IY L Y EY R M EY", "Renan" to "HH EY N AA N", "Yuri" to "IY UW R IY"))
+            assertEquals(name, sounds, Names.read(name)!!.sounds.joinToString(" ") { it.phone.name })
+        assertEquals("ʒ oʊ aʊ n", Names.read("João")!!.sounds.joinToString(" ") { it.symbol })
+        assertEquals("l \u02c8 \u025b \u0259 \u028a", Names.symbols(Names.read("L\u00e9o")!!, british = true))
+        assertEquals("m \u02c8 e \u026a", Names.symbols(Names.read("Mei")!!, british = false))
+    }
+
+    @Test
+    fun reactionsFollowWhatWasSaid() {
+        val g = book.scenes.first { it.situation.title == "Uma pizza para todos" }
+        fun first(answer: String) = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1)).let { t -> t.open(); t.answer(answer).cues.first() }
+        assertEquals("Yes! I love you, Leo!", first("I like pineapple on my pizza").text)
+        assertEquals("Mei", first("I like cheese and tomato").who!!.name)
+        val t = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1))
+        t.open()
+        assertTrue(t.answer("Can you say that again please?").let { it.slow && it.cues.single().text.contains("pizza") })
+    }
+
+    @Test
+    fun theLinesOfAModelFindTheirOwners() {
+        val cast = listOf(People["mei"], People["noah"])
+        val g = GroupLines(cast, "Ana", Random(3))
+        val raw = "Mei: Hi, Ana! We are ready.\nNoah: [laughs] No way! She is never ready.\n**Mei:** Be nice, Noah: it's Ana's turn. What do you want to build?\nAna: I want a castle.\nMei: Great!"
+        val cues = raw.chunked(7).flatMap(g::add) + g.rest()
+        assertEquals(listOf("Mei", "Mei", "Noah", "Noah", "Mei", "Mei"), cues.map { it.who!!.name })
+        assertTrue(cues.first { it.who!!.id == "noah" }.laugh)
+        assertTrue(g.overstepped)
+        assertTrue("spoke for the learner: ${cues.map { it.text }}", cues.none { it.text.contains("castle") || it.text == "Great!" })
+        assertTrue(cues.none { it.text.contains("Mei") || it.text.contains('*') || it.text.contains('[') })
+        assertEquals("Be nice, Noah: it's Ana's turn.", cues[4].text)
+    }
+
+    @Test
+    fun childrenAreNeverCalledAloneByAdults() {
+        val f = ScenarioFactory(TestData.book, Random(4))
+        repeat(300) { assertFalse(f.next(PlayerContext(2.5, isChild = false)).person.child) }
+        val met = List(300) { f.next(PlayerContext(1.8, isChild = true)) }
+        assertTrue(met.any { it.person.child })
+        // Nobody wants a dentist of nine.
+        met.filter { it.person.child }.forEach { s -> assertTrue("${s.person.name} as ${s.situation.partnerRole}", s.situation.audience == Audience.KID || Regex("friend|classmate|teammate|neighbour|flatmate").containsMatchIn(s.situation.partnerRole)) }
+    }
+
+    @Test
+    fun suggestionsSuitTheLearner() {
+        val f = GroupFactory(book, Random(2))
+        val kid = f.suggestions(PlayerContext(1.5, true), 8)
+        assertEquals(8, kid.map { it.situation.id }.toSet().size)
+        assertTrue(kid.none { it.situation.audience == Audience.ADULT })
+        assertTrue(f.suggestions(PlayerContext(3.0, false), 12).none { it.situation.audience == Audience.KID })
+        assertTrue(f.suggestions(PlayerContext(3.0, false), 5).all { it.isGroup && it.cast.size >= 2 })
+    }
+
+    @Test
+    fun theModelIsToldWhoIsWho() {
+        val s = GroupFactory(book, Random(2)).cast(book.scenes.first { it.situation.title == "Domingo em família" }, PlayerContext(2.0, false), "dorothy")
+        val p = Prompts.group(s, Learner("Ana", false, 2.4))
+        assertTrue(p, "Tom calls Dorothy \"my mum\"" in p && "Dorothy calls Tom \"my son\"" in p)
+        assertTrue(p, "The note for Dorothy says: \"You are a retired postwoman" in p)
+        assertTrue("too long: ${p.length}", p.length < 5200)
+    }
+
+    @Test
+    fun everySituationHasTheSoundOfItsPlace() {
+        val places = TestData.book.situations.associate { it.title to Place.of(it.place, it.domain) }
+        println(TestData.book.situations.joinToString("\n") { "${places[it.title]} <- ${it.place}" })
+        fun at(words: String) = TestData.book.situations.first { words in it.place }.let { places.getValue(it.title) }
+        assertEquals(Place.AIRPORT, at("lost luggage desk"))
+        assertEquals(Place.PLANE, at("a long flight"))
+        assertEquals(Place.SUPERMARKET, at("a supermarket"))
+        assertEquals(Place.MARKET, at("a street market"))
+        assertEquals(Place.STREET, at("a busy street in the old town"))
+        assertEquals(Place.OFFICE, at("an office on a Monday"))
+        assertEquals(Place.PARK, at("a park with many dogs"))
+        assertEquals(Place.GYM, at("a gym"))
+        assertEquals(Place.SCHOOL, at("science fair"))
+        assertEquals(Place.WILD, at("a park full of dinosaurs"))
+        assertEquals(Place.HOME, at("a video call"))
+        assertEquals(Place.LOBBY, at("a car rental office"))
+    }
+
+    @Test
+    fun thingsHappenNowAndThenButNeverOnTheBeat() {
+        val sounds = SoundBook(mapOf("dog" to 3, "horn" to 1), listOf(Recipe("street", listOf(Recipe.Layer("traffic")), listOf(Recipe.Happening("dog", 12f), Recipe.Happening("horn", 20f)))))
+        val b = Bustle(sounds, assertNotNull(sounds[Place.STREET]).let { sounds[Place.STREET]!! }, Random(8))
+        val times = ArrayList<Pair<Float, Bustle.Moment>>()
+        repeat(36_000) { i -> b.step(0.1f)?.let { times += i * 0.1f to it } }
+        val dogs = times.filter { it.second.sound == "dog" }
+        assertTrue("${dogs.size} dogs in an hour", dogs.size in 230..420)
+        assertTrue(dogs.zipWithNext().all { (a, c) -> c.first - a.first >= 4f && a.second.take != c.second.take })
+        assertTrue(dogs.zipWithNext { a, c -> (c.first - a.first).toInt() }.toSet().size > 8)
+        assertEquals(Noise.SOFT, Noise.forLevel(1.5, false))
+        assertEquals(Noise.REAL, Noise.forLevel(3.0, false))
+    }
+}

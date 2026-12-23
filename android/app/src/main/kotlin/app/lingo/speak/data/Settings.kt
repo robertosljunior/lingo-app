@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lingo.core.scenario.Noise
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -25,6 +26,11 @@ class Settings(private val context: Context) {
     val mobileData: Flow<Boolean> = read(MOBILE_DATA, false)
     /** Which conversation model is used: "full", "light" or "none". */
     val mind: Flow<String> = read(MIND, "")
+
+    /** How loud places are for this learner; null lets the app follow their level. */
+    fun noise(profile: Long): Flow<Noise?> = context.store.data.map { p -> Noise.entries.firstOrNull { it.name == p[noiseKey(profile)] } }.distinctUntilChanged()
+    suspend fun setNoise(profile: Long, n: Noise) = write(noiseKey(profile), n.name)
+    private fun noiseKey(profile: Long) = stringPreferencesKey("noise-$profile")
 
     suspend fun setCurrentProfile(id: Long) = write(PROFILE, id)
     suspend fun setTheme(t: ThemeChoice) = write(THEME, t.name)

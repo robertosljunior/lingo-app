@@ -26,6 +26,9 @@ import app.lingo.core.learning.Streak
 import app.lingo.core.learning.Xp
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Domain
+import app.lingo.core.scenario.GroupBook
+import app.lingo.core.scenario.GroupFactory
+import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.PlayerContext
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
@@ -35,14 +38,15 @@ import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.speech.Knowledge
+import java.io.File
+import java.time.ZoneId
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.time.ZoneId
 
 /** What the report shows besides the numbers. */
 @Serializable
@@ -63,6 +67,7 @@ class Study(
 ) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val scenarios by lazy { ScenarioFactory(knowledge.situations) }
+    private val groups by lazy { GroupFactory(knowledge.groups) }
     private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon) }
 
     fun today(): Long = Streak.today(clock(), zone)
@@ -86,9 +91,20 @@ class Study(
     suspend fun call(p: Profile, s: Situation, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.cast(s, player(p), personId?.let(People::get)) }
     fun situations(p: Profile): List<Situation> = scenarios.allowed(PlayerContext(p.level, p.isChild))
 
+    suspend fun groupSuggestions(p: Profile, count: Int): List<Scenario> = withContext(Dispatchers.Default) { groups.suggestions(player(p), count) }
+    fun groupScenes(p: Profile): List<GroupScene> = groups.allowed(PlayerContext(p.level, p.isChild))
+    suspend fun groupCall(p: Profile, s: GroupScene, personId: String? = null): Scenario = withContext(Dispatchers.Default) { groups.cast(s, player(p), personId) }
+
+    /** One person at a time to begin with; later, now and then, several ring at once. */
+    private suspend fun today(p: Profile, player: PlayerContext): Scenario {
+        val last = dao.recentCalls(p.id, 3)
+        val group = last.size >= 2 && last.take(2).none { it.situationId.orEmpty().startsWith(GroupBook.PREFIX) } && Random.nextFloat() < 0.4f
+        return if (group) groups.suggestions(player, 1).first() else scenarios.next(player)
+    }
+
     suspend fun plan(p: Profile): List<PlanItem> = withContext(Dispatchers.Default) {
         val open = dao.openModulesNow(p.id).associate { it.skillId to it.id }
-        DayPlanner.plan(p.minutesPerDay, scenarios.next(player(p)), needs(p), open, dao.due(p.id, clock(), 40).size, firstTime = dao.recentCalls(p.id, 1).isEmpty())
+        DayPlanner.plan(p.minutesPerDay, today(p, player(p)), needs(p), open, dao.due(p.id, clock(), 40).size, firstTime = dao.recentCalls(p.id, 1).isEmpty())
     }
 
     // -- calls -----------------------------------------------------------------------------------
@@ -254,7 +270,7 @@ class Study(
 
     suspend fun stats(p: Profile): PlayerStats {
         val days = dao.daysNow(p.id)
-        val people = dao.peopleMet(p.id).toSet()
+        val people = (dao.peopleMet(p.id) + dao.groupCalls(p.id).flatMap { it.scenario()?.others.orEmpty() }).toSet()
         val practised = days.filter { it.xp > 0 }.map { it.epochDay }
         return PlayerStats(
             xp = days.sumOf { it.xp }, streak = Streak.current(practised, today()), bestStreak = Streak.best(practised), speakingSeconds = (days.sumOf { it.speakingMs } / 1000).toInt(), calls = days.sumOf { it.calls },

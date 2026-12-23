@@ -42,6 +42,7 @@ import app.lingo.core.learning.Badges
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.names
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.audio.Wav
@@ -55,8 +56,9 @@ import app.lingo.speak.data.Study.Companion.speech
 import app.lingo.speak.data.TurnRow
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.message
-import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 private class ReportData(val session: SessionRow, val turns: List<TurnRow>, val modules: List<LearningModule>)
 
@@ -75,6 +77,9 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     val s = d.session
     val notes = remember(s) { s.notes() }
     val person = People[s.personId ?: "grace"]
+    val scenario = remember(s) { s.scenario() }
+    val everybody = scenario?.cast?.names() ?: person.name
+    val group = scenario?.isGroup == true
     val mine = d.turns.filter { it.byLearner }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
@@ -85,7 +90,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         Text(if (r.fresh) "Que conversa!" else s.title, style = T.hero, color = L.c.ink)
         val silent = s.speakingMs == 0L
         val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
-        Text("${if (r.fresh) s.title + " com " else "Com "}${person.name}, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        Text("${if (r.fresh) s.title + " com " else "Com "}$everybody, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         if (notes.praise.isNotBlank()) Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
 
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -100,7 +105,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         if (s.overall == null) Text(if (silent) "Escrevendo não há sons para avaliar. Quando puder, responda em voz alta." else "Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         if (s.wordsPerMinute != null) Pace(mine)
 
-        val goals = s.scenario()?.situation?.goals.orEmpty()
+        val goals = scenario?.situation?.goals.orEmpty()
         if (goals.isNotEmpty()) {
             Section("Objetivos")
             Panel {
@@ -124,7 +129,8 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             mine.forEach { t ->
                 val before = d.turns.lastOrNull { it.position < t.position && !it.byLearner }?.text
-                TurnCard(t, before, person.name,
+                // In a group the names are already in the text, one line each.
+                TurnCard(t, if (group) before?.lines()?.takeLast(3)?.joinToString("\n") else before?.let { "${person.name}: $it" },
                     onHearWord = { w -> scope.launch { booth.say(person, w) } },
                     onHearMe = { a, b -> t.audio?.let { f -> scope.launch { File(kit.recordings, f).takeIf { it.exists() }?.let { booth.playMine(Wav.read(it).pcm, a, b) } } } },
                     onHearBetter = { x -> scope.launch { booth.say(person, x) } },
@@ -145,9 +151,10 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                 }
             }
         }
-        if (person.localWords.isNotEmpty()) {
-            Section("Palavras de ${person.city}")
-            Panel { person.localWords.forEach { w -> Row(Modifier.padding(vertical = 4.dp)) { Text(w.word, style = T.strong); Text("  ${w.meaning}", style = T.body, color = L.c.soft) } } }
+        val local = (scenario?.cast ?: listOf(person)).flatMap { it.localWords }.let { if (group) it.shuffled(Random(s.id)).take(4) else it }
+        if (local.isNotEmpty()) {
+            Section(if (group) "Expressões deles" else "Palavras de ${person.city}")
+            Panel { local.forEach { w -> Row(Modifier.padding(vertical = 4.dp)) { Text(w.word, style = T.strong); Text("  ${w.meaning}", style = T.body, color = L.c.soft) } } }
         }
         if (notes.newBadges.isNotEmpty()) {
             Section("Conquista nova")
@@ -213,12 +220,12 @@ fun ModuleCard(m: LearningModule, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TurnCard(t: TurnRow, before: String?, name: String, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit) {
+private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit) {
     var open by remember(t.id) { mutableStateOf<Int?>(null) }
     val speech = remember(t.id) { t.speech() }
     val grammar = remember(t.id) { t.grammar() }
     Panel {
-        if (before != null) Text("$name: $before", style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
+        if (before != null) Text(before, style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
         when (speech) {
             is SpeechAssessment.Assessed -> {
                 SpokenLine(speech.words, speech.text, selected = open) { open = if (open == it) null else it }

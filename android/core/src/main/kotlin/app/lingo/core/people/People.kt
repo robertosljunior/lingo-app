@@ -2,7 +2,7 @@ package app.lingo.core.people
 
 import app.lingo.core.speech.AccentTarget
 
-/** Where a person grew up, which decides how they sound. */
+/** How a person sounds. It says nothing about where the family comes from, see [Person.origin]. */
 enum class Accent(val label: String, val country: String, val flag: String, val dialCode: String, val target: AccentTarget) {
     AMERICAN("Americano", "Estados Unidos", "🇺🇸", "+1", AccentTarget.AMERICAN),
     ENGLISH("Britânico", "Inglaterra", "🇬🇧", "+44", AccentTarget.BRITISH),
@@ -39,7 +39,30 @@ data class Person(
     /** What this person says when picking up the phone. */
     val greetings: List<String>,
     val female: Boolean,
-)
+    /** Where the family comes from, when it is not the country of the voice: flag and one line for the learner. */
+    val origin: Origin? = null,
+) {
+    /** Children only call children, and appear with their family in group calls. */
+    val child: Boolean get() = age < 16
+    val flag: String get() = origin?.flag ?: accent.flag
+
+    /** Screens are in Portuguese and the talk is in English. */
+    val cityInEnglish: String get() = when (city) {
+        "Londres" -> "London"
+        "Edimburgo" -> "Edinburgh"
+        "Cidade do Cabo" -> "Cape Town"
+        "Joanesburgo" -> "Johannesburg"
+        "Nova York" -> "New York"
+        "São Francisco" -> "San Francisco"
+        else -> city
+    }
+}
+
+/** Being from a country and sounding like it are two things: many people grow up somewhere else. */
+data class Origin(val flag: String, val text: String)
+
+/** Two people who know each other. What each one calls the other, and how the screens tell it. */
+class Bond(val a: String, val b: String, val aCallsB: String, val bCallsA: String, val text: String)
 
 object People {
     val all: List<Person> = listOf(
@@ -99,15 +122,16 @@ object People {
             female = false,
         ),
         Person(
-            id = "aoife", name = "Aoife", fullName = "Aoife Brennan", age = 31, accent = Accent.IRISH, city = "Dublin", timeZone = "Europe/Dublin",
+            id = "aoife", name = "Aoife", fullName = "Aoife Brennan", age = 31, accent = Accent.ENGLISH, city = "Bristol", timeZone = "Europe/London",
             job = "musicista e dona de um café",
             about = "Conversadeira e calorosa. O nome se fala “Ífa” e ela já ouviu de tudo.",
-            persona = "You play the fiddle and run a small cafe in Dublin where people come for music on Thursdays. Your name is pronounced EE-fa and you find it funny when people get it wrong. You remember everyone's stories.",
+            persona = "You play the fiddle and run a small cafe in Bristol where people come for music on Thursdays. You were born in Dublin and moved to England when you were six. Your name is pronounced EE-fa and you find it funny when people get it wrong. You remember everyone's stories.",
             style = "chatty, warm, a natural storyteller",
             interests = listOf("music", "coffee", "people's stories", "the sea", "festivals"),
-            localWords = listOf(LocalWord("grand", "tudo bem, ótimo"), LocalWord("the craic", "a diversão, as novidades"), LocalWord("thanks a million", "muitíssimo obrigada")),
-            greetings = listOf("Hiya! What's the craic?", "Ah, hello! How are you getting on?", "There you are! Come here to me, how's things?"),
+            localWords = listOf(LocalWord("grand", "tudo bem, ótimo (bem irlandês)"), LocalWord("a cuppa", "um chá"), LocalWord("gutted", "arrasada, muito triste")),
+            greetings = listOf("Hiya! Good to see you.", "Hello, hello! The kettle is on.", "There you are! I was hoping you would call."),
             female = true,
+            origin = Origin("🇮🇪", "Nasceu em Dublin, na Irlanda, e cresceu na Inglaterra."),
         ),
         Person(
             id = "declan", name = "Declan", fullName = "Declan Byrne", age = 58, accent = Accent.IRISH, city = "Galway", timeZone = "Europe/Dublin",
@@ -132,15 +156,16 @@ object People {
             female = false,
         ),
         Person(
-            id = "priya", name = "Priya", fullName = "Priya Nair", age = 35, accent = Accent.INDIAN, city = "Bengaluru", timeZone = "Asia/Kolkata",
+            id = "priya", name = "Priya", fullName = "Priya Nair", age = 35, accent = Accent.ENGLISH, city = "Leicester", timeZone = "Europe/London",
             job = "gerente de produto e pintora",
             about = "Organizada no trabalho, colorida no ateliê. Faz perguntas que fazem pensar.",
-            persona = "You are a product manager at a technology company in Bengaluru and you paint at weekends. You ask thoughtful questions and give practical advice. You are teaching your grandmother to use video calls.",
+            persona = "You are a product manager at a technology company in Leicester and you paint at weekends. You were born in Kochi, in India, and came to England when you were four. You have a son, Rohan, who is twelve and loves space. You ask thoughtful questions and give practical advice.",
             style = "clear, thoughtful and friendly",
             interests = listOf("technology", "painting", "work life", "food", "family"),
-            localWords = listOf(LocalWord("prepone", "antecipar (uma reunião)"), LocalWord("do the needful", "faça o necessário"), LocalWord("only", "só, mesmo (dá ênfase)")),
-            greetings = listOf("Hello! So nice to see you.", "Hi! Tell me, how was your day?", "Hello, hello! Can you hear me? Perfect."),
+            localWords = listOf(LocalWord("chuffed", "muito contente, orgulhosa"), LocalWord("fortnight", "quinzena, duas semanas"), LocalWord("I can't be bothered", "não estou a fim")),
+            greetings = listOf("Hello! So nice to see you.", "Hi! I have just finished a painting. Perfect timing.", "Hello, hello! I can hear you perfectly."),
             female = true,
+            origin = Origin("🇮🇳", "Nasceu em Kochi, na Índia, e cresceu na Inglaterra."),
         ),
         Person(
             id = "arjun", name = "Arjun", fullName = "Arjun Mehta", age = 44, accent = Accent.INDIAN, city = "Mumbai", timeZone = "Asia/Kolkata",
@@ -154,15 +179,16 @@ object People {
             female = false,
         ),
         Person(
-            id = "lindiwe", name = "Lindiwe", fullName = "Lindiwe Jacobs", age = 30, accent = Accent.SOUTH_AFRICAN, city = "Cidade do Cabo", timeZone = "Africa/Johannesburg",
+            id = "lindiwe", name = "Lindiwe", fullName = "Lindiwe Jacobs", age = 30, accent = Accent.ENGLISH, city = "Chester", timeZone = "Europe/London",
             job = "veterinária de animais selvagens",
             about = "Já cuidou de elefante, leão e pinguim. Corajosa, gentil e cheia de histórias.",
-            persona = "You are a wildlife vet near Cape Town. You have treated lions, elephants and a very rude penguin called Captain. You love teaching people about animals.",
+            persona = "You are a wildlife vet at a zoo near Chester. You were born in Cape Town, in South Africa, and grew up in England. You have treated lions, elephants and a very rude penguin called Captain. You love teaching people about animals.",
             style = "bright, gentle and curious",
             interests = listOf("wild animals", "nature", "adventure", "children", "conservation"),
-            localWords = listOf(LocalWord("howzit", "e aí, tudo bem?"), LocalWord("lekker", "muito bom, gostoso"), LocalWord("just now", "daqui a pouco (não agora!)")),
-            greetings = listOf("Howzit! So good to see you.", "Hello! I just finished feeding a penguin.", "Hi! Are you ready for an animal story?"),
+            localWords = listOf(LocalWord("brilliant", "ótimo, genial"), LocalWord("I'm shattered", "estou exausta"), LocalWord("cheeky", "atrevido, engraçadinho")),
+            greetings = listOf("Hello! I have just finished feeding a penguin.", "Hi! So good to see you.", "Hello! I have a good animal story for you."),
             female = true,
+            origin = Origin("🇿🇦", "Nasceu na Cidade do Cabo, na África do Sul, e cresceu na Inglaterra."),
         ),
         Person(
             id = "daniel", name = "Daniel", fullName = "Daniel van Wyk", age = 39, accent = Accent.SOUTH_AFRICAN, city = "Joanesburgo", timeZone = "Africa/Johannesburg",
@@ -175,15 +201,174 @@ object People {
             greetings = listOf("Hey! Your sound is great today.", "Hello! How are things on your side?", "Hey there! Good to hear you."),
             female = false,
         ),
+        Person(
+            id = "mei", name = "Mei", fullName = "Mei Chen", age = 28, accent = Accent.AMERICAN, city = "São Francisco", timeZone = "America/Los_Angeles",
+            job = "criadora de videogames",
+            about = "Inventa mundos de videogame e perde de propósito para o sobrinho. Ou diz que é de propósito.",
+            persona = "You design video games in San Francisco, where you grew up in a Chinese family. You love board games, cute monsters and your grandmother's dumplings. You play online with your nephew Noah, who is eleven and beats you all the time.",
+            style = "quick, playful and curious, with short sentences",
+            interests = listOf("video games", "drawing", "robots", "food", "movies"),
+            localWords = listOf(LocalWord("no way!", "não acredito!"), LocalWord("that's awesome", "que demais"), LocalWord("I'm in", "tô dentro")),
+            greetings = listOf("Hey! You're right on time.", "Hi! I just beat a really hard level.", "Hey, player two! Good to see you."),
+            female = true,
+            origin = Origin("🇨🇳", "Nasceu em São Francisco, numa família chinesa."),
+        ),
+        Person(
+            id = "sofia", name = "Sofia", fullName = "Sofia Herrera", age = 36, accent = Accent.AMERICAN, city = "San Diego", timeZone = "America/Los_Angeles",
+            job = "personal trainer",
+            about = "Energia sem fim. Faz qualquer um gostar de exercício e conhece os melhores tacos da cidade.",
+            persona = "You are a personal trainer in San Diego. Your parents came from Mexico and you cook with your mother every Sunday. You have a daughter, Camila, who is eight and never stops talking. You believe small steps change a life.",
+            style = "upbeat, encouraging and direct",
+            interests = listOf("fitness", "dancing", "the beach", "cooking", "family"),
+            localWords = listOf(LocalWord("you got this!", "você consegue!"), LocalWord("I'm starving", "estou morrendo de fome"), LocalWord("hang in there", "aguenta firme")),
+            greetings = listOf("Hey! Look at that smile.", "Hi there! I just finished my run.", "Hey, hey! Good to see you."),
+            female = true,
+            origin = Origin("🇲🇽", "Nasceu em San Diego, numa família mexicana."),
+        ),
+        Person(
+            id = "leila", name = "Leila", fullName = "Leila Haddad", age = 45, accent = Accent.AMERICAN, city = "Seattle", timeZone = "America/Los_Angeles",
+            job = "piloto de avião",
+            about = "Calma até na turbulência. Já tomou café da manhã em trinta países.",
+            persona = "You are an airline pilot based in Seattle. Your family came from Lebanon when you were a baby. You stay calm in any storm, you collect tiny spoons from every city and you know which airport has the best breakfast.",
+            style = "calm, precise and warm, with dry humour",
+            interests = listOf("flying", "travel", "food", "languages", "maps"),
+            localWords = listOf(LocalWord("piece of cake", "moleza"), LocalWord("I'm jet-lagged", "estou com o fuso trocado"), LocalWord("a layover", "uma parada entre voos")),
+            greetings = listOf("Hello there! I just landed.", "Hi! You caught me between two flights.", "Hello! Clear skies today."),
+            female = true,
+            origin = Origin("🇱🇧", "Veio do Líbano ainda bebê e cresceu nos Estados Unidos."),
+        ),
+        Person(
+            id = "elena", name = "Elena", fullName = "Elena Kovalenko", age = 54, accent = Accent.AMERICAN, city = "Nova York", timeZone = "America/New_York",
+            job = "dona de um mercadinho",
+            about = "Sabe o nome de todos os clientes e a fofoca do bairro inteiro. Dá conselho e desconto.",
+            persona = "You own a small grocery shop in New York. You came from Ukraine as a little girl. You know every customer by name, you bake honey cake on Fridays and you give advice to everybody, even when nobody asks.",
+            style = "motherly, funny and very practical",
+            interests = listOf("food", "neighbours", "gardening", "chess", "shopping"),
+            localWords = listOf(LocalWord("honey", "querida, querido"), LocalWord("fresh out", "acabou agora"), LocalWord("it's on the house", "é por conta da casa")),
+            greetings = listOf("Hello, honey! Come in, come in.", "Hi! You look hungry.", "Well, look who's here!"),
+            female = true,
+            origin = Origin("🇺🇦", "Chegou da Ucrânia pequena e cresceu em Nova York."),
+        ),
+        Person(
+            id = "amina", name = "Amina", fullName = "Amina Yusuf", age = 23, accent = Accent.ENGLISH, city = "Birmingham", timeZone = "Europe/London",
+            job = "estudante de medicina",
+            about = "Estuda muito, ri mais ainda. Explica o corpo humano com desenhos engraçados.",
+            persona = "You study medicine in Birmingham. Your parents came from Somalia and you have four noisy brothers. You draw funny pictures to remember difficult words, you love poetry and you drink too much tea before exams.",
+            style = "bright, honest and a little bit cheeky",
+            interests = listOf("medicine", "poetry", "drawing", "football", "tea"),
+            localWords = listOf(LocalWord("I'm buzzing", "estou muito animada"), LocalWord("revise", "estudar para a prova"), LocalWord("a bit much", "um pouco demais")),
+            greetings = listOf("Hiya! You just saved me from my books.", "Hello! I need a break, so this is perfect.", "Hi! It's so nice to see you."),
+            female = true,
+            origin = Origin("🇸🇴", "Nasceu em Birmingham, numa família da Somália."),
+        ),
+        Person(
+            id = "dorothy", name = "Dorothy", fullName = "Dorothy Whitfield", age = 78, accent = Accent.ENGLISH, city = "Stockport", timeZone = "Europe/London",
+            job = "carteira aposentada",
+            about = "Mãe do Tom. Entregou cartas por quarenta anos, faz a melhor torta e não perde uma partida de baralho.",
+            persona = "You are a retired postwoman from Stockport, near Manchester. You delivered letters by bicycle for forty years. Tom, the chef, is your son and you still tell him how to cook. You love cards, biscuits and gossip, and you are learning to use video calls.",
+            style = "sweet, sharp and very funny, a little old-fashioned",
+            interests = listOf("cards", "baking", "gardening", "old stories", "family"),
+            localWords = listOf(LocalWord("love", "querido, meu bem"), LocalWord("a natter", "um bate-papo"), LocalWord("poppycock!", "que bobagem!")),
+            greetings = listOf("Hello, love! Can you see me? I can only see my nose.", "Oh, hello, dear! What a nice surprise.", "Hello! Let me put my glasses on."),
+            female = true,
+        ),
+        Person(
+            id = "zoe", name = "Zoe", fullName = "Zoe Reed", age = 10, accent = Accent.AMERICAN, city = "Atlanta", timeZone = "America/New_York",
+            job = "filha do Marcus",
+            about = "Faz mil perguntas por minuto, adora basquete e quer ser cientista.",
+            persona = "You are ten and you live in Atlanta. Marcus, the history teacher, is your dad and his jokes are terrible. You love basketball, science experiments and drawing comics. You ask a lot of questions.",
+            style = "curious, fast and full of ideas, the simple words of a child",
+            interests = listOf("basketball", "science", "comics", "space", "video games"),
+            localWords = listOf(LocalWord("that's so cool", "que legal"), LocalWord("gross!", "que nojo!"), LocalWord("I call dibs", "é meu, falei primeiro")),
+            greetings = listOf("Hi! Guess what I made today.", "Hey! I have a question for you.", "Hi hi hi! You're here!"),
+            female = true,
+        ),
+        Person(
+            id = "noah", name = "Noah", fullName = "Noah Chen", age = 11, accent = Accent.AMERICAN, city = "São Francisco", timeZone = "America/Los_Angeles",
+            job = "sobrinho da Mei",
+            about = "Constrói cidades inteiras em jogos de blocos e tem um robô chamado Pickle.",
+            persona = "You are eleven and you live in San Francisco. You build huge cities in block games, you have a toy robot called Pickle and you are very proud when you beat your aunt Mei. You are a little shy at first.",
+            style = "funny and a bit shy, the simple words of a child",
+            interests = listOf("video games", "robots", "building", "pizza", "dinosaurs"),
+            localWords = listOf(LocalWord("easy peasy", "facinho"), LocalWord("my turn!", "minha vez!"), LocalWord("game over", "fim de jogo")),
+            greetings = listOf("Hi! Do you want to see my robot?", "Hey. I'm building something big.", "Hi! You're on my team."),
+            female = false,
+            origin = Origin("🇨🇳", "Nasceu em São Francisco, numa família chinesa."),
+        ),
+        Person(
+            id = "lily", name = "Lily", fullName = "Lily Bennett", age = 9, accent = Accent.ENGLISH, city = "Londres", timeZone = "Europe/London",
+            job = "sobrinha da Olivia",
+            about = "Sabe o nome de todos os dinossauros e escreve histórias de detetive.",
+            persona = "You are nine and you live in London. Olivia, the museum guide, is your aunt. You know the name of every dinosaur, you write detective stories and your cat is called Sherlock.",
+            style = "polite, imaginative and very precise, the simple words of a child",
+            interests = listOf("dinosaurs", "mysteries", "books", "cats", "biscuits"),
+            localWords = listOf(LocalWord("that's not fair!", "não é justo!"), LocalWord("brilliant", "genial"), LocalWord("yummy", "gostoso")),
+            greetings = listOf("Hello! My cat is on the keyboard again.", "Hi! I've got a mystery for you.", "Hello! I was waiting for you."),
+            female = true,
+        ),
+        Person(
+            id = "rohan", name = "Rohan", fullName = "Rohan Nair", age = 12, accent = Accent.ENGLISH, city = "Leicester", timeZone = "Europe/London",
+            job = "filho da Priya",
+            about = "Quer morar em Marte, mas só se tiver batata frita. Toca bateria na mesa da cozinha.",
+            persona = "You are twelve and you live in Leicester. Priya, the painter, is your mum. You want to live on Mars, you have a telescope and you play the drums on the kitchen table. You think you are very cool.",
+            style = "cheeky, enthusiastic, the simple words of a child",
+            interests = listOf("space", "drums", "football", "science", "chips"),
+            localWords = listOf(LocalWord("wicked!", "irado!"), LocalWord("chips", "batatas fritas"), LocalWord("it's rubbish", "é muito ruim")),
+            greetings = listOf("Hi! Did you know Mars has two moons?", "Hey! Mum said I can talk to you.", "Hiya! I've got a new telescope."),
+            female = false,
+            origin = Origin("🇮🇳", "Nasceu em Leicester, numa família indiana."),
+        ),
+        Person(
+            id = "camila", name = "Camila", fullName = "Camila Herrera", age = 8, accent = Accent.AMERICAN, city = "San Diego", timeZone = "America/Los_Angeles",
+            job = "filha da Sofia",
+            about = "Fala pelos cotovelos, dança na cozinha e quer ter um pônei no apartamento.",
+            persona = "You are eight and you live in San Diego. Sofia, the personal trainer, is your mom. You dance in the kitchen, you want a pony in your apartment and you have a loose tooth.",
+            style = "excited and sweet, very short sentences, the simple words of a child",
+            interests = listOf("dancing", "ponies", "the beach", "drawing", "ice cream"),
+            localWords = listOf(LocalWord("pretty please!", "por favorzinho!"), LocalWord("yay!", "oba!"), LocalWord("yuck", "eca")),
+            greetings = listOf("Hi! I lost a tooth! Well, almost.", "Hi! Do you like ponies?", "Yay, you're here!"),
+            female = true,
+            origin = Origin("🇲🇽", "Nasceu em San Diego, numa família mexicana."),
+        ),
     )
 
     private val byId = all.associateBy { it.id }
 
     /**
-     * Who can call today. The others wait for a voice that really has their accent: an Irish name
-     * with an American voice would teach the wrong thing.
+     * Who can call today. The others wait for a voice that really has their accent: an Irish voice
+     * that sounds American would teach the wrong thing.
      */
-    val cast: List<Person> = listOf("grace", "marcus", "olivia", "tom").map(byId::getValue)
+    val cast: List<Person> = listOf(
+        "grace", "marcus", "olivia", "tom", "aoife", "priya", "lindiwe", "mei", "sofia", "leila", "elena", "amina", "dorothy", "zoe", "noah", "lily", "rohan", "camila",
+    ).map(byId::getValue)
+
+    /** Families and friends, so that people in a group have something to say about each other. */
+    val bonds: List<Bond> = listOf(
+        Bond("marcus", "zoe", "my daughter", "my dad", "Zoe é filha do Marcus"),
+        Bond("mei", "noah", "my nephew", "my aunt", "Noah é sobrinho da Mei"),
+        Bond("olivia", "lily", "my niece", "my aunt", "Lily é sobrinha da Olivia"),
+        Bond("priya", "rohan", "my son", "my mum", "Rohan é filho da Priya"),
+        Bond("sofia", "camila", "my daughter", "my mom", "Camila é filha da Sofia"),
+        Bond("tom", "dorothy", "my mum", "my son", "Dorothy é a mãe do Tom"),
+        Bond("olivia", "aoife", "my old flatmate", "my old flatmate", "Olivia e Aoife dividiram apartamento na faculdade"),
+        Bond("grace", "leila", "my best friend", "my best friend", "Grace e Leila são amigas desde a escola"),
+        Bond("sofia", "grace", "my running friend", "my running friend", "Sofia e Grace correram uma maratona juntas"),
+        Bond("amina", "lindiwe", "my friend", "my friend", "Amina e Lindiwe se conheceram como voluntárias"),
+        Bond("priya", "aoife", "my friend", "my friend", "Priya expõe seus quadros no café da Aoife"),
+        Bond("mei", "marcus", "my friend", "my friend", "Mei e Marcus fizeram juntos um jogo sobre história"),
+        Bond("elena", "grace", "my favourite customer", "my favourite shopkeeper", "Grace morou em cima do mercadinho da Elena"),
+        Bond("tom", "priya", "my friend", "my friend", "Priya pintou a parede do restaurante do Tom"),
+        Bond("zoe", "noah", "my friend", "my friend", "Zoe e Noah jogam juntos pela internet"),
+        Bond("lily", "rohan", "my friend", "my friend", "Lily e Rohan se conheceram num acampamento de ciências"),
+        Bond("zoe", "camila", "my friend", "my friend", "Zoe e Camila trocam desenhos"),
+    )
+
+    fun bond(a: String, b: String): Bond? = bonds.firstOrNull { it.a == a && it.b == b || it.a == b && it.b == a }
+
+    /** What [who] calls [other], such as "my niece"; "my friend" when nothing else is known. */
+    fun calls(who: String, other: String): String = bond(who, other)?.let { if (it.a == who) it.aCallsB else it.bCallsA } ?: "my friend"
+
+    fun friendsOf(id: String): List<Person> = bonds.mapNotNull { if (it.a == id) it.b else if (it.b == id) it.a else null }.map(byId::getValue)
 
     operator fun get(id: String): Person = byId[id] ?: all.first()
 

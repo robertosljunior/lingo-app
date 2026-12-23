@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,15 +58,19 @@ import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
 import app.lingo.core.scenario.Situation
+import app.lingo.core.scenario.names
+import app.lingo.core.scenario.tie
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionRow
+import app.lingo.speak.data.Study.Companion.scenario
+import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.rescue
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -106,7 +112,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
 
         interrupted?.let { s ->
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
-                Text("A ligação com ${People.get(s.personId.orEmpty())?.name ?: "alguém"} caiu no meio", style = T.strong, color = L.c.ink)
+                Text("A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} caiu no meio", style = T.strong, color = L.c.ink)
                 Text(if (rescuing) "Ouvindo de novo o que você disse…" else "O que você falou está salvo.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 if (!rescuing) BigButton("Ver o relatório", Modifier.fillMaxWidth()) {
                     rescuing = true
@@ -145,15 +151,15 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
 fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onOther: (() -> Unit)? = null) {
     val p = s.person
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(p.skyNow()))) {
-        PersonFace(p, Modifier.matchParentSize())
+        Row(Modifier.matchParentSize(), Arrangement.spacedBy(3.dp)) { s.cast.forEach { PersonFace(it, Modifier.weight(1f).fillMaxHeight()) } }
         // The light of the hour where they are falls on the picture.
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(p.skyNow().map { it.copy(alpha = 0.26f) })))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x8C070B1E), 0.2f to Color(0x00070B1E), 0.42f to Color(0x00070B1E), 0.66f to Color(0xC7070B1E), 1f to Color(0xF5070B1E))))
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("${p.accent.flag} ${GuidedCity.of(p)}, ${p.now().format(clock)}", style = T.label, color = Color.White)
-            Text(p.accent.dialCode, style = T.small, color = Color(0xCCFFFFFF))
+            Text(if (s.isGroup) "Ligação em grupo, ${s.soundsLike.title}" else "${p.accent.flag} ${p.city}, ${p.now().format(clock)}", style = T.label, color = Color.White)
+            Text(if (s.isGroup) s.cast.tie().orEmpty() else p.accent.dialCode, style = T.small, color = Color(0xCCFFFFFF))
             Spacer(Modifier.height(212.dp))
-            Text("${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
+            Text(if (s.isGroup) "${s.cast.names()} querem falar com você" else "${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
             Text(s.situation.title, style = T.hero, color = Color.White, modifier = Modifier.padding(top = 2.dp))
             Text(s.situation.mission, style = T.body, color = Color(0xE6FFFFFF), modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -168,11 +174,6 @@ fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onO
             }
         }
     }
-}
-
-object GuidedCity {
-    /** Cities are written in Portuguese on the screens. */
-    fun of(p: Person) = p.city
 }
 
 @Composable
@@ -207,6 +208,11 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
         value = list.sortedBy { kotlin.math.abs(it.level - p.level) }
     }
 
+    var together by rememberSaveable { mutableStateOf(false) }
+    val groups by produceState<List<Scenario>>(emptyList(), p.id, p.isChild, p.level, person) {
+        value = person?.let { id -> kit.study.groupScenes(p).filter { g -> g.casts.any { id in it } }.map { kit.study.groupCall(p, it, id) } } ?: kit.study.groupSuggestions(p, 6)
+    }
+
     fun play(s: Situation) = scope.launch { nav.call(kit.study.call(p, s, person)) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -214,7 +220,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
             Text("Conversar", style = T.hero, color = L.c.ink)
             Text("Quem você quer ouvir?", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                People.cast.forEach { q ->
+                People.cast.filter { p.isChild || !it.child }.forEach { q ->
                     val on = person == q.id
                     Column(Modifier.width(92.dp).clip(RoundedCornerShape(20.dp)).background(if (on) L.c.accentSoft else L.c.bg).clickable(role = Role.RadioButton) { person = if (on) null else q.id }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.verticalGradient(q.skyNow()))) { PersonFace(q, Modifier.fillMaxSize()) }
@@ -223,6 +229,11 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                     }
                 }
             }
+        }
+        person?.let { id -> item(key = "who") { About(People[id], p) } }
+        if (groups.isNotEmpty()) item {
+            Section("Em grupo")
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) { groups.forEach { g -> GroupCard(g) { nav.call(g) } } }
         }
         item {
             Panel(Modifier.padding(top = 10.dp)) {
@@ -264,21 +275,56 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
         item {
             Section("Situações")
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Choice("Todas", domain == null) { domain = null }
-                all.map { it.domain }.distinct().sortedBy { it.title }.forEach { d -> Choice(d.title, domain == d) { domain = if (domain == d) null else d } }
+                Choice("Todas", domain == null && !together) { domain = null; together = false }
+                Choice("Em grupo", together) { together = !together; domain = null }
+                all.map { it.domain }.distinct().sortedBy { it.title }.forEach { d -> Choice(d.title, domain == d) { domain = if (domain == d) null else d; together = false } }
             }
         }
-        items(all.filter { domain == null || it.domain == domain }, key = { it.id }) { s -> SituationRow(s) { play(s) } }
+        if (together || domain != null) {
+            items(kit.study.groupScenes(p).filter { together || it.situation.domain == domain }, key = { it.situation.id }) { g -> SituationRow(g.situation, several = true) { scope.launch { nav.call(kit.study.groupCall(p, g, person)) } } }
+        }
+        if (!together) items(all.filter { domain == null || it.domain == domain }, key = { it.id }) { s -> SituationRow(s) { play(s) } }
+    }
+}
+
+/** Two or three people waiting for you together. */
+@Composable
+private fun GroupCard(s: Scenario, onClick: () -> Unit) {
+    Column(Modifier.width(236.dp).clip(RoundedCornerShape(24.dp)).background(L.c.surface).clickable(role = Role.Button, onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().height(132.dp), Arrangement.spacedBy(2.dp)) { s.cast.forEach { q -> Box(Modifier.weight(1f).fillMaxHeight().background(Brush.verticalGradient(q.skyNow()))) { PersonFace(q, Modifier.fillMaxSize()) } } }
+        Column(Modifier.padding(14.dp)) {
+            Text(s.cast.names(), style = T.small, color = L.c.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.situation.title, style = T.heading, color = L.c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.situation.mission, style = T.body, color = L.c.soft, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/** Who this person is, who they know, and how they sound. */
+@Composable
+private fun About(q: Person, p: Profile) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val booth = remember { Booth(kit, p) }
+    DisposableEffect(Unit) { onDispose { booth.close() } }
+    Panel(Modifier.padding(top = 4.dp)) {
+        Text("${q.flag} ${q.fullName}, ${q.age} anos", style = T.heading)
+        Text("${q.job.replaceFirstChar { it.uppercase() }}. Mora em ${q.city}. Sotaque ${q.accent.label.lowercase()}.", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
+        Text(listOfNotNull(q.about, q.origin?.text).joinToString(" "), style = T.body, modifier = Modifier.padding(top = 10.dp))
+        val ties = People.bonds.filter { it.a == q.id || it.b == q.id }
+        if (ties.isNotEmpty()) Text(ties.joinToString(". ", postfix = ".") { it.text }, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+        QuietButton("Ouvir a voz", Modifier.padding(top = 12.dp), Icons.Sound) { scope.launch { booth.say(q, q.greetings.random()) } }
     }
 }
 
 @Composable
-private fun SituationRow(s: Situation, onClick: () -> Unit) {
+private fun SituationRow(s: Situation, several: Boolean = false, onClick: () -> Unit) {
     Panel(onClick = onClick, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = T.heading)
                 Text(s.mission, style = T.body, color = L.c.soft)
+                if (several) Tag("Em grupo", L.c.accentSoft, L.c.ink, Icons.Person)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Tag(Prompts.cefr(s.level.toDouble()))
