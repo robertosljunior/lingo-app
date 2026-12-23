@@ -139,6 +139,20 @@ def fade(margin=56):
     return t * t * (3 - 2 * t)
 
 
+def carry(flow, trust, head):
+    """A turning head uncovers background nobody has a picture of. Instead of tearing, the (blurred)
+    background next to the head goes along and slowly comes to rest."""
+    out, done = np.zeros_like(flow), np.zeros(flow.shape[:2], np.float32)
+    w = (trust * head).astype(np.float32)
+    for s in (3, 8, 20, 48):
+        n, d = cv2.GaussianBlur(flow * w[..., None], (0, 0), s), cv2.GaussianBlur(w, (0, 0), s)
+        part = np.clip(d * 6, 0, 1) * (1 - done)
+        out += n / np.maximum(d, 1e-4)[..., None] * part[..., None]
+        done += part
+    away = cv2.distanceTransform((head < 0.5).astype(np.uint8), cv2.DIST_L2, 5)
+    return out * np.exp(-((away / 46.0) ** 2))[..., None]
+
+
 def box(points, w, h, grow):
     lo, hi = points.min(0), points.max(0)
     c = (lo + hi) / 2
@@ -168,12 +182,27 @@ def main():
         m = np.zeros((N, N), np.float32)
         cv2.ellipse(m, (int(r[0] + r[2] / 2), int(r[1] + r[3] / 2)), (int(r[2] * .43), int(r[3] * .43)), 0, 0, 360, 1, -1)
         region[k] = cv2.GaussianBlur(m, (0, 0), 6)
+    turns, head = {}, np.zeros((N, N), np.uint8)
+    for name, group, p in states():
+        if group == "head":
+            img = st.render(**p)
+            back, forth = st.flow(img, base), st.flow(base, img)
+            turns[name] = (img, back, forth)
+            head |= (np.hypot(forth[..., 0], forth[..., 1]) > 1.6).astype(np.uint8)
+    head = cv2.morphologyEx(head, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
+    n, parts, stats, _ = cv2.connectedComponentsWithStats(head)
+    head = (parts == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))).astype(np.uint8)
+    head = cv2.erode(head, np.ones((5, 5), np.uint8)).astype(np.float32)
+
     fields, patches, meta, sheet = [], [], [], []
     for name, group, p in states():
         t = time.time()
-        img = st.render(**p)
-        back = st.flow(img, base)  # for a pixel of the new picture, where it was in the portrait
-        forth = st.flow(base, img)
+        if name in turns:
+            img, back, forth = turns[name]
+        else:
+            img = st.render(**p)
+            back = st.flow(img, base)  # for a pixel of the new picture, where it was in the portrait
+            forth = st.flow(base, img)
         fx, fy = back[..., 0], back[..., 1]
         loop = np.hypot(fx + sample(forth[..., 0], GX + fx, GY + fy), fy + sample(forth[..., 1], GX + fx, GY + fy))
         warped = sample(base, GX + fx, GY + fy)
@@ -182,7 +211,7 @@ def main():
         trust = np.clip(1.6 - loop, 0.02, 1)
         num = cv2.GaussianBlur(back * trust[..., None], (0, 0), 3)
         den = cv2.GaussianBlur(trust, (0, 0), 3)
-        f = num / den[..., None]
+        f = carry(back, np.clip(1.6 - loop, 0, 1), head) if group == "head" else num / den[..., None]
         f = f * edge[..., None]
         if group == "eyes" or name.startswith("gaze"):
             f = f * np.clip(region["eyes"] * 1.6, 0, 1)[..., None]

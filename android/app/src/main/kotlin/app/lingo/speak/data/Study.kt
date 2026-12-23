@@ -18,6 +18,7 @@ import app.lingo.core.learning.PlayerStats
 import app.lingo.core.learning.Recall
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Skill
+import app.lingo.core.learning.SkillArea
 import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SpokenTurn
@@ -166,7 +167,8 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
         val open = dao.openModulesNow(p.id)
         if (open.size >= 6) return emptyList()
         val waiting = open.map { it.skillId }.toSet()
-        return needs(p).filter { it.state.slips >= 2 && it.skill.id !in waiting }.take(limit).map { lesson(p, it.skill, it.state.slips) }
+        // How a voice moves is harder to measure than a sound or a word, so it needs more proof.
+        return needs(p).filter { it.state.slips >= (if (it.skill.area == SkillArea.MELODY) 5 else 2) && it.skill.id !in waiting }.take(limit).map { lesson(p, it.skill, it.state.slips) }
     }
 
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
@@ -232,7 +234,7 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
         return PlayerStats(
             xp = days.sumOf { it.xp }, streak = Streak.current(practised, today()), bestStreak = Streak.best(practised), speakingSeconds = (days.sumOf { it.speakingMs } / 1000).toInt(), calls = days.sumOf { it.calls },
             lessons = days.sumOf { it.lessons }, accentsMet = people.map { People[it].accent }.toSet(), peopleMet = people,
-            skillsMastered = model(p).all().count { it.seen >= 12 && it.mastery >= 0.86 && it.certainty > 0.6 }, perfectSentences = dao.allTurns(p.id).count { t -> (t.speech() as? SpeechAssessment.Assessed)?.let { it.scores.overall >= 90 && it.words.size >= 4 } == true },
+            skillsMastered = model(p).all().count { it.mastered }, perfectSentences = dao.allTurns(p.id).count { t -> (t.speech() as? SpeechAssessment.Assessed)?.let { it.scores.overall >= 90 && it.words.size >= 4 } == true },
             advancedSentences = dao.advancedSentences(p.id),
         )
     }

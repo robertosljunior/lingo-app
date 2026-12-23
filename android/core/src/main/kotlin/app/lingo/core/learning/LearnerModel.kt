@@ -44,6 +44,9 @@ data class SkillState(
     /** 0..1 estimate of using the skill well; starts from a mild "probably fine". */
     val mastery: Double get() = (good + PRIOR_GOOD) / (good + bad + PRIOR_GOOD + PRIOR_BAD)
 
+    /** Used to go wrong and does not any more. What was always fine is nothing to celebrate. */
+    val mastered: Boolean get() = slips > 0 && seen >= 25 && mastery >= 0.86 && certainty > 0.6
+
     /** 0..1, how much we really know about it. */
     val certainty: Double get() = 1 - exp(-(good + bad) / 6)
 

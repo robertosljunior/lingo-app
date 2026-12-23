@@ -330,7 +330,7 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
                 Text(verdict(t.score!!), style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
                 RoundButton(Icons.Play, "Ouvir minha voz", size = 48.dp) { onHearMe(0, Int.MAX_VALUE) }
             }
-            SpokenLine(a.words, Modifier.padding(top = 6.dp), open) { open = if (open == it) null else it }
+            SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open) { open = if (open == it) null else it }
             if (t.missing.isNotEmpty() && s.kind != StepKind.ANSWER) Text("Faltou: ${t.missing.distinct().take(4).joinToString(", ")}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
             open?.let { i -> val w = a.words[i]; WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = { onHearMe(w.startMs, w.endMs) }) }
         }

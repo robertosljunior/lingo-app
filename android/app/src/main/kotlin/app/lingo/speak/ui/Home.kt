@@ -83,7 +83,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
     val streak = Streak.current(days.filter { it.xp > 0 }.map { it.epochDay }, today)
     val spoken = days.firstOrNull { it.epochDay == today }?.speakingMs ?: 0
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val h = LocalTime.now().hour

@@ -163,7 +163,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             written = u.token.written, word = u.word, score = if (u.known) percent(wordScore, strictness) else null,
             sounds = if (u.known) sounds else emptyList(), ipa = u.variants[u.pick].pronunciation.ipa,
             startMs = ((first?.start ?: 0) * frameMs).toInt(), endMs = (((last?.end ?: 0) + 1) * frameMs).toInt(),
-            pauseBeforeMs = if (pause >= 250) pause else 0,
+            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start,
         )
     }
 

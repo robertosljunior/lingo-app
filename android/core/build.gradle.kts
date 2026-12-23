@@ -21,4 +21,9 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
-tasks.test { useJUnit() }
+tasks.test {
+    useJUnit()
+    // The tests read the real files of the app: without this, a changed dictionary would not run them again.
+    inputs.dir("../app/src/main/assets")
+    inputs.dir("../tools/lab/data")
+}

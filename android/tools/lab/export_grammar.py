@@ -55,7 +55,8 @@ def export(module, args, path, names, outs, axes):
     torch.onnx.export(module, args, path, input_names=names, output_names=outs, dynamic_axes=axes, opset_version=17, dynamo=False)
     onnx.checker.check_model(path)
     small = path.replace(".onnx", ".int8.onnx")
-    quantize_dynamic(path, small, weight_type=QuantType.QInt8, per_channel=True, reduce_range=False, op_types_to_quantize=["MatMul", "Gather"])
+    # Unsigned weights: signed ones overflow on x86 processors without VNNI and the output is garbage.
+    quantize_dynamic(path, small, weight_type=QuantType.QUInt8, op_types_to_quantize=["MatMul", "Gather"])
     os.remove(path)
     print(small, os.path.getsize(small) >> 20, "MB", flush=True)
     return small

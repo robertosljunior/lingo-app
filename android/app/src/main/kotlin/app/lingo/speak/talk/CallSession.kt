@@ -258,34 +258,43 @@ class CallSession(
         if (engines.roomy) judging += scope.launch(Dispatchers.Default) { work() } else later += ::work
     }
 
-    /** Writes, voices and plays at the same time: the first sentence is heard while the last is being thought. */
+    private class Part(val sentence: String, val pcm: FloatArray, val rate: Int)
+
+    /**
+     * Three things at once: the reply is written, each finished sentence becomes a voice, and what is
+     * ready is played. The next sentence is prepared while the current one is heard.
+     */
     private suspend fun speak(sentences: Flow<String>, slow: Boolean) = coroutineScope {
         tapped = false
-        val queue = Channel<String>(Channel.UNLIMITED)
-        val writer = launch {
-            sentences.collect { queue.send(it) }
-            queue.close()
+        val parts = Channel<Part>(Channel.UNLIMITED)
+        val maker = launch {
+            val written = Channel<String>(Channel.UNLIMITED)
+            launch {
+                sentences.collect { written.send(it) }
+                written.close()
+            }
+            for (s in written) {
+                engines.speak(person, s) { pcm, rate -> !tapped && !hangUp && parts.trySend(Part(s, pcm, rate)).isSuccess }
+                if (tapped || hangUp) break
+            }
+            parts.close()
         }
         val said = ArrayList<String>()
-        var open = false
-        for (s in queue) {
+        for (p in parts) {
             if (tapped || hangUp) break
-            engines.speak(person, s) { part, rate ->
-                if (!open) {
-                    open = true
-                    speaker.open(rate, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed)
-                    if (view.value.phase != CallPhase.RINGING) actor.turn(Mood.SPEAKING)
-                    view.update { it.copy(phase = CallPhase.SPEAKING, caption = "") }
-                }
-                if (s !in said) {
-                    said += s
-                    view.update { it.copy(caption = said.joinToString(" ")) }
-                }
-                !tapped && !hangUp && speaker.write(part)
+            if (said.isEmpty()) {
+                withContext(Dispatchers.IO) { speaker.open(p.rate, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed) }
+                if (turns.isNotEmpty()) actor.turn(Mood.SPEAKING)
+                view.update { it.copy(phase = CallPhase.SPEAKING, caption = "") }
             }
+            if (said.lastOrNull() != p.sentence) {
+                said += p.sentence
+                view.update { it.copy(caption = said.joinToString(" ")) }
+            }
+            if (!withContext(Dispatchers.IO) { speaker.write(p.pcm) }) break
         }
-        if (tapped || hangUp) writer.cancel()
-        if (open && !tapped && !hangUp) speaker.finish() else speaker.close()
+        maker.cancel()
+        if (said.isNotEmpty() && !tapped && !hangUp) speaker.finish() else speaker.close()
         if (said.isNotEmpty()) {
             val text = said.joinToString(" ")
             turns += Turn(false, text)

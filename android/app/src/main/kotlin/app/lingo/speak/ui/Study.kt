@@ -77,7 +77,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
     val seen = rows.associate { it.skillId to SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }
     var area by remember { mutableStateOf(SkillArea.SOUNDS) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text("Praticar", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp))
         Text("Aulas curtas, feitas com frases de verdade e com os seus tropeços.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
         if (due > 0) {
@@ -107,7 +107,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
 /** How sure the app is, said in words: it never pretends to know what it has not heard. */
 private fun standing(s: SkillState?): Pair<String, Float> = when {
     s == null || s.seen < 3 -> "ainda não ouvi o bastante" to 0f
-    s.mastery >= 0.86 && s.certainty > 0.6 -> "dominado" to s.mastery.toFloat()
+    s.mastered -> "dominado" to s.mastery.toFloat()
     s.mastery >= 0.7 -> "indo bem" to s.mastery.toFloat()
     s.mastery >= 0.5 -> "em construção" to s.mastery.toFloat()
     else -> "precisa de treino" to s.mastery.toFloat()
@@ -170,7 +170,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
     val model = remember(rows) { LearnerModel(rows.map { SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }) }
     val today = kit.study.today()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text("Progresso", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -259,7 +259,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     var deleting by remember { mutableStateOf(false) }
     fun save(q: Profile) = scope.launch { kit.dao.update(q) }
 
-    Column(Modifier.fillMaxSize().background(L.c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
         Text("Quem está falando?", style = T.title, color = L.c.ink)
         Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(16.dp)) {

@@ -50,6 +50,8 @@ data class WordResult(
     /** Syllable that sounded strongest, 0-based, when it was not the expected one. */
     val stressedSyllable: Int? = null,
     val pauseBeforeMs: Int = 0,
+    /** Where [written] starts in the sentence; "7:30" gives two words with the same place. */
+    val at: Int = 0,
 )
 
 /** Timing of speech, measured rather than guessed. */

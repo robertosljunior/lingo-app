@@ -3,6 +3,7 @@ package app.lingo.speak.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.opengl.GLSurfaceView
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -45,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,7 +69,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -77,10 +81,14 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Pose
 import app.lingo.speak.Kit
+import app.lingo.speak.avatar.AvatarRenderer
+import app.lingo.speak.avatar.Rig
 import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /** Portraits are decoded once and shared by every screen. */
@@ -172,6 +180,7 @@ fun MicNeeded(onLeave: () -> Unit, onAsk: () -> Unit) {
 @Composable
 private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
     val kit = LocalKit.current
+    val context = LocalContext.current
     val model: CallModel = viewModel()
     val session = remember { model.start(kit, p, json) }
     val v by session.state.collectAsStateWithLifecycle()
@@ -183,15 +192,28 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     var leaving by remember { mutableStateOf(false) }
 
     val activity = LocalActivity.current
+    val dark = L.c.dark
     DisposableEffect(Unit) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        val window = activity?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars?.isAppearanceLightStatusBars = false
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            bars?.isAppearanceLightStatusBars = !dark
+        }
     }
-    LaunchedEffect(Unit) {
-        var last = withFrameNanos { it }
-        while (true) withFrameNanos { t ->
-            pose = session.actor.step(((t - last) / 1e9f).coerceIn(0f, 0.1f), session.mouth())
-            last = t
+    val rig by produceState<Rig?>(null, person.id) { if (Rig.exists(context, person.id)) value = withContext(Dispatchers.IO) { runCatching { Rig.load(context, person.id) }.getOrNull() } }
+    if (rig == null) {
+        LaunchedEffect(Unit) {
+            var last = withFrameNanos { it }
+            // Thirty times a second, like a video call; the rest of the phone is busy listening and thinking.
+            while (true) withFrameNanos { t ->
+                if (t - last >= 30_000_000L) {
+                    pose = session.actor.step(((t - last) / 1e9f).coerceIn(0f, 0.1f), session.mouth())
+                    last = t
+                }
+            }
         }
     }
     val live = v.phase != CallPhase.RINGING && v.phase != CallPhase.DONE && v.phase != CallPhase.WRAPPING_UP
@@ -201,8 +223,17 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     BackHandler { if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(person.skyNow()))) {
-        if (rememberPortrait(person.id) != null) PersonFace(person, Modifier.fillMaxSize())
-        Presence(person, pose, Modifier.fillMaxSize())
+        rig?.let { r ->
+            AndroidView(
+                factory = { c ->
+                    GLSurfaceView(c).apply {
+                        setEGLContextClientVersion(3)
+                        setRenderer(AvatarRenderer(r) { dt -> session.actor.step(dt, session.mouth()) })
+                    }
+                },
+                modifier = Modifier.fillMaxSize(), onRelease = { it.onPause() },
+            )
+        } ?: Presence(person, pose, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.2f to Color(0x00070B1E), 0.52f to Color(0x00070B1E), 0.8f to Color(0xD9070B1E), 1f to Color(0xF7070B1E))))
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {

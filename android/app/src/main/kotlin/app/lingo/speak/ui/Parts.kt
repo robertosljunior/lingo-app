@@ -177,9 +177,12 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpokenLine(words: List<WordResult>, modifier: Modifier = Modifier, selected: Int? = null, onWord: (Int) -> Unit) {
+fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modifier, selected: Int? = null, onWord: (Int) -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         words.forEachIndexed { i, w ->
+            // "7:30" was judged as two words but is written once.
+            if (i > 0 && words[i - 1].at == w.at && w.at > 0) return@forEachIndexed
+            val after = (w.at + w.written.length).let { e -> if (e in 1 until text.length) text.substring(e).takeWhile { !it.isWhitespace() && !it.isLetterOrDigit() } else "" }
             val c = L.c
             val troubled = w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }
             val s = w.score
@@ -194,7 +197,7 @@ fun SpokenLine(words: List<WordResult>, modifier: Modifier = Modifier, selected:
                 else -> Color.Transparent
             }
             Text(
-                w.written, style = T.speech, color = color,
+                w.written + after, style = T.speech, color = color,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
                     .semantics { contentDescription = w.written + ", " + if (s == null) "não avaliada" else "$s de 100" }
                     .padding(horizontal = 4.dp, vertical = 5.dp)

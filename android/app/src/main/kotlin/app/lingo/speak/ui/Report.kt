@@ -2,6 +2,7 @@ package app.lingo.speak.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +77,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     val person = People[s.personId ?: "grace"]
     val mine = d.turns.filter { it.byLearner }
 
-    Column(Modifier.fillMaxSize().background(L.c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.popBackStack()) nav.navigate(Today) }
             Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
@@ -93,7 +96,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             }
         }
         if (s.overall == null) Text("Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
-        s.wordsPerMinute?.let { Pace(it, mine) }
+        if (s.wordsPerMinute != null) Pace(mine)
 
         val goals = s.scenario()?.situation?.goals.orEmpty()
         if (goals.isNotEmpty()) {
@@ -171,18 +174,24 @@ fun Dimension(name: String, score: Int?) {
 
 /** Speed and melody are described, not only marked. */
 @Composable
-private fun Pace(wpm: Int, turns: List<TurnRow>) {
+private fun Pace(turns: List<TurnRow>) {
     val judged = turns.mapNotNull { it.speech() as? SpeechAssessment.Assessed }
     val pace = judged.groupingBy { it.fluency.pace }.eachCount().maxByOrNull { it.value }?.key
     val flat = judged.count { it.intonation?.expressive == false } > judged.size / 2 && judged.size >= 3
     Panel(Modifier.padding(top = 18.dp), pad = 16.dp) {
+        val steps = listOf("bem devagar", "devagar", "natural", "rápido", "rápido demais")
+        val at = pace?.ordinal ?: 2
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
+            steps.indices.forEach { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (i == at) (if (i == 2) L.c.good else L.c.close) else L.c.raised)) }
+        }
+        Text("Seu ritmo: ${steps[at]}", style = T.label, modifier = Modifier.padding(top = 10.dp))
         Text(
             when (pace) {
-                FluencyResult.Pace.VERY_SLOW, FluencyResult.Pace.SLOW -> "Falou devagar: $wpm palavras por minuto. Junte as palavras em blocos, em vez de uma por uma."
-                FluencyResult.Pace.FAST, FluencyResult.Pace.VERY_FAST -> "Falou rápido: $wpm palavras por minuto. Respire nas vírgulas."
-                else -> "Velocidade boa: $wpm palavras por minuto."
+                FluencyResult.Pace.VERY_SLOW, FluencyResult.Pace.SLOW -> "Junte as palavras em blocos, em vez de dizer uma por uma."
+                FluencyResult.Pace.FAST, FluencyResult.Pace.VERY_FAST -> "Respire nas vírgulas e estique as palavras importantes."
+                else -> "É assim que se fala no dia a dia."
             },
-            style = T.body,
+            style = T.body, color = L.c.soft,
         )
         if (flat) Text("Sua voz ficou reta em várias frases. Escolha uma palavra por frase para brilhar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
     }
@@ -210,7 +219,7 @@ private fun TurnCard(t: TurnRow, before: String?, name: String, onHearWord: (Str
         if (before != null) Text("$name: $before", style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
         when (speech) {
             is SpeechAssessment.Assessed -> {
-                SpokenLine(speech.words, selected = open) { open = if (open == it) null else it }
+                SpokenLine(speech.words, speech.text, selected = open) { open = if (open == it) null else it }
                 open?.let { i ->
                     val w = speech.words[i]
                     WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)

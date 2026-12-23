@@ -2,6 +2,7 @@ package app.lingo.speak.speech
 
 import android.app.ActivityManager
 import android.content.Context
+import android.util.Log
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
@@ -75,19 +76,33 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     }
     val hasMind: Boolean get() = store.ready("mind")
 
-    suspend fun transcribe(pcm: FloatArray): String = ears.use { it.transcribe(pcm) }
+    private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
+        val t = System.nanoTime()
+        return block().also { Log.d("Lingo", "%s: %.1f s of speech in %d ms".format(what, seconds, (System.nanoTime() - t) / 1_000_000)) }
+    }
+
+    suspend fun transcribe(pcm: FloatArray): String = timed("words", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 
     /** Judges how [text] was said. What cannot be judged comes back as such, never as a low mark. */
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment {
         if (SpokenText.words(text).isEmpty()) return SpeechAssessment.NotAssessed(NotAssessedReason.NO_KNOWN_WORDS)
-        val post = phones.use { it.posteriors(pcm) }
+        val post = timed("sounds", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
         return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild).result }
     }
 
     /** Speaks through [onPart] while the voice is still being made. */
-    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound = voices.use { it.speak(p, text, onPart) }
+    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
+        val t = System.nanoTime()
+        var first = 0L
+        return voices.use { v ->
+            v.speak(p, text) { part, rate ->
+                if (first == 0L) first = (System.nanoTime() - t) / 1_000_000
+                onPart(part, rate)
+            }
+        }.also { Log.d("Lingo", "voice of %s: first sound after %d ms, %.1f s in %d ms".format(p.id, first, it.seconds, (System.nanoTime() - t) / 1_000_000)) }
+    }
 
     /** Called when the app goes to the background: the largest models are given back to the phone. */
     suspend fun rest() {
