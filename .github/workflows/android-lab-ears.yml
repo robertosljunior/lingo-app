@@ -1,0 +1,53 @@
+# Compares ways of drawing the sound for the recogniser, which the app now runs by itself to save
+# memory. See tools/lab/eval_ears.py and tools/lab/slim.py.
+name: Android lab · ears
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/eval_ears.py", ".github/workflows/android-lab-ears.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-ears-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+  MODEL: sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+
+jobs:
+  hear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        front: [sherpa, nemo, nemo-reflect, kaldi-hann-8000, kaldi-hann-7600, kaldi-povey-7600]
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx kaldi-native-fbank soundfile numpy
+          curl -fsSL --retry 5 "$ASR/$MODEL.tar.bz2" | tar -xj
+          python android/tools/lab/slim.py $MODEL/encoder.int8.onnx $MODEL/encoder.slim.onnx
+          curl -fsSL --retry 5 https://openslr.trmal.net/resources/101/speechocean762.tar.gz | tar -xz
+          python android/tools/lab/eval_ears.py hear ${{ matrix.front }} $MODEL speechocean762 "ears-${{ matrix.front }}-${{ matrix.shard }}.json" ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@v4
+        with: { name: "ears-${{ matrix.front }}-${{ matrix.shard }}", path: "ears-*.json", retention-days: 7 }
+
+  compare:
+    needs: hear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ears-*", merge-multiple: true }
+      - run: pip install -q numpy && python android/tools/lab/eval_ears.py compare ears-*.json
