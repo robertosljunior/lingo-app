@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "packs": [
   {
    "id": "ears",
@@ -54,10 +54,10 @@
   {
    "id": "voices",
    "title": "Vozes",
-   "about": "Grace, Marcus, Olivia e Tom.",
+   "about": "Vinte pessoas dos EUA, da Inglaterra, da Irlanda, da Escócia e da Índia.",
    "required": true,
-   "licence": "CC BY 4.0 e CC BY-SA 4.0",
-   "source": "Kyutai Pocket TTS, VCTK e Piper",
+   "licence": "CC BY 4.0, CC BY-SA 4.0 e livres com crédito",
+   "source": "Kyutai Pocket TTS, Piper, VCTK, LibriTTS-R, Jenny (Dioco), Alba, Hi-Fi TTS e CMU ARCTIC",
    "files": [
     {
      "path": "voices/pocket/lm_main.int8.onnx",
@@ -114,18 +114,6 @@
      "sha256": "da03bc427058b722a5e7082994457bd6b42352e9b3236014538c8c1dc23afd9a"
     },
     {
-     "path": "voices/british/olivia.onnx",
-     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-olivia.onnx",
-     "bytes": 22744424,
-     "sha256": "aa0cae3f25de82737e18c0f2a0ba1bbfbc67e5f8a31737359eb4be61a8a11eb4"
-    },
-    {
-     "path": "voices/british/olivia.tokens.txt",
-     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-olivia.tokens.txt",
-     "bytes": 940,
-     "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d"
-    },
-    {
      "path": "voices/british/tom.onnx",
      "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-tom.onnx",
      "bytes": 18681752,
@@ -142,6 +130,84 @@
      "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt",
      "bytes": 4082088,
      "sha256": "7b506d9a56752427ba62b505772d5a4a4212365b5e3bb249f81de0694f440d9f"
+    },
+    {
+     "path": "voices/british/england.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-england.onnx",
+     "bytes": 22147535,
+     "sha256": "ffaffef37503b9ee2ba25ec837a95ff17eb305848dc6764e77ebb0b67d74f025"
+    },
+    {
+     "path": "voices/british/england.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-england.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/british/elder.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-elder.onnx",
+     "bytes": 19349803,
+     "sha256": "2e390818b07a426469f204a2e9c865d9c3f612af58f32839f646bc1010078574"
+    },
+    {
+     "path": "voices/british/elder.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-elder.tokens.txt",
+     "bytes": 940,
+     "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d"
+    },
+    {
+     "path": "voices/british/ireland.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-ireland.onnx",
+     "bytes": 18681754,
+     "sha256": "5890fc916d422f6c3bb81101ba343039d1ca7ab1b6a0dd8a9882eebf75aac369"
+    },
+    {
+     "path": "voices/british/ireland.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-ireland.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/british/scotland.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-scotland.onnx",
+     "bytes": 18681754,
+     "sha256": "e08337c38e88ba5759db33e978a098fc2f959fac3291d8c1d07c54354c1b68bb"
+    },
+    {
+     "path": "voices/british/scotland.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-scotland.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/american/america.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-america.onnx",
+     "bytes": 22454042,
+     "sha256": "82cef81e183e10ac52458bed5b2c06a8e67eb1b84b88741e61fc8235b2630960"
+    },
+    {
+     "path": "voices/american/america.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-america.tokens.txt",
+     "bytes": 954,
+     "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"
+    },
+    {
+     "path": "voices/american/world.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-world.onnx",
+     "bytes": 22100944,
+     "sha256": "447648c6cd44faac73bc290eb5dd72e33fb906b4d88387db091512d1453b57bf"
+    },
+    {
+     "path": "voices/american/world.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-world.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/american/lexicon.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-american-lexicon.txt",
+     "bytes": 4128800,
+     "sha256": "c815177721814a759c2f378a55311dcc4451f980fe4c26090d9c71b8a53d92bd"
     }
    ]
   },

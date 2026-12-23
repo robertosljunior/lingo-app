@@ -25,7 +25,7 @@ class Sound(val pcm: FloatArray, val sampleRate: Int) {
 
 /** Ready-made voices: each pack holds one or many speakers and says any word of its list. */
 enum class Pack(val file: String, val british: Boolean) {
-    SOUTH("british/olivia", true), NORTH("british/tom", true), ENGLAND("british/england", true), AMERICA("american/america", false);
+    ENGLAND("british/england", true), NORTH("british/tom", true), ELDER("british/elder", true), IRELAND("british/ireland", true), SCOTLAND("british/scotland", true), AMERICA("american/america", false), WORLD("american/world", false);
 
     val words: String get() = if (british) "british/lexicon.txt" else "american/lexicon.txt"
 }
@@ -87,7 +87,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Sound>) = size > 60
     }
 
-    private fun throat(p: Person): Throat = CAST[p.id] ?: Throat.Recording
+    private fun throat(p: Person): Throat = CAST[p.id] ?: Throat.Speaker(Pack.ENGLAND, 58)
 
     /** Loads what these people need, so the first words of a call do not wait, and lets go of the rest. */
     @Synchronized
@@ -241,13 +241,31 @@ class Voices(private val dir: File, private val cache: File, private val threads
     }
 
     companion object {
+        /**
+         * Who speaks with which voice. Chosen by tools/lab/cast_people.py among the best of a thousand:
+         * natural, clear, of the right age, and different from the people they talk to. The gains bring
+         * everybody to the same loudness; the packs differ by up to ten decibels.
+         */
         val CAST: Map<String, Throat> = mapOf(
             "grace" to Throat.Recording, "marcus" to Throat.Recording,
-            "olivia" to Throat.Speaker(Pack.SOUTH, 0), "tom" to Throat.Speaker(Pack.NORTH, 0),
-            "aoife" to Throat.Speaker(Pack.ENGLAND, 58), "priya" to Throat.Speaker(Pack.ENGLAND, 85), "lindiwe" to Throat.Speaker(Pack.ENGLAND, 89), "amina" to Throat.Speaker(Pack.ENGLAND, 37), "dorothy" to Throat.Speaker(Pack.ENGLAND, 33, 0.95f, 0.9f),
-            "lily" to Throat.Speaker(Pack.ENGLAND, 43, 1.27f), "rohan" to Throat.Speaker(Pack.ENGLAND, 100, 1.14f),
-            "mei" to Throat.Speaker(Pack.AMERICA, 10), "sofia" to Throat.Speaker(Pack.AMERICA, 20), "leila" to Throat.Speaker(Pack.AMERICA, 30), "elena" to Throat.Speaker(Pack.AMERICA, 40),
-            "zoe" to Throat.Speaker(Pack.AMERICA, 50, 1.25f), "noah" to Throat.Speaker(Pack.AMERICA, 60, 1.2f), "camila" to Throat.Speaker(Pack.AMERICA, 70, 1.3f),
+            "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
+            "priya" to Throat.Speaker(Pack.ENGLAND, 68),
+            "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),
+            "amina" to Throat.Speaker(Pack.ENGLAND, 89, pace = 1.05f, gain = 1.04f),
+            "lily" to Throat.Speaker(Pack.ENGLAND, 43, pitch = 1.27f, gain = 1.16f),
+            "rohan" to Throat.Speaker(Pack.ENGLAND, 100, pitch = 1.12f, pace = 1.05f, gain = 1.15f),
+            "tom" to Throat.Speaker(Pack.NORTH, 0, pitch = 0.96f, gain = 0.69f),
+            "dorothy" to Throat.Speaker(Pack.ELDER, 0, pitch = 0.9f, pace = 0.88f, gain = 1.8f, shake = 0.008f),
+            "aoife" to Throat.Speaker(Pack.IRELAND, 0, gain = 1.41f),
+            "isla" to Throat.Speaker(Pack.SCOTLAND, 0, gain = 1.6f),
+            "arjun" to Throat.Speaker(Pack.WORLD, 3, gain = 0.63f),
+            "mei" to Throat.Speaker(Pack.AMERICA, 281, pace = 1.05f, gain = 0.54f),
+            "sofia" to Throat.Speaker(Pack.AMERICA, 310, pace = 1.05f, gain = 0.64f),
+            "leila" to Throat.Speaker(Pack.AMERICA, 711, pace = 0.97f, gain = 0.62f),
+            "elena" to Throat.Speaker(Pack.AMERICA, 379, pace = 0.97f, gain = 0.68f),
+            "zoe" to Throat.Speaker(Pack.AMERICA, 179, pitch = 1.2f, pace = 1.05f, gain = 0.56f),
+            "noah" to Throat.Speaker(Pack.AMERICA, 639, pitch = 1.2f, gain = 0.62f),
+            "camila" to Throat.Speaker(Pack.AMERICA, 757, pitch = 1.2f, pace = 1.05f, gain = 0.52f),
         )
     }
 }

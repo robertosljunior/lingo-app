@@ -195,7 +195,7 @@ fun ModelsScreen(onDone: () -> Unit) {
         if (ready) {
             BigButton("Começar", Modifier.fillMaxWidth().padding(bottom = 16.dp), onClick = onDone)
         } else {
-            val size = Formatter.formatShortFileSize(context, required.filter { states[it.id] != PackState.Ready }.sumOf { it.bytes })
+            val size = Formatter.formatShortFileSize(context, required.filter { states[it.id] != PackState.Ready }.sumOf(kit.store::left))
             BigButton(if (running) "Preparando…" else "Baixar o essencial ($size)", Modifier.fillMaxWidth().padding(bottom = 6.dp), Icons.Download, enabled = !running) { begin(required) }
             Text(if (running) "Pode sair do app: o download continua." else "", style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 14.dp))
         }
@@ -217,7 +217,7 @@ fun PackRow(p: ModelPack, s: PackState, modifier: Modifier = Modifier, onGet: ()
             }
             when (s) {
                 PackState.Ready -> Icon(Icons.Check, "pronto", Modifier.size(26.dp), L.c.good)
-                PackState.Missing, is PackState.Failed -> if (p.required && s == PackState.Missing) Text(size(p.bytes), style = T.label, color = L.c.soft) else RoundButton(Icons.Download, "Baixar ${p.title}", size = 48.dp, onClick = onGet)
+                PackState.Missing, is PackState.Failed -> if (p.required && s == PackState.Missing) Text(size(LocalKit.current.store.left(p)), style = T.label, color = L.c.soft) else RoundButton(Icons.Download, "Baixar ${p.title}", size = 48.dp, onClick = onGet)
                 is PackState.Downloading -> Text("${s.done * 100 / s.total}%", style = T.heading)
                 is PackState.Checking -> Text("conferindo", style = T.label, color = L.c.soft)
             }

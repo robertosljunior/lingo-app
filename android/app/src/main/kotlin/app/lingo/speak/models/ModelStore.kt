@@ -80,6 +80,9 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     /** Looks at the disk again, e.g. after files were copied by hand while developing. */
     fun refresh() = states.update { old -> catalog.packs.associate { p -> p.id to if (present(p)) PackState.Ready else old[p.id].let { if (it == PackState.Ready) PackState.Missing else it ?: PackState.Missing } } }
 
+    /** What still has to be fetched: an update may bring only a few new files of a pack. */
+    fun left(p: ModelPack): Long = p.files.filter { file(it.path).length() != it.bytes }.sumOf { it.bytes }
+
     /** A finished file only gets its final name after the check, so name and size are enough here. */
     private fun present(p: ModelPack) = p.files.all { file(it.path).length() == it.bytes }
 

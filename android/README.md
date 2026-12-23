@@ -1,7 +1,7 @@
 # Lingo para Android
 
-Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, você conversa,
-e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
+Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, sozinhas ou em
+grupo, de lugares com som de verdade; você conversa, e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
 celular. Depois do primeiro download não precisa de internet, e nenhuma fala sai do aparelho.
 
 O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
@@ -9,7 +9,7 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 ## Instalar
 
 1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
-2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi.
+2. Na primeira vez o app baixa as partes essenciais (cerca de 1,5 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
 3. A parte **Conversa livre** (2,5 GB) é opcional e pede um celular com 8 GB de memória. Sem ela as
    ligações seguem um roteiro que reage ao que você diz.
 
@@ -32,6 +32,11 @@ microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma o
 
 Antes de entrar no app, cada frase dos exercícios passa por filtros e por uma leitura
 (`tools/content/review_sentences.py`): quem pode ler, e se a tradução diz o mesmo.
+
+Numa ligação em grupo há um palco (`talk/Stage.kt`): cada pessoa tem rosto, voz e risada próprios, e elas se interrompem,
+riem juntas e falam umas das outras. O roteiro (`assets/groups.txt`) diz o que acontece; com a Conversa livre, o modelo
+improvisa em cima dele a partir do que você disse. Atrás das vozes há um lugar (`audio/Ambience.kt`) que silencia quando é
+a sua vez, a não ser que você use fones.
 
 A inteligência de conversa só faz o papel da outra pessoa e sugere frases mais naturais. Ela **não**
 dá nota e não decide o que você aprendeu. Quando algo não pode ser avaliado, o app diz isso em vez
@@ -62,8 +67,8 @@ No emulador, a versão de desenvolvimento aceita dois atalhos, dentro de `files/
 ## Modelos
 
 O app baixa cada arquivo do endereço listado em `app/src/main/assets/models.json` e só o usa depois
-de conferir tamanho e SHA-256. Os que foram preparados aqui ficam na Release `android-models-1`
-(fluxo `.github/workflows/android-models.yml`). Fontes e licenças: [LICENCAS.md](LICENCAS.md).
+de conferir tamanho e SHA-256. Os que foram preparados aqui ficam nas Releases `android-models-1` e `android-models-2`
+(fluxo `.github/workflows/android-models.yml`); um arquivo publicado nunca muda, novidade ganha endereço novo. Fontes e licenças: [LICENCAS.md](LICENCAS.md).
 
 ## Decisões e medidas
 

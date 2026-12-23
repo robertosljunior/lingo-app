@@ -26,10 +26,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: l
-        run: echo "people=$(ls android/tools/lab/avatars/portraits | sed 's/\.[a-z]*$//' | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+        # Only who has no face in the app yet. To redo somebody, delete their folder in the assets.
+        run: |
+          for p in android/tools/lab/avatars/portraits/*; do
+            id=$(basename "${p%.*}")
+            [ -f "android/app/src/main/assets/people/$id/rig.bin" ] || echo "$id"
+          done | jq -Rsc 'split("\n") | map(select(length > 0))' | sed 's/^/people=/' >> "$GITHUB_OUTPUT"
 
   animate:
     needs: list
+    if: ${{ needs.list.outputs.people != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
