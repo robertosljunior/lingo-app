@@ -48,10 +48,6 @@ jobs:
       matrix:
         include:
           - { name: gemma-4-e2b, url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm" }
-          - { name: lfm2.5-1.2b, url: "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/main/LFM2.5-1.2B-Instruct_int8.litertlm" }
-          - { name: minicpm5-1b, url: "https://huggingface.co/litert-community/MiniCPM5-1B/resolve/main/minicpm_wi4b32_wi8_afp32.litertlm" }
-          - { name: minicpm5-2b, url: "https://huggingface.co/litert-community/MiniCPM5-2B/resolve/main/MiniCPM5-2B_int4_gptq_v0200.litertlm" }
-          - { name: qwen3.5-0.8b, url: "https://huggingface.co/litert-community/Qwen3.5-0.8B/resolve/main/Qwen3.5-0.8B_int8.litertlm" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

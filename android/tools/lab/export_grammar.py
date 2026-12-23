@@ -22,7 +22,9 @@ import onnx
 import onnxruntime as ort
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
-from transformers import AutoTokenizer, T5ForConditionalGeneration
+from huggingface_hub import hf_hub_download
+from sentencepiece import SentencePieceProcessor
+from transformers import T5ForConditionalGeneration
 
 REPO = "Unbabel/gec-t5_small"
 PREFIX = "gec: "
@@ -73,15 +75,16 @@ def greedy(enc, dec, ids, limit=96):
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    tok = AutoTokenizer.from_pretrained(REPO, use_fast=False)
-    model = T5ForConditionalGeneration.from_pretrained(REPO, torch_dtype=torch.float32, attn_implementation="eager").eval()
-    ids = torch.tensor([tok(PREFIX + "She work in a hospital.").input_ids])
+    sp = SentencePieceProcessor(model_file=hf_hub_download(REPO, "spiece.model"))
+    encode = lambda s: sp.encode(PREFIX + s) + [1]  # noqa: E731
+    decode = lambda ids: sp.decode([i for i in ids if 2 < i < sp.get_piece_size()])  # noqa: E731
+    model = T5ForConditionalGeneration.from_pretrained(REPO, dtype=torch.float32, attn_implementation="eager").eval()
+    ids = torch.tensor([encode("She work in a hospital.")])
     with torch.no_grad():
         mem = Encoder(model)(ids)
         e = export(Encoder(model), (ids,), os.path.join(out, "grammar-encoder.onnx"), ["ids"], ["memory"], {"ids": {1: "n"}, "memory": {1: "n"}})
         d = export(Decoder(model), (torch.tensor([[0, 5, 6]]), mem), os.path.join(out, "grammar-decoder.onnx"), ["ids", "memory"], ["logits"],
                    {"ids": {1: "m"}, "memory": {1: "n"}})
-    sp = tok.sp_model
     with open(os.path.join(out, "grammar-vocab.tsv"), "w", encoding="utf8", newline="\n") as f:
         for i in range(sp.get_piece_size()):
             kind = "u" if sp.is_unknown(i) else "c" if sp.is_control(i) or sp.is_unused(i) else "n"
@@ -100,13 +103,13 @@ def main():
     norm = lambda s: "".join(c for c in s.lower() if c.isalnum() or c == " ").split()  # noqa: E731
     check, same, good, calm, t_int8 = [], 0, 0, 0, 0.0
     for kind, s, right in pairs + [("extra", s, []) for s in extra]:
-        ids = tok(PREFIX + s).input_ids
+        ids = encode(s)
         t = time.time()
         got = greedy(enc, dec, ids)
         t_int8 += time.time() - t
-        text = tok.decode(got, skip_special_tokens=True)
+        text = decode(got)
         with torch.no_grad():
-            ref = tok.decode(model.generate(torch.tensor([ids]), max_new_tokens=96, num_beams=1, do_sample=False)[0], skip_special_tokens=True)
+            ref = decode(model.generate(torch.tensor([ids]), max_new_tokens=96, num_beams=1, do_sample=False)[0].tolist())
         same += text == ref
         if right:
             hit = any(norm(text) == norm(r) for r in right)

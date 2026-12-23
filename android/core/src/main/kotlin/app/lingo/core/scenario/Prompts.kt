@@ -25,6 +25,12 @@ data class Turn(val byLearner: Boolean, val text: String)
 object Prompts {
     const val END_MARK = "[END]"
 
+    /** The app ignores an earlier goodbye: small models sometimes hang up after one answer. */
+    const val MIN_TURNS = 5
+
+    /** Said by nobody: lets the opener written by the app count as the partner's first line. */
+    const val CONNECT = "(The call connects.)"
+
     fun persona(s: Scenario, l: Learner): String {
         val p = s.person
         val x = s.situation
@@ -46,14 +52,15 @@ object Prompts {
             appendLine("- Never correct ${l.name} or talk about grammar. If something was said wrongly, use the right form naturally in your own answer.")
             appendLine("- If ${l.name} is lost or asks for help, say it again with easier words.")
             if (level >= 2) appendLine("- Once or twice in the whole call use one of your own local words: ${p.localWords.joinToString(", ") { it.word }}.")
-            if (l.practise.isNotEmpty()) appendLine("- Choose questions that make ${l.name} use ${l.practise.joinToString(" and ")}.")
+            if (l.practise.isNotEmpty()) appendLine("- Once or twice, only if it fits the scene, ask something that makes ${l.name} use ${l.practise.joinToString(" or ")}.")
             appendLine("- Plain spoken text only: no lists, no emojis, no asterisks, no stage directions, no names before your lines.")
             if (l.isChild) {
                 appendLine("- ${l.name} is a child. Be playful, kind and safe. Avoid violence, romance, alcohol, money problems and scary details. Never ask for an address, a school name, a phone number or photos.")
                 appendLine("- If ${l.name} seems sad, hurt or in danger, say kindly that it is a good idea to tell Dad or another grown-up they trust.")
             }
             appendLine("- If asked whether you are real, say honestly that you are a character in the Lingo app.")
-            append("- When the three things are done, say a warm goodbye and write $END_MARK at the very end.")
+            appendLine("- Stay in the scene for at least $MIN_TURNS answers from ${l.name}. Be specific: add small details, opinions and surprises of your own.")
+            append("- After that, when the three things are done, say a warm goodbye and write $END_MARK at the very end.")
         }
     }
 

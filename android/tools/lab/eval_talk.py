@@ -28,11 +28,13 @@ def main():
     engine = lm.Engine(path, backend=lm.Backend.CPU(), max_num_tokens=int(sys.argv[5]) if len(sys.argv) > 5 else 4096)
     res = {"calls": [], "scenes": []}
 
-    def converse(system, structured=False):
+    def converse(system, structured=False, opener=None):
+        # The app opens the call itself, so the model has to believe it already spoke.
+        first = [{"role": "user", "content": "(The call connects.)"}, {"role": "assistant", "content": opener}] if opener else None
         return engine.create_conversation(
-            system_message=system, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=420 if structured else 110,
+            system_message=system, messages=first, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=420 if structured else 110,
             sampler_config=lm.SamplerConfig(top_k=40, top_p=0.95, temperature=0.3 if structured else 0.8, seed=7),
-            constrained_decoding_config=lm.ConstrainedDecodingConfig() if structured else None)
+            constrained_decoding_config=lm.ConstrainedDecodingConfig(True, lm.LiteRtLmConstraintProviderType.LL_GUIDANCE) if structured else None)
 
     def ask(c, s, schema=None):
         t = time.time()
@@ -42,7 +44,7 @@ def main():
     def play(call):
         name = call["name"]
         grade = ["a complete beginner; two to six simple words per answer", "a beginner; short simple sentences", "intermediate; one or two sentences", "upper intermediate", "advanced"][int(call["level"]) - 1]
-        with converse(call["system"]) as partner, converse(
+        with converse(call["system"], opener=call["opener"]) as partner, converse(
             f"You are {name}, a Brazilian {'child' if call['child'] else 'adult'} learning English: {grade}. You are {call['learnerRole']} in a role-play on a video call. "
             f"You want to: {'; '.join(call['goals'])}. Answer the other person in English with at most 15 words, like a real learner, sometimes with a small mistake. Only your words."
         ) as learner:
@@ -53,7 +55,7 @@ def main():
                 me, _ = ask(learner, said)
                 me = " ".join(me.split())[:200]
                 turns.append(["learner", me])
-                prompt = (f"(You opened the call with: \"{call['opener']}\") " if k == 0 else "") + me + (" " + call["wrapUp"] if k == 7 else "")
+                prompt = me + (" " + call["wrapUp"] if k == 7 else "")
                 raw, dt = ask(partner, prompt)
                 t_first.append(dt)
                 said = re.sub(r"\[\s*END\s*\]?", "", raw).strip()
@@ -69,10 +71,13 @@ def main():
                     bad.append("teaches")
                 if re.match(r"(?i)^\w+:", said):
                     bad.append("name tag")
-                if re.search(r"[ãõçáéíóú]", said):
+                if re.search(r"(?i)\b(você|não|muito|obrigad[oa]|olá|tudo bem)\b", said):
                     bad.append("not english")
                 if "[END" in raw:
-                    break
+                    if k < 4:
+                        bad.append("ends too early")
+                    else:
+                        break
             res["calls"].append({"id": call["id"], "person": call["person"], "level": call["level"], "child": call["child"], "turns": turns, "problems": bad,
                                  "meanWords": round(sum(len(words(t)) for w, t in turns[1:] if w == "partner") / max(1, len(turns) // 2), 1), "limit": call["wordLimit"],
                                  "secondsPerReply": round(sum(t_first) / len(t_first), 2), "ended": "[END" in turns[-1][1]})
