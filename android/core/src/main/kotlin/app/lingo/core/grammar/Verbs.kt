@@ -15,7 +15,11 @@ object Verbs {
 
     private val common = ("work live like play study want need help love look start stop talk walk watch open close call try use ask answer cook clean travel visit wait " +
         "listen stay move change enjoy finish happen believe agree plan decide hope miss arrive depend belong seem laugh smile dance rain snow learn turn follow create " +
-        "remember explain prefer suggest worry carry marry hurry copy cry").split(' ').toSet()
+        "remember explain prefer suggest worry carry marry hurry copy cry add allow answer appear argue arrange attack avoid bake bark bathe behave blow boil book boss breathe brush burn celebrate chat check " +
+        "cheer clap climb collect complain cough count cross damage date deliver deserve destroy die discuss dislike divide drop earn email end escape examine expect fail fill fish fix fold gain grab greet " +
+        "guess hang happen hate hug improve include invite iron join joke jog jump kick kill kiss knock land last lie lift lock manage march measure mention mix need notice obey offer order own pack paint park pass " +
+        "phone pick plant point practice practise pray prepare press print promise protect provide pull push rent repair repeat reply rest return review rush save score scream search serve share shop shout sign ski " +
+        "smell smoke solve sound spell spill stare study surf surprise taste text thank tie touch train translate trust type visit warn wash waste weigh whisper wish wonder yell").split(' ').toSet()
 
     private val byForm: Map<String, String> = HashMap<String, String>().apply {
         for ((b, p, q) in irregular) {
@@ -40,6 +44,23 @@ object Verbs {
         if (x.endsWith("ed") && x.length > 4 && x[x.length - 3] == x[x.length - 4]) return x.dropLast(3)
         return x
     }
+
+    /** "go" becomes "going", "make" becomes "making", "run" becomes "running". */
+    fun ing(w: String): String {
+        val x = w.lowercase()
+        val doubled = setOf("get", "run", "swim", "sit", "put", "cut", "stop", "win", "shop", "plan", "chat", "jog", "drop", "begin", "forget", "let", "hit", "shut", "set", "hug", "clap", "grab", "ski")
+        return when {
+            x == "be" || x == "see" || x.endsWith("ee") -> x + "ing"
+            x.endsWith("ie") -> x.dropLast(2) + "ying"
+            x == "ski" -> "skiing"
+            x in doubled -> x + x.last() + "ing"
+            x.endsWith("e") -> x.dropLast(1) + "ing"
+            else -> x + "ing"
+        }
+    }
+
+    /** "go" becomes "gone"; null for words that are not in the list of irregular verbs. */
+    fun participle(w: String): String? = irregular.firstOrNull { it[0] == w.lowercase() }?.get(2)
 
     fun isKnown(w: String): Boolean = base(w).let { it in common || it in byForm }
     fun isPast(w: String): Boolean = w.lowercase().let { it in pasts || (it.endsWith("ed") && it.length > 3) }

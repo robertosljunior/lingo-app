@@ -32,7 +32,9 @@ def corpus(root):
     for f in sorted(glob.glob(os.path.join(root, "**", "*.trans.txt"), recursive=True)):
         for l in open(f):
             u, t = l.strip().split(" ", 1)
-            yield os.path.join(os.path.dirname(f), u + ".flac"), t.lower().split()
+            x = os.path.join(os.path.dirname(f), u + ".flac")
+            if os.path.exists(x):  # each machine gets a slice of the recordings, but all the texts
+                yield x, t.lower().split()
 
 
 def align(model, lexpath, root, out, shard, shards):

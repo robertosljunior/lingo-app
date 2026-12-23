@@ -3,6 +3,8 @@ package app.lingo.speak.speech
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import app.lingo.core.grammar.Correction
+import app.lingo.core.grammar.GreedyCorrector
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.PhonePosteriors
@@ -118,32 +120,21 @@ class Ears(dir: File, threads: Int) : Closeable {
 }
 
 /** Rewrites one sentence correctly with a small network that runs in a few tens of milliseconds. */
-class GrammarModel(encoder: File, decoder: File, private val pieces: PieceTokenizer, threads: Int) : SentenceCorrector, Closeable {
+class GrammarModel(encoder: File, decoder: File, pieces: PieceTokenizer, threads: Int) : SentenceCorrector, Closeable {
     private val env = OrtEnvironment.getEnvironment()
     private val enc = session(encoder, threads)
     private val dec = session(decoder, threads)
+    private val greedy = GreedyCorrector(pieces)
 
-    override suspend fun correct(sentence: String): String {
-        val ids = pieces.encode(PieceTokenizer.PREFIX + sentence) + PieceTokenizer.END
-        if (ids.size > 120) return sentence
-        ids(ids).use { x ->
-            enc.run(mapOf("ids" to x)).use { m ->
-                val memory = m[0] as OnnxTensor
-                val out = arrayListOf(PieceTokenizer.PAD)
-                repeat(ids.size * 2 + 12) {
-                    val next = ids(out.toIntArray()).use { y ->
-                        dec.run(mapOf("ids" to y, "memory" to memory)).use { r ->
-                            val b = (r[0] as OnnxTensor).floatBuffer
-                            var best = 0
-                            for (i in 1 until b.remaining()) if (b.get(i) > b.get(best)) best = i
-                            best
-                        }
-                    }
-                    if (next == PieceTokenizer.END) return pieces.decode(out.toIntArray())
-                    out += next
-                }
-                return pieces.decode(out.toIntArray())
+    override suspend fun correct(sentence: String): Correction {
+        val open = ArrayList<AutoCloseable>()
+        try {
+            return greedy.run(sentence) { said ->
+                val read = ids(said).use { enc.run(mapOf("ids" to it)) }.also { open += it }
+                GreedyCorrector.Decoder { soFar -> ids(soFar).use { y -> dec.run(mapOf("ids" to y, "memory" to read[0] as OnnxTensor)).use { (it[0] as OnnxTensor).floatBuffer } } }
             }
+        } finally {
+            open.forEach(AutoCloseable::close)
         }
     }
 

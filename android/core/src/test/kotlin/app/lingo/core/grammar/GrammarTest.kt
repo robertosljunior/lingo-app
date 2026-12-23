@@ -95,12 +95,45 @@ class GrammarTest {
     @Test
     fun rulesAndCorrectorTogether() = runBlocking {
         val answers = checked.associate { it.text to it.fixed }
-        val checker = GrammarChecker { answers[it] ?: it }
+        val checker = GrammarChecker { Correction(answers[it] ?: it) }
         val errors = pairs.filter { it.type != "ok" }
         val fixed = errors.count { p -> checker.check(p.wrong).let { r -> p.right.any { same(it, r.corrected) } } }
         val alarms = (pairs.filter { it.type == "ok" }.map { it.wrong } + checked.drop(pairs.size).map { it.text }).count { !checker.check(it).isCorrect }
         println("fixed $fixed of ${errors.size}; false alarms $alarms of ${pairs.count { it.type == "ok" } + checked.size - pairs.size}")
         assertTrue("$fixed", fixed >= 128)
+    }
+
+    /** What the network answered, and what the learner must be told. */
+    @Test
+    fun answersOfTheNetworkAreFiltered() = runBlocking {
+        suspend fun told(said: String, answer: String, boldness: Float = 9f) = GrammarChecker { Correction(answer, boldness) }.check(said).corrected
+        // Nobody can hear these differences.
+        assertEquals("I think your right.", told("I think your right.", "I think you're right."))
+        assertEquals("We went to the theater.", told("We went to the theater.", "We went to the theatre."))
+        assertEquals("I wasn't able to come.", told("I wasn't able to come.", "I was n't able to come."))
+        // Both are said.
+        assertEquals("I'm living with my parents.", told("I'm living with my parents.", "I live with my parents."))
+        assertEquals("I forget his name.", told("I forget his name.", "I forgot his name."))
+        assertEquals("Who are you buying that for?", told("Who are you buying that for?", "Who are you buying for that?"))
+        // A timid change of a right sentence is dropped, the same change after a sure mistake is not.
+        assertEquals("She works in the bank.", told("She works in the bank.", "She works at the bank.", 1f))
+        assertEquals("She works at the bank.", told("She work in the bank.", "She works at the bank.", 7f))
+        // Mistakes stay mistakes.
+        assertEquals("Yesterday I forgot his name.", told("Yesterday I forget his name.", "Yesterday I forgot his name."))
+        assertEquals("He didn't eat anything.", told("He don't eat nothing.", "He didn't eat anything."))
+        assertEquals("She is wearing a red dress.", told("She is wearing a dress red.", "She is wearing a red dress."))
+        assertEquals("He travels to São Paulo every month.", told("He travel to São Paulo every month.", "He travels to Sao Paulo every month."))
+        assertEquals("I have never been to Canada.", told("I never go to Canada.", "I have never go to Canada."))
+        assertEquals("Can you help me?", told("Do you can help me?", "Can you help me?"))
+        assertEquals("I have to do my homework before going out.", told("I have to make my homework before to go out.", "I have to do my homework before going out."))
+    }
+
+    @Test
+    fun aSentenceReadOnlyByOurRulesIsNotAModel() = runBlocking {
+        val said = "My brother have thirty years, and he work in a hospital."
+        assertEquals(false, GrammarChecker(null).check(said).complete)
+        assertEquals(false, GrammarChecker { error("no memory") }.check(said).complete)
+        assertEquals(true, GrammarChecker { Correction("My brother is thirty years old, and he works in a hospital.") }.check(said).complete)
     }
 
     @Test
@@ -113,10 +146,10 @@ class GrammarTest {
 
     @Test
     fun checkerCombinesBothAndDistrustsWildRewrites() = runBlocking {
-        val fixed = GrammarChecker { it.replace("She work", "She works") }.check("She work with the car of my father.")
+        val fixed = GrammarChecker { Correction(it.replace("She work", "She works")) }.check("She work with the car of my father.")
         assertEquals("She works with my father's car.", fixed.corrected)
         assertEquals(setOf("grm.sva", "grm.possessive"), fixed.issues.map { it.skillId }.toSet())
-        val wild = GrammarChecker { "Completely different words that nobody has ever said before." }.check("I like my new house very much.")
+        val wild = GrammarChecker { Correction("Completely different words that nobody has ever said before.") }.check("I like my new house very much.")
         assertTrue(wild.isCorrect)
         val broken = GrammarChecker { error("model died") }.check("I am knowing the answer.")
         assertEquals("I know the answer.", broken.corrected)

@@ -4,11 +4,6 @@ import app.lingo.core.learning.Skill
 import app.lingo.core.learning.Skills
 import kotlinx.serialization.Serializable
 
-/** Anything able to rewrite a sentence correctly (on the phone: a small T5 network). */
-fun interface SentenceCorrector {
-    suspend fun correct(sentence: String): String
-}
-
 /** One change between what was said and the corrected sentence, in words. */
 @Serializable
 data class GrammarIssue(
@@ -22,8 +17,12 @@ data class GrammarIssue(
     val skill: Skill get() = Skills[skillId] ?: Skills["grm.other"]!!
 }
 
+/**
+ * @param complete false when only our own rules read the sentence: what they changed was wrong, but
+ *   something else may still be, so [corrected] must not be practised as a model.
+ */
 @Serializable
-data class GrammarResult(val original: String, val corrected: String, val issues: List<GrammarIssue>) {
+data class GrammarResult(val original: String, val corrected: String, val issues: List<GrammarIssue>, val complete: Boolean = true) {
     val isCorrect: Boolean get() = issues.isEmpty()
 }
 
@@ -33,10 +32,13 @@ class GrammarChecker(private val corrector: SentenceCorrector?) {
         val clean = SpokenGrammar.clean(sentence)
         if (SpokenGrammar.words(clean).size < 2) return GrammarResult(sentence, sentence, emptyList())
         val (patched, found) = BrazilianHabits.apply(clean)
-        val fixed = corrector?.let { runCatching { it.correct(patched) }.getOrNull() }?.takeIf { plausible(patched, it) } ?: patched
-        val sure = GrammarDiff.withoutGuesses(patched, fixed)
+        val answer = corrector?.let { runCatching { it.correct(PlainLetters.of(patched)) }.getOrNull() }
+        // Who made one mistake probably made another, so a second change needs less proof.
+        val bold = answer != null && answer.boldness >= if (found.isEmpty()) BOLD else BOLD / 3
+        val fixed = if (bold) PlainLetters.undo(SpokenGrammar.glue(answer.text), patched).takeIf { plausible(patched, it) }?.let(BrazilianHabits::finish) else patched
+        val sure = GrammarDiff.withoutGuesses(patched, fixed ?: patched)
         val issues = GrammarDiff.issues(clean, sure, found)
-        return GrammarResult(clean, if (issues.isEmpty()) clean else SpokenGrammar.tidy(sure), issues)
+        return GrammarResult(clean, if (issues.isEmpty()) clean else SpokenGrammar.tidy(sure), issues, complete = answer != null && fixed != null)
     }
 
     /** A correction that rewrites half of the sentence is a guess about meaning, not grammar. */
@@ -47,13 +49,18 @@ class GrammarChecker(private val corrector: SentenceCorrector?) {
         val changed = GrammarDiff.align(x, y).sumOf { maxOf(it.aEnd - it.aStart, it.bEnd - it.bStart) }
         return changed <= maxOf(3, x.size / 2)
     }
+
+    private companion object {
+        /** See [Correction.boldness]; measured with core/…/bench/GrammarBench.kt. */
+        const val BOLD = 3f
+    }
 }
 
 /** Speech is not writing: hesitations, repeated words and punctuation are not grammar mistakes. */
 object SpokenGrammar {
     private val fillers = Regex("""\b(um+|uh+|er+m*|hm+|mm+|ah|eh)\b[,.]?\s*""", RegexOption.IGNORE_CASE)
     private val repeated = Regex("""\b(\w+(?:'\w+)?)(?:[,.]?\s+\1\b)+""", RegexOption.IGNORE_CASE)
-    private val word = Regex("""[A-Za-z0-9]+(?:['’][A-Za-z]+)*""")
+    private val word = Regex("""[\p{L}0-9]+(?:['’]\p{L}+)*""")
     private val mayRepeat = setOf("very", "that", "had", "no", "yes", "really", "so", "bye", "ha", "well")
 
     fun clean(s: String): String {
@@ -63,6 +70,9 @@ object SpokenGrammar {
 
     fun words(s: String): List<String> = word.findAll(s).map { it.value }.toList()
     fun wordRanges(s: String): List<IntRange> = word.findAll(s).map { it.range }.toList()
+
+    /** The corrector sometimes answers "was n't" and "o' clock". */
+    fun glue(s: String): String = s.replace(Regex("""\s+n't\b"""), "n't").replace(Regex("""\s+'(s|re|m|ve|ll|d|t)\b"""), "'$1").replace(Regex("""\b([oO])'\s+clock\b"""), "$1'clock")
 
     fun tidy(s: String): String {
         val t = s.replace(Regex("""\s+([,.?!;:])"""), "$1").replace(Regex("""\s+'\s*(\w+)"""), "'$1").replace(Regex("\\s+"), " ").trim()
@@ -82,7 +92,7 @@ object SpokenGrammar {
     )
 
     /** Contractions and their long forms are the same thing. */
-    fun canonical(w: String): List<String> = (expansions[w.lowercase()] ?: w.lowercase()).split(' ')
+    fun canonical(w: String): List<String> = (expansions[w.lowercase()] ?: Spelling.american(w.lowercase())).split(' ')
 }
 
 /**
@@ -121,9 +131,19 @@ object BrazilianHabits {
         Rule("grm.there_is", "^(have(?! some)|has) (many|some|two|three|four|five|a lot of|lots of|several|few)\\b") { m -> "there are ${m.groupValues[2]}" },
         Rule("grm.there_is", "^((?:in|on|at|near) (?:\\w+ ){1,3}?\\w+),? (?:have|has) (a|an|one)\\b") { m -> "${m.groupValues[1]}, there is ${m.groupValues[2]}" },
         Rule("grm.there_is", "^((?:in|on|at|near) (?:\\w+ ){1,3}?\\w+),? (?:have|has) (many|some|two|three|a lot of|lots of|several)\\b") { m -> "${m.groupValues[1]}, there are ${m.groupValues[2]}" },
+        Rule("grm.modal", "^(?:do|does|did) (I|you|he|she|it|we|they) (can|could|must|should|will|would)\\b") { m -> "${m.groupValues[2]} ${m.groupValues[1]}" },
+        Rule("grm.make_do", "\\b(make|makes|made|making) ((?:my|your|his|her|our|their|the|some|this) )?homeworks?\\b") { m ->
+            val v = mapOf("make" to "do", "makes" to "does", "made" to "did", "making" to "doing")
+            "${v[m.groupValues[1].lowercase()]} ${m.groupValues[2]}homework"
+        },
+        Rule("grm.verb_to", "\\b(before|after|without) to (?!the\\b|my\\b)([a-z]+)\\b") { m -> if (Verbs.isKnown(m.groupValues[2])) "${m.groupValues[1]} ${Verbs.ing(m.groupValues[2])}" else m.value },
+        Rule("grm.negative", "\\b((?:do|does|did|ca|could|wo|would|have|has|had)n't|cannot|never) ([a-z]+(?: (?:to|with|about|for|at|me|him|her|you|us|them))?) (nobody|nothing|nowhere|no one)\\b") { m ->
+            val v = mapOf("nobody" to "anybody", "nothing" to "anything", "nowhere" to "anywhere", "no one" to "anyone")
+            "${m.groupValues[1]} ${m.groupValues[2]} ${v[m.groupValues[3].lowercase()]}"
+        },
         Rule("grm.question", "^what means (.+?)\\?*$") { m -> "what does ${m.groupValues[1]} mean?" },
         Rule("grm.question", "^how (?:do you|can I|I) (?:say|call) (.+?) in english\\??$") { m -> "how do you say ${m.groupValues[1]} in English?" },
-        Rule("grm.say_tell", "\\b(explain|explained) (me|him|her|us|them) (.+?)([.?!]?)$") { m -> "${m.groupValues[1]} ${m.groupValues[3]} to ${m.groupValues[2]}${m.groupValues[4]}" },
+        Rule("grm.say_tell", "\\b(explain|explained) (me|him|her|us|them) ([^,.;?!]+?)(?=[,.;?!]|$| (?:and|but|because|so|when|before|after|if)\\b)") { m -> "${m.groupValues[1]} ${m.groupValues[3]} to ${m.groupValues[2]}" },
         Rule("grm.say_tell", "\\b(say|said) (me|him|her|us|them)\\b") { m -> "${if (m.groupValues[1].equals("say", true)) "tell" else "told"} ${m.groupValues[2]}" },
         Rule("grm.say_tell", "\\b(I|he|she|we|they|you) told that\\b") { m -> "${m.groupValues[1]} said that" },
         Rule("grm.word_choice", "\\b(lose|lost|losing) (the|my|our|his|her) (bus|train|flight|plane|class|metro|subway)\\b(?! of)") { m ->
@@ -166,6 +186,13 @@ object BrazilianHabits {
             "${m.groupValues[1]} ${m.groupValues[2]} ${m.groupValues[4]} ${m.groupValues[3]}"
         },
     )
+
+    /** What the corrector leaves half done: "I have never go" becomes "I have never been". */
+    fun finish(s: String): String = Regex("\\b(have|has|'ve|haven't|hasn't) ((?:never|ever|already|just|always|not) )(\\w+)( to)?\\b", RegexOption.IGNORE_CASE).replace(s) { m ->
+        val (have, adverb, verb, to) = m.destructured
+        val done = Verbs.participle(verb)
+        if (done == null || Verbs.isParticiple(verb)) m.value else "$have $adverb${if (verb.equals("go", true) && to.isNotEmpty()) "been" else done}$to"
+    }
 
     /** One rule that fired: which skill it belongs to and the words it removed or added. */
     class Fired(val skillId: String, val touched: Set<String>)
@@ -222,7 +249,11 @@ object GrammarDiff {
             val last = out.lastOrNull()
             if (last != null && last.aEnd == s[0] && last.bEnd == s[2]) out[out.lastIndex] = last.copy(aEnd = s[1], bEnd = s[3]) else out += Edit(s[0], s[1], s[2], s[3])
         }
-        return out.filter { e -> a.subList(e.aStart, e.aEnd).flatMap(SpokenGrammar::canonical) != b.subList(e.bStart, e.bEnd).flatMap(SpokenGrammar::canonical) }
+        return out.filter { e ->
+            val x = a.subList(e.aStart, e.aEnd)
+            val y = b.subList(e.bStart, e.bEnd)
+            x.flatMap(SpokenGrammar::canonical) != y.flatMap(SpokenGrammar::canonical) && !Spelling.soundsAlike(x, y)
+        }
     }
 
     /**
@@ -233,9 +264,12 @@ object GrammarDiff {
         val a = SpokenGrammar.words(spoken)
         val b = SpokenGrammar.words(fixed)
         val at = SpokenGrammar.wordRanges(fixed)
+        if (ErrorNames.endsOnPurpose(a, b)) return spoken
         var out = fixed
-        for (e in align(a, b).reversed()) {
-            if (!ErrorNames.isGuess(a, b, e)) continue
+        val edits = align(a, b)
+        val moved = edits.flatMap { a.subList(it.aStart, it.aEnd) }.map { it.lowercase() }.toSet() intersect edits.flatMap { b.subList(it.bStart, it.bEnd) }.map { it.lowercase() }.toSet()
+        for (e in edits.reversed()) {
+            if (!ErrorNames.isGuess(a, b, e, moved)) continue
             val said = a.subList(e.aStart, e.aEnd).joinToString(" ")
             out = when {
                 e.bEnd > e.bStart -> out.replaceRange(at[e.bStart].first..at[e.bEnd - 1].last, said)
@@ -308,26 +342,62 @@ object ErrorNames {
     /** Words Portuguese speakers really mix up; any other swap of content words is a guess about meaning. */
     private val mixedUp = listOf(
         "make do have take get give throw", "say tell speak talk explain", "borrow lend", "lose miss waste", "know meet", "learn teach", "look see watch", "hear listen", "win earn gain",
-        "stay be keep", "go come arrive", "remember remind", "pretend intend", "assist watch", "bring take", "fun funny", "job work", "travel trip journey", "people person", "child children",
+        "stay be keep", "go come arrive", "remember remind", "pretend intend", "assist watch", "fun funny", "job work", "travel trip journey", "people person", "child children",
     ).map { it.split(' ').toSet() }
+    private val plurals = setOf("i", "you", "we", "they", "there", "who", "what", "where", "when", "why", "how", "people", "children", "men", "women", "and", "but", "so", "to")
+    private val soft = setOf("only", "quite", "also", "just", "really", "too")
+    private val taste = setOf(setOf("this", "there"), setOf("loud", "loudly"), setOf("slow", "slowly"), setOf("quick", "quickly"), setOf("who", "whom"), setOf("my", "our"))
+    private val several = ("two three four five six seven eight nine ten eleven twelve twenty thirty hundred many several few some these those all both other of more most lot lots any no").split(' ').toSet() + (2..99).map { "$it" }
+    private val single = "a an one this that every each another".split(' ').toSet()
+    private val stative = "agree know want need like believe understand prefer own love hate mean belong have".split(' ').toSet()
     private val timeCue = setOf("yesterday", "ago", "last", "when", "then", "now", "today", "since", "before", "already", "while", "tomorrow", "was", "were", "had")
 
-    fun isGuess(a: List<String>, b: List<String>, e: GrammarDiff.Edit): Boolean {
-        val x = a.subList(e.aStart, e.aEnd).flatMap(SpokenGrammar::canonical)
-        val y = b.subList(e.bStart, e.bEnd).flatMap(SpokenGrammar::canonical)
+    /** "Who are you buying that for?" is how people ask. */
+    fun endsOnPurpose(a: List<String>, b: List<String>) = a.first().lowercase() in question && a.last().lowercase() in preps && b.last().lowercase() !in preps
+
+    /** @param moved words that only changed places: taking them out of one place and not putting them in the other would lose them */
+    fun isGuess(a: List<String>, b: List<String>, e: GrammarDiff.Edit, moved: Set<String> = emptySet()): Boolean {
+        val said = a.subList(e.aStart, e.aEnd).flatMap(SpokenGrammar::canonical)
+        val better = b.subList(e.bStart, e.bEnd).flatMap(SpokenGrammar::canonical)
+        val places = (said + better).filter { it in moved }
+        if (places.isNotEmpty()) return places.size == said.size + better.size && places.all { it in soft }
+        // "can't" and "couldn't" differ in one word, not in two.
+        val x = if (said.size == 2 && better.size == 2 && said[1] == "not" && better[1] == "not") said.take(1) else said
+        val y = if (x.size < said.size) better.take(1) else better
         val rest = (a.take(e.aStart) + a.drop(e.aEnd)).map { it.lowercase() }
         if (x.size == 1 && y.size == 1) {
             val (p, q) = x[0] to y[0]
             // "Were there any witnesses?" is as right as "Are there any witnesses?"
-            val tense = setOf(setOf("were", "are"), setOf("was", "is"), setOf("was", "am"), setOf("has", "had"), setOf("have", "had"), setOf("do", "did"), setOf("does", "did"))
-            if (setOf(p, q) in tense && rest.none { it in timeCue }) return true
+            val tense = setOf(setOf("were", "are"), setOf("was", "is"), setOf("was", "am"), setOf("has", "had"), setOf("have", "had"), setOf("do", "did"), setOf("does", "did"), setOf("can", "could"), setOf("will", "would"))
+            val previous = a.getOrNull(e.aStart - 1)?.lowercase() ?: ""
+            // "He don't" is wrong in any tense.
+            val disagrees = p in setOf("do", "have", "am", "are", "were") && previous.isNotEmpty() && previous !in plurals && !previous.endsWith("s")
+            if (setOf(p, q) in tense && !disagrees && rest.none { it in timeCue }) return true
+            // "I forget his name" may be about now: without a word about the past nobody can know.
+            if (Verbs.isPast(q) && Verbs.base(q) == p && previous in setOf("i", "you", "we", "they") && rest.none { it in timeCue || Verbs.isPast(it) }) return true
+            if (setOf(p, q) in taste) return true
+            // One flight or many? Only a number or a determiner tells.
+            if (p !in function && !Verbs.irregularPlural(p) && !Verbs.isKnown(p) && previous !in setOf("he", "she", "it", "who", "everybody", "everyone", "nobody", "somebody", "someone")) {
+                val more = addsS(p, q)
+                val less = addsS(q, p)
+                val near = a.subList(maxOf(0, e.aStart - 3), e.aStart).map { it.lowercase() }
+                if (more && near.none { it in several } && rest.none { it in setOf("are", "were") }) return true
+                if (less && near.none { it in single } && p !in uncountable && q !in uncountable && rest.none { it in setOf("is", "was") }) return true
+            }
             if (p !in function && q !in function && !related(p, q)) {
                 val (m, n) = Verbs.base(p) to Verbs.base(q)
                 return mixedUp.none { m in it && n in it }
             }
         }
+        // "I'm living with them" and "I live with them", "it has been found" and "it was found": both are said.
+        if (y.size <= 2 && x.size == y.size + 1 && x.last().endsWith("ing") && x[x.size - 2] in be && Verbs.base(x.last()) == Verbs.base(y.last()) && Verbs.base(y.last()) !in stative && rest.none { it in timeCue }) return true
+        if (x.size == 2 && x[0] in haveForms && x[1] == "been" && y.size == 1 && y[0] in be && rest.none { it in timeCue }) return true
+        if (x == listOf("no") && y == listOf("not", "a") || x == listOf("in") && b.getOrNull(e.bStart)?.lowercase() in setOf("here", "there")) return true
+        if (x.isEmpty() && (y.all { it !in function } || y.last() in preps && e.bEnd == b.size || y == listOf("a") && b.getOrNull(e.bEnd)?.lowercase() == "noise")) return true
+        if ("not" in x && x.size > 2 && x.sorted() == y.sorted()) return true
+        if (x.size == 1 && x[0].endsWith("ing") && y == listOf("to", Verbs.base(x[0])) && a.getOrNull(e.aStart - 1)?.lowercase() in be) return true
         // A content word replaced by a small word changes what was said.
-        if (x.size == 1 && x[0] !in function && y.isNotEmpty() && y.all { it in function }) return true
+        if (x.size == 1 && x[0] !in function && y.isNotEmpty() && y.all { it in function }) return y != listOf("been") || Verbs.base(x[0]) != "go"
         // "sat down to watch" and "sat down watching" are both fine.
         if (x.size == 2 && x[0] == "to" && y.size == 1 && y[0].endsWith("ing")) return Verbs.base(b.getOrNull(e.bStart - 1)?.lowercase() ?: "") !in ingVerbs
         return false

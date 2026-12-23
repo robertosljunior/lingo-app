@@ -253,19 +253,23 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 }
                 RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }
             }
-            AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, enter = fadeIn(), exit = fadeOut()) {
-                Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x80070B1E)).clickable { goalsOpen = false }.padding(16.dp)) {
-                    Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
-                    session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, enter = fadeIn(), exit = fadeOut()) {
+                        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x80070B1E)).clickable { goalsOpen = false }.padding(16.dp)) {
+                            Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
+                            session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
+                        }
+                    }
+                    if (v.phase != CallPhase.RINGING && !goalsOpen) {
+                        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                            v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
+                            Text("${v.goals.count { it }} de ${v.goals.size} objetivos", style = T.small, color = Color.White, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
                 }
+                if (camera) SelfView(Modifier.size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
             }
-            if (v.phase != CallPhase.RINGING && !goalsOpen) {
-                Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-                    v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
-                    Text("${v.goals.count { it }} de ${v.goals.size} objetivos", style = T.small, color = Color.White, modifier = Modifier.padding(start = 4.dp))
-                }
-            }
-            if (camera) SelfView(Modifier.align(Alignment.End).padding(top = 12.dp).size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
             Spacer(Modifier.weight(1f))
             when (v.phase) {
                 CallPhase.RINGING -> Ringing(session)

@@ -152,7 +152,7 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
     /** Own sentences come back corrected; hard words come back inside new sentences, never alone. */
     private suspend fun remember(p: Profile, turns: List<SpokenTurn>, now: Long) {
         val soon = now + 10 * 3_600_000L
-        val fixes = turns.mapNotNull { it.grammar }.filter { !it.isCorrect }.take(3).map { g ->
+        val fixes = turns.mapNotNull { it.grammar }.filter { !it.isCorrect && it.complete }.take(3).map { g ->
             ReviewRow(profileId = p.id, kind = ReviewKind.FIX, text = g.corrected, said = g.original, note = g.issues.first().skill.howTo, skillId = g.issues.first().skillId, due = soon)
         }
         val words = turns.mapNotNull { it.speech as? SpeechAssessment.Assessed }.flatMap { it.words }.filter { w -> w.score != null && w.score!! < 60 && w.word.length > 2 && knowledge.sentences.using(w.word).size >= 3 }
