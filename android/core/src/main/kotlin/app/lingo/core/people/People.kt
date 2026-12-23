@@ -41,6 +41,8 @@ data class Person(
     val female: Boolean,
     /** Where the family comes from, when it is not the country of the voice: flag and one line for the learner. */
     val origin: Origin? = null,
+    /** The name of the voice, when whoever gave it asks for that. */
+    val voice: String? = null,
 ) {
     /** Children only call children, and appear with their family in group calls. */
     val child: Boolean get() = age < 16
@@ -134,6 +136,7 @@ object People {
             localWords = listOf(LocalWord("grand", "tudo bem, ótimo"), LocalWord("the craic", "a diversão, as novidades"), LocalWord("thanks a million", "muitíssimo obrigada")),
             greetings = listOf("Ah, hello! It's grand to see you.", "Hello, hello! The kettle is on.", "There you are! I was hoping you would call."),
             female = true,
+            voice = "Jenny (Dioco)",
         ),
         Person(
             id = "isla", name = "Isla", fullName = "Isla Fraser", age = 37, accent = Accent.SCOTTISH, city = "Edimburgo", timeZone = "Europe/London",

@@ -5,7 +5,9 @@ As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em q
 A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
 As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts
 A voz do Tom	Piper, treinado com gravações britânicas do Google (OpenSLR 83)	CC BY-SA 4.0	https://www.openslr.org/83
-As vozes de quem vive na Inglaterra	Piper, treinado com o CSTR VCTK Corpus (Universidade de Edimburgo). A da Dorothy parte da voz de Cori Samuel, leitora do LibriVox	CC BY 4.0 e domínio público	https://datashare.ed.ac.uk/handle/10283/3443
+As vozes de quem vive na Inglaterra	Piper, treinado com o CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://datashare.ed.ac.uk/handle/10283/3443
+A voz da Dorothy	Cori Samuel, leitora do LibriVox, no Hi-Fi TTS Dataset (NVIDIA), com o Piper	CC BY 4.0	https://www.openslr.org/109
+A voz do Arjun	O falante ksp do CMU ARCTIC (Universidade Carnegie Mellon), com o Piper	Uso livre, com aviso	http://www.festvox.org/cmu_arctic/
 As vozes de quem vive nos EUA	Piper, treinado com o LibriTTS-R (Google), feito de audiolivros do LibriVox	CC BY 4.0	https://www.openslr.org/141
 A voz da Aoife	Jenny (Dioco), uma voz irlandesa, com o Piper	Livre com crédito	https://github.com/dioco-group/jenny-tts-dataset
 A voz da Isla	Alba, uma voz escocesa da Universidade de Edimburgo, com o Piper	CC BY 4.0	https://datashare.ed.ac.uk/handle/10283/3270
