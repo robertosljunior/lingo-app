@@ -1,0 +1,104 @@
+# Auditions for the parts Lingo does not build itself: which ready-made voices sound right,
+# which recogniser hears learners without fixing their mistakes, which corrector to trust.
+name: Android lab · choices
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths:
+      - "android/tools/lab/eval_grammar.py"
+      - "android/tools/lab/eval_asr.py"
+      - "android/tools/lab/eval_voices.py"
+      - "android/tools/lab/data/grammar_pairs.tsv"
+      - ".github/workflows/android-lab-choices.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-choices-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHERPA: https://github.com/k2-fsa/sherpa-onnx/releases/download
+  POCKET: sherpa-onnx-pocket-tts-int8-2026-01-26
+
+jobs:
+  grammar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [proofbird, gector, t5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "transformers<5" sentencepiece tokenizers huggingface_hub onnxruntime numpy
+          if [ "${{ matrix.kind }}" = gector ]; then pip install -q git+https://github.com/gotutiyan/gector; fi
+          python android/tools/lab/eval_grammar.py android/tools/lab/data/grammar_pairs.tsv grammar-${{ matrix.kind }}.json ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "grammar-${{ matrix.kind }}", path: "grammar-*.json" }
+
+  asr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8
+          - sherpa-onnx-moonshine-base-en-quantized-2026-02-27
+          - sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8
+          - sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+          - sherpa-onnx-whisper-base.en
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile numpy
+          mkdir -p models refs data
+          curl -sSL --retry 5 "$SHERPA/asr-models/${{ matrix.model }}.tar.bz2" | tar -xj -C models
+          curl -sSL --retry 5 "$SHERPA/tts-models/$POCKET.tar.bz2" | tar -xj -C models
+          for v in p311 p251; do curl -sSL --retry 5 -o refs/${v}_023_enhanced.wav "https://huggingface.co/kyutai/tts-voices/resolve/main/vctk/${v}_023_enhanced.wav"; done
+          curl -sSL --retry 5 https://openslr.trmal.net/resources/101/speechocean762.tar.gz | tar -xz -C data
+          python android/tools/lab/eval_asr.py models/${{ matrix.model }} data/speechocean762 android/tools/lab/data/grammar_pairs.tsv models/$POCKET refs asr.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "asr-${{ matrix.model }}", path: asr.json }
+
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [recordings, pocket, piper]
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx==2.0.4 speechbrain "huggingface_hub<1" soundfile scipy numpy requests
+          mkdir -p models refs
+          curl -sSL --retry 5 "$SHERPA/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2" | tar -xj -C models
+          if [ "${{ matrix.engine }}" = pocket ]; then curl -sSL --retry 5 "$SHERPA/tts-models/$POCKET.tar.bz2" | tar -xj -C models; fi
+          if [ "${{ matrix.engine }}" = piper ]; then
+            curl -sSL --retry 5 "$SHERPA/tts-models/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj -C models
+            curl -sSL --retry 5 -o models/lexicon-en-us.txt "$SHERPA/tts-models/lexicon-en-us.txt"
+          fi
+          tail -n +2 android/tools/lab/data/vctk_speakers.csv | cut -d, -f1 | awk "NR % 3 == ${{ matrix.shard }}" > ids.txt
+          tail -n +2 android/tools/lab/data/vctk_speakers.csv | cut -d, -f1 | xargs -P 8 -I{} sh -c 'curl -fsSL --retry 5 -o refs/{}_023_enhanced.wav https://huggingface.co/kyutai/tts-voices/resolve/main/vctk/{}_023_enhanced.wav || rm -f refs/{}_023_enhanced.wav'
+          ls refs | wc -l
+          python android/tools/lab/eval_voices.py ${{ matrix.engine }} models refs voices-${{ matrix.engine }}-${{ matrix.shard }}.json ${{ matrix.shard }} 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "voices-${{ matrix.engine }}-${{ matrix.shard }}", path: "voices-*.json" }
