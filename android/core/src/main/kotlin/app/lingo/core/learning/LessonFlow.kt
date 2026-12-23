@@ -1,0 +1,227 @@
+package app.lingo.core.learning
+
+import app.lingo.core.speech.ConnectedSpeech
+import kotlin.random.Random
+
+/** What happened in one step, as far as it could be measured. */
+data class StepResult(
+    /** 0..100; null when the audio could not be judged. */
+    val score: Int? = null,
+    /** Words of the sentence that did not come out well, worst first. */
+    val weakWords: List<String> = emptyList(),
+    /** For free answers: the same sentence said right, when something was off. */
+    val better: String? = null,
+    val said: String? = null,
+    val skipped: Boolean = false,
+)
+
+/**
+ * Runs a lesson the way a good teacher would. The plan is only a starting point: what goes well is
+ * not drilled, a word is isolated only when the learner trips on it, and then it goes straight back
+ * into its sentence. Nothing is repeated more than twice; what is still hard comes back another day.
+ */
+class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, private val random: Random = Random.Default) {
+    private val ahead = ArrayDeque(module.steps)
+    private val tries = HashMap<String, Int>()
+    private var wins = 0
+    private var struggles = 0
+    private val used = HashSet<String>()
+    private var added = 0
+    private var finished = 0
+
+    var current: Step? = ahead.removeFirstOrNull()
+        private set
+
+    /** One short line in Portuguese about why the next step is what it is; null when it needs no comment. */
+    var remark: String? = null
+        private set
+
+    val progress: Float get() = if (current == null) 1f else finished / (finished + ahead.size + 1f)
+
+    fun next(r: StepResult): Step? {
+        val s = current ?: return null
+        finished++
+        remark = null
+        if (!r.skipped) react(s, r)
+        current = ahead.removeFirstOrNull()
+        return current
+    }
+
+    private fun react(s: Step, r: StepResult) {
+        when (s.kind) {
+            StepKind.ANSWER -> r.better?.takeIf { it.isNotBlank() && r.said != null && room() }?.let {
+                add(Step(StepKind.FIX_SENTENCE, it, answer = r.said, hint = "Foi o que você quis dizer, do jeito que um nativo diria."))
+                remark = pick("Boa resposta! Só um ajuste.", "Deu para entender tudo. Um nativo diria assim:", "Isso! Olha como fica redondo:")
+            }
+            StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW, StepKind.RECALL, StepKind.GAP, StepKind.FIX_SENTENCE -> sentence(s, r)
+            else -> Unit
+        }
+    }
+
+    private fun sentence(s: Step, r: StepResult) {
+        val n = tries.merge(s.text, 1, Int::plus)!!
+        val score = r.score
+        if (score == null) {
+            wins = 0
+            if (n <= 1 && room()) {
+                add(s)
+                remark = pick("Não ouvi bem. Pode dizer de novo?", "O som não chegou direito. Tenta outra vez?")
+            }
+            return
+        }
+        if (score >= GOOD) {
+            wins++
+            struggles = 0
+            // Going well: skip the small steps that were planned as help.
+            if (wins >= 2) {
+                val easy = ahead.firstOrNull()?.takeIf { it.kind == StepKind.WORDS || it.kind == StepKind.CHUNK }
+                if (easy != null) {
+                    ahead.removeFirst()
+                    remark = pick("Está saindo bem. Vamos direto para a frase.", "Isso você já faz. Pulando uma etapa.")
+                }
+            }
+            if (s.kind == StepKind.SAY_SENTENCE && ahead.firstOrNull()?.kind != StepKind.LINKED && room() && random.nextFloat() < 0.35f) {
+                val f = speech.of(s.text)
+                if (f.links.size >= 2) {
+                    add(s.copy(kind = StepKind.LINKED, spoken = f.marked, everyday = f.everyday, hint = f.links.first().hint))
+                    remark = pick("Agora no ritmo de quem fala todo dia.", "Mesma frase, só que emendada, como na rua.", "Bom! Agora solta mais, sem parar entre as palavras.")
+                }
+            }
+            return
+        }
+        wins = 0
+        if (n >= MAX_TRIES || !room()) {
+            if (++struggles >= 2) ease() else remark = pick("Melhorou. Essa a gente vê de novo outro dia.", "Está no caminho. Vamos para outra.", null, "Boa tentativa. Próxima!")
+            return
+        }
+        // Almost there: insisting would only be annoying, most of the time.
+        if (score >= CLOSE && random.nextFloat() < 0.55f) return
+        val weak = r.weakWords.firstOrNull()
+        when {
+            score < HARD -> {
+                val parts = Chunks.split(s.text)
+                if (parts.size > 1) {
+                    add(s.copy(kind = StepKind.SAY_SENTENCE))
+                    parts.reversed().forEach { add(Step(StepKind.CHUNK, it, focus = s.focus, words = r.weakWords.filter { w -> w in it.lowercase() })) }
+                    remark = pick("Vamos por partes e depois juntamos.", "Em pedaços fica mais fácil.", "Um pouquinho de cada vez.")
+                } else {
+                    add(s.copy(slow = true))
+                    remark = pick("Ouça devagar e tente outra vez.", "De novo, com calma.")
+                }
+            }
+            weak == null -> Unit
+            random.nextFloat() < 0.65f -> {
+                add(s.copy(kind = StepKind.SAY_SENTENCE))
+                add(Step(StepKind.CHUNK, Chunks.around(s.text, weak), focus = s.focus, words = listOf(weak)))
+                remark = pick("Só este pedaço, e de volta à frase.", "Quase! Só aqui:", "Foi por pouco. Repete este trecho.")
+            }
+            else -> {
+                add(s.copy(kind = StepKind.SAY_SENTENCE))
+                add(Step(StepKind.WORDS, weak, focus = s.focus, words = listOf(weak)))
+                remark = pick("“$weak” escapou. Uma vez sozinha, depois na frase.", "Olha só o “$weak”:", "Quase tudo certo. Faltou o “$weak”.")
+            }
+        }
+    }
+
+    /** Too hard today: shorten what comes next instead of insisting. */
+    private fun ease() {
+        struggles = 0
+        val i = ahead.indexOfFirst { (it.kind == StepKind.SAY_SENTENCE || it.kind == StepKind.LINKED || it.kind == StepKind.SHADOW) && it.text.count { c -> c == ' ' } >= 5 }
+        if (i < 0) return
+        val s = ahead.removeAt(i)
+        val part = Chunks.split(s.text).maxBy { it.length }
+        ahead.add(i, Step(StepKind.CHUNK, part, focus = s.focus, words = s.words.filter { it in part.lowercase() }, slow = true))
+        remark = pick("Hoje está puxado. Vou encurtar um pouco.", "Vamos com frases menores agora.")
+    }
+
+    /** The same comment twice in a lesson sounds like a machine; silence is better. */
+    private fun pick(vararg options: String?): String? = options.filter { it !in used }.randomOrNull(random)?.also { used += it }
+
+    private fun room() = added < MAX_EXTRA
+
+    private fun add(s: Step) {
+        ahead.addFirst(s)
+        added++
+    }
+
+    companion object {
+        const val GOOD = 82
+        const val CLOSE = 70
+        const val HARD = 52
+        private const val MAX_TRIES = 2
+        private const val MAX_EXTRA = 9
+    }
+}
+
+/** Cuts sentences where people breathe, so a piece still sounds like something somebody would say. */
+object Chunks {
+    private val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
+    private val leaning = ("a an the my your his her our their its to of in on at for with from by about and but or so if that this is are was were be been am do does did have has had can could will would " +
+        "should must may might i you he she we they it not very really too as than").split(' ').toSet()
+    private val opening = "and but or so because if when while that who which where in on at for with from to about before after than until".split(' ').toSet()
+
+    private class Words(val text: String) {
+        val at = word.findAll(text).map { it.range }.toList()
+        fun low(i: Int) = text.substring(at[i]).lowercase()
+        fun slice(from: Int, to: Int) = text.substring(at[from].first, at[to].last + 1)
+        /** A comma or other mark between word i and i + 1. */
+        fun stop(i: Int) = i + 1 >= at.size || text.substring(at[i].last + 1, at[i + 1].first).any { it != ' ' }
+    }
+
+    /** Two to five words around [target] that belong together, e.g. "think about it". */
+    fun around(sentence: String, target: String): String {
+        val w = Words(sentence)
+        val n = w.at.size
+        val i = (0 until n).firstOrNull { w.low(it) == target.lowercase() } ?: return sentence.trimEnd('.', '!', '?')
+        if (n <= 4) return sentence.trimEnd('.', '!', '?')
+        var best = i to i
+        var top = Double.NEGATIVE_INFINITY
+        for (a in maxOf(0, i - 4)..i) for (b in i..minOf(n - 1, a + 4)) {
+            if (b == a) continue
+            var s = -0.6 * kotlin.math.abs(b - a - 2)
+            // Crossing a comma is a last resort, for words like "Hey, …" that have no neighbours.
+            if ((a until b).any { w.stop(it) }) s -= 5
+            if (w.stop(b)) s += 1.6
+            if (a == 0 || w.stop(a - 1)) s += 0.8
+            if (w.low(a) in opening) s += 0.7
+            if (b + 1 < n && w.low(b + 1) in opening) s += 1.1
+            if (w.low(b) in leaning && !w.stop(b)) s -= 3
+            if (w.low(b) in leaning && w.stop(b)) s -= 0.3
+            // "for five years" must not become "five years" cut away from its verb's object: keep determiners with their noun.
+            if (a > 0 && w.low(a - 1) in determiners) s -= 2.5
+            if (s > top) {
+                top = s
+                best = a to b
+            }
+        }
+        return w.slice(best.first, best.second)
+    }
+
+    /** Two or three thought groups; the whole sentence when it is short. */
+    fun split(sentence: String): List<String> {
+        val w = Words(sentence)
+        val n = w.at.size
+        if (n < 5) return listOf(sentence)
+        fun cost(cut: Int): Double {
+            var c = 0.0
+            if (w.stop(cut)) c -= 4
+            if (w.low(cut + 1) in opening) c -= 1.5
+            if (w.low(cut) in leaning) c += 3
+            return c
+        }
+        fun cut(from: Int, to: Int): Int? = (from + 1..to - 2).minByOrNull { cost(it) + 0.35 * kotlin.math.abs(it - (from + to) / 2.0) }
+        val first = cut(0, n - 1) ?: return listOf(sentence)
+        val cuts = arrayListOf(first)
+        if (n >= 11) (if (first + 1 > n - first - 1) cut(0, first) else cut(first + 1, n - 1))?.let { cuts += it }
+        cuts.sort()
+        val out = ArrayList<String>()
+        var from = 0
+        for (c in cuts + (n - 1)) {
+            out += w.slice(from, c)
+            from = c + 1
+        }
+        return out
+    }
+
+    private val determiners = setOf("a", "an", "the", "my", "your", "his", "her", "our", "their", "this", "that")
+}

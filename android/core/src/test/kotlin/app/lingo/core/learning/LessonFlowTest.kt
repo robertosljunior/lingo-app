@@ -1,0 +1,192 @@
+package app.lingo.core.learning
+
+import app.lingo.core.TestData
+import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.LinkKind
+import app.lingo.core.speech.Pronouncer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+/** Lessons are mostly sentences and talk, and they change with the learner. Tendencies, not a script. */
+class LessonFlowTest {
+    private val speech = ConnectedSpeech(TestData.lexicon)
+    private val spoken = setOf(
+        StepKind.WORDS, StepKind.CHUNK, StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW, StepKind.FIX_SENTENCE, StepKind.GAP, StepKind.RECALL, StepKind.ANSWER, StepKind.MINI_CALL,
+    )
+
+    private fun lesson(skill: Skill, seed: Int, kid: Boolean = false, previous: String? = null) = ModuleFactory(TestData.bank, TestData.pairs, TestData.lexicon, Random(seed)).create(
+        ModuleFactory.Request(skill, if (kid) 1.4 else 2.6, kid, 1_800_000_000_000, listOf(OwnExample("I have hungry now", "I am hungry now")), slips = 2, previousShape = previous),
+    )
+
+    /** Plays a lesson; [skillOf] says how well a sentence comes out on each try. */
+    private fun play(m: LearningModule, seed: Int, score: (Step, Random) -> Int?): Pair<List<Step>, LessonFlow> {
+        val r = Random(seed)
+        val f = LessonFlow(m, speech, r)
+        val seen = ArrayList<Step>()
+        while (true) {
+            val s = f.current ?: break
+            seen += s
+            assertTrue("never ends", seen.size < 40)
+            val words = s.text.split(' ').filter { it.length > 3 }.map { w -> w.lowercase().trim { !it.isLetter() } }
+            f.next(StepResult(score(s, r), words.shuffled(r).take(2), better = null))
+        }
+        return seen to f
+    }
+
+    @Test
+    fun lessonsAreMostlySentencesAndTalk() {
+        var words = 0
+        var all = 0
+        for (s in Skills.all) for (seed in 0 until 6) {
+            val (steps, _) = play(lesson(s, seed, kid = seed % 2 == 1), seed) { _, r -> 40 + r.nextInt(60) }
+            val said = steps.filter { it.kind in spoken }
+            words += said.count { it.kind == StepKind.WORDS }
+            all += said.size
+            assertTrue("${s.id}: ${said.map { it.kind }}", said.count { it.kind == StepKind.WORDS } <= said.size / 3)
+            assertTrue(s.id, said.any { it.kind == StepKind.ANSWER })
+            // Only a word round is allowed to be made of single words.
+            said.filter { it.kind !in setOf(StepKind.WORDS, StepKind.MINI_CALL) }.forEach { assertTrue("${s.id} ${it.kind} '${it.text}'", ' ' in it.text.trim()) }
+        }
+        println("isolated words are ${100 * words / all}% of what is said")
+        assertTrue(words < all * 0.12)
+    }
+
+    @Test
+    fun thereIsNoFixedRecipe() {
+        val s = Skills["snd.th"]!!
+        val shapes = HashSet<List<StepKind>>()
+        var previous: String? = null
+        repeat(30) { i ->
+            val m = lesson(s, i, previous = previous)
+            assertFalse(m.shape == previous)
+            previous = m.shape
+            shapes += m.steps.map { it.kind }
+        }
+        assertTrue("${shapes.size}", shapes.size >= 5)
+        assertTrue(shapes.map { it.first() }.toSet().size >= 3)
+    }
+
+    @Test
+    fun whoeverDoesWellIsNotDrilled() {
+        for (seed in 0 until 40) {
+            val m = lesson(Skills["snd.r"]!!, seed)
+            val (steps, _) = play(m, seed) { _, _ -> 93 }
+            assertTrue(steps.none { it.kind == StepKind.CHUNK })
+            assertTrue(steps.size <= m.steps.size + 4)
+        }
+    }
+
+    @Test
+    fun aWordIsIsolatedOnlyToGoBackIntoItsSentence() {
+        var zooms = 0
+        for (seed in 0 until 60) {
+            val (steps, _) = play(lesson(Skills["snd.ih_iy"]!!, seed), seed) { _, r -> 45 + r.nextInt(40) }
+            val planned = lesson(Skills["snd.ih_iy"]!!, seed).steps.count { it.kind == StepKind.WORDS }
+            var plannedLeft = planned
+            steps.forEachIndexed { i, s ->
+                // A slow chunk is a sentence shortened on purpose for somebody who is struggling.
+                if (s.kind == StepKind.CHUNK && !s.slow || s.kind == StepKind.WORDS && plannedLeft-- <= 0) {
+                    zooms++
+                    val rest = steps.drop(i + 1).firstOrNull { it.kind != StepKind.CHUNK && it.kind != StepKind.WORDS }
+                    val piece = s.text.lowercase()
+                    assertTrue("'$piece' then '${rest?.text}'", rest != null && piece in rest.text.lowercase())
+                }
+            }
+            steps.filter { it.kind == StepKind.SAY_SENTENCE }.groupBy { it.text }.forEach { (t, n) -> assertTrue("$t repeated ${n.size}", n.size <= 3) }
+        }
+        assertTrue("$zooms", zooms > 30)
+    }
+
+    @Test
+    fun ownAnswersAreGivenBackCorrected() {
+        val m = lesson(Skills["grm.past"]!!, 2)
+        val f = LessonFlow(m, speech, Random(1))
+        while (f.current!!.kind != StepKind.ANSWER) f.next(StepResult(90))
+        val next = f.next(StepResult(said = "Yesterday I go to the beach", better = "Yesterday I went to the beach."))!!
+        assertEquals(StepKind.FIX_SENTENCE, next.kind)
+        assertEquals("Yesterday I went to the beach.", next.text)
+        assertTrue(f.remark != null)
+    }
+
+    @Test
+    fun unclearAudioIsAskedAgainOnceWithoutBlame() {
+        val f = LessonFlow(lesson(Skills["snd.h"]!!, 3), speech, Random(1))
+        while (f.current!!.kind != StepKind.SAY_SENTENCE) f.next(StepResult(90))
+        val text = f.current!!.text
+        assertEquals(text, f.next(StepResult(null))!!.text)
+        assertTrue(f.remark != null)
+        assertFalse(f.next(StepResult(null))?.text == text)
+    }
+
+    @Test
+    fun theTeacherDoesNotRepeatItselfAndEasesOff() {
+        var eased = 0
+        for (seed in 0 until 40) {
+            val m = lesson(Skills["snd.ae"]!!, seed)
+            val r = Random(seed)
+            val f = LessonFlow(m, speech, r)
+            val said = ArrayList<String>()
+            while (f.current != null) {
+                f.next(StepResult(40, f.current!!.text.lowercase().split(' ').take(1)))
+                f.remark?.let { said += it }
+            }
+            assertEquals("$said", said.size, said.toSet().size)
+            if (said.any { "encurtar" in it || "menores" in it }) eased++
+        }
+        assertTrue("$eased", eased >= 20)
+    }
+
+    @Test
+    fun piecesSoundLikeSomethingPeopleSay() {
+        assertEquals("think about it", Chunks.around("I will think about it, but not today.", "think"))
+        assertEquals(listOf("When I was young", "I lived near the sea"), Chunks.split("When I was young, I lived near the sea."))
+        assertEquals(listOf("Come here now."), Chunks.split("Come here now."))
+        val hanging = setOf("the", "a", "an", "my", "your", "to", "of", "and")
+        var bad = 0
+        var n = 0
+        for (s in TestData.bank.sentences.shuffled(Random(3)).take(3000)) {
+            for (c in Chunks.split(s.english)) {
+                assertTrue("$c / ${s.english}", c in s.english)
+                n++
+                if (c.lowercase().split(' ').last() in hanging && !s.english.trimEnd('.', '!', '?').endsWith(c)) bad++
+            }
+        }
+        println("pieces ending in a hanging word: $bad of $n")
+        assertTrue(bad < n / 50)
+    }
+
+    // -- connected speech ------------------------------------------------------------------------
+
+    @Test
+    fun wordsStickTogetherLikeInRealSpeech() {
+        assertEquals("Pick‿it‿up.", speech.of("Pick it up.").marked)
+        assertEquals("I wanna go‿out.", speech.of("I want to go out.").let { it.marked.replace("want‿to", "wanna") })
+        assertEquals("I wanna go out.", speech.of("I want to go out.").everyday)
+        assertEquals("I'm gonna eat.", speech.of("I'm going to eat.").everyday)
+        assertNull(speech.of("I'm going to the beach.").everyday)
+        assertEquals(LinkKind.BLEND, speech.of("Did you see that?").links.first().kind)
+        assertTrue("a pause breaks the link", speech.of("No, it isn't.").links.none { it.after == 0 })
+        val linked = TestData.bank.sentences.count { speech.of(it.english).links.size >= 2 }
+        println("$linked of ${TestData.bank.sentences.size} sentences have two links or more")
+        assertTrue(linked > TestData.bank.sentences.size / 3)
+    }
+
+    @Test
+    fun naturalSpeechIsNeverAMistake() {
+        val p = Pronouncer(TestData.lexicon)
+        fun said(w: String, next: String?, previous: String?) = p.variants(w, next, AccentTarget.ANY, previous).map { v -> v.pronunciation.sounds.joinToString(" ") { it.phone.name } }
+        assertTrue("W AA N" in said("want", "to", "I"))
+        assertTrue("AH" in said("to", "go", "want"))
+        assertTrue("D IH JH" in said("did", "you", null))
+        assertTrue("UW" in said("you", "see", "did"))
+        assertTrue("B IH" in said("big", "game", "a"))
+        // Linking is no excuse for the sounds people came to train.
+        assertFalse(said("think", "about", "I").any { it.startsWith("S") || it.startsWith("T ") })
+        assertFalse(said("tea", "is", "the").any { it.startsWith("CH") })
+    }
+}

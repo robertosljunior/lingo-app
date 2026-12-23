@@ -35,6 +35,9 @@ husband boyfriend girlfriend kiss kissed kissing date dating love loved lawyer c
 robbed tax taxes salary mortgage loan debt pain hospital surgery ill sick fight fighting fought lie lied liar cheat cheated wound wounded
 bet gamble gambling poker afraid scared fear lonely cry crying cried depressed angry
 """.split())
+# Word lists miss plurals and other forms, so the worst topics are matched by stem.
+BLOCK_STEM = re.compile(r"^(weapon|terroris|murder|suicid|nazi|shit|fuck|porn|drugg|horny|rapist|sexual|prostitut|hostage|strangl|massacre|genocid|assassin|corpse|tortur)")
+KID_STEM = re.compile(r"^(convict|theft|soldier|army|armies|troop|militar|terror|deceas|crim|robber|weep|bomb|explod|explos|poison|violen|attack|victim|prison|jail|damn|knife|knives)")
 NAMES = set("tom mary john alice bob jim jane bill ken yoko sami layla ziri skura yanni mennad ali nancy susan betty george fadil dan linda marie peter paul lucy".split())
 
 TAGS = [
@@ -115,6 +118,8 @@ def main():
         w = re.findall(r"[a-z]+(?:'[a-z]+)*", s.lower())
         if not 3 <= len(w) <= 15 or any(x in BLOCK or x in NAMES or x.split("'")[0] in NAMES for x in w):
             continue
+        if any(BLOCK_STEM.match(x) for x in w):
+            continue
         if any(x not in lex or lex[x][0] < 3.0 for x in w):
             continue
         # capitals inside the sentence are mostly names of people
@@ -129,7 +134,7 @@ def main():
         cnt = collections.Counter(x for y in w for x in lex[y][1])
         one = sum(1 << k for k in cnt)
         two = sum(1 << k for k, v in cnt.items() if v >= 2)
-        kid = int(not any(x in KID_BLOCK for x in w))
+        kid = int(not any(x in KID_BLOCK or KID_STEM.match(x) for x in w))
         cands.append((level_of(w, lex, tags), kid, one, two, tags, s, p, w))
     print("candidates", len(cands), collections.Counter(c[0] for c in cands))
     # Balanced choice: per level, prefer sentences whose words and structures are still under-represented.

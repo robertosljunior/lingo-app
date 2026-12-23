@@ -13,13 +13,17 @@ class Calibration(
     val version: Int,
     val phones: List<String>,
     val insertable: List<String>,
-    val thresholds: Thresholds,
+    val thresholds: Groups,
     /** Above this free-listening advantage per sound, another sentence was said. */
     val differentTextGap: Double,
     val phone: Net,
     val word: Net,
     val utterance: Heads,
 ) {
+    /** Children are harder to judge, so they get their own, more careful limits. */
+    @Serializable
+    class Groups(val adult: Thresholds, val child: Thresholds)
+
     @Serializable
     class Thresholds(
         val normal: Double, val advanced: Double,

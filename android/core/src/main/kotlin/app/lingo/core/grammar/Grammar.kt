@@ -34,8 +34,9 @@ class GrammarChecker(private val corrector: SentenceCorrector?) {
         if (SpokenGrammar.words(clean).size < 2) return GrammarResult(sentence, sentence, emptyList())
         val (patched, found) = BrazilianHabits.apply(clean)
         val fixed = corrector?.let { runCatching { it.correct(patched) }.getOrNull() }?.takeIf { plausible(patched, it) } ?: patched
-        val issues = GrammarDiff.issues(clean, fixed, found)
-        return GrammarResult(clean, if (issues.isEmpty()) clean else SpokenGrammar.tidy(fixed), issues)
+        val sure = GrammarDiff.withoutGuesses(patched, fixed)
+        val issues = GrammarDiff.issues(clean, sure, found)
+        return GrammarResult(clean, if (issues.isEmpty()) clean else SpokenGrammar.tidy(sure), issues)
     }
 
     /** A correction that rewrites half of the sentence is a guess about meaning, not grammar. */
@@ -61,6 +62,7 @@ object SpokenGrammar {
     }
 
     fun words(s: String): List<String> = word.findAll(s).map { it.value }.toList()
+    fun wordRanges(s: String): List<IntRange> = word.findAll(s).map { it.range }.toList()
 
     fun tidy(s: String): String {
         val t = s.replace(Regex("""\s+([,.?!;:])"""), "$1").replace(Regex("""\s+'\s*(\w+)"""), "'$1").replace(Regex("\\s+"), " ").trim()
@@ -75,7 +77,8 @@ object SpokenGrammar {
         "she'd" to "she would", "we'd" to "we would", "they'd" to "they would", "can't" to "can not", "cannot" to "can not", "won't" to "will not", "don't" to "do not",
         "doesn't" to "does not", "didn't" to "did not", "isn't" to "is not", "aren't" to "are not", "wasn't" to "was not", "weren't" to "were not", "haven't" to "have not",
         "hasn't" to "has not", "hadn't" to "had not", "couldn't" to "could not", "wouldn't" to "would not", "shouldn't" to "should not", "mustn't" to "must not",
-        "gonna" to "going to", "wanna" to "want to", "gotta" to "got to", "okay" to "ok",
+        "gonna" to "going to", "wanna" to "want to", "gotta" to "got to", "hafta" to "have to", "hasta" to "has to", "lemme" to "let me", "gimme" to "give me",
+        "kinda" to "kind of", "outta" to "out of", "lotta" to "lot of", "dunno" to "do not know", "cause" to "because", "'cause" to "because", "okay" to "ok",
     )
 
     /** Contractions and their long forms are the same thing. */
@@ -115,7 +118,7 @@ object BrazilianHabits {
             "${m.groupValues[1]} ${be(m.groupValues[1], m.groupValues[2].equals("had", true))} ${feel[m.groupValues[3].lowercase()] ?: m.groupValues[3]}"
         },
         Rule("grm.there_is", "^(has) (a|an|one)\\b(?!.*\\?)|^(have) (a|an|one) (?!good|nice|great|lovely|safe|happy|fun|seat|look|drink|rest|go|try|think|pleasant|wonderful|cookie|piece|bite)(?=.*\\b(?:in|on|at|near|here|outside|inside|with)\\b)(?!.*\\?)") { m -> "there is ${m.groupValues[2] + m.groupValues[4]}${if (m.groupValues[4].isEmpty()) "" else " "}" },
-        Rule("grm.there_is", "^(have|has) (many|some|two|three|four|five|a lot of|lots of|several|few)\\b") { m -> "there are ${m.groupValues[2]}" },
+        Rule("grm.there_is", "^(have(?! some)|has) (many|some|two|three|four|five|a lot of|lots of|several|few)\\b") { m -> "there are ${m.groupValues[2]}" },
         Rule("grm.there_is", "^((?:in|on|at|near) (?:\\w+ ){1,3}?\\w+),? (?:have|has) (a|an|one)\\b") { m -> "${m.groupValues[1]}, there is ${m.groupValues[2]}" },
         Rule("grm.there_is", "^((?:in|on|at|near) (?:\\w+ ){1,3}?\\w+),? (?:have|has) (many|some|two|three|a lot of|lots of|several)\\b") { m -> "${m.groupValues[1]}, there are ${m.groupValues[2]}" },
         Rule("grm.question", "^what means (.+?)\\?*$") { m -> "what does ${m.groupValues[1]} mean?" },
@@ -123,11 +126,11 @@ object BrazilianHabits {
         Rule("grm.say_tell", "\\b(explain|explained) (me|him|her|us|them) (.+?)([.?!]?)$") { m -> "${m.groupValues[1]} ${m.groupValues[3]} to ${m.groupValues[2]}${m.groupValues[4]}" },
         Rule("grm.say_tell", "\\b(say|said) (me|him|her|us|them)\\b") { m -> "${if (m.groupValues[1].equals("say", true)) "tell" else "told"} ${m.groupValues[2]}" },
         Rule("grm.say_tell", "\\b(I|he|she|we|they|you) told that\\b") { m -> "${m.groupValues[1]} said that" },
-        Rule("grm.word_choice", "\\b(lose|lost|losing) (the|my|our|his|her) (bus|train|flight|plane|class|metro|subway)\\b") { m ->
+        Rule("grm.word_choice", "\\b(lose|lost|losing) (the|my|our|his|her) (bus|train|flight|plane|class|metro|subway)\\b(?! of)") { m ->
             val v = mapOf("lose" to "miss", "lost" to "missed", "losing" to "missing")
             "${v[m.groupValues[1].lowercase()]} ${m.groupValues[2]} ${m.groupValues[3]}"
         },
-        Rule("grm.word_choice", "\\bborrow (me|him|her|us|them)\\b") { m -> "lend ${m.groupValues[1]}" },
+        Rule("grm.word_choice", "\\bborrow (me|him|us|them|her(?= (?:a|an|the|some|my|your|money)\\b))\\b") { m -> "lend ${m.groupValues[1]}" },
         Rule("grm.word_choice", "\\b(make|made|making) (a|an|some|the|one|many) questions?\\b") { m ->
             val v = mapOf("make" to "ask", "made" to "asked", "making" to "asking")
             "${v[m.groupValues[1].lowercase()]} ${m.groupValues[2]} ${if (m.value.endsWith("s", true)) "questions" else "question"}"
@@ -222,6 +225,27 @@ object GrammarDiff {
         return out.filter { e -> a.subList(e.aStart, e.aEnd).flatMap(SpokenGrammar::canonical) != b.subList(e.bStart, e.bEnd).flatMap(SpokenGrammar::canonical) }
     }
 
+    /**
+     * Undoes changes of [fixed] that are a matter of taste or that the small corrector gets wrong
+     * too often: telling somebody that a right sentence is wrong is worse than missing a mistake.
+     */
+    fun withoutGuesses(spoken: String, fixed: String): String {
+        val a = SpokenGrammar.words(spoken)
+        val b = SpokenGrammar.words(fixed)
+        val at = SpokenGrammar.wordRanges(fixed)
+        var out = fixed
+        for (e in align(a, b).reversed()) {
+            if (!ErrorNames.isGuess(a, b, e)) continue
+            val said = a.subList(e.aStart, e.aEnd).joinToString(" ")
+            out = when {
+                e.bEnd > e.bStart -> out.replaceRange(at[e.bStart].first..at[e.bEnd - 1].last, said)
+                e.bStart < at.size -> out.replaceRange(at[e.bStart].first, at[e.bStart].first, "$said ")
+                else -> out.replaceRange(at.last().last + 1, at.last().last + 1, " $said")
+            }
+        }
+        return out
+    }
+
     fun issues(original: String, corrected: String, fired: List<BrazilianHabits.Fired> = emptyList()): List<GrammarIssue> {
         val a = SpokenGrammar.words(original)
         val b = SpokenGrammar.words(corrected)
@@ -276,6 +300,37 @@ object ErrorNames {
     private fun related(a: String, b: String): Boolean {
         if (Verbs.base(a) == Verbs.base(b)) return true
         return a.commonPrefixWith(b).length >= maxOf(3, minOf(a.length, b.length) - 3)
+    }
+
+    private val function = articles + preps + be + doForms + haveForms + modals + subject + otherPronouns + question +
+        setOf("not", "no", "there", "this", "that", "these", "those", "much", "many", "any", "some", "few", "little", "more", "most", "than", "as", "so", "very", "too", "good", "well", "anything", "nothing", "and", "or")
+
+    /** Words Portuguese speakers really mix up; any other swap of content words is a guess about meaning. */
+    private val mixedUp = listOf(
+        "make do have take get give throw", "say tell speak talk explain", "borrow lend", "lose miss waste", "know meet", "learn teach", "look see watch", "hear listen", "win earn gain",
+        "stay be keep", "go come arrive", "remember remind", "pretend intend", "assist watch", "bring take", "fun funny", "job work", "travel trip journey", "people person", "child children",
+    ).map { it.split(' ').toSet() }
+    private val timeCue = setOf("yesterday", "ago", "last", "when", "then", "now", "today", "since", "before", "already", "while", "tomorrow", "was", "were", "had")
+
+    fun isGuess(a: List<String>, b: List<String>, e: GrammarDiff.Edit): Boolean {
+        val x = a.subList(e.aStart, e.aEnd).flatMap(SpokenGrammar::canonical)
+        val y = b.subList(e.bStart, e.bEnd).flatMap(SpokenGrammar::canonical)
+        val rest = (a.take(e.aStart) + a.drop(e.aEnd)).map { it.lowercase() }
+        if (x.size == 1 && y.size == 1) {
+            val (p, q) = x[0] to y[0]
+            // "Were there any witnesses?" is as right as "Are there any witnesses?"
+            val tense = setOf(setOf("were", "are"), setOf("was", "is"), setOf("was", "am"), setOf("has", "had"), setOf("have", "had"), setOf("do", "did"), setOf("does", "did"))
+            if (setOf(p, q) in tense && rest.none { it in timeCue }) return true
+            if (p !in function && q !in function && !related(p, q)) {
+                val (m, n) = Verbs.base(p) to Verbs.base(q)
+                return mixedUp.none { m in it && n in it }
+            }
+        }
+        // A content word replaced by a small word changes what was said.
+        if (x.size == 1 && x[0] !in function && y.isNotEmpty() && y.all { it in function }) return true
+        // "sat down to watch" and "sat down watching" are both fine.
+        if (x.size == 2 && x[0] == "to" && y.size == 1 && y[0].endsWith("ing")) return Verbs.base(b.getOrNull(e.bStart - 1)?.lowercase() ?: "") !in ingVerbs
+        return false
     }
 
     private fun addsS(a: String, b: String) = b == a + "s" || b == a + "es" || (a.endsWith("y") && b == a.dropLast(1) + "ies")

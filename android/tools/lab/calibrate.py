@@ -2,9 +2,10 @@
 
 usage: python calibrate.py <dataset dir> <dir with posteriors-*.npz> <out dir>
 
-Everything is fitted on the "train" speakers (a fifth of them held out to pick thresholds) and
-reported on the "test" speakers, who are never seen before. Children (<= 15) and adults are
-reported separately because Lingo is used by a father and his son.
+Everything is fitted on the "train" speakers and reported on the "test" speakers, who are never
+seen before. Inside "train", five groups of speakers take turns being held out: thresholds and the
+word and sentence networks only ever see scores of people the sound network did not train on.
+Children (<= 15) and adults are reported separately because Lingo is used by a father and his son.
 
 Outputs: calibration.json (weights for core/speech/Calibration.kt) and metrics.json.
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 import glob
 import json
 import os
+import pickle
 import sys
 
 import numpy as np
@@ -25,6 +27,7 @@ from so762_features import phone_rows  # noqa: E402
 FRAME = 0.02
 VOWELS = {G.PIDX[p] for p in "AA AE AH AW AY EH ER EY IH IY OW OY UH UW".split()}
 P = len(G.PHONES)
+FOLDS = 5
 
 
 def context_rows(rows, words):
@@ -45,8 +48,22 @@ def context_rows(rows, words):
     return np.concatenate([rows, ctx], 1)
 
 
+def wide_context(X, utt_of, word_of):
+    """How the whole word and the whole sentence went: one slip among clear sounds is not the same
+    as one more unclear sound. Mirrors ScoringFeatures.phoneRows."""
+    top, doubt = X[:, 2 * P + 1], X[:, 2 * P + 2]
+
+    def mean(v, g):
+        n = np.bincount(g)
+        return (np.bincount(g, v) / np.maximum(n, 1))[g]
+
+    worst = np.full(word_of.max() + 1, -9.0)
+    np.maximum.at(worst, word_of, doubt)
+    return np.concatenate([X, np.stack([mean(top, utt_of), mean(doubt, utt_of), mean(doubt, word_of), worst[word_of]], 1).astype(np.float32)], 1)
+
+
 def timing_features(seg, seq, widx, n_frames, f0, db):
-    """Fluency and prosody descriptors of one utterance. Mirrors FluencyAnalyzer.kt."""
+    """Fluency and prosody descriptors of one utterance. Mirrors ScoringFeatures.timing."""
     on = [s for s, _ in seg if s >= 0]
     off = [e for _, e in seg if e >= 0]
     first, last = (min(on), max(off) + 1) if on else (0, n_frames)
@@ -95,53 +112,58 @@ class Net(torch.nn.Module):
         return self.b(torch.relu(self.a(x)))[:, 0]
 
 
-def fit(X, y, w, val, hidden, seeds=3, epochs=60, lr=2e-3, wd=1e-4, bs=512):
-    mu, sd = X[~val].mean(0), X[~val].std(0) + 1e-3
+def fit(X, y, w, fold, hidden, epochs=60, lr=2e-3, wd=1e-4, bs=512, repeats=1):
+    """One small network per held-out group of speakers. Returns their predictions for the people
+    they did not see, plus the average network for everybody else: averaging one-hidden-layer
+    networks that share their input scaling gives one wider network, so the phone runs just one."""
+    mu, sd = X.mean(0), X.std(0) + 1e-3
     Z = torch.from_numpy(((X - mu) / sd).astype(np.float32))
     Y = torch.from_numpy(y.astype(np.float32))
     W = torch.from_numpy(w.astype(np.float32))
-    tr = np.flatnonzero(~val)
-    best = None
-    for seed in range(seeds):
-        torch.manual_seed(seed)
-        rng = np.random.default_rng(seed)
-        net = Net(X.shape[1], hidden)
-        with torch.no_grad():
-            net.b.bias.fill_(float(y[~val].mean()))
-        opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=wd)
-        bad, top, keep = 0, -1.0, None
-        for _ in range(epochs):
-            net.train()
-            rng.shuffle(tr)
-            for k in range(0, len(tr), bs):
-                j = tr[k:k + bs]
-                opt.zero_grad()
-                loss = (W[j] * (net(Z[j]) - Y[j]) ** 2).mean()
-                loss.backward()
-                opt.step()
+    kept, oof = [], np.zeros(len(y), np.float32)
+    for k in range(FOLDS):
+        val = fold == k
+        for rep in range(repeats):
+            tr = np.flatnonzero(~val)
+            torch.manual_seed(100 * rep + k)
+            rng = np.random.default_rng(100 * rep + k)
+            net = Net(X.shape[1], hidden)
+            with torch.no_grad():
+                net.b.bias.fill_(float(y[~val].mean()))
+            opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=wd)
+            bad, top, keep = 0, -1.0, None
+            for _ in range(epochs):
+                net.train()
+                rng.shuffle(tr)
+                for i in range(0, len(tr), bs):
+                    j = tr[i:i + bs]
+                    opt.zero_grad()
+                    loss = (W[j] * (net(Z[j]) - Y[j]) ** 2).mean()
+                    loss.backward()
+                    opt.step()
+                net.eval()
+                with torch.no_grad():
+                    r = pcc(net(Z[val]).numpy(), y[val])
+                if r > top + 1e-4:
+                    top, bad, keep = r, 0, {n: v.clone() for n, v in net.state_dict().items()}
+                else:
+                    bad += 1
+                    if bad >= 8:
+                        break
+            net.load_state_dict(keep)
             net.eval()
             with torch.no_grad():
-                r = pcc(net(Z[val]).numpy(), y[val])
-            if r > top + 1e-4:
-                top, bad, keep = r, 0, {k: v.clone() for k, v in net.state_dict().items()}
-            else:
-                bad += 1
-                if bad >= 8:
-                    break
-        if best is None or top > best[0]:
-            best = (top, keep)
-    net = Net(X.shape[1], hidden)
-    net.load_state_dict(best[1])
-    net.eval()
+                oof[val] += net(Z[val]).numpy() / repeats
+            kept.append({n: v.numpy() for n, v in keep.items()})
+    cat = lambda n, axis=0: np.concatenate([s[n] for s in kept], axis)  # noqa: E731
+    weights = {"mean": mu, "scale": 1 / sd, "w1": cat("a.weight"), "b1": cat("a.bias"), "w2": cat("b.weight", 1)[0] / len(kept),
+               "b2": float(np.mean([s["b.bias"][0] for s in kept])), "valPcc": pcc(oof, y)}
 
     def predict(Q):
-        with torch.no_grad():
-            return net(torch.from_numpy(((Q - mu) / sd).astype(np.float32))).numpy()
+        h = weights["b1"] + ((Q - mu) / sd) @ weights["w1"].T
+        return (np.maximum(h, 0) @ weights["w2"] + weights["b2"]).astype(np.float32)
 
-    s = best[1]
-    weights = {"mean": mu, "scale": 1 / sd, "w1": s["a.weight"].numpy(), "b1": s["a.bias"].numpy(),
-               "w2": s["b.weight"].numpy()[0], "b2": float(s["b.bias"][0]), "valPcc": best[0]}
-    return predict, weights
+    return oof, predict, weights
 
 
 def pack(w):
@@ -198,9 +220,11 @@ def auc(score, bad):
 def main():
     root, cache, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
+    torch.set_num_threads(max(1, (os.cpu_count() or 2) - 1))
     scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
     data = {}
-    for f in glob.glob(os.path.join(cache, "**", "*.npz"), recursive=True):
+    memo = os.path.join(out, "features.pkl")  # only to repeat the fit quickly on one machine
+    for f in [] if os.path.exists(memo) else glob.glob(os.path.join(cache, "**", "*.npz"), recursive=True):
         z = np.load(f)
         for k in z.files:
             data[k] = z[k]
@@ -245,6 +269,10 @@ def main():
             utt.append(dict(u=u, train=split == "train", spk=spk, age=age[spk], acc=s["accuracy"], flu=s["fluency"],
                             pro=s["prosodic"], tot=s["total"], can=r["can"] / len(bl),
                             tim=timing_features(seg, seq, widx, len(bl), data["f0_" + u], data["db_" + u])))
+    if os.path.exists(memo):
+        phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded = pickle.load(open(memo, "rb"))
+    elif os.environ.get("KEEP_FEATURES"):
+        pickle.dump((phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded), open(memo, "wb"))
     X = np.concatenate(phX)
     y = np.asarray(phY, np.float32)
     phU, phW, phC = map(np.asarray, (phU, phW, phC))
@@ -253,10 +281,10 @@ def main():
     is_train = np.asarray([a["train"] for a in utt])
     child = np.asarray([a["age"] <= 15 for a in utt])
     spk = sorted({a["spk"] for a in utt if a["train"]})
-    held = set(np.random.default_rng(11).permutation(spk)[: len(spk) // 5])
-    val_u = np.asarray([a["spk"] in held for a in utt])
-    X = np.concatenate([X, child[phU][:, None].astype(np.float32)], 1)  # the scorer knows whether a child is speaking
-    print("utterances", U, "phones", len(y), "held-out speakers", len(held))
+    group = {s: i % FOLDS for i, s in enumerate(np.random.default_rng(11).permutation(spk))}
+    fold_u = np.asarray([group.get(a["spk"], -1) for a in utt])
+    X = wide_context(X, phU, phW)
+    print("utterances", U, "phones", len(y), "training speakers", len(spk))
     M = {"utterances": U, "phones": int(len(y)), "phone": {}, "word": {}, "utterance": {}}
     names = np.asarray([a["u"] for a in utt])
     M["oneExpertAgainstTheOthers"] = {"adults": rater_ceiling(root, names[~is_train & ~child]), "children": rater_ceiling(root, names[~is_train & child])}
@@ -264,77 +292,76 @@ def main():
     # -- phones ----------------------------------------------------------------
     tr = is_train[phU]
     w = np.where(y < 0.75, 3.0, np.where(y < 1.5, 2.0, 1.0))
-    predict, wph = fit(X[tr], y[tr], w[tr], val_u[phU][tr], 48)
+    oof, predict, wph = fit(X[tr], y[tr], w[tr], fold_u[phU][tr], 32)
     pp = np.clip(predict(X), 0, 2)
+    pp[tr] = np.clip(oof, 0, 2)
     te = ~tr
     base = -np.clip(X[:, 2 * P + 1], None, None)
     for name, m in (("all", te), ("adults", te & ~child[phU]), ("children", te & child[phU])):
         M["phone"][name] = {"pcc": round(pcc(pp[m], y[m]), 4), "rawMarginPcc": round(pcc(base[m], y[m]), 4),
                             "mse": round(float(((pp[m] - y[m]) ** 2).mean()), 4), "n": int(m.sum())}
     # "normal" flags what experts call wrong (<= 0.5 of 2); "advanced" also what they call a heavy accent.
-    vm = tr & val_u[phU]
-    thr = {}
-    for mode, cut in (("normal", 0.75), ("advanced", 1.5)):
-        bad = y < cut
-        cand = np.unique(np.quantile(pp[vm], np.linspace(0.005, 0.5, 200)))
-        best = None
-        for t in cand:
-            d = detection(pp[vm], bad[vm], t)
-            if d["falsePositiveRate"] <= (0.03 if mode == "normal" else 0.08) and (best is None or d["f1"] > best[1]):
-                best = (t, d["f1"])
-        thr[mode] = float(best[0])
-        for name, m in (("all", te), ("adults", te & ~child[phU]), ("children", te & child[phU])):
-            M["phone"][name][mode] = detection(pp[m], bad[m], thr[mode])
     # "certain": the app may state what it heard instead; everything else is only "worth another try".
-    bad = y < 0.75
-    cand = np.unique(np.quantile(pp[vm], np.linspace(0.0005, 0.05, 200)))
-    good = [t for t in cand if detection(pp[vm], bad[vm], t)["precision"] >= 0.75]
-    thr["certain"] = float(max(good)) if good else float(cand[0])
-    for name, m in (("all", te), ("adults", te & ~child[phU]), ("children", te & child[phU])):
-        M["phone"][name]["certain"] = detection(pp[m], bad[m], thr["certain"])
-        for mode in ("normal", "advanced"):
-            f = m & (pp < thr[mode])
-            M["phone"][name][mode]["flaggedWithAnyDefect"] = round(float((y[f] < 1.9).mean()), 4)
-            M["phone"][name][mode]["flaggedAtLeastHeavyAccent"] = round(float((y[f] < 1.5).mean()), 4)
+    kid = child[phU]
+    thr = {}
+    for who, vm, tm in (("adult", tr & ~kid, te & ~kid), ("child", tr & kid, te & kid)):
+        T = thr[who] = {}
+        for mode, cut, cap in (("normal", 0.75, 0.02 if who == "adult" else 0.015), ("advanced", 1.5, 0.05 if who == "adult" else 0.04)):
+            bad = y < cut
+            best = None
+            for q in np.unique(np.quantile(pp[vm], np.linspace(0.003, 0.3, 240))):
+                d = detection(pp[vm], bad[vm], q)
+                if d["falsePositiveRate"] <= cap and (best is None or d["f1"] > best[1]):
+                    best = (q, d["f1"])
+            T[mode] = float(best[0])
+        bad = y < 0.75
+        cand = np.unique(np.quantile(pp[vm], np.linspace(0.0005, 0.05, 240)))
+        good = [q for q in cand if detection(pp[vm], bad[vm], q)["precision"] >= 0.72]
+        T["certain"] = min(float(max(good)) if good else float(cand[0]), T["normal"])
+        for mode, cut in (("normal", 0.75), ("advanced", 1.5), ("certain", 0.75)):
+            d = detection(pp[tm], y[tm] < cut, T[mode])
+            f = tm & (pp < T[mode])
+            d["flaggedWithAnyDefect"] = round(float((y[f] < 1.9).mean()), 4)
+            d["flaggedAtLeastHeavyAccent"] = round(float((y[f] < 1.5).mean()), 4)
+            M["phone"]["adults" if who == "adult" else "children"][mode] = d
     per = {}
     for k, name in enumerate(G.PHONES):
         m = te & (phC == k)
         if m.sum() >= 40:
             per[name] = {"n": int(m.sum()), "nWrong": int((y[m] < 0.75).sum()), "pcc": round(pcc(pp[m], y[m]), 3),
-                         **{f"normal_{q}": detection(pp[m], y[m] < 0.75, thr["normal"])[q]
+                         **{f"normal_{q}": detection(np.where(kid[m], pp[m] - thr["child"]["normal"], pp[m] - thr["adult"]["normal"]), y[m] < 0.75, 0.0)[q]
                             for q in ("precision", "recall", "falsePositiveRate")}}
     M["phone"]["perSound"] = per
 
     # -- words -----------------------------------------------------------------
     n_w = len(wdY)
-    wf = np.zeros((n_w, 8), np.float32)
-    for i in range(n_w):
-        pass
+    wf = np.zeros((n_w, 7), np.float32)
     order = np.argsort(phW, kind="stable")
     bounds = np.searchsorted(phW[order], np.arange(n_w + 1))
     umean = np.asarray([pp[phU == u].mean() for u in range(U)])
     for i in range(n_w):
         a = pp[order[bounds[i]:bounds[i + 1]]]
         q = X[order[bounds[i]:bounds[i + 1]], 2 * P + 2]
-        wf[i] = [a.mean(), a.min(), np.sort(a)[: max(1, len(a) // 2)].mean(), len(a) / 10, q.max(), q.mean(), umean[wdU[i]], child[wdU[i]]]
+        wf[i] = [a.mean(), a.min(), np.sort(a)[: max(1, len(a) // 2)].mean(), len(a) / 10, q.max(), q.mean(), umean[wdU[i]]]
     wtr = is_train[wdU]
     ww = np.where(wdY < 7, 2.0, 1.0)
-    predw, wwd = fit(wf[wtr], wdY[wtr], ww[wtr], val_u[wdU][wtr], 16)
+    oof, predw, wwd = fit(wf[wtr], wdY[wtr], ww[wtr], fold_u[wdU][wtr], 12)
     pw = np.clip(predw(wf), 0, 10)
+    pw[wtr] = np.clip(oof, 0, 10)
     for name, m in (("all", ~wtr), ("adults", ~wtr & ~child[wdU]), ("children", ~wtr & child[wdU])):
         M["word"][name] = {"pcc": round(pcc(pw[m], wdY[m]), 4), "n": int(m.sum())}
 
     # -- sentences ---------------------------------------------------------------
-    uf = np.zeros((U, 9 + len(utt[0]["tim"])), np.float32)
+    uf = np.zeros((U, 8 + len(utt[0]["tim"])), np.float32)
     for u in range(U):
         a = pp[phU == u]
         b = pw[wdU == u]
         uf[u] = np.r_[a.mean(), np.percentile(a, 10), (a < 0.75).mean(), (a < 1.5).mean(), b.mean(), b.min(), b.std(),
-                      utt[u]["can"], utt[u]["tim"], child[u]]
+                      utt[u]["can"], utt[u]["tim"]]
     heads = {}
     for key, label in (("acc", "accuracy"), ("flu", "fluency"), ("pro", "prosody"), ("tot", "overall")):
         t = np.asarray([a[key] for a in utt], np.float32)
-        predu, wu = fit(uf[is_train], t[is_train], np.ones(is_train.sum()), val_u[is_train], 16, seeds=5, epochs=200, bs=64, wd=1e-2)
+        _, predu, wu = fit(uf[is_train], t[is_train], np.ones(is_train.sum()), fold_u[is_train], 8, epochs=200, bs=64, wd=1e-2, repeats=2)
         pu = np.clip(predu(uf), 0, 10)
         heads[label] = pack(wu)
         M["utterance"][label] = {n: round(pcc(pu[m], t[m]), 4) for n, m in
@@ -375,7 +402,7 @@ def main():
         M["wordStress"].update({"auc": round(auc(s_[~str_], bad_s[~str_]), 4), "weights": [round(float(v), 4) for v in w_],
                                 "mean": [round(float(v), 4) for v in mu], "scale": [round(float(1 / v), 4) for v in sd]})
 
-    json.dump({"version": 2, "differentTextGap": round(gap, 4), "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
+    json.dump({"version": 4, "differentTextGap": round(gap, 4), "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
                "phone": pack(wph), "word": pack(wwd), "utterance": heads}, open(os.path.join(out, "calibration.json"), "w"))
     json.dump(M, open(os.path.join(out, "metrics.json"), "w"), indent=1)
     print(json.dumps({k: (v if k != "phone" else {a: b for a, b in v.items() if a != "perSound"}) for k, v in M.items()}, indent=1))

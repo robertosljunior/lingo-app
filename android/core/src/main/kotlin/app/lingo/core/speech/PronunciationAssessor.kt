@@ -30,12 +30,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         pitch: PitchTrack = PitchTracker.track(pcm),
         strictness: Strictness = Strictness.NORMAL,
         accent: AccentTarget = AccentTarget.ANY,
+        isChild: Boolean = false,
     ): AssessedSpeech {
         AudioCheck.problem(pcm, pitch)?.let { return AssessedSpeech(SpeechAssessment.NotAssessed(it), null) }
 
         val flat = SpokenText.tokens(text).flatMap { t -> t.words.map { t to it } }
         val units = flat.mapIndexedNotNull { i, (token, w) ->
-            val v = pronouncer.variants(w, flat.getOrNull(i + 1)?.second, accent)
+            val v = pronouncer.variants(w, flat.getOrNull(i + 1)?.second, accent, flat.getOrNull(i - 1)?.second)
             when {
                 v.isNotEmpty() -> Unit(token, w, v, true)
                 else -> LetterToSound.guess(w)?.let { Unit(token, w, listOf(Variant(it, Variant.Origin.DICTIONARY)), false) }
@@ -65,7 +66,8 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
         val x = ScoringFeatures.sentence(phoneScores, wordScores, ratios.canonicalLogLik / post.frames, timing)
 
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], units, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs) }
+        val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], units, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits) }
         val h = calibration.utterance
         val result = SpeechAssessment.Assessed(
             text = text,
@@ -120,7 +122,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
     private fun wordResult(
         w: Int, u: Unit, idx: List<Int>, units: List<Unit>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -128,12 +130,12 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             val (alt, ratio) = Phone.entries.filter { it != s.phone }.map { it to r.sub(i, it.ordinal) }.maxBy { it.second }
             val del = r.deletion[i]
             var verdict = when {
-                score < calibration.thresholds.normal -> SoundVerdict.WRONG
-                strictness == Strictness.ADVANCED && score < calibration.thresholds.advanced -> SoundVerdict.ACCENTED
+                score < limits.normal -> SoundVerdict.WRONG
+                strictness == Strictness.ADVANCED && score < limits.advanced -> SoundVerdict.ACCENTED
                 else -> SoundVerdict.GOOD
             }
             var heard: Phone? = null
-            val certain = score < calibration.thresholds.certain
+            val certain = score < limits.certain
             if (certain) {
                 if (del > CLEAR && del >= ratio) verdict = SoundVerdict.MISSING else if (ratio > CLEAR) heard = alt
             }

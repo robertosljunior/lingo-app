@@ -3,6 +3,8 @@ package app.lingo.core.grammar
 import app.lingo.core.TestData
 import app.lingo.core.learning.Skills
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -72,6 +74,33 @@ class GrammarTest {
         }
         println("rule named correctly for $right of $total")
         assertTrue("$right of $total", right >= total * 0.85)
+    }
+
+    @Serializable
+    private class Checked(val text: String, val ids: List<Int>, val out: List<Int>, val fixed: String)
+
+    private val checked = Json.decodeFromString<List<Checked>>(javaClass.getResource("/grammar-check.json")!!.readText())
+
+    @Test
+    fun tokenizerMatchesTheOriginalLibrary() {
+        val t = PieceTokenizer.load(TestData.asset("grammar-vocab.tsv").readText())
+        for (c in checked) {
+            assertEquals(c.text, c.ids, t.encode(PieceTokenizer.PREFIX + c.text).toList() + PieceTokenizer.END)
+            assertEquals(c.fixed, t.decode(c.out.toIntArray()))
+        }
+        assertEquals("olá 🐉", listOf(2), t.encode("🐉🐉").toList().filter { it == 2 })
+    }
+
+    /** The real corrector's answers, recorded in the laboratory, through the whole checker. */
+    @Test
+    fun rulesAndCorrectorTogether() = runBlocking {
+        val answers = checked.associate { it.text to it.fixed }
+        val checker = GrammarChecker { answers[it] ?: it }
+        val errors = pairs.filter { it.type != "ok" }
+        val fixed = errors.count { p -> checker.check(p.wrong).let { r -> p.right.any { same(it, r.corrected) } } }
+        val alarms = (pairs.filter { it.type == "ok" }.map { it.wrong } + checked.drop(pairs.size).map { it.text }).count { !checker.check(it).isCorrect }
+        println("fixed $fixed of ${errors.size}; false alarms $alarms of ${pairs.count { it.type == "ok" } + checked.size - pairs.size}")
+        assertTrue("$fixed", fixed >= 128)
     }
 
     @Test

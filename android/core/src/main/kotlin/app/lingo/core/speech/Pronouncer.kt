@@ -8,7 +8,7 @@ enum class AccentTarget { ANY, AMERICAN, BRITISH }
 
 /** One acceptable way to say a word and where it comes from (shown when it was the one used). */
 data class Variant(val pronunciation: Pronunciation, val origin: Origin) {
-    enum class Origin { DICTIONARY, WEAK_FORM, NON_RHOTIC, BRITISH_VOWEL, YOD, REDUCED, FLAP }
+    enum class Origin { DICTIONARY, WEAK_FORM, LINKED, NON_RHOTIC, BRITISH_VOWEL, YOD, REDUCED, FLAP }
 }
 
 /**
@@ -18,7 +18,7 @@ data class Variant(val pronunciation: Pronunciation, val origin: Origin) {
 class Pronouncer(private val lexicon: Lexicon) {
 
     /** Empty when the word is unknown: the caller must then leave it out of the assessment. */
-    fun variants(word: String, next: String?, accent: AccentTarget): List<Variant> {
+    fun variants(word: String, next: String?, accent: AccentTarget, previous: String? = null): List<Variant> {
         val key = word.lowercase().replace('’', '\'')
         val base = lexicon.find(key)?.pronunciations ?: possessive(key) ?: return emptyList()
         val out = LinkedHashMap<Pronunciation, Variant>()
@@ -27,6 +27,7 @@ class Pronouncer(private val lexicon: Lexicon) {
         }
         base.forEach { add(it, Variant.Origin.DICTIONARY) }
         weak[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
+        linked(key, next?.lowercase()?.replace('’', '\''), previous?.lowercase()?.replace('’', '\''), base).forEach { add(it, Variant.Origin.LINKED) }
 
         if (accent != AccentTarget.AMERICAN) {
             if (key in bath) out.keys.toList().forEach { p -> add(replaceStressed(p, Phone.AE, "AA"), Variant.Origin.BRITISH_VOWEL) }
@@ -54,6 +55,28 @@ class Pronouncer(private val lexicon: Lexicon) {
             }
         }
         return out.values.take(MAX_VARIANTS)
+    }
+
+    /**
+     * What words turn into when they touch their neighbours: "want to" as wanna, "did you" as didja,
+     * "big game" with a single G. This is how English is spoken, so it is never marked as a mistake.
+     */
+    private fun linked(key: String, next: String?, previous: String?, base: List<Pronunciation>): List<Pronunciation> {
+        val out = ArrayList<Pronunciation>()
+        pairs["$key ${next ?: ""}"]?.first?.let { out += it }
+        pairs["${previous ?: ""} $key"]?.second?.let { out += it }
+        val starts = next?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone }
+        val ends = previous?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.last()?.phone }
+        for (p in base) {
+            val s = p.sounds
+            val last = s.last().phone
+            if (starts == Phone.Y && last == Phone.T) out += Pronunciation(s.dropLast(1) + Lexicon.sound("CH"))
+            if (starts == Phone.Y && last == Phone.D) out += Pronunciation(s.dropLast(1) + Lexicon.sound("JH"))
+            if ((ends == Phone.T || ends == Phone.D) && s.first().phone == Phone.Y && s.size > 1) out += Pronunciation(s.drop(1))
+            if (starts == last && !last.isVowel && s.size > 2) out += Pronunciation(s.dropLast(1))
+        }
+        if (key == "you" && (ends == Phone.T || ends == Phone.D)) out += p("AH0")
+        return out
     }
 
     private fun possessive(key: String): List<Pronunciation>? {
@@ -118,8 +141,16 @@ class Pronouncer(private val lexicon: Lexicon) {
     }
 
     companion object {
-        private const val MAX_VARIANTS = 10
+        private const val MAX_VARIANTS = 14
         private fun p(vararg s: String) = s.map(Lexicon::pronunciation)
+
+        /** Two words that melt into one: what the first and the second become. */
+        private val pairs: Map<String, Pair<List<Pronunciation>, List<Pronunciation>>> = mapOf(
+            "want to" to (p("W AA1 N", "W AH1 N") to p("AH0", "T AH0")), "going to" to (p("G AH0 N", "G AO1 N", "G OW1 N") to p("AH0", "T AH0")),
+            "got to" to (p("G AA1 D", "G AA1 T") to p("AH0")), "have to" to (p("HH AE1 F") to p("T AH0", "AH0")), "has to" to (p("HH AE1 S") to p("T AH0", "AH0")),
+            "let me" to (p("L EH1") to p("M IY0")), "give me" to (p("G IH1") to p("M IY0")), "kind of" to (p("K AY1 N", "K AY1 N D") to p("AH0")),
+            "out of" to (p("AW1 D", "AW1 T") to p("AH0")), "lot of" to (p("L AA1 D", "L AA1 T") to p("AH0")), "don't know" to (p("D AH0", "D OW1 N") to p("N OW1")),
+        )
 
         /** How function words are said inside a sentence. */
         private val weak = mapOf(

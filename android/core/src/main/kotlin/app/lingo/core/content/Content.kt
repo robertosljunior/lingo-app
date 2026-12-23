@@ -16,6 +16,14 @@ class BankSentence(
 
 /** 15,500 sentences from Tatoeba (CC BY 2.0 FR), indexed by sound and structure. */
 class SentenceBank(val sentences: List<BankSentence>) {
+    private val byWord: Map<String, List<BankSentence>> by lazy {
+        val m = HashMap<String, ArrayList<BankSentence>>(16000)
+        for (s in sentences) for (w in WORD.findAll(s.english.lowercase()).map { it.value }.toSet()) m.getOrPut(w) { ArrayList(4) } += s
+        m
+    }
+
+    /** Real sentences that use a word, so it never has to be practised alone. */
+    fun using(word: String): List<BankSentence> = byWord[word.lowercase()].orEmpty()
 
     /**
      * Unseen sentences first; a seen one is only returned when nothing new fits, so practice does
@@ -40,6 +48,8 @@ class SentenceBank(val sentences: List<BankSentence>) {
     }
 
     companion object {
+        val WORD = Regex("[a-z]+(?:'[a-z]+)*")
+
         fun load(gz: InputStream): SentenceBank {
             val out = ArrayList<BankSentence>(16000)
             GZIPInputStream(gz).bufferedReader().useLines { lines ->

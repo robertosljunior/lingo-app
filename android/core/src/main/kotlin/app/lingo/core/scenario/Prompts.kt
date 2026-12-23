@@ -115,8 +115,9 @@ object Prompts {
     fun scene(wish: String, l: Learner): String = """
         Create a role-play for a Brazilian ${if (l.isChild) "child" else "adult"} learning English (level ${cefr(l.level)}). They wrote: "${wish.replace('"', '\'').take(300)}"
         Reply with JSON only.
-        title_pt: short title in Brazilian Portuguese. mission_pt: what they must achieve, in Brazilian Portuguese, starting with a verb.
-        place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who has the need.
+        title_pt: short title, written in Brazilian Portuguese. mission_pt: what they must achieve, written in Brazilian Portuguese, starting with a verb.
+        place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who wrote the wish and wants something; the partner is the other one.
+        Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?"}
         goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
         first_line: what the partner says first, in natural spoken English, ending with a question.${if (l.isChild) " Keep it playful and safe for a child." else ""}
     """.trimIndent()

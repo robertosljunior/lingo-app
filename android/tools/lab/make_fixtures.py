@@ -77,16 +77,16 @@ def main():
         r = G.score(ph, bl, seq)
         seg = G.viterbi(ph, bl, seq)
         f0, db = prosody.track(a)
-        rows = np.concatenate([C.context_rows(phone_rows(r, seg, ph, bl, seq), widx), np.zeros((len(seq), 1), np.float32)], 1)
+        rows = C.wide_context(C.context_rows(phone_rows(r, seg, ph, bl, seq), widx), np.zeros(len(seq), int), np.asarray(widx))
         pp = np.asarray([min(2.0, max(0.0, net(cal["phone"], q))) for q in rows])
         wp = []
         for wi in range(len(words)):
             k = [i for i, v in enumerate(widx) if v == wi]
             p, q = pp[k], rows[k][:, 2 * C.P + 2]
-            wp.append(min(10.0, max(0.0, net(cal["word"], np.asarray([p.mean(), p.min(), np.sort(p)[: max(1, len(p) // 2)].mean(), len(p) / 10, q.max(), q.mean(), pp.mean(), 0.0])))))
+            wp.append(min(10.0, max(0.0, net(cal["word"], np.asarray([p.mean(), p.min(), np.sort(p)[: max(1, len(p) // 2)].mean(), len(p) / 10, q.max(), q.mean(), pp.mean()])))))
         wp = np.asarray(wp)
         tim = C.timing_features(seg, seq, widx, len(bl), f0, db)
-        u = np.r_[pp.mean(), np.percentile(pp, 10), (pp < 0.75).mean(), (pp < 1.5).mean(), wp.mean(), wp.min(), wp.std(), r["can"] / len(bl), tim, 0.0]
+        u = np.r_[pp.mean(), np.percentile(pp, 10), (pp < 0.75).mean(), (pp < 1.5).mean(), wp.mean(), wp.min(), wp.std(), r["can"] / len(bl), tim]
         rd = lambda v, d=5: [round(float(t), d) for t in np.asarray(v, float).ravel()]  # noqa: E731
         index.append({
             "name": name, "voice": voice, "spoken": spoken, "expected": expected, "frames": len(bl), "vocab": int(lp.shape[1]), "words": words,

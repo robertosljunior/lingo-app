@@ -96,13 +96,14 @@ class LearningTest {
 
     @Test
     fun everySkillProducesAUsefulLesson() {
-        for (s in Skills.all) for (kid in listOf(false, true)) {
-            val m = factory().create(ModuleFactory.Request(s, 2.0, kid, t0, listOf(OwnExample("think", null), OwnExample("I have hungry now", "I am hungry now")), slips = 3))
-            assertTrue("${s.id} ${m.steps.size}", m.steps.size >= 5)
-            assertEquals(s.id, StepKind.LEARN, m.steps.first().kind)
+        for (s in Skills.all) for (kid in listOf(false, true)) for (seed in 0..4) {
+            val m = factory(seed).create(ModuleFactory.Request(s, 2.0, kid, t0, listOf(OwnExample("I have hungry now", "I am hungry now")), slips = 3))
+            assertTrue("${s.id} ${m.steps.size}", m.steps.size >= 6)
+            assertTrue(s.id, m.steps.any { it.kind == StepKind.LEARN })
             assertEquals(s.id, StepKind.MINI_CALL, m.steps.last().kind)
-            assertTrue(s.id, m.steps.any { it.kind in setOf(StepKind.SAY_SENTENCE, StepKind.SHADOW, StepKind.GAP, StepKind.ANSWER, StepKind.FIX_SENTENCE) })
-            m.steps.filter { it.kind == StepKind.LISTEN_PICK }.forEach { assertTrue(it.answer in it.options && it.options.toSet().size == 2) }
+            assertTrue("${s.id} ${m.shape} uses real sentences", m.steps.count { it.sentenceId != null } >= 2)
+            m.steps.filter { it.kind == StepKind.LISTEN_PICK }.forEach { assertTrue(it.answer in it.options && it.options.toSet().size == 2 && ' ' in it.text) }
+            m.steps.filter { it.kind == StepKind.LINKED }.forEach { assertTrue(it.text, it.spoken!!.replace('‿', ' ') == it.text && '‿' in it.spoken!!) }
             m.steps.filter { it.kind == StepKind.GAP }.forEach {
                 assertTrue(it.options.single().contains("____"))
                 assertEquals(it.text, it.options.single().replace("____", it.answer!!))
@@ -113,12 +114,12 @@ class LearningTest {
 
     @Test
     fun soundLessonsTrainTheirSound() {
-        for (s in Skills.sounds.filter { it.phones.size == 1 }) {
-            val m = factory(4).create(ModuleFactory.Request(s, 2.5, false, t0, slips = 2))
-            val words = m.steps.filter { it.kind == StepKind.SAY_WORD }.map { it.text }
-            assertTrue("${s.id} $words", words.size >= 4)
-            val hit = words.count { w -> TestData.lexicon.find(w)!!.pronunciations.any { p -> p.sounds.any { it.phone == s.phones[0] } } }
-            assertTrue("${s.id} $words", hit >= words.size - 1)
+        for (s in Skills.sounds.filter { it.phones.size == 1 }) for (seed in 0..3) {
+            val said = factory(seed).create(ModuleFactory.Request(s, 2.5, false, t0, slips = 2)).steps.filter { it.sentenceId != null }
+            val hit = said.count { x ->
+                app.lingo.core.speech.SpokenText.words(x.text).any { w -> TestData.lexicon.find(w)?.pronunciations?.any { p -> p.sounds.any { it.phone == s.phones[0] } } == true }
+            }
+            assertTrue("${s.id} $hit of ${said.size}", hit == said.size)
         }
     }
 
@@ -137,7 +138,8 @@ class LearningTest {
         }
         val distinct = texts.take(240).toSet().size
         println("distinct texts in 240 activities: $distinct")
-        assertTrue("$distinct", distinct >= 235)
+        // Some repetition is wanted: a sentence just learned comes back once at natural speed.
+        assertTrue("$distinct", distinct >= 215)
         // The same lesson a month later has other sentences.
         val s = Skills["snd.th"]!!
         val a = f.create(ModuleFactory.Request(s, 2.0, false, t0, seenSentences = seen))
