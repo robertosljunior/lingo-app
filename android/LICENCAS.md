@@ -19,10 +19,15 @@
 | Frases e traduções | Tatoeba, só de falantes nativos | CC BY 2.0 FR |
 | Fim da fala | Silero VAD | MIT |
 | Notas de pronúncia | ajustadas com speechocean762 (OpenSLR 101) | CC BY 4.0 |
-| Segundo ouvido | treinado aqui com LibriSpeech (OpenSLR 31) | CC BY 4.0 |
+| Segundo ouvido | treinado aqui com LibriSpeech (OpenSLR 12 e 31) | CC BY 4.0 |
 | Letras | Gabarito, Atkinson Hyperlegible Next, Andika | OFL 1.1 (textos em `app/src/main/assets/licences`) |
 | Ícones | formas do Material Symbols | Apache-2.0 |
 | Motores | ONNX Runtime (MIT), sherpa-onnx (Apache-2.0), LiteRT-LM (Apache-2.0), AndroidX e Kotlin (Apache-2.0) | |
+
+Na hora de medir, e só nela, também foram usadas as vozes Piper `en_GB-vctk` e `en_US-libritts_r` e o Gemma 4 E4B, que leu
+as frases do banco. Nada disso vai no app.
+
+O app mostra estes créditos e os textos completos das licenças em Opções, “Fontes e licenças”.
 
 ## Rostos
 

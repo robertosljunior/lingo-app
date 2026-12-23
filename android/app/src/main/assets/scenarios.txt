@@ -643,16 +643,16 @@ words: chapter, hero, chapter by chapter, disagree, ending
 - Did it change the way you think about something?
 - Who should read it, and who shouldn't?
 
-## sports | Depois do jogo | a sports bar | a fan | a fan of the other team | 2 | all
+## sports | Depois do jogo | a snack bar with a big TV | a fan | a fan of the other team | 2 | all
 mission: Defender seu time com bom humor.
-goals: Say what happened in the game | Explain why your team is better | Make a friendly bet
+goals: Say what happened in the game | Explain why your team is better | Make a friendly challenge
 words: score, goal, referee, win, unlucky
 - Did you watch the game last night?
 - What a match! What did you think of it?
 - Come on, that was never a penalty! What do you think?
 - Who's the best player in the world right now?
 - Do you play, or do you just watch?
-- Let's make a bet for the next game. What do I win?
+- I have a challenge for the next game. What should the winner get?
 
 ## sports | Trilha na montanha | a mountain trail | a hiker | the guide | 2 | all
 mission: Chegar ao topo em segurança.

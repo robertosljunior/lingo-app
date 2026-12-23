@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -197,7 +198,14 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     val kit = LocalKit.current
     val context = LocalContext.current
     val model: CallModel = viewModel()
+    var began by rememberSaveable { mutableStateOf(false) }
+    if (began && model.session == null) {
+        // The system closed the app in the middle of this call: nobody wants it to ring again by itself.
+        LaunchedEffect(Unit) { onLeave() }
+        return
+    }
     val session = remember { model.start(kit, p, json) }
+    SideEffect { began = true }
     val v by session.state.collectAsStateWithLifecycle()
     val person = session.person
     var captions by rememberSaveable { mutableStateOf(p.captions) }

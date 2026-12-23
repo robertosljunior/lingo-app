@@ -1,6 +1,7 @@
 package app.lingo.speak.talk
 
 import android.util.Log
+import app.lingo.core.content.Decency
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Prompts
@@ -36,11 +37,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 enum class CallPhase { RINGING, SPEAKING, LISTENING, WRITING, THINKING, PAUSED, WRAPPING_UP, DONE, FAILED }
@@ -91,16 +94,24 @@ private class MindPartner(private val call: Mind.Call, private val learner: Lear
         val s = SentenceSplitter()
         val raw = StringBuilder()
         var shown = 0
+        var said = 0
+        suspend fun say(sentence: String) {
+            val clean = Prompts.clean(sentence).first
+            if (clean.isBlank() || !Decency.fits(clean, learner.isChild)) return
+            said++
+            emit(clean)
+        }
         call.say(if (turn >= LONG_CALL) "$heard ${Prompts.wrapUp(learner)}" else heard).collect { piece ->
             raw.append(piece)
             // Marks like [END] may arrive cut in two, so nothing after a bracket is spoken yet.
             val safe = raw.indexOf("[").let { if (it < 0) raw.length else it }
             if (safe > shown) {
-                s.add(raw.substring(shown, safe)).map { Prompts.clean(it).first }.filter { it.isNotBlank() }.forEach { emit(it) }
+                s.add(raw.substring(shown, safe)).forEach { say(it) }
                 shown = safe
             }
         }
-        s.rest()?.let { Prompts.clean(it).first }?.takeIf { it.isNotBlank() }?.let { emit(it) }
+        s.rest()?.let { say(it) }
+        if (said == 0) emit("Let's talk about something else. What do you like doing at the weekend?")
         // Small models sometimes hang up after one answer: only a real goodbye counts.
         finished = Prompts.clean(raw.toString()).second && turn >= Prompts.MIN_TURNS || turn >= LONG_CALL + 1
     }
@@ -334,7 +345,15 @@ class CallSession(
             val speech = pcm?.let { runCatching { engines.judge(text, it, who) }.onFailure { e -> Log.w("Lingo", "judge", e) }.getOrNull() }
             study.saveJudgement(session, at, speech, grammar)
         }
-        if (engines.roomy) judging += scope.launch(Dispatchers.Default) { work() } else later += ::work
+        if (!engines.roomy) {
+            later += ::work
+            return
+        }
+        judging += scope.launch(Dispatchers.Default) {
+            // The answer comes first: the sounds are looked at while the other person is already speaking.
+            withTimeoutOrNull(8000) { view.first { it.phase != CallPhase.THINKING } }
+            work()
+        }
     }
 
     private class Part(val sentence: String, val pcm: FloatArray, val rate: Int)

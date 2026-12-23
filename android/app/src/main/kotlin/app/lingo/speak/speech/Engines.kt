@@ -3,6 +3,7 @@ package app.lingo.speak.speech
 import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
+import app.lingo.core.content.Decency
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
@@ -84,7 +85,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         return block().also { Log.d("Lingo", "%s: %.1f s of speech in %d ms".format(what, seconds, (System.nanoTime() - t) / 1_000_000)) }
     }
 
-    suspend fun transcribe(pcm: FloatArray): String = timed("words", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }
+    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("words", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 

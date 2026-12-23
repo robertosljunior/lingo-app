@@ -1,6 +1,6 @@
 # App Idiomas — Treino de Inglês
 
-> **Trilha Android nativa (Android Next):** plano Kotlin + Jetpack Compose, avaliação acústica de pronúncia offline e portabilidade controlada da pedagogia V2/V3. Consulte [docs/android-next/README.md](docs/android-next/README.md) e a [issue mestre #115](https://github.com/robertosljunior/lingo-app/issues/115). O produto descrito abaixo e seus dados, código, testes e histórico permanecem preservados. A trilha Android ainda é planejamento até seus gates de execução.
+> **App nativo para Android:** conversas por vídeo com pessoas fictícias, avaliação de pronúncia, gramática, ritmo e melodia, e aulas feitas com os tropeços de quem fala, tudo dentro do celular. Como instalar e montar: [android/README.md](android/README.md). O que foi medido e o que falta: [evidências](docs/android-next/evidence/2026-12-23-app-nativo.md). Plano original: [docs/android-next](docs/android-next/README.md) e [issue #115](https://github.com/robertosljunior/lingo-app/issues/115). O produto descrito abaixo continua igual, com seus dados, testes e histórico.
 
 Aplicativo **mobile-first** para treino de inglês, construído em **React + Vite**.
 Sem backend, **funciona offline** (PWA), com toda a análise de linguagem rodando

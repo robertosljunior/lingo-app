@@ -30,6 +30,9 @@ microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma o
                                  ↘ gramática (T5 + regras de brasileiro) → frase certa e a regra
 ```
 
+Antes de entrar no app, cada frase dos exercícios passa por filtros e por uma leitura
+(`tools/content/review_sentences.py`): quem pode ler, e se a tradução diz o mesmo.
+
 A inteligência de conversa só faz o papel da outra pessoa e sugere frases mais naturais. Ela **não**
 dá nota e não decide o que você aprendeu. Quando algo não pode ser avaliado, o app diz isso em vez
 de inventar um número.
@@ -44,6 +47,12 @@ cd android
 ./gradlew :app:assembleDebug      # APK de desenvolvimento, um por processador
 ./gradlew :app:assembleRelease    # APK para instalar no celular
 ```
+
+No Windows, o Java que vem com o Android Studio traz uma biblioteca antiga da Microsoft, e os dois testes que usam o
+segundo ouvido são pulados. Com outro Java (Temurin 21, por exemplo) todos rodam. O GitHub roda todos.
+
+Para medir com o código do app: `./gradlew :core:bench` monta a pasta `core/build/bench`, que só precisa de Java. Ver
+`Bench.kt` (pronúncia) e `GrammarBench.kt` (gramática) em `core/src/test`.
 
 No emulador, a versão de desenvolvimento aceita dois atalhos, dentro de `files/` do app:
 
