@@ -1,0 +1,60 @@
+# Turns the chosen synthetic portraits into rigs the phone animates in real time.
+# See tools/lab/avatars/animate.py. Every face is fictional.
+name: Android lab · avatars
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths:
+      - "android/tools/lab/avatars/animate.py"
+      - "android/tools/lab/avatars/portraits/**"
+      - ".github/workflows/android-lab-avatars.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LP_COMMIT: 9b294b3d0536135442ea73cb01e6cb3ca7029dd3
+  LP_WEIGHTS: https://huggingface.co/KwaiVGI/LivePortrait/resolve/82a4fa6735ca58432b6ce39301b4b9ee066dea47/liveportrait
+  YUNET: https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs: { people: "${{ steps.l.outputs.people }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: echo "people=$(ls android/tools/lab/avatars/portraits | sed 's/\.[a-z]*$//' | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  animate:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { id: "${{ fromJson(needs.list.outputs.people) }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - id: weights
+        uses: actions/cache@v4
+        with: { path: weights, key: liveportrait-weights-1 }
+      - if: steps.weights.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p weights/base_models weights/retargeting_models
+          for f in base_models/appearance_feature_extractor.pth base_models/motion_extractor.pth base_models/spade_generator.pth base_models/warping_module.pth retargeting_models/stitching_retargeting_module.pth landmark.onnx; do
+            curl -fsSL --retry 5 -o weights/$f "$LP_WEIGHTS/$f"
+          done
+          curl -fsSL --retry 5 -o weights/yunet.onnx "$YUNET"
+          sha256sum weights/*/*.pth weights/*.onnx
+      - run: |
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2.3" opencv-python-headless onnxruntime pyyaml scipy rich tyro tqdm imageio
+          git init -q lp && cd lp && git remote add origin https://github.com/KwaiVGI/LivePortrait.git && git fetch -q --depth 1 origin "$LP_COMMIT" && git checkout -q FETCH_HEAD && cd ..
+          mkdir -p lp/pretrained_weights && cp -r weights lp/pretrained_weights/liveportrait
+          python android/tools/lab/avatars/animate.py lp weights/yunet.onnx android/tools/lab/avatars/portraits/${{ matrix.id }}.* rig
+      - uses: actions/upload-artifact@v4
+        with: { name: "rig-${{ matrix.id }}", path: rig }

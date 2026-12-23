@@ -52,7 +52,7 @@ object SoundDiagnosis {
             s.extraVowel == SoundResult.ExtraVowel.AFTER -> "Entrou uma vogal depois de “${word.word}”. Pare no $sound."
             s.verdict == SoundVerdict.MISSING -> "O $sound de “${word.word}” sumiu."
             s.heardAs != null -> "O $sound de “${word.word}” soou como /${s.heardAs.ipa}/, de “${s.heardAs.example}”."
-            s.verdict == SoundVerdict.ACCENTED -> "O $sound de “${word.word}” ainda tem sotaque forte."
+            s.verdict == SoundVerdict.ACCENTED -> "O $sound de “${word.word}” pode ficar mais claro."
             else -> "O $sound de “${word.word}” não ficou claro."
         }
     }

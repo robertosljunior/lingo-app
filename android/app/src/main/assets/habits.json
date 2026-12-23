@@ -1,0 +1,140 @@
+{
+ "habits": [
+  {
+   "sound": "TH",
+   "becomes": "S",
+   "where": "ANY",
+   "limit": -1.53,
+   "sure": 1.61,
+   "found": 0.565
+  },
+  {
+   "sound": "TH",
+   "becomes": "T",
+   "where": "ANY",
+   "limit": 0.08,
+   "sure": 6.73,
+   "found": 0.522
+  },
+  {
+   "sound": "DH",
+   "becomes": "Z",
+   "where": "ANY",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.696
+  },
+  {
+   "sound": "IY",
+   "becomes": "IH",
+   "where": "ANY",
+   "limit": -0.29,
+   "sure": 2.1,
+   "found": 0.478
+  },
+  {
+   "sound": "R",
+   "becomes": "HH",
+   "where": "FIRST",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.848
+  },
+  {
+   "sound": "HH",
+   "becomes": "R",
+   "where": "FIRST",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.957
+  },
+  {
+   "sound": "HH",
+   "becomes": null,
+   "where": "FIRST",
+   "limit": 0.9,
+   "sure": 2.13,
+   "found": 0.543
+  },
+  {
+   "sound": "T",
+   "becomes": "CH",
+   "where": "FRONT",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.435
+  },
+  {
+   "sound": "D",
+   "becomes": "JH",
+   "where": "FRONT",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.478
+  },
+  {
+   "sound": "ER",
+   "becomes": "EH",
+   "where": "STRESS",
+   "limit": -0.91,
+   "sure": 1.0,
+   "found": 0.717
+  },
+  {
+   "sound": "M",
+   "becomes": null,
+   "where": "LAST",
+   "limit": -0.39,
+   "sure": 1.0,
+   "found": 0.761
+  },
+  {
+   "sound": "N",
+   "becomes": null,
+   "where": "LAST",
+   "limit": -0.78,
+   "sure": 1.0,
+   "found": 0.717
+  },
+  {
+   "sound": "SH",
+   "becomes": "CH",
+   "where": "ANY",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.522
+  },
+  {
+   "sound": "Y",
+   "becomes": "JH",
+   "where": "FIRST",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.565
+  },
+  {
+   "sound": "W",
+   "becomes": null,
+   "where": "FIRST",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.826
+  },
+  {
+   "sound": "K",
+   "becomes": null,
+   "where": "LAST",
+   "limit": -2.0,
+   "sure": 1.0,
+   "found": 0.717
+  }
+ ],
+ "vowelBefore": {
+  "limit": -2.0,
+  "sure": 1.0
+ },
+ "vowelAfter": {
+  "limit": -2.0,
+  "sure": 1.0
+ }
+}

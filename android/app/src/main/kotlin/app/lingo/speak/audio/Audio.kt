@@ -1,12 +1,9 @@
 package app.lingo.speak.audio
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
-import android.media.AudioRecord
 import android.media.AudioTrack
-import android.media.MediaRecorder
 import android.media.PlaybackParams
 import app.lingo.core.talk.LipSync
 import app.lingo.core.talk.Mouth
@@ -32,12 +29,8 @@ import kotlin.math.min
 /** What the microphone hears right now, for the drawing on the screen. */
 data class Hearing(val level: Float, val speaking: Boolean, val quietMs: Int)
 
-/**
- * Records one answer: starts by itself when a voice begins and ends when the learner is done.
- * The raw microphone is used, without the phone's noise tricks, because they distort the very
- * sounds that have to be judged.
- */
-class Listener(context: Context) {
+/** Records one answer: starts by itself when a voice begins and ends when the learner is done. */
+class Listener(private val context: Context) {
     private val vad = Vad(
         context.assets,
         VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.int8.onnx", threshold = 0.5f, windowSize = WINDOW), sampleRate = MIC_RATE, numThreads = 1),
@@ -47,26 +40,18 @@ class Listener(context: Context) {
      * Returns the answer with a little silence around it, or null when nobody spoke for [giveUpMs].
      * [finishNow] lets the learner end the turn with a tap.
      */
-    @SuppressLint("MissingPermission")
     suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
-        val size = max(AudioRecord.getMinBufferSize(MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT), WINDOW * 4 * 8)
-        val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, MIC_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, size)
-        check(mic.state == AudioRecord.STATE_INITIALIZED) { "microphone unavailable" }
+        val mic = microphone(context)
         vad.reset()
         val kept = ArrayDeque<FloatArray>()
         var spoke = false
         var waited = 0
         try {
-            mic.startRecording()
+            mic.open()
             val frame = FloatArray(WINDOW)
             while (true) {
                 currentCoroutineContext().ensureActive()
-                var n = 0
-                while (n < WINDOW) {
-                    val r = mic.read(frame, n, WINDOW - n, AudioRecord.READ_BLOCKING)
-                    check(r > 0) { "microphone stopped ($r)" }
-                    n += r
-                }
+                mic.read(frame)
                 val state = turn.feed(vad.compute(frame))
                 onHear(Hearing(min(1f, LipSync.loudness(frame) * 9), state == TurnDetector.State.SPEAKING, turn.quietMs))
                 kept.addLast(frame.copyOf())
@@ -82,8 +67,7 @@ class Listener(context: Context) {
                 if (!spoke && finishNow()) return@withContext null
             }
         } finally {
-            runCatching { mic.stop() }
-            mic.release()
+            mic.close()
         }
         val extra = max(0, turn.quietMs * MIC_RATE / 1000 / WINDOW - POST_ROLL)
         val out = FloatArray(max(0, kept.size - extra) * WINDOW)
@@ -115,7 +99,7 @@ class Speaker {
         synchronized(mouths) { mouths.clear() }
         hop = lips.hopSamples
         written = 0
-        val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate * 4 / 4)
+        val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
         track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).build())

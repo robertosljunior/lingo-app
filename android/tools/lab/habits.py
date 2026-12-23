@@ -9,7 +9,8 @@ The teachers of speechocean762 marked Chinese speakers and often gave full marks
   real     native speakers reading books (LibriSpeech, CC BY 4.0): any swap we "hear" is a false alarm
   spoken   the same sentence from 109 synthetic British voices, once right and once with exactly one
            sound swapped the way Portuguese does it
-A limit is chosen on native speech (at most 2% false alarms), then we count how many swaps it finds.
+A limit may be crossed by at most 2% of native speech and 5% of correct synthetic speech; "sure" is
+stricter. Then we count how many swaps each finds, and keep only the slips that are really heard.
 """
 from __future__ import annotations
 
@@ -238,13 +239,24 @@ def merge(out, files):
             print(h, "too few examples", len(n), len(g), len(b))
             continue
         calm = np.concatenate([n, g])
-        lim = max(0.5, float(np.percentile(n if len(n) >= 60 else calm, 98)))
-        sure = max(lim + 0.5, float(np.percentile(calm, 99.3)))
+        # Phones hear more noise than a laboratory, hence the floor.
+        lim = max(float(np.percentile(n, 98)) if len(n) >= 60 else -9.0, float(np.percentile(g, 95)), -2.0)
+        sure = max(lim, 1.0, float(np.percentile(calm, 99.3)))
         row = {"limit": round(lim, 2), "sure": round(sure, 2), "found": round(float((b > lim).mean()), 3), "foundSure": round(float((b > sure).mean()), 3),
                "alarmsNative": round(float((n > lim).mean()), 4) if len(n) else None, "alarmsSynthetic": round(float((g > lim).mean()), 4), "nNative": len(n), "nSwapped": len(b)}
         table[h] = row
         print(f"{h:14s} {len(n):8d} {lim:6.2f} | {100 * (row['alarmsNative'] or 0):8.1f}% {100 * row['alarmsSynthetic']:9.1f}% | {100 * row['found']:4.0f}%   {sure:6.2f} {100 * row['foundSure']:4.0f}%")
-    json.dump(table, open(os.path.join(out, "habits.json"), "w"), indent=1)
+    keep = []
+    for (c, q, where, _, _), h in zip(HABITS, map(name, HABITS)):
+        r = table.get(h)
+        # Little words lose their last t or d all the time in good English, so those are left out.
+        if r and r["found"] >= 0.4 and q != "+" and h not in ("T>-@last", "D>-@last"):
+            keep.append({"sound": c, "becomes": None if q == "-" else q, "where": {"first": "FIRST", "last": "LAST", "front": "FRONT", "stress": "STRESS"}.get(where, "ANY"),
+                         "limit": r["limit"], "sure": r["sure"], "found": r["found"]})
+    ends = {k: {"limit": table[h]["limit"], "sure": table[h]["sure"]} for k, h in (("vowelBefore", "S>+@cluster"), ("vowelAfter", "*>+@last"))}
+    json.dump({"habits": keep, **ends}, open(os.path.join(out, "habits.json"), "w"), indent=1)
+    json.dump(table, open(os.path.join(out, "habits-table.json"), "w"), indent=1)
+    print("kept", len(keep), "habits;", ends)
 
 
 if __name__ == "__main__":

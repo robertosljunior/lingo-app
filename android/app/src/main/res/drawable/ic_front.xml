@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two speech balloons that share one line: a talk, and a phone call between two places. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M37,34h28a9,9 0,0 1,9 9v13a9,9 0,0 1,-9 9h-15l-11,9v-9h-2a9,9 0,0 1,-9 -9v-13a9,9 0,0 1,9 -9z" />
+    <path android:strokeColor="#2443E0" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M39,50v0M45,45v10M51,41v18M57,45v10M63,48v4" />
+</vector>

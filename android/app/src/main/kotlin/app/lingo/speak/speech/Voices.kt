@@ -50,13 +50,25 @@ class Voices(private val dir: File, private val threads: Int) : Closeable {
             return it
         }
         var stopped = false
-        val take: (FloatArray) -> Int = { part -> if (onPart(part, rate)) 1 else 0.also { stopped = true } }
+        var problem: Throwable? = null
+        // An exception must never travel through the native code that calls this: it would end the app.
+        val take: (FloatArray) -> Int = { part ->
+            val go = !stopped && try {
+                onPart(part, rate)
+            } catch (e: Throwable) {
+                problem = e
+                false
+            }
+            if (!go) stopped = true
+            if (go) 1 else 0
+        }
         val a = if (p.id in BRITISH) {
             piper(p).generateWithCallback(text, 0, 1f, take)
         } else {
             val ref = reference(p)
             pocket().generateWithConfigAndCallback(text, GenerationConfig(referenceAudio = ref.pcm, referenceSampleRate = ref.sampleRate), take)
         }
+        problem?.let { throw it }
         return Sound(a.samples, a.sampleRate).also { if (!stopped) memory[key] = it }
     }
 

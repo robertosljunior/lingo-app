@@ -1,0 +1,274 @@
+package app.lingo.speak.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import app.lingo.core.learning.PlanItem
+import app.lingo.core.learning.Streak
+import app.lingo.core.people.People
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.Domain
+import app.lingo.core.scenario.Learner
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.Scenario
+import app.lingo.core.scenario.ScenarioFactory
+import app.lingo.core.scenario.Situation
+import app.lingo.speak.data.Profile
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+private val clock = DateTimeFormatter.ofPattern("HH:mm")
+
+fun Person.now(): ZonedDateTime = ZonedDateTime.now(ZoneId.of(timeZone))
+fun Person.skyNow(): List<Color> = now().let { sky(it.hour + it.minute / 60f) }
+
+fun NavHostController.call(s: Scenario) = navigate(CallRoute(Json.encodeToString(Scenario.serializer(), s)))
+
+@Composable
+fun HomeScreen(p: Profile, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
+    var turn by remember { mutableIntStateOf(0) }
+    val plan by produceState<List<PlanItem>>(emptyList(), p.id, p.level, days.size, turn) { value = kit.study.plan(p) }
+    val today = kit.study.today()
+    val streak = Streak.current(days.filter { it.xp > 0 }.map { it.epochDay }, today)
+    val spoken = days.firstOrNull { it.epochDay == today }?.speakingMs ?: 0
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val h = LocalTime.now().hour
+                Text(if (h < 5) "Ainda de pé," else if (h < 12) "Bom dia," else if (h < 18) "Boa tarde," else "Boa noite,", style = T.body, color = L.c.soft)
+                Text(p.name, style = T.hero, color = L.c.ink)
+            }
+            if (streak > 0) {
+                Icon(Icons.Flame, null, Modifier.size(24.dp), L.c.close)
+                Text("$streak", style = T.title, color = L.c.ink, modifier = Modifier.padding(start = 4.dp, end = 14.dp))
+            }
+            Picture(p.name, p.picture, 48.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { nav.navigate(Options) })
+        }
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Meter(spoken / (p.minutesPerDay * 60_000f * 0.4f), Modifier.weight(1f))
+            Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
+        }
+
+        plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.let { c ->
+            CallCard(c.scenario, Modifier.padding(top = 20.dp), onCall = { nav.call(c.scenario) }, onOther = { turn++ })
+        }
+        val rest = plan.filter { it !is PlanItem.Call }
+        if (rest.isNotEmpty()) Section("Para você, hoje")
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rest.forEach { item ->
+                when (item) {
+                    is PlanItem.Review -> Row1(Icons.Again, "Dizer de novo", "${item.due} frases suas voltando na hora certa", "${item.minutes} min") { nav.navigate(Review) }
+                    is PlanItem.Lesson -> Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") {
+                        scope.launch { nav.navigate(Lesson(item.moduleId ?: kit.study.lesson(p, item.skill, item.slips).id)) }
+                    }
+                    is PlanItem.Call -> Unit
+                }
+            }
+        }
+        if (plan.isNotEmpty() && rest.isEmpty()) {
+            Text("Depois da primeira conversa eu já sei o que te ensinar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** Somebody, somewhere, wants to talk: the heart of the app. */
+@Composable
+fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onOther: (() -> Unit)? = null) {
+    val p = s.person
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(p.skyNow()))) {
+        PersonFace(p, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f).aspectRatio(0.86f))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x1A000000), 0.35f to Color(0x00000000), 0.62f to Color(0xB3070B1E), 1f to Color(0xF2070B1E))))
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text("${p.accent.flag} ${GuidedCity.of(p)}, ${p.now().format(clock)}", style = T.label, color = Color.White)
+            Text(p.accent.dialCode, style = T.small, color = Color(0xCCFFFFFF))
+            Spacer(Modifier.height(168.dp))
+            Text("${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
+            Text(s.situation.title, style = T.hero, color = Color.White, modifier = Modifier.padding(top = 2.dp))
+            Text(s.situation.mission, style = T.body, color = Color(0xE6FFFFFF), modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF17B26A)).clickable(role = Role.Button, onClick = onCall).padding(vertical = 17.dp),
+                    Arrangement.Center, Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Call, null, Modifier.size(22.dp), Color(0xFF04210F))
+                    Text("Atender", style = T.heading, color = Color(0xFF04210F), modifier = Modifier.padding(start = 10.dp))
+                }
+                if (onOther != null) RoundButton(Icons.Again, "Outra ligação", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White, onClick = onOther)
+            }
+        }
+    }
+}
+
+object GuidedCity {
+    /** Cities are written in Portuguese on the screens. */
+    fun of(p: Person) = p.city
+}
+
+@Composable
+private fun Row1(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, side: String, onClick: () -> Unit) {
+    Panel(onClick = onClick, pad = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(L.c.accentSoft), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), L.c.accent) }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = T.heading)
+                Text(text, style = T.body, color = L.c.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(side, style = T.small, color = L.c.soft)
+        }
+    }
+}
+
+/** Everything one can talk about, and anything else one can think of. */
+@Composable
+fun TalkScreen(p: Profile, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    var domain by rememberSaveable { mutableStateOf<Domain?>(null) }
+    var person by rememberSaveable { mutableStateOf<String?>(null) }
+    var wish by rememberSaveable { mutableStateOf("") }
+    var writing by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scenes by remember(p.id) { kit.dao.scenes(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val states by kit.store.state.collectAsStateWithLifecycle()
+    val hasMind = states["mind"] == app.lingo.speak.models.PackState.Ready
+    val all by produceState<List<Situation>>(emptyList(), p.id, p.isChild, p.level) {
+        val list = kit.study.situations(p)
+        value = list.sortedBy { kotlin.math.abs(it.level - p.level) }
+    }
+
+    fun play(s: Situation) = scope.launch { nav.call(kit.study.call(p, s, person)) }
+
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text("Conversar", style = T.hero, color = L.c.ink)
+            Text("Quem você quer ouvir?", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                People.cast.forEach { q ->
+                    val on = person == q.id
+                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(20.dp)).background(if (on) L.c.accentSoft else L.c.bg).clickable(role = Role.RadioButton) { person = if (on) null else q.id }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.verticalGradient(q.skyNow()))) { PersonFace(q, Modifier.fillMaxSize()) }
+                        Text(q.name, style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
+                        Text(q.now().format(clock), style = T.small, color = L.c.soft)
+                    }
+                }
+            }
+        }
+        item {
+            Panel(Modifier.padding(top = 10.dp)) {
+                Text("Crie a sua cena", style = T.heading)
+                if (hasMind) {
+                    Text("Escreva em português o que quer treinar. O Lingo inventa o lugar, os papéis e o começo da conversa.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    OutlinedTextField(
+                        wish, { wish = it.take(240) }, Modifier.fillMaxWidth(), placeholder = { Text(if (p.isChild) "conversar com um dragão que perdeu o fogo" else "pedir desconto numa oficina", style = T.body, color = L.c.soft) }, textStyle = T.body, shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 3,
+                    )
+                    problem?.let { Text(it, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp)) }
+                    BigButton(if (writing) "Inventando…" else "Criar e ligar", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
+                        writing = true
+                        problem = null
+                        scope.launch {
+                            val l = Learner(p.name, p.isChild, p.level)
+                            val draft = runCatching { kit.engines.mind.use { Prompts.decode(it.ask("You write short role-play scenes as JSON.", Prompts.scene(wish, l), Prompts.SCENE_SCHEMA), Prompts.SceneDraft.serializer()) } }.getOrNull()
+                            writing = false
+                            if (draft == null) {
+                                problem = "Não consegui montar essa cena. Tente com outras palavras."
+                            } else {
+                                val s = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}")
+                                kit.study.saveScene(p, s)
+                                wish = ""
+                                play(s)
+                            }
+                        }
+                    }
+                } else {
+                    Text("Com o pacote “Conversa livre” você descreve qualquer situação e o Lingo improvisa com você.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    QuietButton("Ver o pacote", icon = Icons.Download) { nav.navigate(Models) }
+                }
+            }
+        }
+        if (scenes.isNotEmpty()) {
+            item { Section("As suas cenas") }
+            items(scenes.take(6), key = { it.id }) { r -> val s = remember(r.id) { kit.study.scene(r) }; SituationRow(s) { play(s) } }
+        }
+        item {
+            Section("Situações")
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                Choice("Todas", domain == null) { domain = null }
+                all.map { it.domain }.distinct().sortedBy { it.title }.forEach { d -> Choice(d.title, domain == d) { domain = if (domain == d) null else d } }
+            }
+        }
+        items(all.filter { domain == null || it.domain == domain }, key = { it.id }) { s -> SituationRow(s) { play(s) } }
+    }
+}
+
+@Composable
+private fun SituationRow(s: Situation, onClick: () -> Unit) {
+    Panel(onClick = onClick, pad = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(s.title, style = T.heading)
+                Text(s.mission, style = T.body, color = L.c.soft)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Tag(Prompts.cefr(s.level.toDouble()))
+                Icon(Icons.Call, "ligar", Modifier.padding(top = 10.dp).size(22.dp), L.c.accent)
+            }
+        }
+    }
+}
+
+/** The surprise of a call, told only when it helps to prepare. */
+fun Scenario.hint(): String? = ScenarioFactory.twist(twistId)?.hint

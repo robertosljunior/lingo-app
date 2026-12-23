@@ -1,0 +1,349 @@
+package app.lingo.speak.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import app.lingo.core.learning.Badges
+import app.lingo.core.learning.LearnerModel
+import app.lingo.core.learning.PlayerStats
+import app.lingo.core.learning.Rank
+import app.lingo.core.learning.Skill
+import app.lingo.core.learning.SkillArea
+import app.lingo.core.learning.SkillState
+import app.lingo.core.learning.Skills
+import app.lingo.core.learning.Streak
+import app.lingo.core.people.People
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.Strictness
+import app.lingo.speak.data.Profile
+import app.lingo.speak.data.SessionKind
+import app.lingo.speak.data.ThemeChoice
+import app.lingo.speak.models.PackState
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+private val PT = Locale.forLanguageTag("pt-BR")
+
+@Composable
+fun PracticeScreen(p: Profile, nav: NavHostController) {
+    val kit = LocalKit.current
+    val open by remember(p.id) { kit.dao.openModules(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val due by remember(p.id) { kit.dao.dueCount(p.id, System.currentTimeMillis()) }.collectAsStateWithLifecycle(0)
+    val rows by remember(p.id) { kit.dao.skillsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val seen = rows.associate { it.skillId to SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }
+    var area by remember { mutableStateOf(SkillArea.SOUNDS) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+        Text("Praticar", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp))
+        Text("Aulas curtas, feitas com frases de verdade e com os seus tropeços.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+        if (due > 0) {
+            Panel(onClick = { nav.navigate(Review) }, color = L.c.closeSoft) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Dizer de novo", style = T.heading)
+                        Text(if (due == 1) "1 frase pronta para voltar" else "$due frases prontas para voltar", style = T.body, color = L.c.soft)
+                    }
+                    Icon(Icons.Again, "revisar", Modifier.size(26.dp), L.c.close)
+                }
+            }
+        }
+        if (open.isNotEmpty()) {
+            Section("Feitas para você")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
+        }
+        Section("Tudo que dá para treinar")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
+        Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+            Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.navigate(SkillRoute(s.id)) } }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** How sure the app is, said in words: it never pretends to know what it has not heard. */
+private fun standing(s: SkillState?): Pair<String, Float> = when {
+    s == null || s.seen < 3 -> "ainda não ouvi o bastante" to 0f
+    s.mastery >= 0.86 && s.certainty > 0.6 -> "dominado" to s.mastery.toFloat()
+    s.mastery >= 0.7 -> "indo bem" to s.mastery.toFloat()
+    s.mastery >= 0.5 -> "em construção" to s.mastery.toFloat()
+    else -> "precisa de treino" to s.mastery.toFloat()
+}
+
+@Composable
+private fun SkillRow(s: Skill, state: SkillState?, onClick: () -> Unit) {
+    val (word, level) = standing(state)
+    Panel(onClick = onClick, pad = 15.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(s.title, style = T.strong)
+                Text(word, style = T.small, color = L.c.soft)
+            }
+            if (level > 0) Meter(level, Modifier.size(76.dp, 8.dp), if (level >= 0.7f) L.c.good else if (level >= 0.5f) L.c.close else L.c.miss)
+        }
+    }
+}
+
+@Composable
+fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val s = Skills[id] ?: return
+    val evidence by remember(id) { kit.dao.evidence(p.id, id) }.collectAsStateWithLifecycle(emptyList())
+    var making by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+            Text(s.title, style = T.hero, color = L.c.ink)
+            Text(s.problem, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+            Panel(Modifier.padding(top = 16.dp), color = L.c.accentSoft) { Text(s.howTo, style = T.strong) }
+            if (s.examples.isNotEmpty()) Text(s.examples.joinToString("   "), style = T.speech, color = L.c.ink, modifier = Modifier.padding(top = 16.dp))
+            val mine = evidence.filter { it.outcome < 0.5 && it.said != null }.distinctBy { it.said }.take(8)
+            if (mine.isNotEmpty()) {
+                Section("Onde apareceu")
+                Panel { mine.forEach { e -> Text(e.said!!, style = T.strong, modifier = Modifier.padding(top = 6.dp)); if (e.better != null && s.area == SkillArea.GRAMMAR) Text(e.better, style = T.body, color = L.c.good) } }
+            }
+        }
+        BigButton(if (making) "Montando…" else "Começar uma aula", Modifier.fillMaxWidth().padding(vertical = 14.dp), Icons.Play, enabled = !making) {
+            making = true
+            scope.launch {
+                val m = kit.study.lesson(p, s)
+                making = false
+                nav.navigate(Lesson(m.id))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProgressScreen(p: Profile, nav: NavHostController) {
+    val kit = LocalKit.current
+    val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val sessions by remember(p.id) { kit.dao.sessions(p.id, 60) }.collectAsStateWithLifecycle(emptyList())
+    val rows by remember(p.id) { kit.dao.skillsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val won by remember(p.id) { kit.dao.badges(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val stats by produceState<PlayerStats?>(null, days, sessions.size) { value = kit.study.stats(p) }
+    val model = remember(rows) { LearnerModel(rows.map { SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }) }
+    val today = kit.study.today()
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 20.dp)) {
+        Text("Progresso", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(Prompts.cefr(p.level), style = T.number)
+                    Text(if (p.levelSamples == 0) "nível que você escolheu" else "nível estimado pelo Lingo", style = T.small, color = L.c.soft)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    val xp = stats?.xp ?: 0
+                    Text(Rank.of(xp).title, style = T.heading)
+                    Text(Rank.next(xp)?.let { "${it.fromXp - xp} pontos para ${it.title}" } ?: "$xp pontos", style = T.small, color = L.c.soft)
+                }
+            }
+            Meter(((p.level - p.level.toInt()).toFloat()), Modifier.padding(top = 12.dp))
+        }
+
+        Section("Sua semana")
+        Panel {
+            val most = maxOf(days.takeLast(7).maxOfOrNull { it.speakingMs } ?: 0, 60_000)
+            Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+                Streak.week(today).forEach { d ->
+                    val row = days.firstOrNull { it.epochDay == d.toEpochDay() }
+                    val ms = row?.speakingMs ?: 0
+                    Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) {
+                        if (ms >= 30_000) Text("${(ms + 30_000) / 60_000}", style = T.small, color = L.c.soft)
+                        Box(Modifier.size(26.dp, (78 * ms / most).toInt().coerceAtLeast(5).dp).clip(RoundedCornerShape(8.dp)).background(if (row != null && row.xp > 0) L.c.accent else L.c.raised))
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, PT).take(3), style = T.small, color = if (d.toEpochDay() == today) L.c.ink else L.c.soft, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+            stats?.let { Text("Minutos falando. Total: ${duration(it.speakingSeconds * 1000L)}, melhor sequência: ${it.bestStreak} ${if (it.bestStreak == 1) "dia" else "dias"}.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
+        }
+
+        Section("O que já sei de você")
+        Panel { SkillArea.entries.forEachIndexed { i, a -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(a.title, model.area(a)?.let { (it * 100).toInt() }) } } }
+
+        val calls = sessions.filter { it.kind == SessionKind.CALL && it.overall != null }.take(12).reversed()
+        if (calls.size >= 2) {
+            Section("Suas últimas ligações")
+            Panel {
+                Row(Modifier.fillMaxWidth().height(96.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
+                    calls.forEach { c -> Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) { Text("${c.overall}", style = T.small, color = L.c.soft); Box(Modifier.fillMaxWidth().height((c.overall!! * 0.66f).dp).clip(RoundedCornerShape(7.dp)).background(scoreColor(c.overall))) } }
+                }
+            }
+        }
+
+        Section("Conquistas")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val have = won.map { it.badgeId }.toSet()
+            Badges.all.sortedBy { it.id !in have }.forEach { b -> Tag(if (b.id in have) b.title else b.hint, if (b.id in have) L.c.accentSoft else L.c.raised, if (b.id in have) L.c.ink else L.c.soft, if (b.id in have) Icons.Star else null) }
+        }
+
+        Section("Histórico")
+        if (sessions.isEmpty()) Text("Suas ligações e aulas aparecem aqui.", style = T.body, color = L.c.soft)
+        val f = DateTimeFormatter.ofPattern("d 'de' MMM, HH:mm", PT)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            sessions.take(30).forEach { s ->
+                val when_ = Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault()).format(f)
+                Panel(onClick = if (s.kind == SessionKind.CALL) ({ nav.navigate(Report(s.id)) }) else null, pad = 14.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(when (s.kind) { SessionKind.CALL -> Icons.Call; SessionKind.LESSON -> Icons.School; SessionKind.REVIEW -> Icons.Again }, null, Modifier.size(20.dp), L.c.soft)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(s.title, style = T.strong)
+                            Text(listOfNotNull(s.personId?.let { People[it].name }, when_).joinToString(", "), style = T.small, color = L.c.soft)
+                        }
+                        s.overall?.let { Text("$it", style = T.heading, color = scoreColor(it)) }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OptionsScreen(p: Profile, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val profiles by kit.dao.profiles().collectAsStateWithLifecycle(emptyList())
+    val states by kit.store.state.collectAsStateWithLifecycle()
+    val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
+    val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
+    val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
+    var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
+    var deleting by remember { mutableStateOf(false) }
+    fun save(q: Profile) = scope.launch { kit.dao.update(q) }
+
+    Column(Modifier.fillMaxSize().background(L.c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+        Text("Quem está falando?", style = T.title, color = L.c.ink)
+        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(16.dp)) {
+            profiles.forEach { q ->
+                Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { scope.launch { kit.settings.setCurrentProfile(q.id) } }.background(if (q.id == p.id) L.c.accentSoft else L.c.bg).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Picture(q.name, q.picture, 60.dp)
+                    Text(q.name, style = T.label, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { nav.navigate(NewProfile()) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(60.dp).clip(CircleShape).background(L.c.raised), Alignment.Center) { Icon(Icons.Add, null, Modifier.size(28.dp), L.c.ink) }
+                Text("Novo", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+
+        Section("Régua")
+        Panel {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice("Normal", p.strictness == Strictness.NORMAL) { save(p.copy(strictness = Strictness.NORMAL)) }
+                Choice("Avançada", p.strictness == Strictness.ADVANCED) { save(p.copy(strictness = Strictness.ADVANCED)) }
+            }
+            Text(if (p.strictness == Strictness.NORMAL) "Marca o que atrapalha a entender você." else "Marca também sotaque forte, ritmo e melodia. As notas ficam mais baixas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+            Text("Sotaque aceito", style = T.label, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(AccentTarget.ANY to "Qualquer um", AccentTarget.AMERICAN to "Americano", AccentTarget.BRITISH to "Britânico").forEach { (a, t) -> Choice(t, p.accent == a) { save(p.copy(accent = a)) } }
+            }
+        }
+
+        Section("Conversa")
+        Panel {
+            Text("Velocidade da outra pessoa", style = T.label)
+            Slider(speed, { speed = it }, valueRange = 0.7f..1.1f, steps = 7, onValueChangeFinished = { save(p.copy(voiceSpeed = speed)) })
+            Text(if (speed < 0.85f) "Bem devagar" else if (speed < 0.97f) "Um pouco devagar" else "Natural", style = T.small, color = L.c.soft)
+            Toggle("Legendas na ligação", "Mostra o que a pessoa diz.", p.captions) { save(p.copy(captions = it)) }
+            Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
+            Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
+        }
+
+        if (facts.isNotEmpty()) {
+            Section("O que lembram de você")
+            Panel { facts.take(12).forEach { x -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(x.text, style = T.body, modifier = Modifier.weight(1f)); RoundButton(Icons.Close, "Esquecer", size = 48.dp, color = L.c.surface, tint = L.c.soft) { scope.launch { kit.dao.deleteFact(x.id) } } } } }
+        }
+
+        Section("Partes do Lingo")
+        LaunchedEffect(Unit) { kit.store.refresh() }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.navigate(Models) } } }
+
+        Section("Aparência")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(ThemeChoice.SYSTEM to "Do celular", ThemeChoice.LIGHT to "Clara", ThemeChoice.DARK to "Escura").forEach { (t, n) -> Choice(n, theme == t) { scope.launch { kit.settings.setTheme(t) } } } }
+
+        Section("Perfil")
+        if (!deleting) {
+            QuietButton("Apagar o perfil de ${p.name}", Modifier.fillMaxWidth()) { deleting = true }
+        } else {
+            Panel(color = L.c.missSoft) {
+                Text("Apagar tudo de ${p.name}?", style = T.heading)
+                Text("Conversas, notas, aulas e gravações somem deste celular e não voltam.", style = T.body, modifier = Modifier.padding(vertical = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuietButton("Manter") { deleting = false }
+                    QuietButton("Apagar tudo") {
+                        scope.launch {
+                            val files = kit.dao.allTurns(p.id).mapNotNull { it.audio }
+                            val other = profiles.firstOrNull { it.id != p.id }
+                            kit.settings.setCurrentProfile(other?.id ?: 0)
+                            kit.dao.deleteProfile(p.id)
+                            files.forEach { java.io.File(kit.recordings, it).delete() }
+                            nav.navigate(if (other == null) NewProfile(true) else Today) { popUpTo(0) }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Notas e níveis são estimativas do Lingo, não um certificado. As pessoas das ligações são fictícias.", style = T.small, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 26.dp).fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = T.label)
+            Text(text, style = T.small, color = L.c.soft)
+        }
+        Switch(on, onChange)
+    }
+}

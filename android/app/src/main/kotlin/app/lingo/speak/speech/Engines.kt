@@ -11,6 +11,7 @@ import app.lingo.core.people.Person
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
@@ -35,7 +36,7 @@ class Knowledge(private val context: Context) {
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), PhoneModel.VERSION) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 

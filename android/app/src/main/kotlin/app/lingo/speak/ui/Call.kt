@@ -1,0 +1,323 @@
+package app.lingo.speak.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.Scenario
+import app.lingo.core.talk.Mood
+import app.lingo.core.talk.Pose
+import app.lingo.speak.Kit
+import app.lingo.speak.data.Profile
+import app.lingo.speak.talk.CallPhase
+import app.lingo.speak.talk.CallSession
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
+
+/** Portraits are decoded once and shared by every screen. */
+private val portraits = HashMap<String, ImageBitmap?>()
+
+@Composable
+fun rememberPortrait(id: String): ImageBitmap? {
+    val context = LocalContext.current
+    return remember(id) { portraits.getOrPut(id) { runCatching { context.assets.open("people/$id/face.webp").use { BitmapFactory.decodeStream(it) }.asImageBitmap() }.getOrNull() } }
+}
+
+@Composable
+fun PersonFace(p: Person, modifier: Modifier = Modifier) {
+    val face = rememberPortrait(p.id)
+    if (face != null) {
+        Image(face, p.name, modifier, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+    } else {
+        Box(modifier.semantics { contentDescription = p.name }, Alignment.Center) { Text(p.name.take(1), style = T.number, color = Color(0xE6FFFFFF)) }
+    }
+}
+
+/** Until a person has a face, a calm shape that breathes, looks at you and opens when they speak. */
+@Composable
+private fun Presence(p: Person, pose: Pose, modifier: Modifier = Modifier) {
+    val face = rememberPortrait(p.id)
+    Box(modifier, Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2 + pose.yaw * 14.dp.toPx(), size.height * 0.43f + pose.pitch * 12.dp.toPx() + pose.breath * 3.dp.toPx())
+            val r = size.width * 0.3f
+            for (i in 3 downTo 1) drawCircle(Color.White.copy(alpha = 0.05f + 0.05f * pose.mouth.open), r * (1 + 0.13f * i + 0.22f * pose.mouth.open), c)
+            drawCircle(Color.White.copy(alpha = 0.14f), r, c)
+            if (face == null) {
+                val eye = r * 0.085f
+                val lid = 1 - pose.blink
+                for (side in listOf(-1, 1)) {
+                    val e = Offset(c.x + side * r * 0.34f + pose.gazeX * r * 0.07f, c.y - r * 0.16f - pose.gazeY * r * 0.05f)
+                    drawOval(Color.White, Offset(e.x - eye, e.y - eye * lid * 1.25f), Size(eye * 2, (eye * 2.5f * lid).coerceAtLeast(3f)))
+                }
+                val w = r * (0.46f + 0.14f * pose.mouth.shape + 0.12f * pose.smile)
+                val h = r * 0.46f * pose.mouth.open
+                val y = c.y + r * 0.34f
+                if (h < r * 0.05f) drawArc(Color.White, 20f, 140f, false, Offset(c.x - w / 2, y - r * 0.12f), Size(w, r * (0.1f + 0.22f * pose.smile)), style = Stroke(r * 0.045f, cap = StrokeCap.Round)) else drawOval(Color.White, Offset(c.x - w / 2, y - h / 2), Size(w, h))
+            }
+        }
+    }
+}
+
+class CallModel : ViewModel() {
+    var session: CallSession? = null
+        private set
+
+    fun start(kit: Kit, p: Profile, json: String): CallSession = session ?: CallSession(kit.engines, kit.study, kit.dao, kit.listener, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), viewModelScope).also {
+        session = it
+        it.start()
+    }
+
+    override fun onCleared() {
+        session?.close()
+    }
+}
+
+@Composable
+fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var asked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        asked = true
+    }
+    if (!allowed) {
+        LaunchedEffect(Unit) { ask.launch(Manifest.permission.RECORD_AUDIO) }
+        if (asked) MicNeeded(onLeave) { ask.launch(Manifest.permission.RECORD_AUDIO) }
+        return
+    }
+    LiveCall(p, json, onReport, onLeave)
+}
+
+@Composable
+fun MicNeeded(onLeave: () -> Unit, onAsk: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(L.c.bg).padding(28.dp), Arrangement.Center) {
+        Text("Preciso te ouvir", style = T.hero, color = L.c.ink)
+        Text("Sem o microfone não dá para conversar. O som fica só neste celular. Se o pedido não aparecer, libere em Configurações, Apps, Lingo, Permissões.", style = T.body, color = L.c.soft, modifier = Modifier.padding(vertical = 14.dp))
+        BigButton("Liberar o microfone", Modifier.fillMaxWidth(), Icons.Mic, onClick = onAsk)
+        QuietButton("Agora não", Modifier.fillMaxWidth().padding(top = 10.dp), onClick = onLeave)
+    }
+}
+
+@Composable
+private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+    val kit = LocalKit.current
+    val model: CallModel = viewModel()
+    val session = remember { model.start(kit, p, json) }
+    val v by session.state.collectAsStateWithLifecycle()
+    val person = session.person
+    var captions by rememberSaveable { mutableStateOf(p.captions) }
+    var goalsOpen by rememberSaveable { mutableStateOf(true) }
+    var seconds by rememberSaveable { mutableIntStateOf(0) }
+    var pose by remember { mutableStateOf(Pose()) }
+    var leaving by remember { mutableStateOf(false) }
+
+    val activity = LocalActivity.current
+    DisposableEffect(Unit) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos { t ->
+            pose = session.actor.step(((t - last) / 1e9f).coerceIn(0f, 0.1f), session.mouth())
+            last = t
+        }
+    }
+    val live = v.phase != CallPhase.RINGING && v.phase != CallPhase.DONE && v.phase != CallPhase.WRAPPING_UP
+    LaunchedEffect(live) { while (live) { delay(1000); seconds++ } }
+    LaunchedEffect(v.phase) { if (v.phase == CallPhase.DONE) if (v.sessionId > 0) onReport(v.sessionId) else onLeave() }
+    LaunchedEffect(v.turns) { if (v.turns == 1) goalsOpen = false }
+    BackHandler { if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
+
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(person.skyNow()))) {
+        if (rememberPortrait(person.id) != null) PersonFace(person, Modifier.fillMaxSize())
+        Presence(person, pose, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.2f to Color(0x00070B1E), 0.52f to Color(0x00070B1E), 0.8f to Color(0xD9070B1E), 1f to Color(0xF7070B1E))))
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(person.name, style = T.title, color = Color.White)
+                    Text(if (v.phase == CallPhase.RINGING) "${person.accent.dialCode} · ${person.city}" else "%d:%02d · %s".format(seconds / 60, seconds % 60, person.city), style = T.label, color = Color(0xCCFFFFFF))
+                }
+                RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }
+            }
+            AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, enter = fadeIn(), exit = fadeOut()) {
+                Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x80070B1E)).clickable { goalsOpen = false }.padding(16.dp)) {
+                    Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
+                    session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
+                }
+            }
+            if (v.phase != CallPhase.RINGING && !goalsOpen) {
+                Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                    v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
+                    Text("${v.goals.count { it }} de ${v.goals.size} objetivos", style = T.small, color = Color.White, modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            when (v.phase) {
+                CallPhase.RINGING -> Ringing(session)
+                CallPhase.WRAPPING_UP, CallPhase.DONE -> Text("Ouvindo de novo o que você disse…", style = T.title, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 80.dp))
+                CallPhase.FAILED -> Column(Modifier.fillMaxWidth().padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
+                    QuietButton("Voltar", Modifier.padding(top = 14.dp), onClick = onLeave)
+                }
+                else -> {
+                    if (captions && v.caption.isNotEmpty()) Text(v.caption, style = T.speech, color = Color.White, modifier = Modifier.fillMaxWidth())
+                    if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
+                    if (v.hints.isNotEmpty()) {
+                        Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(14.dp)) {
+                            Text("Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
+                            v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
+                        }
+                    }
+                    TalkBar(v.phase, v.hearing.level, v.hearing.speaking, person.name, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() })
+                }
+            }
+            if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                    RoundButton(Icons.Bulb, "Uma ajuda", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { session.askForHints() }
+                    RoundButton(Icons.HangUp, "Desligar", size = 70.dp, color = Color(0xFFD93A2B), tint = Color.White) { if (v.turns == 0) { session.end(); onLeave() } else session.end() }
+                    RoundButton(Icons.Star, "Objetivos", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { goalsOpen = !goalsOpen }
+                }
+            }
+        }
+        if (leaving) {
+            Box(Modifier.fillMaxSize().background(Color(0xB3070B1E)).clickable { leaving = false }, Alignment.Center) {
+                Panel(Modifier.padding(30.dp)) {
+                    Text("Encerrar a ligação?", style = T.title)
+                    Text("Eu preparo o relatório do que você já falou.", style = T.body, color = L.c.soft, modifier = Modifier.padding(vertical = 8.dp))
+                    BigButton("Encerrar e ver", Modifier.fillMaxWidth()) { leaving = false; session.end() }
+                    QuietButton("Continuar falando", Modifier.fillMaxWidth().padding(top = 8.dp)) { leaving = false }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Goal(text: String, done: Boolean) {
+    Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(20.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x33FFFFFF)), Alignment.Center) { if (done) Icon(Icons.Check, "feito", Modifier.size(14.dp), Color(0xFF07321F)) }
+        Text(text, style = T.body, color = Color.White, modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+@Composable
+private fun Ringing(s: CallSession) {
+    val t = rememberInfiniteTransition(label = "ring")
+    val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "ring")
+    LaunchedEffect(Unit) { s.actor.turn(Mood.IDLE) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Chamando…", style = T.title, color = Color.White.copy(alpha = a))
+        Text(s.scenario.situation.title, style = T.heading, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+        s.scenario.hint()?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
+        Text(s.scenario.situation.words.joinToString("  ·  "), style = T.label, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+/** Shows whose turn it is. A tap says "I'm done" or "let me speak". */
+@Composable
+private fun TalkBar(phase: CallPhase, level: Float, speaking: Boolean, name: String, onTap: () -> Unit) {
+    val listening = phase == CallPhase.LISTENING
+    val l by animateFloatAsState(if (listening) level else 0f, tween(90), label = "level")
+    val t = rememberInfiniteTransition(label = "wait")
+    val wave by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "wait")
+    val text = when (phase) {
+        CallPhase.LISTENING -> if (speaking) "Ouvindo. Toque quando terminar." else "Sua vez. Pode falar."
+        CallPhase.SPEAKING -> "$name está falando. Toque para interromper."
+        CallPhase.THINKING -> "$name está pensando…"
+        else -> "Pausado. Toque para voltar."
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(24.dp)).background(if (listening) Color(0x3317B26A) else Color(0x26FFFFFF)).clickable(role = Role.Button, onClick = onTap).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(38.dp)) {
+            val n = 23
+            val step = size.width / n
+            repeat(n) { i ->
+                val mid = 1 - kotlin.math.abs(i - n / 2) / (n / 2f)
+                val v = when (phase) {
+                    CallPhase.LISTENING -> 0.1f + l * mid * (0.65f + 0.35f * kotlin.math.sin(i * 1.7f + wave * 6.28f * 3))
+                    CallPhase.THINKING -> 0.1f + 0.3f * (0.5f + 0.5f * kotlin.math.sin(wave * 6.28f - i * 0.5f))
+                    else -> 0.1f
+                }.coerceIn(0.08f, 1f)
+                val h = size.height * v
+                drawLine(if (listening) Color(0xFF5ADBAA) else Color(0xB3FFFFFF), Offset(step * (i + 0.5f), size.height / 2 - h / 2), Offset(step * (i + 0.5f), size.height / 2 + h / 2), step * 0.42f, StrokeCap.Round)
+            }
+        }
+        Text(text, style = T.label, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+    }
+}

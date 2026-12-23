@@ -1,0 +1,422 @@
+package app.lingo.speak.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.LearningModule
+import app.lingo.core.learning.LessonFlow
+import app.lingo.core.learning.Setting
+import app.lingo.core.learning.Step
+import app.lingo.core.learning.StepKind
+import app.lingo.core.learning.StepResult
+import app.lingo.core.people.People
+import app.lingo.core.people.Person
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.speak.data.Profile
+import app.lingo.speak.data.ReviewKind
+import app.lingo.speak.data.ReviewTask
+import app.lingo.speak.talk.Booth
+import app.lingo.speak.talk.Take
+import app.lingo.speak.talk.message
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** Runs [content] once the microphone may be used. */
+@Composable
+private fun WithMic(onLeave: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var ok by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    var asked by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        ok = it
+        asked = true
+    }
+    if (ok) content() else {
+        LaunchedEffect(Unit) { ask.launch(Manifest.permission.RECORD_AUDIO) }
+        if (asked) MicNeeded(onLeave) { ask.launch(Manifest.permission.RECORD_AUDIO) } else Box(Modifier.fillMaxSize().background(L.c.bg))
+    }
+}
+
+/** A lesson that changes while it runs (see core LessonFlow): mostly sentences, words only when needed. */
+@Composable
+fun LessonScreen(p: Profile, id: String, nav: NavHostController) {
+    val kit = LocalKit.current
+    val m by produceState<LearningModule?>(null, id) { value = kit.study.module(id) }
+    m?.let { WithMic({ nav.popBackStack() }) { Running(p, it, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val booth = remember { Booth(kit, p) }
+    val flow = remember { LessonFlow(m, kit.knowledge.connected) }
+    val teacher = remember { People.cast.random() }
+    val evidence = remember { ArrayList<Evidence>() }
+    val scores = remember { ArrayList<Int>() }
+    var step by remember { mutableStateOf(flow.current) }
+    var count by remember { mutableIntStateOf(0) }
+    var points by remember { mutableStateOf<Int?>(null) }
+    DisposableEffect(Unit) { onDispose { booth.close() } }
+    LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
+
+    fun advance(r: StepResult) {
+        booth.hush()
+        r.score?.let { scores += it }
+        step = flow.next(r)
+        count++
+        if (step == null) scope.launch { points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs) }
+    }
+    BackHandler { nav.popBackStack() }
+
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            RoundButton(Icons.Close, "Sair da aula") { nav.popBackStack() }
+            Meter(if (step == null) 1f else flow.progress, Modifier.weight(1f))
+        }
+        val s = step
+        if (s == null) {
+            LessonDone(m, scores, points) { nav.popBackStack() }
+            return@Column
+        }
+        AnimatedContent(count to s, Modifier.weight(1f), transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(120)) }, label = "step") { (_, now) ->
+            StepView(now, flow.remark, m, p, teacher, booth, onEvidence = { evidence += it }, onNext = ::advance, onCall = {
+                scope.launch {
+                    val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
+                    points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs)
+                    nav.popBackStack()
+                    nav.call(call)
+                }
+            })
+        }
+    }
+}
+
+@Composable
+private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+        ScoreRing(scores.takeIf { it.isNotEmpty() }?.average()?.toInt(), size = 168.dp)
+        Text(m.title, style = T.title, color = L.c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
+        Text("O que ainda escapou volta outro dia, em frases novas.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+        BigButton(if (points == null) "Guardando…" else "Fechar  (+$points)", Modifier.fillMaxWidth(), enabled = points != null, onClick = onClose)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, teacher: Person, booth: Booth, onEvidence: (List<Evidence>) -> Unit, onNext: (StepResult) -> Unit, onCall: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val state by booth.state.collectAsStateWithLifecycle()
+    val hearing by booth.hearing.collectAsStateWithLifecycle()
+    var take by remember { mutableStateOf<Take?>(null) }
+    var picked by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    val setting = if (s.kind == StepKind.WORDS || s.kind == StepKind.CHUNK) Setting.DRILL else if (s.kind == StepKind.ANSWER) Setting.CONVERSATION else Setting.READING
+
+    fun say(text: String = s.text, slow: Boolean = s.slow) {
+        job?.cancel()
+        booth.hush()
+        job = scope.launch { booth.say(teacher, text, slow) }
+    }
+    fun listen() {
+        if (state == Booth.State.LISTENING) return booth.hush()
+        job?.cancel()
+        booth.hush()
+        job = scope.launch {
+            val t = booth.take(if (s.kind == StepKind.ANSWER) null else s.text.replace(",", ""), if (s.kind == StepKind.GAP) s.answer else null)
+            take = t
+            if (t != null) onEvidence(booth.evidence(t, setting))
+        }
+    }
+    // What should be heard before being said is played by itself, as a teacher would.
+    LaunchedEffect(Unit) { if (s.kind in setOf(StepKind.LISTEN_PICK, StepKind.CHUNK, StepKind.LINKED, StepKind.SHADOW, StepKind.WORDS)) say() }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (remark != null) Text(remark, style = T.label, color = L.c.accent, modifier = Modifier.padding(top = 10.dp))
+            Text(title(s.kind, m), style = T.title, color = L.c.ink, modifier = Modifier.padding(top = 10.dp, bottom = 14.dp))
+            when (s.kind) {
+                StepKind.LEARN -> {
+                    Text(m.skill.problem, style = T.body, color = L.c.soft)
+                    Panel(Modifier.padding(vertical = 14.dp), color = L.c.accentSoft) { Text(m.skill.howTo, style = T.strong) }
+                    Text(highlighted(s.text, s.words), style = T.speech, color = L.c.ink)
+                    QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
+                    if (s.words.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { s.words.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
+                    if (m.examples.any { it.better != null }) m.examples.first { it.better != null }.let { Text("Você disse: ${it.said}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
+                }
+                StepKind.LISTEN_PICK -> {
+                    QuietButton("Ouvir de novo", icon = Icons.Sound) { say() }
+                    Column(Modifier.padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
+                        s.options.forEach { o ->
+                            val right = o == s.answer
+                            val color = if (picked == null) L.c.surface else if (right) L.c.goodSoft else if (o == picked) L.c.missSoft else L.c.surface
+                            Panel(onClick = { if (picked == null) picked = o else say(o) }, color = color) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(o, style = T.speech, modifier = Modifier.weight(1f))
+                                    if (picked != null && (right || o == picked)) Icon(if (right) Icons.Check else Icons.Close, if (right) "certa" else "não foi esta", Modifier.size(24.dp), if (right) L.c.good else L.c.miss)
+                                }
+                            }
+                        }
+                    }
+                    if (picked != null) Text(if (picked == s.answer) "Isso! Ouvido afiado." else "Toque nas duas e compare.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+                }
+                StepKind.RECALL -> {
+                    Text(s.translation.orEmpty(), style = T.speech, color = L.c.ink)
+                    Text(if (take == null) s.hint.orEmpty() else s.text, style = if (take == null) T.body else T.speech, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+                }
+                StepKind.GAP -> {
+                    Text((if (take == null) s.options.first() else s.text) + (s.hint?.takeIf { take == null }?.let { "  $it" } ?: ""), style = T.speech, color = L.c.ink)
+                    s.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                }
+                StepKind.FIX_SENTENCE -> {
+                    Text(s.answer.orEmpty(), style = T.body, color = L.c.soft)
+                    Text(s.text, style = T.speech, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
+                    s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                }
+                StepKind.ANSWER -> {
+                    Text(s.text, style = T.speech, color = L.c.ink)
+                    Text("Responda com as suas palavras. Não existe resposta errada.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+                }
+                StepKind.MINI_CALL -> {
+                    Text(s.hint.orEmpty(), style = T.body, color = L.c.soft)
+                    CallTeaser(teacher)
+                }
+                else -> {
+                    Text(if (s.kind == StepKind.WORDS) highlighted(s.words.joinToString("   "), emptyList()) else highlighted(s.spoken ?: s.text, s.words), style = T.speech, color = L.c.ink)
+                    s.translation?.takeIf { s.kind != StepKind.CHUNK }?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                    if (s.everyday != null) Text("No dia a dia: ${s.everyday}", style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
+                    s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                }
+            }
+            if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
+                Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+                    if (s.kind != StepKind.RECALL && s.kind != StepKind.GAP || take != null) {
+                        QuietButton("Ouvir", icon = Icons.Sound) { say(slow = false) }
+                        QuietButton("Devagar") { say(slow = true) }
+                    }
+                }
+                take?.let { t -> Outcome(t, s, Modifier.padding(top = 18.dp), onHearWord = { say(it) }, onHearMe = { a, b -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm, a, b) } }) }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+        when (s.kind) {
+            StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { onNext(StepResult()) }
+            StepKind.LISTEN_PICK -> BigButton("Continuar", Modifier.fillMaxWidth().padding(vertical = 14.dp), enabled = picked != null) {
+                m.skill.let { onEvidence(listOf(Evidence(it.id, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis()))) }
+                onNext(StepResult())
+            }
+            StepKind.MINI_CALL -> Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
+                BigButton("Ligar agora", Modifier.fillMaxWidth(), Icons.Call, onClick = onCall)
+                QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { onNext(StepResult(skipped = true)) }
+            }
+            else -> SayBar(state, hearing.level, take != null, onMic = ::listen, onNext = {
+                val t = take
+                if (t == null) onNext(StepResult(skipped = true)) else onNext(StepResult(t.score, t.weak, t.grammar?.takeIf { !it.isCorrect }?.corrected, t.heard))
+            })
+        }
+    }
+}
+
+@Composable
+private fun CallTeaser(p: Person) {
+    Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(72.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(p.skyNow()))) { PersonFace(p, Modifier.fillMaxSize()) }
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(p.name, style = T.heading, color = L.c.ink)
+            Text("${p.city}, ${p.job}", style = T.body, color = L.c.soft)
+        }
+    }
+}
+
+private fun title(k: StepKind, m: LearningModule): String = when (k) {
+    StepKind.LEARN -> m.title
+    StepKind.LISTEN_PICK -> "Qual você ouviu?"
+    StepKind.WORDS -> "Sinta o som"
+    StepKind.CHUNK -> "Só este pedaço"
+    StepKind.SAY_SENTENCE -> "Diga a frase"
+    StepKind.LINKED -> "Agora emendando"
+    StepKind.SHADOW -> "Imite a melodia"
+    StepKind.FIX_SENTENCE -> "A sua frase, redonda"
+    StepKind.GAP -> "Complete falando"
+    StepKind.RECALL -> "Como se diz?"
+    StepKind.ANSWER -> "Sua vez"
+    StepKind.MINI_CALL -> "Use de verdade"
+}
+
+@Composable
+private fun highlighted(text: String, words: List<String>) = buildAnnotatedString {
+    val c = L.c
+    val low = words.map { it.lowercase() }.toSet()
+    var at = 0
+    for (m in Regex("[A-Za-z]+(?:['’][A-Za-z]+)*").findAll(text)) {
+        val gap = text.substring(at, m.range.first)
+        if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) } else append(gap)
+        if (m.value.lowercase() in low) withStyle(SpanStyle(color = if (c.dark) c.accent else c.accent, fontWeight = FontWeight.Bold)) { append(m.value) } else append(m.value)
+        at = m.range.last + 1
+    }
+    append(text.substring(at))
+}
+
+/** The result of one try: the sentence itself carries the marks. */
+@Composable
+private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit) {
+    var open by remember(t) { mutableStateOf<Int?>(null) }
+    Panel(modifier) {
+        val a = t.assessed
+        if (a == null) {
+            Text((t.speech as? SpeechAssessment.NotAssessed)?.reason?.message() ?: "Não ouvi nada. Tente de novo.", style = T.strong)
+            if (t.heard.isNotBlank()) Text("Ouvi: ${t.heard}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${t.score}", style = T.number, color = scoreColor(t.score))
+                Text(verdict(t.score!!), style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                RoundButton(Icons.Play, "Ouvir minha voz", size = 48.dp) { onHearMe(0, Int.MAX_VALUE) }
+            }
+            SpokenLine(a.words, Modifier.padding(top = 6.dp), open) { open = if (open == it) null else it }
+            if (t.missing.isNotEmpty() && s.kind != StepKind.ANSWER) Text("Faltou: ${t.missing.distinct().take(4).joinToString(", ")}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+            open?.let { i -> val w = a.words[i]; WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = { onHearMe(w.startMs, w.endMs) }) }
+        }
+        t.grammar?.takeIf { !it.isCorrect }?.let { Correction(it, Modifier.padding(top = 14.dp)) }
+    }
+}
+
+@Composable
+private fun SayBar(state: Booth.State, level: Float, done: Boolean, onMic: () -> Unit, onNext: () -> Unit) {
+    val listening = state == Booth.State.LISTENING
+    val s by animateFloatAsState(if (listening) 1f + level * 0.22f else 1f, tween(90), label = "mic")
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            when (state) {
+                Booth.State.LISTENING -> "Ouvindo. Toque quando terminar."
+                Booth.State.JUDGING -> "Escutando com atenção…"
+                else -> if (done) "Quer tentar de novo?" else "Toque e fale"
+            },
+            style = T.label, color = L.c.soft,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Spacer(Modifier.size(104.dp, 1.dp))
+            Box(Modifier.size(82.dp).scale(s).clip(CircleShape).background(if (listening) L.c.good else L.c.accent).clickable(enabled = state != Booth.State.JUDGING, role = Role.Button, onClick = onMic), Alignment.Center) {
+                if (state == Booth.State.JUDGING) CircularProgressIndicator(Modifier.size(30.dp), L.c.onAccent) else Icon(if (listening) Icons.Stop else Icons.Mic, if (listening) "Terminei" else "Falar", Modifier.size(36.dp), L.c.onAccent)
+            }
+            Box(Modifier.size(104.dp, 58.dp), Alignment.CenterEnd) { if (!listening && state != Booth.State.JUDGING) QuietButton(if (done) "Seguir" else "Pular", onClick = onNext) }
+        }
+    }
+}
+
+/** Sentences coming back on the right day. A hard word always returns inside a new sentence. */
+@Composable
+fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStack() }) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val booth = remember { Booth(kit, p) }
+    val teacher = remember { People.cast.random() }
+    val tasks by produceState<List<ReviewTask>?>(null) { value = kit.study.reviews(p) }
+    var i by remember { mutableIntStateOf(0) }
+    var points by remember { mutableStateOf<Int?>(null) }
+    DisposableEffect(Unit) { onDispose { booth.close() } }
+
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+        val list = tasks
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            RoundButton(Icons.Close, "Sair") { nav.popBackStack() }
+            Meter(if (list.isNullOrEmpty()) 1f else i / list.size.toFloat(), Modifier.weight(1f))
+        }
+        when {
+            list == null -> Unit
+            i >= list.size -> {
+                LaunchedEffect(Unit) { points = if (list.isEmpty()) 0 else kit.study.finishReviews(p, list.size, booth.spokenMs) }
+                Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+                    Text(if (list.isEmpty()) "Nada para hoje" else "Tudo em dia", style = T.hero, color = L.c.ink)
+                    Text("As frases voltam sozinhas quando você estiver quase esquecendo.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
+                    BigButton("Fechar", Modifier.fillMaxWidth()) { nav.popBackStack() }
+                }
+            }
+            else -> {
+                val t = list[i]
+                var take by remember(i) { mutableStateOf<Take?>(null) }
+                val state by booth.state.collectAsStateWithLifecycle()
+                val hearing by booth.hearing.collectAsStateWithLifecycle()
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Text(if (t.row.kind == ReviewKind.FIX) "Você disse assim um dia" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
+                    if (t.row.kind == ReviewKind.FIX) {
+                        Text(t.row.said.orEmpty(), style = T.speech, color = L.c.soft)
+                        Text(if (take == null) "Como fica certo?" else t.sentence, style = if (take == null) T.body else T.speech, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
+                        t.row.note?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
+                    } else {
+                        Text(highlighted(t.sentence, listOf(t.row.text)), style = T.speech, color = L.c.ink)
+                        t.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                    }
+                    if (t.row.kind != ReviewKind.FIX || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
+                    take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), Modifier.padding(top = 18.dp), { w -> scope.launch { booth.say(teacher, w) } }, { a, b -> scope.launch { booth.playMine(x.pcm, a, b) } }) }
+                }
+                SayBar(state, hearing.level, take != null, onMic = {
+                    if (state == Booth.State.LISTENING) booth.hush() else { booth.hush(); scope.launch { take = booth.take(t.sentence) } }
+                }, onNext = {
+                    val x = take
+                    scope.launch {
+                        if (x != null) kit.study.reviewed(p, t, x.score, x.speech)
+                        i++
+                    }
+                })
+            }
+        }
+    }
+}
