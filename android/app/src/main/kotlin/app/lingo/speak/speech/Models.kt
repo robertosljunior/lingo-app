@@ -3,36 +3,93 @@ package app.lingo.speak.speech
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import android.content.res.AssetManager
 import app.lingo.core.grammar.Correction
 import app.lingo.core.grammar.GreedyCorrector
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.PhonePosteriors
 import app.lingo.core.speech.SecondEar
+import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineRecognizer
-import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import app.lingo.core.speech.Transducer
+import app.lingo.speak.diagnostics.BlackBox
 import java.io.Closeable
 import java.io.File
 import java.nio.FloatBuffer
+import java.nio.IntBuffer
 import java.nio.LongBuffer
+import java.util.zip.GZIPInputStream
 import kotlin.math.sqrt
 
 const val MIC_RATE = 16_000
 
-private fun session(file: File, threads: Int): OrtSession = OrtSession.SessionOptions().use { o ->
-    o.setIntraOpNumThreads(threads)
-    o.setInterOpNumThreads(1)
-    OrtEnvironment.getEnvironment().createSession(file.path, o)
+/** A network that is ready to work. */
+class Network(private val session: OrtSession, private val weights: Weights? = null, private val givesBack: Boolean = false) : Closeable {
+    val inputs: List<String> = session.inputNames.toList()
+
+    fun run(given: Map<String, OnnxTensor>): OrtSession.Result {
+        weights?.fetch()
+        return if (givesBack) session.run(given, giveBack) else session.run(given)
+    }
+
+    override fun close() {
+        session.close()
+        weights?.close()
+    }
+
+    private companion object {
+        /** Otherwise the longest sentence so far decides how much memory is kept until the app is closed. */
+        val giveBack: OrtSession.RunOptions by lazy { OrtSession.RunOptions().apply { addRunConfigEntry("memory.enable_memory_arena_shrinkage", "cpu:0") } }
+    }
+}
+
+/**
+ * Opens networks. The two largest are not copied into memory: their weights stay in the file that was
+ * downloaded, the system reads them from there and may forget any page when memory is short. That
+ * takes a small file next to the large one, made by tools/lab/slim.py. On the phone the recogniser
+ * went from 830 to 80 MB, without getting slower.
+ */
+class Networks(private val assets: AssetManager, private val file: (String) -> File) {
+    /**
+     * @param path as in models.json
+     * @param hurry somebody is waiting: working memory is taken in large pieces, which is faster but takes twice as much for a moment
+     */
+    fun open(path: String, threads: Int, hurry: Boolean = true): Network {
+        val large = file(path)
+        if (path !in LIGHT) return Network(session(large, threads, light = false, hurry))
+        return runCatching { Network(session(small(path), threads, light = true, hurry), Weights(large).also { it.fetch() }, hurry) }
+            .onFailure { BlackBox.note("$path sem leitura direta", it) }.getOrElse { Network(session(large, threads, light = false, hurry), givesBack = hurry) }
+    }
+
+    /** The small file of [path], unpacked next to where the large one is. */
+    fun small(path: String): File {
+        val bytes = assets.open("slim/" + path.replace(".onnx", ".slim")).use { GZIPInputStream(it).readBytes() }
+        val f = file(path.replace(".onnx", SLIM))
+        if (f.length() != bytes.size.toLong() || !f.readBytes().contentEquals(bytes)) f.writeBytes(bytes)
+        return f
+    }
+
+    private fun session(f: File, threads: Int, light: Boolean, hurry: Boolean): OrtSession = OrtSession.SessionOptions().use { o ->
+        o.setIntraOpNumThreads(threads)
+        o.setInterOpNumThreads(1)
+        o.setCPUArenaAllocator(hurry)
+        // A second copy of the weights, arranged for speed, saves little when each sentence is read only once.
+        if (light) o.addConfigEntry("session.disable_prepacking", "1")
+        OrtEnvironment.getEnvironment().createSession(f.path, o)
+    }
+
+    companion object {
+        /** How the small files end, on the phone. */
+        const val SLIM = ".slim.onnx"
+        private val LIGHT = setOf("ears/encoder.int8.onnx", "phones/phone-en.int8.onnx")
+    }
 }
 
 /** Listens for sounds instead of words: how likely each English phone is in every 20 ms. */
-class PhoneModel(file: File, threads: Int) : Closeable {
+class PhoneModel(net: Networks, threads: Int) : Closeable {
     private val env = OrtEnvironment.getEnvironment()
-    private val session = session(file, threads)
+    private val network = net.open("phones/phone-en.int8.onnx", threads, hurry = false)
 
     /** @param pcm mono 16 kHz, -1..1. Long speech is cut: nobody can be judged fairly on half a minute at once. */
     fun posteriors(pcm: FloatArray): PhonePosteriors {
@@ -45,7 +102,7 @@ class PhoneModel(file: File, threads: Int) : Closeable {
         val k = 1 / sqrt(variance / x.size + 1e-7)
         val input = FloatArray(x.size) { ((x[it] - mean) * k).toFloat() }
         OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, input.size.toLong())).use { t ->
-            session.run(mapOf("audio" to t)).use { r ->
+            network.run(mapOf("audio" to t)).use { r ->
                 val out = r[0] as OnnxTensor
                 val vocab = out.info.shape[2].toInt()
                 val raw = FloatArray(out.info.shape[1].toInt() * vocab)
@@ -55,7 +112,7 @@ class PhoneModel(file: File, threads: Int) : Closeable {
         }
     }
 
-    override fun close() = session.close()
+    override fun close() = network.close()
 
     companion object {
         const val VERSION = "phone-en-1"
@@ -92,38 +149,90 @@ class SoundEar(model: ByteArray) : SecondEar, Closeable {
     override fun close() = session.close()
 }
 
-/** Turns speech into words. */
-class Ears(dir: File, threads: Int) : Closeable {
-    private val recognizer = OfflineRecognizer(
-        null,
-        OfflineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = MIC_RATE, featureDim = 80, dither = 0f),
-            modelConfig = OfflineModelConfig(
-                transducer = OfflineTransducerModelConfig(File(dir, "encoder.int8.onnx").path, File(dir, "decoder.int8.onnx").path, File(dir, "joiner.int8.onnx").path),
-                tokens = File(dir, "tokens.txt").path, numThreads = threads, modelType = "nemo_transducer",
-            ),
-        ),
-    )
+/**
+ * Turns speech into words with Parakeet, a network with three parts: one listens to the whole
+ * sentence, one remembers the words so far, and one puts both together (see [Transducer]).
+ */
+class Ears(net: Networks, tokens: File, threads: Int) : Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val listener = net.open("ears/encoder.int8.onnx", threads)
+    private val memory = net.open("ears/decoder.int8.onnx", 1)
+    private val judge = net.open("ears/joiner.int8.onnx", 1)
+    private val picture = SoundPicture()
+    private val words = Transducer(Transducer.pieces(tokens.readText()))
 
     fun transcribe(pcm: FloatArray): String {
-        val s = recognizer.createStream()
+        val seen = picture.draw(pcm)
+        if (seen.frames < SHORTEST) return ""
+        val heard: FloatArray
+        val moments: Int
+        floats(seen.values, 1, seen.values.size / seen.frames, seen.frames).use { x ->
+            OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(seen.frames.toLong())), longArrayOf(1)).use { n ->
+                listener.run(mapOf("audio_signal" to x, "length" to n)).use { r ->
+                    val o = r[0] as OnnxTensor
+                    moments = o.info.shape[2].toInt()
+                    heard = r.floats()
+                }
+            }
+        }
+        val width = heard.size / moments
+        val now = FloatArray(width)
+        var last: OrtSession.Result? = null
         try {
-            s.acceptWaveform(pcm, MIC_RATE)
-            recognizer.decode(s)
-            return recognizer.getResult(s).text.trim()
+            return words.read<OrtSession.Result>(
+                moments,
+                remember = { piece, before ->
+                    remember(piece, before).also {
+                        before?.close()
+                        last = it
+                    }
+                },
+            ) { at, soFar ->
+                for (i in 0 until width) now[i] = heard[i * moments + at]
+                floats(now, 1, width, 1).use { e -> judge.run(mapOf("encoder_outputs" to e, "decoder_outputs" to soFar[0] as OnnxTensor)).use { it.floats() } }
+            }
         } finally {
-            s.release()
+            last?.close()
         }
     }
 
-    override fun close() = recognizer.release()
+    private fun remember(piece: Int, before: OrtSession.Result?): OrtSession.Result {
+        val fresh = if (before == null) List(2) { floats(FloatArray(LAYERS * MEMORY), LAYERS, 1, MEMORY) } else emptyList()
+        try {
+            ints(intArrayOf(piece), 1, 1).use { y ->
+                ints(intArrayOf(1), 1).use { n ->
+                    fun state(i: Int) = fresh.getOrNull(i) ?: before!![2 + i] as OnnxTensor
+                    return memory.run(memory.inputs.zip(listOf(y, n, state(0), state(1))).toMap())
+                }
+            }
+        } finally {
+            fresh.forEach(OnnxTensor::close)
+        }
+    }
+
+    private fun OrtSession.Result.floats() = (this[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) }
+    private fun floats(v: FloatArray, vararg shape: Int) = OnnxTensor.createTensor(env, FloatBuffer.wrap(v), LongArray(shape.size) { shape[it].toLong() })
+    private fun ints(v: IntArray, vararg shape: Int) = OnnxTensor.createTensor(env, IntBuffer.wrap(v), LongArray(shape.size) { shape[it].toLong() })
+
+    override fun close() {
+        listener.close()
+        memory.close()
+        judge.close()
+    }
+
+    private companion object {
+        /** A tenth of a second. */
+        const val SHORTEST = 10
+        const val LAYERS = 2
+        const val MEMORY = 640
+    }
 }
 
 /** Rewrites one sentence correctly with a small network that runs in a few tens of milliseconds. */
-class GrammarModel(encoder: File, decoder: File, pieces: PieceTokenizer, threads: Int) : SentenceCorrector, Closeable {
+class GrammarModel(net: Networks, pieces: PieceTokenizer, threads: Int) : SentenceCorrector, Closeable {
     private val env = OrtEnvironment.getEnvironment()
-    private val enc = session(encoder, threads)
-    private val dec = session(decoder, threads)
+    private val enc = net.open("grammar/grammar-encoder.int8.onnx", threads)
+    private val dec = net.open("grammar/grammar-decoder.int8.onnx", threads)
     private val greedy = GreedyCorrector(pieces)
 
     override suspend fun correct(sentence: String): Correction {

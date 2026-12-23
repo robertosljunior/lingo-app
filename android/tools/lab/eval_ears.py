@@ -74,7 +74,11 @@ def kaldi(window, high):
     return f
 
 
-FRONT = {"nemo": nemo, "nemo-reflect": lambda x: nemo(x, "reflect"), "kaldi-hann-8000": kaldi("hann", 0.0), "kaldi-hann-7600": kaldi("hann", -400.0), "kaldi-povey-7600": kaldi("povey", -400.0)}
+def front(kind):
+    if kind.startswith("nemo"):
+        return lambda x: nemo(x, "reflect" if kind.endswith("reflect") else "constant")
+    _, window, high = kind.split("-")
+    return kaldi(window, float(high) - 8000)
 
 
 class Ears:
@@ -128,7 +132,7 @@ def hear(kind, model, root, out, shard, shards):
             r.decode_stream(s)
             return s.result.text.strip()
     else:
-        ears = Ears(model, FRONT[kind])
+        ears = Ears(model, front(kind))
     text = {l.split(maxsplit=1)[0]: l.split(maxsplit=1)[1].strip() for l in open(os.path.join(root, "test", "text"))}
     u2s = dict(l.split() for l in open(os.path.join(root, "test", "utt2spk")))
     age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, "test", "spk2age")))}

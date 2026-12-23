@@ -154,6 +154,9 @@ object BlackBox {
         else -> null
     }
 
+    /** Megabytes that only this app uses and that cannot simply be forgotten. */
+    fun held(): Long = own().held
+
     /** The phone, or the share of it this app may take, is nearly used up. */
     fun gasping(): Boolean = runCatching {
         val m = info()

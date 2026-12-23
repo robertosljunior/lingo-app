@@ -1,11 +1,11 @@
 package app.lingo.core.talk
 
+import app.lingo.core.speech.Fft
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Mouth position: [open] 0..1, [shape] -1 round .. 0 .. +1 wide, [press] 0..1 lips together. */
@@ -24,8 +24,7 @@ class LipSync(private val sampleRate: Int) {
     private val n = if (sampleRate > 20000) 1024 else 512
     val hopSamples = sampleRate / FPS
     private val window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
-    private val cosT = FloatArray(n / 2) { cos(2 * PI * it / n).toFloat() }
-    private val sinT = FloatArray(n / 2) { sin(2 * PI * it / n).toFloat() }
+    private val fft = Fft(n)
     private var pending = FloatArray(0)
     private var peak = -30f
     private var open = 0f
@@ -97,40 +96,6 @@ class LipSync(private val sampleRate: Int) {
         shape += (s - shape) * 0.38f
         press += (p - press) * 0.6f
         return Mouth(open, shape, press)
-    }
-
-    private fun fft(re: FloatArray, im: FloatArray) {
-        var j = 0
-        for (i in 1 until n) {
-            var bit = n shr 1
-            while (j and bit != 0) {
-                j = j xor bit
-                bit = bit shr 1
-            }
-            j = j xor bit
-            if (i < j) {
-                val t = re[i]
-                re[i] = re[j]
-                re[j] = t
-            }
-        }
-        var len = 2
-        while (len <= n) {
-            val step = n / len
-            for (i in 0 until n step len) for (k in 0 until len / 2) {
-                val c = cosT[k * step]
-                val s = -sinT[k * step]
-                val a = i + k
-                val b = a + len / 2
-                val tr = re[b] * c - im[b] * s
-                val ti = re[b] * s + im[b] * c
-                re[b] = re[a] - tr
-                im[b] = im[a] - ti
-                re[a] += tr
-                im[a] += ti
-            }
-            len = len shl 1
-        }
     }
 
     companion object {

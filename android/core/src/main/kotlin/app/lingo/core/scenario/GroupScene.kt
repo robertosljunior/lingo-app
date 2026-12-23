@@ -74,7 +74,7 @@ class GroupBook(val scenes: List<GroupScene>) {
                     domain = Domain.of(h[0]), title = h[1], place = place.english, learnerRole = h[3], partnerRole = "the other people on the call", level = h[4].toInt(), audience = Audience.valueOf(h[5].uppercase()),
                     mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(),
                 )
-                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }.filter { c -> c.none { it in People.WAITING } }, choices.toMap(), beats.toList())
+                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList())
                 fields.clear()
                 choices.clear()
                 beats.clear()
@@ -146,7 +146,7 @@ class GroupFactory(private val book: GroupBook, private val random: Random = Ran
         val first = person ?: People.cast.filter { !it.child || player.isChild }.random(random)
         val out = arrayListOf(first)
         while (out.size < size) {
-            val friends = out.flatMap { People.friendsOf(it.id) }.filter { it !in out && it.id !in People.WAITING }
+            val friends = out.flatMap { People.friendsOf(it.id) }.filter { it !in out }
             out += (friends.ifEmpty { People.cast.filter { it !in out && !it.child } }).random(random)
         }
         // The one who calls is a grown-up when the learner is one.

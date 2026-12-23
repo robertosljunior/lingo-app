@@ -12,10 +12,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import com.k2fsa.sherpa.onnx.WaveReader
 import java.io.Closeable
 import java.io.File
-import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -35,8 +33,8 @@ enum class Pack(val file: String, val british: Boolean) {
 sealed interface Throat {
     val gain: Float
 
-    /** An expressive American voice that starts from a short public recording, voices/people/<id>.wav. */
-    data class Recording(override val gain: Float) : Throat
+    /** An expressive American voice that started from a short public recording; [number] is its place in tools/lab/slim_pocket.py. */
+    data class Recording(val number: Int, override val gain: Float) : Throat
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
@@ -76,11 +74,10 @@ class Tremble(private val rate: Int, private val depth: Float) {
 }
 
 /** Speaks as one of the people. */
-class Voices(private val dir: File, private val cache: File, private val threads: Int, private val lexicon: () -> Lexicon) : Closeable {
+class Voices(private val net: Networks, private val dir: File, private val cache: File, private val threads: Int, private val lexicon: () -> Lexicon) : Closeable {
     private var pocket: OfflineTts? = null
     /** The three used last: a call never needs more, and each one takes its share of memory. */
     private val packs = LinkedHashMap<Pack, OfflineTts>(8, 0.75f, true)
-    private val references = HashMap<String, Sound>()
 
     /** Words the packs do not have: names, and whatever turns up in a free conversation. */
     private val extra: LinkedHashMap<String, Pronunciation> by lazy {
@@ -112,12 +109,9 @@ class Voices(private val dir: File, private val cache: File, private val threads
             pocket?.release()
             pocket = null
         }
-        for ((p, t) in people.zip(throats)) when (t) {
+        for (t in throats) when (t) {
             is Throat.Speaker -> pack(t.pack)
-            is Throat.Recording -> {
-                reference(p)
-                pocket()
-            }
+            is Throat.Recording -> pocket()
         }
     }
 
@@ -170,7 +164,8 @@ class Voices(private val dir: File, private val cache: File, private val threads
         when (throat) {
             // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
             is Throat.Speaker -> tts.generateWithCallback(said, throat.id, throat.pace / throat.pitch, take)
-            is Throat.Recording -> reference(p).let { tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = it.pcm, referenceSampleRate = it.sampleRate), take) }
+            // The table that took the place of the encoder only wants to know who speaks.
+            is Throat.Recording -> tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = floatArrayOf(throat.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
         }
         problem?.let { throw it }
         val pcm = FloatArray(whole.sumOf { it.size })
@@ -199,22 +194,17 @@ class Voices(private val dir: File, private val cache: File, private val threads
     @Synchronized
     fun ready(p: Person, text: String): Sound? = memory["${p.id}|$text"]
 
-    private fun reference(p: Person): Sound = references.getOrPut(p.id) {
-        val w = WaveReader.readWave(File(dir, "people/${p.id}.wav").path)
-        if (w.samples.isEmpty()) throw IOException("no voice for ${p.id}")
-        Sound(w.samples, w.sampleRate)
-    }
-
+    /** Two of its files are smaller stand-ins, see tools/lab/slim_pocket.py: it takes 240 MB instead of 560. */
     private fun pocket(): OfflineTts = pocket ?: File(dir, "pocket").let { d ->
         OfflineTts(
             null,
             OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     pocket = OfflineTtsPocketModelConfig(
-                        lmFlow = File(d, "lm_flow.int8.onnx").path, lmMain = File(d, "lm_main.int8.onnx").path, encoder = File(d, "encoder.onnx").path, decoder = File(d, "decoder.int8.onnx").path,
+                        lmFlow = File(d, "lm_flow.int8.onnx").path, lmMain = net.small("voices/pocket/lm_main.int8.onnx").path, encoder = net.small("voices/pocket/people.onnx").path, decoder = File(d, "decoder.int8.onnx").path,
                         textConditioner = File(d, "text_conditioner.onnx").path, vocabJson = File(d, "vocab.json").path, tokenScoresJson = File(d, "token_scores.json").path, voiceEmbeddingCacheCapacity = 16,
                     ),
-                    numThreads = threads,
+                    numThreads = threads, provider = settings("pocket", "EnableMemPattern=0", "SessionConfig.session.disable_prepacking=1"),
                 ),
             ),
         )
@@ -231,7 +221,8 @@ class Voices(private val dir: File, private val cache: File, private val threads
             OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(model = File(dir, "${p.file}.onnx").path, lexicon = words(p).path, tokens = File(dir, "${p.file}.tokens.txt").path, noiseScale = 0.6f, noiseScaleW = 0.75f),
-                    numThreads = minOf(threads, 2),
+                    // Otherwise each pack grows with its longest sentence, from 40 to 200 MB, and stays that way.
+                    numThreads = minOf(threads, 2), provider = settings("packs", "EnableCpuMemArena=0"),
                 ),
             ),
         )
@@ -256,6 +247,12 @@ class Voices(private val dir: File, private val cache: File, private val threads
         memory.clear()
     }
 
+    /** How the library behind the voices uses memory. It only takes this from a file, and ends the app if there is none: it is written every time. */
+    private fun settings(name: String, vararg lines: String): String = File(cache, "voices-$name.conf").run {
+        writeText(lines.joinToString("", postfix = System.lineSeparator()) { it + System.lineSeparator() })
+        "cpu:$path"
+    }
+
     companion object {
         /**
          * Who speaks with which voice. Chosen by tools/lab/cast_people.py among the best of a thousand:
@@ -263,7 +260,7 @@ class Voices(private val dir: File, private val cache: File, private val threads
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording(0.68f), "marcus" to Throat.Recording(0.45f),
+            "grace" to Throat.Recording(0, 0.68f), "marcus" to Throat.Recording(1, 0.45f),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

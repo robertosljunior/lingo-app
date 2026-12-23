@@ -5,7 +5,12 @@ import android.os.Looper
 import android.os.SharedMemory
 import android.system.Os
 import android.system.OsConstants
+import app.lingo.core.people.People
 import app.lingo.speak.Kit
+import app.lingo.speak.audio.Wav
+import app.lingo.speak.speech.Ears
+import app.lingo.speak.speech.Networks
+import app.lingo.speak.speech.PhoneModel
 import app.lingo.speak.talk.Mind
 import app.lingo.speak.talk.mindFile
 import com.google.ai.edge.litertlm.Backend
@@ -16,14 +21,21 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 
 /**
- * Makes the app fall on purpose, to see whether the black box tells the truth:
- * adb shell am start -n app.lingo.speak/.MainActivity --es lab <java|native|frozen|memory|raw-close|raw-twice|safe>
+ * Makes the app fall on purpose, to see whether the black box tells the truth, and measures parts of
+ * it on the phone itself:
+ * adb shell am start -n app.lingo.speak/.MainActivity --es lab <java|native|frozen|memory|raw-close|raw-twice|safe|ears|voices>
  */
 object Lab {
     fun run(kit: Kit, what: String?) {
@@ -35,7 +47,60 @@ object Lab {
             "memory" -> thread { val kept = ArrayList<ByteBuffer>(); while (true) { kept += SharedMemory.create("m${kept.size}", 64 shl 20).mapReadWrite().also { b -> for (i in 0 until b.capacity() step 512) b.put(i, (i * 31).toByte()) }; BlackBox.note(BlackBox.memory()) } }
             "raw-close", "raw-twice", "raw-free" -> thread { raw(kit, what) }
             "safe" -> kit.scope.launch { safe(kit) }
+            "ears" -> thread { ears(kit) }
+            "voices" -> kit.scope.launch { voices(kit) }
         }
+    }
+
+    /** The recogniser of the app next to the one it replaced, on the recordings in files/ears: same words, how fast, how much memory? */
+    private fun ears(kit: Kit) {
+        val files = File(kit.store.file("ears").parentFile!!.parentFile, "ears").listFiles().orEmpty().filter { it.extension.equals("wav", true) }.sorted()
+        val threads = 3
+        val said = ArrayList<List<String>>()
+        fun test(name: String, load: () -> Pair<AutoCloseable, (FloatArray) -> String>) {
+            var t = System.nanoTime()
+            fun ms() = ((System.nanoTime() - t) / 1_000_000).also { t = System.nanoTime() }
+            BlackBox.note("lab $name: antes, ${BlackBox.memory()}")
+            val (open, hear) = load()
+            BlackBox.note("lab $name: pronto em ${ms()} ms, ${BlackBox.memory()}")
+            var seconds = 0f
+            said += files.map { f -> Wav.read(f).pcm.let { pcm -> seconds += pcm.size / 16000f; hear(pcm) } }
+            BlackBox.note("lab $name: ${files.size} gravações, $seconds s de fala em ${ms()} ms, ${BlackBox.memory()}")
+            open.close()
+        }
+        test("novo") { Ears(Networks(kit.app.assets, kit.store::file), kit.store.file("ears/tokens.txt"), threads).let { it to it::transcribe } }
+        test("antigo") {
+            fun p(n: String) = kit.store.file("ears/$n").path
+            val r = OfflineRecognizer(
+                null, OfflineRecognizerConfig(
+                    featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80, dither = 0f),
+                    modelConfig = OfflineModelConfig(transducer = OfflineTransducerModelConfig(p("encoder.int8.onnx"), p("decoder.int8.onnx"), p("joiner.int8.onnx")), tokens = p("tokens.txt"), numThreads = threads, modelType = "nemo_transducer"),
+                ),
+            )
+            AutoCloseable { r.release() } to { pcm: FloatArray -> r.createStream().let { s -> s.acceptWaveform(pcm, 16000); r.decode(s); r.getResult(s).text.trim().also { s.release() } } }
+        }
+        test("fonética") { PhoneModel(Networks(kit.app.assets, kit.store::file), threads).let { it to { pcm: FloatArray -> "${it.posteriors(pcm).frames}" } } }
+        File(files.first().parentFile, "heard.tsv").bufferedWriter().use { w -> for (i in files.indices) w.appendLine(listOf(files[i].name, said[0][i], said[1][i]).joinToString("\t")) }
+        BlackBox.note("lab ears: fim, ${files.indices.count { said[0][it] == said[1][it] }} de ${files.size} iguais")
+    }
+
+    /** How much memory do the voices keep, one after the other, and how long do they take? */
+    private suspend fun voices(kit: Kit) {
+        val texts = listOf("Hello! How are you today?", "I was going to the station when it started to rain, so I ran into a small cafe, ordered a hot chocolate, and waited for almost an hour until the sun came out again.", "That sounds like a lovely idea. What time do you want to meet?")
+        for (p in listOf("grace", "marcus", "olivia", "tom", "mei", "aoife", "dorothy")) {
+            kit.engines.voices.free()
+            delay(400)
+            val before = BlackBox.held()
+            val out = StringBuilder()
+            for (text in texts) {
+                val t = System.nanoTime()
+                var first = 0L
+                val s = kit.engines.speak(People[p], text) { _, _ -> if (first == 0L) first = (System.nanoTime() - t) / 1_000_000; true }
+                out.append(" | %.1f s em %d ms, começo %d, guarda %d MB".format(s.seconds, (System.nanoTime() - t) / 1_000_000, first, BlackBox.held() - before))
+            }
+            BlackBox.note("lab voices: $p$out")
+        }
+        BlackBox.note("lab voices: fim, ${BlackBox.memory()}")
     }
 
     /** The library as the first version of the app used it. */

@@ -3,6 +3,7 @@ package app.lingo.speak.models
 import android.content.Context
 import android.net.ConnectivityManager
 import app.lingo.speak.diagnostics.BlackBox
+import app.lingo.speak.speech.Networks
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -90,7 +91,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     /** Gives back the space of files that an older version of the app needed and this one does not. */
     fun tidy() {
         val known = catalog.packs.flatMap { it.files }.flatMap { listOf(file(it.path), part(it)) }.toSet() + file("mind/dev.litertlm")
-        root.walkBottomUp().filter { it.isFile && it !in known }.forEach(File::delete)
+        root.walkBottomUp().filter { it.isFile && it !in known && !it.name.endsWith(Networks.SLIM) }.forEach(File::delete)
     }
 
     fun delete(id: String) {

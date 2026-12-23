@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /** The app's parts, built once. Small enough to wire by hand. */
-class Kit(app: Application) {
+class Kit(val app: Application) {
     /** For work nobody waits for. A failure there is written down and never takes the app with it. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> BlackBox.note("em segundo plano", e) })
     val settings = Settings(app)

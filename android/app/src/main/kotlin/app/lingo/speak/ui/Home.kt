@@ -338,7 +338,7 @@ private fun About(q: Person, p: Profile) {
         Text("${q.flag} ${q.fullName}, ${q.age} anos", style = T.heading)
         Text("${q.job.replaceFirstChar { it.uppercase() }}. Mora em ${q.city}. Sotaque ${q.accent.label.lowercase()}.", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
         Text(listOfNotNull(q.about, q.origin?.text).joinToString(" "), style = T.body, modifier = Modifier.padding(top = 10.dp))
-        val ties = People.bonds.filter { (it.a == q.id || it.b == q.id) && it.a !in People.WAITING && it.b !in People.WAITING }
+        val ties = People.bonds.filter { it.a == q.id || it.b == q.id }
         if (ties.isNotEmpty()) Text(ties.joinToString(". ", postfix = ".") { it.text }, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
         q.voice?.let { Text("Voz: $it", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
         QuietButton("Ouvir a voz", Modifier.padding(top = 12.dp), Icons.Sound) { scope.launch { booth.say(q, q.greetings.random()) } }

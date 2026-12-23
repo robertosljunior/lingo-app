@@ -4,6 +4,7 @@ import android.content.Context
 import app.lingo.core.scenario.Prompts
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.diagnostics.Failure
+import app.lingo.speak.speech.Weights
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -17,12 +18,14 @@ import com.google.ai.edge.litertlm.ResponseFormat
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.io.File
@@ -41,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Closeable {
     private val engine: Engine
+    private val weights: List<Weights>
     private val open: MutableSet<Call> = ConcurrentHashMap.newKeySet()
 
     /** "GPU" or "CPU", for the settings screen. */
@@ -64,6 +68,9 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
         }
         runsOn = name
         BlackBox.note("modelo de linguagem pronto em $name")
+        // The processor reads the model in place, out of a copy arranged for it; the graphics chip has its own.
+        weights = if (name == "CPU") guard.cache.listFiles().orEmpty().filter { it.length() > 50_000_000 }.map(::Weights) else emptyList()
+        weights.forEach { it.fetch() }
     }
 
     /** One call. The opener was already spoken by the app, so the model starts from there. */
@@ -96,6 +103,7 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
             val began = System.nanoTime()
             var pieces = 0
             fun ms() = (System.nanoTime() - began) / 1_000_000
+            if (weights.isNotEmpty()) withContext(Dispatchers.IO) { weights.forEach { it.fetch() } }
             BlackBox.note("modelo de linguagem: pergunta de ${text.length} letras")
             try {
                 c.sendMessageStream(
@@ -179,6 +187,7 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
         while (open.isNotEmpty() && System.nanoTime() < until) Thread.sleep(20)
         // Better to lose the memory until the app is closed than to lose the app now.
         if (open.isEmpty()) engine.close() else BlackBox.note("modelo de linguagem: não foi solto, ainda escrevia")
+        weights.forEach { it.close() }
     }
 
     companion object {

@@ -1,11 +1,12 @@
 """Makes a small model whose weights are read straight from the file that was downloaded.
 
-usage: python slim.py <model.onnx> <out.onnx.gz> [smallest weight left outside, in bytes]
+usage: python slim.py <model.onnx> <out.onnx, or out.slim to have it compressed> [smallest weight left outside, in bytes]
 
 A model that is loaded the usual way sits in memory twice: once as it comes in the file and once
 rearranged for speed. The small one only says where in the original each weight begins, so the system
 maps the file, shares it and can forget any page of it when memory is short. It has to lie next to the
-original and works only with that very file, whose SHA-256 it carries.
+original and works only with that very file, whose SHA-256 it carries. The app finds them in
+assets/slim, under the name of the file they belong to.
 """
 from __future__ import annotations
 
@@ -116,11 +117,16 @@ def slim(src, dst, least=4096):
         del m.graph.node[:]
         m.graph.node.extend(nodes)
     m.metadata_props.add(key="slim_of", value=hashlib.sha256(data).hexdigest())
+    print(f"{os.path.basename(src)}: {moved / 1e6:.1f} of {len(data) / 1e6:.1f} MB stay outside")
+    write(m, dst)
+
+
+def write(m, dst):
     out = m.SerializeToString()
-    if dst.endswith(".gz"):
+    if not dst.endswith(".onnx"):
         out = gzip.compress(out, 9, mtime=0)
     open(dst, "wb").write(out)
-    print(f"{os.path.basename(src)}: {moved / 1e6:.1f} of {len(data) / 1e6:.1f} MB stay outside, {os.path.basename(dst)} has {len(out) / 1e6:.2f} MB")
+    print(f"{os.path.basename(dst)} has {len(out) / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":

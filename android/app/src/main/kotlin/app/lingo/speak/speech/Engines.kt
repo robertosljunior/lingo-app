@@ -2,7 +2,6 @@ package app.lingo.speak.speech
 
 import android.app.ActivityManager
 import android.content.Context
-import android.util.Log
 import app.lingo.core.content.Decency
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
@@ -27,6 +26,7 @@ import app.lingo.speak.talk.Mind
 import app.lingo.speak.talk.MindGuard
 import app.lingo.speak.talk.mindFile
 import java.io.Closeable
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,10 +83,11 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
 class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
-    val ears = Slot("ouvido") { Ears(store.file("ears"), threads) }
-    val phones = Slot("fonética") { PhoneModel(store.file("phones/phone-en.int8.onnx"), threads) }
-    val voices = Slot("vozes") { Voices(store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
-    val grammar = Slot("gramática") { GrammarModel(store.file("grammar/grammar-encoder.int8.onnx"), store.file("grammar/grammar-decoder.int8.onnx"), knowledge.pieces, 2) }
+    private val net = Networks(context.assets, store::file)
+    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads) }
+    val phones = Slot("fonética") { PhoneModel(net, threads) }
+    val voices = Slot("vozes") { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    val grammar = Slot("gramática") { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
     val mind = Slot("modelo de linguagem") { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
@@ -115,17 +116,17 @@ class Engines(private val context: Context, private val store: ModelStore, val k
 
     private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
         val t = System.nanoTime()
-        return block().also { Log.d("Lingo", "%s: %.1f s of speech in %d ms".format(what, seconds, (System.nanoTime() - t) / 1_000_000)) }
+        return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 
-    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("words", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
+    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 
     /** Judges how [text] was said. What cannot be judged comes back as such, never as a low mark. */
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment {
         if (SpokenText.words(text).isEmpty()) return SpeechAssessment.NotAssessed(NotAssessedReason.NO_KNOWN_WORDS)
-        val post = timed("sounds", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
+        val post = timed("sons", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
         return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
     }
 
@@ -138,8 +139,10 @@ class Engines(private val context: Context, private val store: ModelStore, val k
                 if (first == 0L) first = (System.nanoTime() - t) / 1_000_000
                 onPart(part, rate)
             }
-        }.also { Log.d("Lingo", "voice of %s: first sound after %d ms, %.1f s in %d ms".format(p.id, first, it.seconds, (System.nanoTime() - t) / 1_000_000)) }
+        }.also { BlackBox.note("voz de ${p.id}: começou em $first ms, ${tenths(it.seconds)} s em ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
+
+    private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
 
     /** A call is going on, perhaps paused behind another app: its models must stay. */
     @Volatile var busy = false
