@@ -1,0 +1,62 @@
+# Lingo para Android
+
+Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, você conversa,
+e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
+celular. Depois do primeiro download não precisa de internet, e nenhuma fala sai do aparelho.
+
+O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
+
+## Instalar
+
+1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
+2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi.
+3. A parte **Conversa livre** (2,5 GB) é opcional e pede um celular com 8 GB de memória. Sem ela as
+   ligações seguem um roteiro que reage ao que você diz.
+
+## Como é por dentro
+
+| Pasta | O que tem |
+|---|---|
+| `core/` | Kotlin puro, sem Android: avaliação dos sons, gramática, situações, aulas, revisão, níveis. Coberto por testes rápidos. |
+| `app/` | Telas (Compose), banco (Room), áudio, rosto animado (OpenGL ES 3) e os motores que rodam no aparelho. |
+| `tools/lab/` | Laboratório em Python: exporta modelos, mede e calibra. Roda na nuvem do GitHub e **nunca** vai no APK. |
+| `tools/content/` | Gera o dicionário e o banco de frases a partir das fontes abertas. |
+
+O caminho de uma fala:
+
+```
+microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma ou roteiro) → voz (Pocket ou Piper) → rosto
+                                 ↘ sons (wav2vec2 + segundo ouvido) → nota, erros, aulas
+                                 ↘ gramática (T5 + regras de brasileiro) → frase certa e a regra
+```
+
+A inteligência de conversa só faz o papel da outra pessoa e sugere frases mais naturais. Ela **não**
+dá nota e não decide o que você aprendeu. Quando algo não pode ser avaliado, o app diz isso em vez
+de inventar um número.
+
+## Montar e testar
+
+Precisa do Android Studio (ou JDK 21) e do SDK 37.
+
+```
+cd android
+./gradlew :core:test              # regras de aprendizado, notas e conteúdo
+./gradlew :app:assembleDebug      # APK de desenvolvimento, um por processador
+./gradlew :app:assembleRelease    # APK para instalar no celular
+```
+
+No emulador, a versão de desenvolvimento aceita dois atalhos, dentro de `files/` do app:
+
+- `mic/*.wav` (16 kHz, mono): cada arquivo vira uma fala, em ordem alfabética;
+- `models/mind/dev.litertlm`: um modelo de conversa pequeno no lugar do Gemma.
+
+## Modelos
+
+O app baixa cada arquivo do endereço listado em `app/src/main/assets/models.json` e só o usa depois
+de conferir tamanho e SHA-256. Os que foram preparados aqui ficam na Release `android-models-1`
+(fluxo `.github/workflows/android-models.yml`). Fontes e licenças: [LICENCAS.md](LICENCAS.md).
+
+## Decisões e medidas
+
+- [Por que um motor novo](../docs/android-next/adr/0001-motor-novo.md)
+- [O que foi medido, o que falta e o que não funciona bem](../docs/android-next/evidence/2026-12-23-app-nativo.md)
