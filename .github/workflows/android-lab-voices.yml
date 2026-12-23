@@ -27,15 +27,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Heard so far: vctk-medium (109 speakers) and libritts_r-medium (904), run 51357917013.
         include:
-          - { kind: british, voice: vits-piper-en_GB-vctk-medium-int8, shard: 0, shards: 1 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 0, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 1, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 2, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 3, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 4, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 5, shards: 7 }
-          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 6, shards: 7 }
+          - { kind: british, voice: vits-piper-en_GB-southern_english_female-medium-int8 }
+          - { kind: british, voice: vits-piper-en_GB-aru-medium-int8 }
+          - { kind: british, voice: vits-piper-en_GB-alba-medium-int8 }
+          - { kind: british, voice: vits-piper-en_GB-cori-high-int8 }
+          - { kind: irish, voice: vits-piper-en_GB-jenny_dioco-medium-int8 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,10 +44,10 @@ jobs:
           curl -fsSL --retry 5 "$TTS/${{ matrix.voice }}.tar.bz2" | tar -xj
           curl -fsSL --retry 5 "$ASR/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2" | tar -xj
           curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
-          python android/tools/lab/audition.py ${{ matrix.kind }} ${{ matrix.voice }} rp.txt $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "voices-${{ matrix.kind }}-${{ matrix.shard }}.json" ${{ matrix.shard }} ${{ matrix.shards }}
+          python android/tools/lab/audition.py ${{ matrix.kind }} ${{ matrix.voice }} rp.txt $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "voices-${{ matrix.voice }}.json" 0 1
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "voices-${{ matrix.kind }}-${{ matrix.shard }}", path: "voices-*.json" }
+        with: { name: "voices-${{ matrix.voice }}", path: "voices-*.json" }
 
   short:
     needs: listen

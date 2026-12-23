@@ -1,6 +1,6 @@
 """Auditions a thousand ready-made voices to cast more people, children and grandparents included.
 
-usage: python audition.py <british|american> <piper dir> <british lexicon> <lexicon.bin> <parakeet dir> <out.json> <shard> <shards>
+usage: python audition.py <british|american|irish> <piper dir> <british lexicon> <lexicon.bin> <parakeet dir> <out.json> <shard> <shards>
        python audition.py short <out.json> <json files...>
 
 Nobody records or trains anything: both models come with their voices (VCTK, 109 speakers; LibriTTS-R,
@@ -96,7 +96,7 @@ def audition(kind, folder, british, lexpath, parakeet, out, shard, shards):
     from speechbrain.inference.classifiers import EncoderClassifier
 
     words = sorted({w for t in TEXT for w in norm(t)})
-    if kind == "british":
+    if kind != "american":
         say = {l.split(" || ")[0]: l.split(" || ")[1] for l in open(british, encoding="utf8").read().splitlines()}
     else:
         full = H.spelled(lexpath)
@@ -141,7 +141,7 @@ def audition(kind, folder, british, lexpath, parakeet, out, shard, shards):
             h = prosody.track(y)[0]
             f0.append(float(np.median(h[h > 0])) if (h > 0).any() else 0.0)
         pr = dict(zip(labels, np.mean(post, 0)))
-        r.update(natural=round(float(np.mean(m)), 3), wer=round(wrong / total, 3), england=round(float(pr["england"]), 3), us=round(float(pr["us"] + pr["canada"]), 3), age=round(float(np.mean(a)), 1), female=round(float(np.mean(female)), 3),
+        r.update(natural=round(float(np.mean(m)), 3), wer=round(wrong / total, 3), england=round(float(pr["england"]), 3), us=round(float(pr["us"] + pr["canada"]), 3), heard=max(pr, key=pr.get), ireland=round(float(pr.get("ireland", 0)), 3), age=round(float(np.mean(a)), 1), female=round(float(np.mean(female)), 3),
                  kid=round(float(np.mean(kid)), 3), f0=round(float(np.mean(f0)), 1), rtf=round(spent / length, 3), who=[round(float(v), 3) for v in np.mean(prints, 0) / (np.linalg.norm(np.mean(prints, 0)) + 1e-9)])
         return r
 
@@ -156,8 +156,8 @@ def audition(kind, folder, british, lexpath, parakeet, out, shard, shards):
                 rows += [judge(sid, p) for p in LOWER]
         if n % 10 == 0:
             print(n, "voices", f"{time.time() - t0:.0f} s", {k: v for k, v in r.items() if k != "who"}, flush=True)
-            json.dump({"kind": kind, "rows": rows}, open(out, "w"))
-    json.dump({"kind": kind, "rows": rows}, open(out, "w"))
+            json.dump({"kind": kind, "voice": os.path.basename(folder.rstrip("/")), "rows": rows}, open(out, "w"))
+    json.dump({"kind": kind, "voice": os.path.basename(folder.rstrip("/")), "rows": rows}, open(out, "w"))
 
 
 def short(out, files):
@@ -165,9 +165,9 @@ def short(out, files):
     rows = []
     for f in files:
         d = json.load(open(f))
-        rows += [dict(r, kind=d["kind"]) for r in d["rows"]]
+        rows += [dict(r, kind=d["kind"], voice=d.get("voice", "")) for r in d["rows"]]
     json.dump(rows, open(out, "w"))
-    own = lambda r: r["england"] if r["kind"] == "british" else r["us"]  # noqa: E731
+    own = lambda r: r["us"] if r["kind"] == "american" else max(r["england"], r.get("ireland", 0))  # noqa: E731
     ok = [r for r in rows if r["wer"] <= .07 and own(r) >= .5]
     print(len(rows), "auditions,", len(ok), "clear and with the right accent")
     groups = {
@@ -177,12 +177,12 @@ def short(out, files):
         "women, older": lambda r: r["female"] > .5 and r["age"] >= 50,
         "men": lambda r: r["pitch"] == 1 and r["female"] < .3 and r["kid"] < .3,
     }
-    for kind in ("british", "american"):
+    for kind in sorted({r["kind"] for r in rows}):
         for name, fits in groups.items():
             best = sorted((r for r in ok if r["kind"] == kind and fits(r)), key=lambda r: -r["natural"])[:16]
             print("==", kind, name, sum(1 for r in ok if r["kind"] == kind and fits(r)))
             for r in best:
-                print("   ", {k: r[k] for k in ("sid", "pitch", "natural", "wer", "age", "kid", "female", "f0")}, "own accent", round(own(r), 2))
+                print("   ", r.get("voice", ""), r.get("heard", ""), {k: r[k] for k in ("sid", "pitch", "natural", "wer", "age", "kid", "female", "f0")}, "own accent", round(own(r), 2))
 
 
 if __name__ == "__main__":
