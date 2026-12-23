@@ -15,6 +15,8 @@ import com.k2fsa.sherpa.onnx.WaveReader
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Speech ready to be played. */
 class Sound(val pcm: FloatArray, val sampleRate: Int) {
@@ -35,10 +37,39 @@ sealed interface Throat {
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
-     * is how the children speak. [pace] is how fast the person talks and [gain] evens out the volume.
-     * All of it was chosen by measurements, see tools/lab/audition.py.
+     * is how the children speak. [pace] is how fast the person talks, [shake] is the tremble of an old
+     * voice and [gain] evens out the volume. All of it was chosen by measurements, see
+     * tools/lab/audition.py and tools/lab/cast_people.py.
      */
-    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, val gain: Float = 1f) : Throat
+    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, val gain: Float = 1f, val shake: Float = 0f) : Throat
+}
+
+/** An old voice sways a little, about five times a second and never quite regularly, in pitch and in loudness. */
+class Tremble(private val rate: Int, private val depth: Float) {
+    private val reach = depth * rate / (2 * PI.toFloat() * 5f)
+    private var past = FloatArray(KEEP)
+    private var angle = 0.0
+    private var slow = 0.0
+
+    fun apply(x: FloatArray): FloatArray {
+        val all = past + x
+        val out = FloatArray(x.size) { i ->
+            slow += 2 * PI * 0.7 / rate
+            angle += 2 * PI * (5.0 + 0.6 * sin(slow)) / rate
+            val s = sin(angle).toFloat()
+            // Reading a moving point of the recent past bends the pitch up and down.
+            val at = KEEP + i - 1 - reach * (1 + s)
+            val k = at.toInt()
+            val f = at - k
+            (all[k] * (1 - f) + all[k + 1] * f) * (1 + 6 * depth * sin(angle + 1).toFloat())
+        }
+        past = all.copyOfRange(all.size - KEEP, all.size)
+        return out
+    }
+
+    private companion object {
+        const val KEEP = 128
+    }
 }
 
 /** Speaks as one of the people. */
@@ -97,12 +128,16 @@ class Voices(private val dir: File, private val cache: File, private val threads
         val tts = if (throat is Throat.Speaker) pack(throat.pack) else pocket()
         val rate = if (throat is Throat.Speaker) (tts.sampleRate() * throat.pitch).toInt() else tts.sampleRate()
         val gain = (throat as? Throat.Speaker)?.gain ?: 1f
+        val shake = (throat as? Throat.Speaker)?.shake?.takeIf { it > 0 }?.let { Tremble(rate, it) }
+        val whole = ArrayList<FloatArray>()
         var stopped = false
         var problem: Throwable? = null
         // An exception must never travel through the native code that calls this: it would end the app.
         val take: (FloatArray) -> Int = { part ->
+            val ready = (shake?.apply(part) ?: part).louder(gain)
+            whole += ready
             val go = !stopped && try {
-                onPart(part.louder(gain), rate)
+                onPart(ready, rate)
             } catch (e: Throwable) {
                 problem = e
                 false
@@ -110,13 +145,19 @@ class Voices(private val dir: File, private val cache: File, private val threads
             if (!go) stopped = true
             if (go) 1 else 0
         }
-        val a = when (throat) {
+        when (throat) {
             // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
             is Throat.Speaker -> tts.generateWithCallback(said, throat.id, throat.pace / throat.pitch, take)
             Throat.Recording -> reference(p).let { tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = it.pcm, referenceSampleRate = it.sampleRate), take) }
         }
         problem?.let { throw it }
-        return Sound(a.samples.louder(gain), rate).also { if (!stopped) memory[key] = it }
+        val pcm = FloatArray(whole.sumOf { it.size })
+        var at = 0
+        for (w in whole) {
+            w.copyInto(pcm, at)
+            at += w.size
+        }
+        return Sound(pcm, rate).also { if (!stopped) memory[key] = it }
     }
 
     private fun FloatArray.louder(g: Float): FloatArray = if (g == 1f) this else FloatArray(size) { (this[it] * g).coerceIn(-1f, 1f) }

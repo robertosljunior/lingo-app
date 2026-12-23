@@ -63,6 +63,7 @@ class LingoApp : Application() {
             kit.knowledge.situations
             kit.knowledge.sentences
             kit.study.tidy()
+            if (kit.store.essentialsReady) kit.store.tidy()
         }
     }
 

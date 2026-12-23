@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -196,7 +197,18 @@ fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -
         if (asked) MicNeeded(onLeave) { ask.launch(Manifest.permission.RECORD_AUDIO) }
         return
     }
+    if (!LocalKit.current.store.essentialsReady) return PartMissing(onLeave)
     LiveCall(p, json, onReport, onLeave)
+}
+
+/** After an update there may be voices to fetch before anybody can speak. */
+@Composable
+private fun PartMissing(onLeave: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(L.c.bg).padding(28.dp), Arrangement.Center) {
+        Text("Falta baixar uma parte", style = T.hero, color = L.c.ink)
+        Text("O Lingo ganhou vozes novas. Volte ao começo e toque em “Baixar agora”.", style = T.body, color = L.c.soft, modifier = Modifier.padding(vertical = 14.dp))
+        BigButton("Voltar", Modifier.fillMaxWidth(), onClick = onLeave)
+    }
 }
 
 @Composable
@@ -299,7 +311,21 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 }
                 if (camera && cast.size < 3) SelfView(Modifier.size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
             }
-            Spacer(Modifier.weight(1f))
+            val talking = v.phase !in setOf(CallPhase.RINGING, CallPhase.WRAPPING_UP, CallPhase.DONE, CallPhase.FAILED)
+            // What is said takes the room that is left; the controls below never move or shrink.
+            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), Alignment.BottomStart) {
+                if (talking) Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                    val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
+                    if (captions) v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) }
+                    if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
+                    if (hinting) {
+                        Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = if (group) 9.dp else 14.dp)) {
+                            Text("Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
+                            if (group) Text(v.hints.joinToString("   "), style = T.strong, color = Color.White, modifier = Modifier.padding(top = 2.dp)) else v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
+                        }
+                    }
+                }
+            }
             when (v.phase) {
                 CallPhase.RINGING -> Ringing(session)
                 CallPhase.WRAPPING_UP, CallPhase.DONE -> Text("Ouvindo de novo o que você disse…", style = T.title, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 80.dp))
@@ -307,21 +333,8 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
                     QuietButton("Voltar", Modifier.padding(top = 14.dp), onClick = onLeave)
                 }
-                else -> {
-                    if (captions) v.captions.forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) }
-                    if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
-                    if (v.hints.isNotEmpty() && v.phase != CallPhase.WRITING) {
-                        Column(Modifier.padding(top = 14.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(14.dp)) {
-                            Text("Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
-                            v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
-                        }
-                    }
-                    if (v.phase == CallPhase.WRITING) {
-                        WriteBar(onSend = session::send, onSpeak = { session.write(false) })
-                    } else {
-                        TalkBar(v.phase, session.hearing, names, group, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, onWrite = { goalsOpen = false; session.write(true) })
-                    }
-                }
+                CallPhase.WRITING -> WriteBar(onSend = session::send, onSpeak = { session.write(false) })
+                else -> TalkBar(v.phase, session.hearing, names, group, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, onWrite = { goalsOpen = false; session.write(true) })
             }
             if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED && v.phase != CallPhase.WRITING) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {

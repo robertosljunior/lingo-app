@@ -110,6 +110,15 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
         }
 
+        val packs by kit.store.state.collectAsStateWithLifecycle()
+        val missing = remember(packs) { kit.store.catalog.packs.filter { it.required && !kit.store.ready(it.id) } }
+        if (missing.isNotEmpty()) {
+            Panel(Modifier.padding(top = 20.dp), color = L.c.accentSoft) {
+                Text(if (missing.size == 1 && missing[0].id == "voices") "Tem gente nova para conversar" else "Falta baixar uma parte do Lingo", style = T.strong, color = L.c.ink)
+                Text("Baixe uma vez, no Wi-Fi, e tudo continua funcionando sem internet.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.navigate(Models) }
+            }
+        }
         interrupted?.let { s ->
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
                 Text("A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} caiu no meio", style = T.strong, color = L.c.ink)

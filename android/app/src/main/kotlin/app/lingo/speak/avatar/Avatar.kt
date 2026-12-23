@@ -290,9 +290,11 @@ class AvatarRenderer(/** Null for somebody who has no face yet. */ private val r
 
             void main() {
                 // The portrait covers the screen like the picture of a video call, head in the upper half.
-                float k = max(view.x / image.x, view.y / image.y);
+                // Never closer than a face at arm's length: below a short portrait there is only the dark
+                // end of the screen, where its last line goes on.
+                float k = min(max(view.x / image.x, view.y / image.y), max(view.x / (image.x * 0.5), view.x / image.x));
                 vec2 shown = view / k;
-                vec2 px = vec2((image.x - shown.x) * 0.5, (image.y - shown.y) * 0.35) + uv * shown;
+                vec2 px = vec2((image.x - shown.x) * 0.5, max(0.0, (image.y - shown.y) * 0.35)) + uv * shown;
                 vec2 at = (px - toImage.yz) / toImage.x;
 
                 // Shoulders rise and fall a little with the breath.

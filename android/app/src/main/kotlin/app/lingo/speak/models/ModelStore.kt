@@ -83,6 +83,12 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     /** A finished file only gets its final name after the check, so name and size are enough here. */
     private fun present(p: ModelPack) = p.files.all { file(it.path).length() == it.bytes }
 
+    /** Gives back the space of files that an older version of the app needed and this one does not. */
+    fun tidy() {
+        val known = catalog.packs.flatMap { it.files }.flatMap { listOf(file(it.path), part(it)) }.toSet()
+        root.walkBottomUp().filter { it.isFile && it !in known }.forEach(File::delete)
+    }
+
     fun delete(id: String) {
         catalog[id].files.forEach {
             file(it.path).delete()
