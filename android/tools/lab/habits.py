@@ -58,6 +58,7 @@ SMALL = set("the a an and to of in on at for from with is are was were be been a
 # "in the", "is there": natives let the TH melt into these, and the app does not judge it there.
 MELTING = set("T D N L S Z TH DH SH CH JH".split())
 SOUNDS = G.PHONES + ["AO", "ZH"]
+DIMENSIONS = ("overall", "pronunciation", "fluency", "melody")
 
 
 def name(h):
@@ -296,7 +297,7 @@ def learners(root, out, shard, shards):
         x, sr = sf.read(os.path.join(root, f), dtype="float64")
         s = scores[u]
         assert sr == 16000
-        shelf.add(x, " ".join(w["text"].lower() for w in s["words"]), kind="learner", child=age[spk[u]] <= 15, total=s["accuracy"],
+        shelf.add(x, " ".join(w["text"].lower() for w in s["words"]), kind="learner", child=age[spk[u]] <= 15, marks={"overall": s["total"], "pronunciation": s["accuracy"], "fluency": s["fluency"], "melody": s["prosodic"]},
                   truth=[[[re.sub(r"\d", "", p) for p in w["phones"]], w["phones-accuracy"], w["accuracy"]] for w in s["words"]])
     shelf.close()
 
@@ -345,6 +346,12 @@ def evidence(folders):
     return out, words
 
 
+# Share of the words of calm speech that all habits together may mark, counted on the safe side: every
+# value could have come out one unit higher, and the worse of real and synthetic voices counts. On
+# real native speakers a quarter of this is seen.
+MAYBE, SURE = float(os.environ.get("MAYBE", .04)), float(os.environ.get("SURE", .01))
+
+
 def smooth(v, t):
     """Share of values above t if every value could have come out one unit higher or lower."""
     return (1 / (1 + np.exp(-1.7 * np.clip(np.asarray(v)[None, :] - np.atleast_1d(t)[:, None], -30, 30)))).mean(1)
@@ -390,15 +397,15 @@ def decide(out, folders):
     for f in (.005, .02, .05, .1):
         for w in (0, .5, 1, 1.5, 2, 3, 4):
             c = curves(w, f)
-            s = share(c, .02)[2]
+            s = share(c, MAYBE)[2]
             if best is None or s > best[0]:
                 best = s, w, f
             if f == .02:
                 print(f"second ear counts {w}: {100 * s:.1f}% of the slips found")
     s, w, f = best
     c = curves(w, f)
-    maybe, total, _ = share(c, .02)
-    sure, total_sure, s_sure = share(c, .004)
+    maybe, total, _ = share(c, MAYBE)
+    sure, total_sure, s_sure = share(c, SURE)
     print(f"best weight {w}, floor {f}: {100 * s:.1f}% found with alarms in {100 * total:.2f}% of the words; sure: {100 * s_sure:.1f}% with {100 * total_sure:.2f}%")
     rows, ends = [], {k: {"limit": -2.0, "sure": 1.0} for k in ("vowelBefore", "vowelAfter")}
     print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words |  sure  found")
@@ -430,7 +437,7 @@ def report(out, folders):
     calm = collections.defaultdict(lambda: collections.Counter())
     blame = collections.defaultdict(collections.Counter)
     slips = collections.defaultdict(collections.Counter)
-    overall = collections.defaultdict(list)
+    marks = collections.defaultdict(list)
     refused = collections.Counter()
     pairs = collections.defaultdict(list)
     for item, row in results(folders):
@@ -439,7 +446,8 @@ def report(out, folders):
         refused[group, row.get("why") or "judged"] += 1
         if row.get("why"):
             continue
-        overall[group].append(row["pronunciation"])
+        for k in DIMENSIONS:
+            marks[group, k].append((row[k], 10 * item["marks"][k] if kind == "learner" else 0))
         w = row["words"]
         if len(w) != len(item["text"].split()):
             refused[group, "other words"] += 1
@@ -474,7 +482,13 @@ def report(out, folders):
                     pairs[group] += [(a, t[2].rstrip("!") != "GOOD", t[2].endswith("!") and t[2] != "GOOD!") for a, t in zip(acc, s)]
     pct = lambda a, b: round(100 * a / max(b, 1), 2)  # noqa: E731
     R["refused"] = {f"{g}: {w}": n for (g, w), n in sorted(refused.items())}
-    R["pronunciation"] = {g: {"mean": round(float(np.mean(v)), 1), "p10": round(float(np.percentile(v, 10)), 1)} for g, v in overall.items()}
+    R["marks"] = {}
+    for (g, k), v in marks.items():
+        a, b = np.asarray(v, float).T
+        row = R["marks"].setdefault(g, {})
+        row[k] = "p10 {:.0f}, median {:.0f}, p90 {:.0f}".format(*np.percentile(a, [10, 50, 90]))
+        if b.any():
+            row[k] += "; experts p10 {:.0f}, median {:.0f}, p90 {:.0f}, correlation {:.2f}".format(*np.percentile(b, [10, 50, 90]), np.corrcoef(a, b)[0, 1])
     R["false alarms"] = {g: {"words": c["words"], "words marked %": pct(c["said"], c["words"]), "words marked for sure %": pct(c["sure"], c["words"]), "words marked in advanced %": pct(c["hard"], c["words"]),
                              "sentences without any mark %": pct(c["clean sentences"], c["sentences"]), "sentences without a sure mark %": pct(c["no sure alarm"], c["sentences"]),
                              "most": dict(blame[g].most_common(8))} for g, c in calm.items()}

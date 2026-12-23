@@ -51,7 +51,7 @@ object Bench {
     )
 
     @Serializable
-    private class Row(val id: String, val why: String? = null, val overall: Int? = null, val pronunciation: Int? = null, val words: List<Word> = emptyList())
+    private class Row(val id: String, val why: String? = null, val overall: Int? = null, val pronunciation: Int? = null, val fluency: Int? = null, val melody: Int? = null, val words: List<Word> = emptyList())
 
     private fun name(h: Habit) = "${h.sound}>${h.becomes ?: "-"}@${h.where}"
     private fun r3(v: Double) = (v * 1000).roundToInt() / 1000.0
@@ -111,7 +111,7 @@ object Bench {
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
             )
         }
-        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, words = words)
+        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words)
     }
 
     @JvmStatic
