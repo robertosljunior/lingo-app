@@ -19,6 +19,7 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.onnxruntime.jvm) // the second ear of the app also runs in the tests
 }
 
 tasks.test {
@@ -26,4 +27,14 @@ tasks.test {
     // The tests read the real files of the app: without this, a changed dictionary would not run them again.
     inputs.dir("../app/src/main/assets")
     inputs.dir("../tools/lab/data")
+}
+
+// The laboratory measures the very code of the app: this puts it in one folder that only needs Java.
+val benchJar = tasks.register<Jar>("benchJar") {
+    archiveClassifier = "bench"
+    from(sourceSets.main.get().output, sourceSets.test.get().output)
+}
+tasks.register<Sync>("bench") {
+    from(benchJar, configurations.testRuntimeClasspath)
+    into(layout.buildDirectory.dir("bench"))
 }

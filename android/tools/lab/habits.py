@@ -1,25 +1,32 @@
-"""Finds out which typical slips of Brazilian speakers can be heard, and from which limit.
+"""Finds out which typical slips of Brazilian speakers the app can hear, from which limit, and how often it is wrong.
 
-The second ear (second_ear.py), when given in the EAR variable, judges the same places without
-knowing the word; both opinions are kept so that merge can weigh them.
+The recordings are judged by the code and the models of the app itself (core/…/bench/Bench.kt). This
+script only prepares them, sets the limits from the evidence the app wrote down, and counts.
 
-usage: python habits.py real  <phone model> <lexicon.bin> <librispeech dir> <out.json> <shard> <shards>
-       python habits.py spoken <phone model> <lexicon.bin> <piper vctk dir> <british lexicon> <sentences.bin> <out.json> <shard> <shards>
-       python habits.py merge <out dir> <json files...>
+usage: python habits.py candidates <out.json>
+       python habits.py natives  <librispeech dir> <lexicon.bin> <out dir> <count> <shard> <shards>
+       python habits.py swaps    <british|american> <piper dir> <british lexicon> <lexicon.bin> <sentences.bin> <out dir> <fit|check> <shard> <shards>
+       python habits.py learners <speechocean762 dir> <out dir> <shard> <shards>
+       python habits.py decide   <out dir> <results dir...>
+       python habits.py report   <out.json> <results dir...>
 
-The teachers of speechocean762 marked Chinese speakers and often gave full marks to "sink" for
-"think", so their marks cannot say when that swap happened. Here the truth is known by construction:
-  real     native speakers reading books (LibriSpeech, CC BY 4.0): any swap we "hear" is a false alarm
-  spoken   the same sentence from 109 synthetic British voices, once right and once with exactly one
-           sound swapped the way Portuguese does it
-A limit may be crossed by at most 2% of native speech and 5% of correct synthetic speech; "sure" is
-stricter. Then we count how many swaps each finds, and keep only the slips that are really heard.
+A results dir has list.jsonl (written here) and heard.jsonl (written by the app).
+
+Why not only learn from teachers: those of speechocean762 marked Chinese speakers and often gave full
+marks to "sink" for "think". Here the truth is known by construction:
+  natives   people reading books (LibriSpeech, CC BY 4.0), some in an echoing, noisy room, some with
+            the pitch and vocal tract of a child: whatever the app complains about is a false alarm
+  swaps     the same sentence from hundreds of synthetic voices, once right and once with exactly one
+            sound changed the way Portuguese does it
+Limits are set on some speakers and sentences and counted on others.
 """
 from __future__ import annotations
 
+import collections
 import glob
 import gzip
 import json
+import math
 import os
 import random
 import re
@@ -30,45 +37,60 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctc_gop as G  # noqa: E402
 
-VOWELS = set("AA AE AH AW AY EH ER EY IH IY OW OY UH UW".split())
-# expected sound, what Portuguese puts there, where, spelling in the voice's phonemes: right -> wrong
+VOWELS = set("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW".split())
+# expected sound, what Portuguese puts there, where, spelling in the British voice: right -> wrong, how typical it is
 HABITS = [
-    ("TH", "S", "any", "θ", "s"), ("TH", "F", "any", "θ", "f"), ("TH", "T", "any", "θ", "t"), ("DH", "D", "any", "ð", "d"), ("DH", "Z", "any", "ð", "z"),
-    ("IH", "IY", "any", "ɪ", "iː"), ("IY", "IH", "any", "iː", "ɪ"), ("AE", "EH", "any", "æ", "ɛ"), ("EH", "AE", "any", "ɛ", "æ"), ("EH", "EY", "any", "ɛ", "eɪ"),
-    ("R", "HH", "first", "ɹ", "h"), ("HH", "R", "first", "h", "ɹ"), ("HH", "-", "first", "h", ""), ("T", "CH", "front", "t", "tʃ"), ("D", "JH", "front", "d", "dʒ"),
-    ("UH", "UW", "any", "ʊ", "uː"), ("UW", "UH", "any", "uː", "ʊ"), ("AH", "AA", "stress", "ʌ", "ɑː"), ("AH", "OW", "stress", "ʌ", "əʊ"), ("ER", "OW", "stress", "ɜː", "əʊ"), ("ER", "EH", "stress", "ɜː", "ɛ"),
-    ("NG", "N", "last", "ŋ", "n"), ("N", "M", "last", "n", "m"), ("M", "N", "last", "m", "n"), ("M", "-", "last", "m", ""), ("N", "-", "last", "n", ""), ("L", "UW", "last", "l", "uː"), ("L", "OW", "last", "l", "əʊ"),
-    ("Z", "S", "last", "z", "s"), ("SH", "CH", "any", "ʃ", "tʃ"), ("CH", "SH", "any", "tʃ", "ʃ"), ("V", "F", "last", "v", "f"), ("V", "B", "any", "v", "b"), ("OW", "AA", "any", "əʊ", "ɔː"), ("EY", "EH", "any", "eɪ", "ɛ"),
-    ("Y", "JH", "first", "j", "dʒ"), ("W", "-", "first", "w", ""), ("T", "-", "last", "t", ""), ("D", "-", "last", "d", ""), ("K", "-", "last", "k", ""), ("S", "+", "cluster", "s", "ɪs"), ("*", "+", "last", "", "i"),
+    ("TH", "S", "ANY", "θ", "s", 2), ("TH", "F", "ANY", "θ", "f", 2), ("TH", "T", "ANY", "θ", "t", 2), ("DH", "D", "ANY", "ð", "d", 2), ("DH", "Z", "ANY", "ð", "z", 1),
+    ("IH", "IY", "ANY", "ɪ", "iː", 2), ("IY", "IH", "ANY", "iː", "ɪ", 1.5), ("AE", "EH", "ANY", "æ", "ɛ", 1.5), ("EH", "AE", "ANY", "ɛ", "æ", 1), ("EH", "EY", "ANY", "ɛ", "eɪ", 1),
+    ("R", "HH", "FIRST", "ɹ", "h", 2), ("HH", "R", "FIRST", "h", "ɹ", 2), ("HH", "-", "FIRST", "h", "", 1), ("T", "CH", "FRONT", "t", "tʃ", 2), ("D", "JH", "FRONT", "d", "dʒ", 2),
+    ("UH", "UW", "ANY", "ʊ", "uː", 1.5), ("UW", "UH", "ANY", "uː", "ʊ", 1), ("AH", "AA", "STRESS", "ʌ", "ɑː", 1), ("AH", "OW", "STRESS", "ʌ", "əʊ", 1), ("ER", "OW", "STRESS", "ɜː", "əʊ", 1), ("ER", "EH", "STRESS", "ɜː", "ɛ", 1),
+    ("NG", "N", "LAST", "ŋ", "n", 1), ("N", "M", "LAST", "n", "m", 1), ("M", "N", "LAST", "m", "n", 1.5), ("M", "-", "LAST", "m", "", 1.5), ("N", "-", "LAST", "n", "", 1.5), ("L", "UW", "LAST", "l", "uː", 1.5), ("L", "OW", "LAST", "l", "əʊ", 1),
+    ("Z", "S", "LAST", "z", "s", 1), ("SH", "CH", "ANY", "ʃ", "tʃ", 1), ("CH", "SH", "ANY", "tʃ", "ʃ", 1), ("V", "F", "LAST", "v", "f", 1), ("V", "B", "ANY", "v", "b", .5), ("OW", "AA", "ANY", "əʊ", "ɔː", 1), ("EY", "EH", "ANY", "eɪ", "ɛ", 1),
+    ("Y", "JH", "FIRST", "j", "dʒ", .5), ("W", "-", "FIRST", "w", "", 1), ("K", "-", "LAST", "k", "", .5),
+    ("S", "+", "CLUSTER", "s", "ɪs", 2), ("*", "+", "LAST", "", "i", 2),
 ]
 LONE = {"ɪ": r"(?<![eaɔ])ɪ(?!ə)", "ʊ": r"(?<![əa])ʊ(?!ə)", "t": r"t(?!ʃ)", "d": r"d(?!ʒ)", "ʃ": r"(?<!t)ʃ", "ɛ": r"ɛ(?!ə|ː)", "i": "i"}
+AMERICAN = dict(zip("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW B CH D DH F G HH JH K L M N NG P R S SH T TH V W Y Z ZH".split(),
+                    "ɑː æ ə ɔː aʊ aɪ ɛ ɚ eɪ ɪ i oʊ ɔɪ ʊ uː b tʃ d ð f ɡ h dʒ k l m n ŋ p ɹ s ʃ t θ v w j z ʒ".split()))
 SMALL = set("the a an and to of in on at for from with is are was were be been am do does did have has had can could will would should may might must i you he she it we they me him her us them my your his its our "
             "their this that these those as or but if so not than then there what who when where which how why all some any no up out by into about".split())
-
-
-def name(h):
-    return f"{h[0]}>{h[1]}" + ("" if h[2] == "any" else "@" + h[2])
-
-
-def lexicon(path):
-    lex = {}
-    for l in gzip.open(path).read().decode().splitlines():
-        w, z, p = l.split("\t")
-        lex[w] = [parse(q) for q in p.split("|")]
-    return lex
-
-
+# "in the", "is there": natives let the TH melt into these, and the app does not judge it there.
+MELTING = set("T D N L S Z TH DH SH CH JH".split())
 SOUNDS = G.PHONES + ["AO", "ZH"]
 
 
-def parse(s):
-    out = []
-    for c in s:
-        if c.isdigit():
-            out[-1][1] = int(c)
-        else:
-            out.append([G.norm_phone(SOUNDS[ord(c) - 64]), -1])
-    return out
+def name(h):
+    return f"{h[0]}>{h[1]}@{h[2]}"
+
+
+def spelled(path):
+    """word -> pronunciations as [phone, stress] with the 41 sounds of the dictionary."""
+    lex = {}
+    for l in gzip.open(path).read().decode().splitlines():
+        w, _, p = l.split("\t")
+        lex[w] = []
+        for s in p.split("|"):
+            out = []
+            for c in s:
+                if c.isdigit():
+                    out[-1][1] = int(c)
+                else:
+                    out.append([SOUNDS[ord(c) - 64], -1])
+            lex[w].append(out)
+    return lex
+
+
+def lexicon(path):
+    """The same with the 39 sounds the models know."""
+    return {w: [[[G.norm_phone(p), s] for p, s in v] for v in all_] for w, all_ in spelled(path).items()}
+
+
+def flat(words):
+    seq, at = [], []
+    for w in words:
+        at.append(len(seq))
+        seq += [p for p, _ in w]
+    return seq, at
 
 
 def places(h, ph):
@@ -81,222 +103,403 @@ def places(h, ph):
             if last and p in "B D G K P T F V CH JH S Z".split() and len(ph) > 2:
                 out.append(i)
             continue
-        if p != c or where == "last" and not last or where == "first" and not first or where == "stress" and s < 1:
+        if p != c or where == "LAST" and not last or where == "FIRST" and not first or where == "STRESS" and s < 1:
             continue
-        if where == "front" and (last or ph[i + 1][0] not in ("IY", "IH")):
+        if where == "FRONT" and (last or ph[i + 1][0] not in ("IY", "IH")):
             continue
-        if where == "cluster" and not (first and len(ph) > 2 and ph[1][0] in "T P K M N L W".split()):
+        if where == "CLUSTER" and not (first and len(ph) > 2 and ph[1][0] in "T P K M N L W".split()):
             continue
-        if where == "last" and h[1] == "-" and (len(ph) < 3 or p in "TDK" and ph[i - 1][0] not in VOWELS and h[1] != "-"):
+        if where == "LAST" and h[1] == "-" and len(ph) < 3:
             continue
         out.append(i)
     return out
 
 
-class Judge:
-    def __init__(self, model):
-        import onnxruntime as ort
+# ---------------------------------------------------------------------------------- recordings
 
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = os.cpu_count() or 2
-        self.s = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
-        self.ear = ort.InferenceSession(os.environ["EAR"], o, providers=["CPUExecutionProvider"]) if os.environ.get("EAR") else None
+def room(x, rng):
+    """A phone on the table: some echo, another microphone, some noise."""
+    from scipy.signal import fftconvolve
 
-    def ratios(self, x, seq):
-        x = np.asarray(x, np.float32)
-        lp = self.s.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
-        ph, bl = G.fold(lp)
-        ids = [G.PIDX[p] for p in seq]
-        r = G.score(ph, bl, ids)
-        if r is not None and self.ear is not None:
-            y = x / (np.sqrt((x ** 2).mean()) + 1e-6) * 0.06
-            y = np.pad(y, 2160)
-            at = [int((s + e + 1) / 2 * 320) if s >= 0 else 0 for s, e in G.viterbi(ph, bl, ids)]
-            r["ear"] = self.ear.run(None, {"windows": np.stack([y[c:c + 4320] if c + 4320 <= len(y) else np.pad(y[c:], (0, c + 4320 - len(y))) for c in at]).astype(np.float32)})[0]
-        return r
+    if rng.random() < .7:
+        t = np.arange(int(16000 * rng.uniform(.08, .35))) / 16000
+        h = rng.standard_normal(len(t)) * np.exp(-t * rng.uniform(18, 70)) * rng.uniform(.03, .2)
+        h[0] = 1
+        x = fftconvolve(x, h)[:len(x)]
+    f = np.fft.rfft(x)
+    w = np.linspace(0, 8, len(f))
+    g = rng.uniform(-6, 6) * (w / 8 - .5) + rng.uniform(-5, 5) * np.exp(-((w - rng.uniform(.3, 7)) / rng.uniform(.4, 1.5)) ** 2)
+    x = np.fft.irfft(f * 10 ** (g / 20), len(x))
+    white = np.fft.rfft(rng.standard_normal(len(x)))
+    noise = np.fft.irfft(white / np.maximum(np.linspace(0, 8, len(white)), .06) ** rng.uniform(.2, .9), len(x))
+    return x + noise / noise.std() * np.sqrt((x ** 2).mean()) * 10 ** (-rng.uniform(14, 32) / 20)
 
 
-def value(h, r, i):
-    if h[1] == "-":
-        return float(r["del"][i])
-    if h[1] == "+":
-        return float(np.max(r["ins"][i if h[2] == "cluster" else i + 1]))
-    v = float(r["sub"][i][G.PIDX[h[1]]])
-    if "ear" not in r:
-        return v
-    return [round(v, 3), round(float(r["ear"][i][G.PIDX[h[1]]] - r["ear"][i][G.PIDX[h[0]]]), 3)]
+def small(x):
+    """The same person with a shorter vocal tract and a higher voice, like a child of about ten."""
+    from scipy.signal import resample_poly
+
+    return resample_poly(x, 5, 6)
 
 
-def flat(words):
-    seq, at = [], []
-    for w in words:
-        at.append(len(seq))
-        seq += [p for p, _ in w]
-    return seq, at
+class Shelf:
+    """One folder of recordings with its list."""
+
+    def __init__(self, out):
+        from scipy.io import wavfile
+
+        os.makedirs(out, exist_ok=True)
+        self.out, self.write, self.n = out, wavfile.write, 0
+        self.list = open(os.path.join(out, "list.jsonl"), "w", encoding="utf8")
+
+    def add(self, x, text, **truth):
+        x = np.asarray(x, np.float64)
+        x = x / max(1.0, np.abs(x).max() / .97)
+        self.n += 1
+        f = f"{self.n:05d}.wav"
+        self.write(os.path.join(self.out, f), 16000, np.clip(np.round(x * 32767), -32768, 32767).astype(np.int16))
+        self.list.write(json.dumps({"id": f"{os.path.basename(self.out)}-{self.n}", "wav": f, "text": text, **truth}) + "\n")
+
+    def close(self):
+        self.list.close()
+        print(self.n, "recordings in", self.out)
 
 
-def british(ph):
-    """The voices are British: an R survives only before a vowel."""
-    return [q for i, q in enumerate(ph) if not (q[0] == "R" and i > 0 and ph[i - 1][0] in VOWELS and (i + 1 == len(ph) or ph[i + 1][0] not in VOWELS))]
-
-
-def real(model, lexpath, root, out, shard, shards):
+def natives(root, lexpath, out, count, shard, shards):
     import soundfile as sf
 
-    lex, judge, res = lexicon(lexpath), Judge(model), {}
-    items = []
+    lex, items = lexicon(lexpath), []
     for f in sorted(glob.glob(os.path.join(root, "**", "*.trans.txt"), recursive=True)):
         for l in open(f):
             u, t = l.strip().split(" ", 1)
             w = t.lower().split()
-            if 5 <= len(w) <= 26 and all(x in lex for x in w):
-                items.append((os.path.join(os.path.dirname(f), u + ".flac"), w))
+            if 4 <= len(w) <= 30 and all(x in lex for x in w):
+                items.append((os.path.join(os.path.dirname(f), u + ".flac"), t.lower()))
     random.Random(4).shuffle(items)
-    for n, (f, w) in enumerate(items[shard::shards][:170]):
-        x, _ = sf.read(f, dtype="float32")
-        if len(x) > 14 * 16000:
+    shelf = Shelf(out)
+    for n, (f, t) in list(enumerate(items[:count]))[shard::shards]:
+        x, _ = sf.read(f, dtype="float64")
+        if len(x) > 13 * 16000:
             continue
-        seq, at = flat([lex[q][0] for q in w])
-        r = judge.ratios(x, seq)
-        if r is None:
-            continue
-        for k, q in enumerate(w):
-            # Little words have weak forms and many words have two pronunciations: neither is a swap.
-            if q in SMALL or len(lex[q]) > 1:
-                continue
-            for h in HABITS:
-                for i in places(h, lex[q][0]):
-                    res.setdefault(name(h), []).append(value(h, r, at[k] + i))
-        if n % 20 == 0:
-            print(n, "utterances", flush=True)
-    json.dump({"real": res}, open(out, "w"))
+        rng = np.random.default_rng(n)
+        style = ("clean", "room", "small")[n // shards % 3]
+        shelf.add({"clean": lambda: x, "room": lambda: room(x, rng), "small": lambda: small(x)}[style](), t, kind="native", style=style, child=style == "small")
+    shelf.close()
 
 
-def spoken(model, lexpath, voices, british_lexicon, bank, out, shard, shards):
+def british(ph):
+    """An R survives only before a vowel."""
+    return [q for i, q in enumerate(ph) if not (q[0] == "R" and i > 0 and ph[i - 1][0] in VOWELS and (i + 1 == len(ph) or ph[i + 1][0] not in VOWELS))]
+
+
+def say_american(ph, calm):
+    """One spelling for each sound, in the alphabet of the American voices."""
+    out = []
+    for i, (p, s) in enumerate(ph):
+        t = {"AH": "ʌ", "ER": "ɜː", "IY": "iː"}.get(p, AMERICAN[p]) if s > 0 else AMERICAN[p]
+        if p == "T" and 0 < i < len(ph) - 1 and ph[i - 1][0] in VOWELS | {"R"} and ph[i + 1][0] in VOWELS and ph[i + 1][1] <= 0:
+            t = "ɾ"
+        out.append(("ˈ" if s == 1 and not calm else "ˌ" if s == 2 else "") + t)
+    return out
+
+
+def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shards):
     import sherpa_onnx as so
     from scipy.signal import resample_poly
 
-    lex, judge, rng = lexicon(lexpath), Judge(model), random.Random(100 + shard)
+    full, lex = spelled(lexpath), lexicon(lexpath)
+    us = voice == "american"
     say = {l.split(" || ")[0]: l.split(" || ")[1].replace(" ", "") for l in open(british_lexicon, encoding="utf8").read().splitlines()}
+    if us:
+        say = {w: "".join(say_american(v[0], w in SMALL)) for w, v in full.items()}
     sents = [l.split("\t")[5] for l in gzip.open(bank).read().decode().splitlines() if not l.startswith("#")]
+    sents = [s for i, s in enumerate(sents) if i % 2 == (part == "check")]
+    rng = random.Random(f"{voice} {part} {shard}")
     rng.shuffle(sents)
+    each = 30 if part == "fit" else 24
+
+    def change(h, q):
+        """The word with its one sound changed, or None when that is not possible or still good English."""
+        ph = lex[q][0] if us else british(lex[q][0])
+        p = places(h, ph)
+        if len(p) != 1 or (h[0], q) in {("IH", "been"), ("DH", "with"), ("TH", "with")}:
+            return None
+        # "e", "yuh", "ov": these changes make another good way to say a little word.
+        if q in SMALL and h[:2] in {("HH", "-"), ("AH", "AA"), ("AH", "OW"), ("UW", "UH")} or q not in SMALL and len(lex[q]) > 1:
+            return None
+        if h[0] == "*":
+            return p[0], say[q] + "i"
+        if h[2] == "CLUSTER":
+            return p[0], "ɪ" + say[q]
+        if us:
+            parts = say_american(full[q][0], q in SMALL)
+            mark = parts[p[0]][:1] if parts[p[0]][:1] in "ˈˌ" else ""
+            new = "" if h[1] == "-" else {"IY": "iː"}.get(h[1], AMERICAN.get(h[1], ""))
+            return p[0], "".join(parts[:p[0]] + [mark + new] + parts[p[0] + 1:])
+        hits = [m.start() for m in re.finditer(LONE.get(h[3], re.escape(h[3])), say[q])]
+        if h[2] == "LAST":
+            hits = [a for a in hits if a + len(h[3]) == len(say[q])]
+        return (p[0], say[q][:hits[0]] + h[4] + say[q][hits[0] + len(h[3]):]) if len(hits) == 1 else None
+
     jobs, extra = [], []
-    for h in HABITS[shard::shards]:
+    for h, little in [(h, l) for h in HABITS for l in (False, True)][shard::shards]:
         got = 0
         for s in sents:
             w = re.findall(r"[a-z]+(?:'[a-z]+)?", s.lower())
-            if got >= 46 or not 4 <= len(w) <= 9 or any(x not in lex or x not in say for x in w):
-                if got >= 46:
-                    break
+            if got >= each:
+                break
+            if not 4 <= len(w) <= 9 or any(x not in lex or x not in say for x in w):
                 continue
             opts = []
             for k, q in enumerate(w):
-                if q in SMALL or len(lex[q]) > 1 or k == len(w) - 1 and h[2] == "last" and h[1] == "-":
+                if (q in SMALL) != little or k == len(w) - 1 and h[2] == "LAST" and h[1] == "-":
                     continue
-                ph = british(lex[q][0])
-                p = places(h, ph)
-                right, wrong = h[3], h[4]
-                form = say[q]
-                if len(p) != 1:
+                if h[0] == "DH" and k > 0 and lex[w[k - 1]][0][-1][0] in MELTING and lex[q][0][0][0] == "DH":
                     continue
-                if h[0] == "*":
-                    new = form + wrong
-                elif h[2] == "cluster":
-                    new = "ɪ" + form if form.lstrip("ˈˌ").startswith("s") else None
-                else:
-                    hits = [m.start() for m in re.finditer(LONE.get(right, re.escape(right)), form)]
-                    if h[2] == "last":
-                        hits = [a for a in hits if a + len(right) == len(form)]
-                    if len(hits) != 1:
-                        continue
-                    new = form[:hits[0]] + wrong + form[hits[0] + len(right):]
+                new = change(h, q)
                 if new:
-                    opts.append((k, p[0], new))
-            if not opts:
-                continue
-            k, i, new = rng.choice(opts)
-            fake = "zq" + "".join(chr(97 + (len(extra) // 26 ** e) % 26) for e in range(3))
-            extra.append(f"{fake} || {' '.join(new)}")
-            jobs.append((h, w, k, i, fake))
-            got += 1
-    mine = out + ".lexicon.txt"
-    open(mine, "w", encoding="utf8").write(open(british_lexicon, encoding="utf8").read() + "\n".join(extra) + "\n")
-    m = glob.glob(os.path.join(voices, "*.onnx"))[0]
+                    opts.append((k, new))
+            if opts:
+                k, (i, new) = rng.choice(opts)
+                fake = "zq" + "".join(chr(97 + (len(extra) // 26 ** e) % 26) for e in range(3))
+                extra.append(f"{fake} || {' '.join(new)}")
+                jobs.append((h, little, w, k, i, fake))
+                got += 1
+    mine = os.path.join(folder, f"lexicon-{part}-{shard}.txt")
+    used = sorted({q for j in jobs for q in j[2]})
+    open(mine, "w", encoding="utf8").write("\n".join([f"{q} || {' '.join(say[q])}" for q in used] + extra) + "\n")
     tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=os.cpu_count() or 2, vits=so.OfflineTtsVitsModelConfig(
-        model=m, tokens=os.path.join(voices, "tokens.txt"), lexicon=mine))))
-    good, bad = {}, {}
-    for n, (h, w, k, i, fake) in enumerate(jobs):
-        sid = rng.randrange(tts.num_speakers)
-        seq, at = flat([british(lex[q][0]) for q in w])
-        for store, words in ((good, w), (bad, w[:k] + [fake] + w[k + 1:])):
-            o = tts.generate(" ".join(words) + ".", sid=sid, speed=0.95)
-            x = resample_poly(np.asarray(o.samples, np.float64), 320, 441)
-            r = judge.ratios(x, seq)
-            if r is not None:
-                store.setdefault(name(h), []).append(value(h, r, at[k] + i))
-        if n % 25 == 0:
-            print(n, "of", len(jobs), flush=True)
-    json.dump({"good": good, "bad": bad}, open(out, "w"))
+        model=glob.glob(os.path.join(folder, "*.onnx"))[0], tokens=os.path.join(folder, "tokens.txt"), lexicon=mine))))
+    speakers = [i for i in range(tts.num_speakers) if i % 2 == (part == "check")]
+    shelf = Shelf(out)
+    for n, (h, little, w, k, i, fake) in enumerate(jobs):
+        sid, disturbed = rng.choice(speakers), rng.random() < .5
+        for good in (True, False):
+            o = tts.generate(" ".join(w if good else w[:k] + [fake] + w[k + 1:]) + ".", sid=sid, speed=rng.uniform(.85, 1.05))
+            x = resample_poly(np.asarray(o.samples, np.float64), 16000 // 50, o.sample_rate // 50)
+            if disturbed:
+                x = room(x, np.random.default_rng(n))
+            shelf.add(x, " ".join(w), kind="swap", voice=voice, good=good, habit=name(h), little=little, word=k, place=i, style="room" if disturbed else "clean")
+    shelf.close()
 
 
-def merge(out, files):
-    al = {"real": {}, "good": {}, "bad": {}}
-    for f in files:
-        for k, v in json.load(open(f)).items():
-            for h, x in v.items():
-                al[k].setdefault(h, []).extend(x)
-    # How much the second ear weighs is one number for all swaps, chosen on all of them together.
-    weights = {}
-    if any(isinstance(v, list) for x in al["bad"].values() for v in x):
-        def found(w):
-            out = []
-            for h, b in al["bad"].items():
-                if not isinstance(b[0], list):
-                    continue
-                n, g, b = (np.asarray(al[k].get(h, [[-9, -9]]), float) @ np.array([1, w]) for k in ("real", "good", "bad"))
-                out.append((b > max(np.percentile(n, 98), np.percentile(g, 95))).mean())
-            return float(np.mean(out))
-        for w in (0, .25, .5, .75, 1, 1.5, 2, 3, 5):
-            weights[w] = round(found(w), 3)
-        best = max(weights, key=weights.get)
-        print("mean share of swaps found by weight of the second ear", weights, "best", best)
-        for k in al:
-            al[k] = {h: [v[0] + best * v[1] if isinstance(v, list) else v for v in x] for h, x in al[k].items()}
-    else:
-        best = 0
-    table = {}
-    print(f"{'habit':14s} {'native n':>8s} {'limit':>6s} | alarms native  synthetic | found   sure: limit found")
-    for h in map(name, HABITS):
-        n, g, b = (np.asarray(al[k].get(h, []), float) for k in ("real", "good", "bad"))
-        if len(b) < 15 or len(n) + len(g) < 40:
-            print(h, "too few examples", len(n), len(g), len(b))
+def learners(root, out, shard, shards):
+    import soundfile as sf
+
+    scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
+    age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, "test", "spk2age")))}
+    spk = dict(l.split() for l in open(os.path.join(root, "test", "utt2spk")))
+    shelf = Shelf(out)
+    for l in open(os.path.join(root, "test", "wav.scp")).read().splitlines()[shard::shards]:
+        u, f = l.split()
+        x, sr = sf.read(os.path.join(root, f), dtype="float64")
+        s = scores[u]
+        assert sr == 16000
+        shelf.add(x, " ".join(w["text"].lower() for w in s["words"]), kind="learner", child=age[spk[u]] <= 15, total=s["accuracy"],
+                  truth=[[[re.sub(r"\d", "", p) for p in w["phones"]], w["phones-accuracy"], w["accuracy"]] for w in s["words"]])
+    shelf.close()
+
+
+# ---------------------------------------------------------------------------------- limits
+
+def candidates(out):
+    rows = [{"sound": h[0], "becomes": None if h[1] == "-" else h[1], "where": h[2], "little": l, "limit": 1e9, "sure": 1e9} for h in HABITS if h[1] != "+" for l in (False, True)]
+    json.dump({"habits": rows, "vowelBefore": {"limit": 1e9, "sure": 1e9}, "vowelAfter": {"limit": 1e9, "sure": 1e9}, "ear": {"weight": 1, "floor": .02}}, open(out, "w"))
+
+
+def results(folders):
+    for d in folders:
+        items = {}
+        for l in open(os.path.join(d, "list.jsonl"), encoding="utf8"):
+            r = json.loads(l)
+            items[r["id"]] = r
+        for l in open(os.path.join(d, "heard.jsonl"), encoding="utf8"):
+            r = json.loads(l)
+            yield items[r["id"]], r
+
+
+def evidence(folders):
+    """key -> values for natives, for natives with the voice of a child, for right synthetic speech and for slips; and how many words."""
+    out = {k: collections.defaultdict(list) for k in ("native", "small", "good", "bad")}
+    words = collections.Counter()
+    for item, row in results(folders):
+        if row.get("why") or item["kind"] == "learner":
             continue
-        calm = np.concatenate([n, g])
-        # Phones hear more noise than a laboratory, hence the floor.
-        lim = max(float(np.percentile(n, 98)) if len(n) >= 60 else -9.0, float(np.percentile(g, 95)), -2.0)
-        sure = max(lim, 1.0, float(np.percentile(calm, 99.3)))
-        row = {"limit": round(lim, 2), "sure": round(sure, 2), "found": round(float((b > lim).mean()), 3), "foundSure": round(float((b > sure).mean()), 3),
-               "alarmsNative": round(float((n > lim).mean()), 4) if len(n) else None, "alarmsSynthetic": round(float((g > lim).mean()), 4), "nNative": len(n), "nSwapped": len(b)}
-        table[h] = row
-        print(f"{h:14s} {len(n):8d} {lim:6.2f} | {100 * (row['alarmsNative'] or 0):8.1f}% {100 * row['alarmsSynthetic']:9.1f}% | {100 * row['found']:4.0f}%   {sure:6.2f} {100 * row['foundSure']:4.0f}%")
-    keep = []
-    for (c, q, where, _, _), h in zip(HABITS, map(name, HABITS)):
-        r = table.get(h)
-        # Little words lose their last t or d all the time in good English, so those are left out.
-        if r and r["found"] >= 0.4 and q != "+" and h not in ("T>-@last", "D>-@last"):
-            keep.append({"sound": c, "becomes": None if q == "-" else q, "where": {"first": "FIRST", "last": "LAST", "front": "FRONT", "stress": "STRESS"}.get(where, "ANY"),
-                         "limit": r["limit"], "sure": r["sure"], "found": r["found"]})
-    ends = {k: {"limit": table[h]["limit"], "sure": table[h]["sure"]} for k, h in (("vowelBefore", "S>+@cluster"), ("vowelAfter", "*>+@last"))}
-    json.dump({"earWeight": best, "habits": keep, **ends}, open(os.path.join(out, "habits.json"), "w"), indent=1)
-    json.dump(table, open(os.path.join(out, "habits-table.json"), "w"), indent=1)
-    print("kept", len(keep), "habits;", ends)
+        group = ("small" if item["style"] == "small" else "native") if item["kind"] == "native" else "good" if item["good"] else "bad"
+        said = row["words"]
+        if len(said) != len(item["text"].split()):
+            continue
+        for k, w in enumerate(said):
+            if group == "bad" and k != item["word"]:
+                continue
+            words[group] += 1
+            for s in w["slips"]:
+                p, h, before, *v = s.split()
+                if p == "0" and h.startswith("DH") and before in MELTING or group == "bad" and h != item["habit"]:
+                    continue
+                out[group][h, w["little"]].append([float(t) for t in v])
+            for h, v in (("S>+@CLUSTER", w.get("before")), ("*>+@LAST", w.get("after"))):
+                if v is not None and (group != "bad" or h == item["habit"]):
+                    out[group][h, False].append([v])
+    return out, words
+
+
+def smooth(v, t):
+    """Share of values above t if every value could have come out one unit higher or lower."""
+    return (1 / (1 + np.exp(-1.7 * np.clip(np.asarray(v)[None, :] - np.atleast_1d(t)[:, None], -30, 30)))).mean(1)
+
+
+def decide(out, folders):
+    ev, words = evidence(folders)
+    typical = {name(h): h[5] for h in HABITS}
+    keys = [k for k in ev["bad"] if len(ev["bad"][k]) >= 20 and len(ev["native"][k]) + len(ev["good"][k]) >= 40]
+    print("calm words:", words["native"], "native,", words["good"], "synthetic; slips:", words["bad"], "| habits with enough examples:", len(keys), "of", len(ev["bad"]))
+
+    def values(rows, w, f):
+        a = np.asarray(rows, float).reshape(len(rows), -1)
+        return a[:, 0] if a.shape[1] < 3 else a[:, 0] + w * np.log((np.exp(a[:, 2]) + f) / (np.exp(a[:, 1]) + f))
+
+    def curves(w, f):
+        """For each habit: possible limits, slips found and false alarms per spoken word."""
+        res = {}
+        for k in keys:
+            b = values(ev["bad"][k], w, f)
+            t = np.quantile(b, np.linspace(.02, .9, 45))
+            t = np.r_[t, t[-1] + 2, t[-1] + 5]
+            alarm = np.zeros(len(t))
+            for g in ("native", "good"):
+                if ev[g][k]:
+                    alarm = np.maximum(alarm, smooth(values(ev[g][k], w, f), t) * len(ev[g][k]) / words[g])
+            res[k] = t, smooth(b, t), alarm
+        return res
+
+    def share(c, budget):
+        """One price for every false alarm, so that all habits together stay within the budget."""
+        def buy(price):
+            pick = {k: int(np.argmax(typical[k[0]] * found - price * alarm)) for k, (t, found, alarm) in c.items()}
+            return pick, sum(c[k][2][i] for k, i in pick.items())
+        lo, hi = 1e-3, 1e6
+        for _ in range(50):
+            price = math.sqrt(lo * hi)
+            lo, hi = (price, hi) if buy(price)[1] > budget else (lo, price)
+        pick, total = buy(hi)
+        return pick, total, sum(typical[k[0]] * c[k][1][i] for k, i in pick.items()) / sum(typical[k[0]] for k in pick)
+
+    best = None
+    for f in (.005, .02, .05, .1):
+        for w in (0, .5, 1, 1.5, 2, 3, 4):
+            c = curves(w, f)
+            s = share(c, .02)[2]
+            if best is None or s > best[0]:
+                best = s, w, f
+            if f == .02:
+                print(f"second ear counts {w}: {100 * s:.1f}% of the slips found")
+    s, w, f = best
+    c = curves(w, f)
+    maybe, total, _ = share(c, .02)
+    sure, total_sure, s_sure = share(c, .004)
+    print(f"best weight {w}, floor {f}: {100 * s:.1f}% found with alarms in {100 * total:.2f}% of the words; sure: {100 * s_sure:.1f}% with {100 * total_sure:.2f}%")
+    rows, ends = [], {k: {"limit": -2.0, "sure": 1.0} for k in ("vowelBefore", "vowelAfter")}
+    print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words |  sure  found")
+    for h in HABITS:
+        for little in (False, True):
+            k = name(h), little
+            if k not in c:
+                continue
+            t, found, alarm = c[k]
+            i, j = maybe[k], max(sure[k], maybe[k])
+            print(f"{k[0]:16s} {'little' if little else 'other':7s} {len(ev['native'][k]) + len(ev['good'][k]):6d} {len(ev['bad'][k]):5d} | {t[i]:6.2f} {100 * found[i]:4.0f}% {1000 * alarm[i]:6.2f} | {t[j]:6.2f} {100 * found[j]:4.0f}%")
+            if h[1] == "+":
+                ends["vowelBefore" if h[2] == "CLUSTER" else "vowelAfter"] = {"limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2)}
+            elif found[i] >= .15:
+                rows.append({"sound": h[0], "becomes": None if h[1] == "-" else h[1], "where": h[2], "little": little, "limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2), "found": round(float(found[i]), 3)})
+    if words["small"]:
+        for title, pick in (("maybe", maybe), ("sure", sure)):
+            n = sum(int((values(ev["small"][k], w, f) > c[k][0][i]).sum()) for k, i in pick.items() if ev["small"][k])
+            print(f"with the voice of a child, {title}: alarms in {100 * n / words['small']:.2f}% of {words['small']} words")
+    os.makedirs(out, exist_ok=True)
+    json.dump({"habits": rows, **ends, "ear": {"weight": w, "floor": f}}, open(os.path.join(out, "habits.json"), "w"), indent=1)
+    print("kept", len(rows), "rows;", ends)
+
+
+# ---------------------------------------------------------------------------------- counting
+
+def report(out, folders):
+    R = {}
+    calm = collections.defaultdict(lambda: collections.Counter())
+    blame = collections.defaultdict(collections.Counter)
+    slips = collections.defaultdict(collections.Counter)
+    overall = collections.defaultdict(list)
+    refused = collections.Counter()
+    pairs = collections.defaultdict(list)
+    for item, row in results(folders):
+        kind = item["kind"]
+        group = f"natives, {item['style']}" if kind == "native" else ("learners, children" if item["child"] else "learners, adults") if kind == "learner" else f"synthetic {item['voice']}, " + ("right" if item["good"] else "one slip")
+        refused[group, row.get("why") or "judged"] += 1
+        if row.get("why"):
+            continue
+        overall[group].append(row["pronunciation"])
+        w = row["words"]
+        if len(w) != len(item["text"].split()):
+            refused[group, "other words"] += 1
+            continue
+        if kind == "native" or kind == "swap" and item["good"]:
+            c = calm[group]
+            for q in w:
+                c["words"] += 1
+                c["said"] += bool(q["said"])
+                c["sure"] += any(s.endswith("!") for s in q["said"])
+                c["hard"] += bool(q["hard"])
+                for s in q["said"]:
+                    blame[group][s] += 1
+            c["sentences"] += 1
+            c["clean sentences"] += not any(q["said"] for q in w)
+            c["no sure alarm"] += not any(s.endswith("!") for q in w for s in q["said"])
+        elif kind == "swap":
+            q, h = w[item["word"]], item["habit"]
+            for key in ((h, item["little"]), ("all", item["little"]), ("all " + item["voice"], None)):
+                c = slips[key]
+                c["n"] += 1
+                c["said"] += bool(q["said"])
+                c["sure"] += any(s.endswith("!") for s in q["said"])
+                c["hard"] += bool(q["hard"])
+                to = h.split(">")[1].split("@")[0]
+                sound = q["sounds"][item["place"]].split() if item["place"] < len(q["sounds"]) else ["", "", "", "-"]
+                c["named"] += to not in "+-" and sound[-1] == to or to == "-" and sound[2].startswith("MISSING") or to == "+" and any(s.startswith("snd.extra") for s in q["said"])
+        else:
+            for q, (ph, acc, _) in zip(w, item["truth"]):
+                s = [t.split() for t in q["sounds"]]
+                if [t[0] for t in s] == [G.norm_phone(p) for p in ph]:
+                    pairs[group] += [(a, t[2].rstrip("!") != "GOOD", t[2].endswith("!") and t[2] != "GOOD!") for a, t in zip(acc, s)]
+    pct = lambda a, b: round(100 * a / max(b, 1), 2)  # noqa: E731
+    R["refused"] = {f"{g}: {w}": n for (g, w), n in sorted(refused.items())}
+    R["pronunciation"] = {g: {"mean": round(float(np.mean(v)), 1), "p10": round(float(np.percentile(v, 10)), 1)} for g, v in overall.items()}
+    R["false alarms"] = {g: {"words": c["words"], "words marked %": pct(c["said"], c["words"]), "words marked for sure %": pct(c["sure"], c["words"]), "words marked in advanced %": pct(c["hard"], c["words"]),
+                             "sentences without any mark %": pct(c["clean sentences"], c["sentences"]), "sentences without a sure mark %": pct(c["no sure alarm"], c["sentences"]),
+                             "most": dict(blame[g].most_common(8))} for g, c in calm.items()}
+    R["slips"] = {f"{h}{'' if l is None else ' (little word)' if l else ''}": {"n": c["n"], "found %": pct(c["said"], c["n"]), "sure %": pct(c["sure"], c["n"]), "named %": pct(c["named"], c["n"]), "found in advanced %": pct(c["hard"], c["n"])}
+                  for (h, l), c in sorted(slips.items(), key=lambda t: (not t[0][0].startswith("all"), str(t[0])))}
+    R["experts"] = {}
+    for g, v in pairs.items():
+        a, said, sure = (np.asarray(t) for t in zip(*v))
+        bad, off = a < .75, a < 1.5
+        R["experts"][g] = {"sounds": len(a), "wrong for the experts %": pct(bad.sum(), len(a)), "marked %": pct(said.sum(), len(a)), "marked and wrong %": pct((said & bad).sum(), said.sum()), "marked and not perfect %": pct((said & off).sum(), said.sum()),
+                           "wrong and marked %": pct((said & bad).sum(), bad.sum()), "right but marked %": pct((said & ~bad).sum(), (~bad).sum()), "sure and wrong %": pct((sure & bad).sum(), sure.sum()), "sure and not perfect %": pct((sure & off).sum(), sure.sum())}
+    json.dump(R, open(out, "w"), indent=1)
+    print(json.dumps(R, indent=1))
 
 
 if __name__ == "__main__":
-    a = sys.argv
-    if a[1] == "real":
-        real(*a[2:6], int(a[6]), int(a[7]))
-    elif a[1] == "spoken":
-        spoken(*a[2:8], int(a[8]), int(a[9]))
+    a = sys.argv[1:]
+    if a[0] == "candidates":
+        candidates(a[1])
+    elif a[0] == "natives":
+        natives(a[1], a[2], a[3], int(a[4]), int(a[5]), int(a[6]))
+    elif a[0] == "swaps":
+        swaps(*a[1:8], int(a[8]), int(a[9]))
+    elif a[0] == "learners":
+        learners(a[1], a[2], int(a[3]), int(a[4]))
+    elif a[0] == "decide":
+        decide(a[1], a[2:])
     else:
-        merge(a[2], a[3:])
+        report(a[1], a[2:])

@@ -2,29 +2,42 @@ package app.lingo.core.speech
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.sqrt
 
 /**
- * Something Portuguese does to an English sound, and from which likelihood ratio it can be heard.
+ * Something Portuguese does to an English sound, and from which evidence on it counts as heard.
  * The limits come from tools/lab/habits.py: native speakers almost never cross them.
  */
 @Serializable
 data class Habit(
-    /** Null means any consonant that Portuguese does not allow at the end of a word. */
-    val sound: Phone?,
-    /** What it becomes; null when the sound is left out or a vowel is added. */
+    val sound: Phone,
+    /** What it becomes; null when the sound is left out. */
     val becomes: Phone?,
     val where: Where,
-    /** Above this it is worth trying again (at most 2% of native and 5% of clear synthetic speech). */
+    /** For little words ("the", "is", "him"), which natives blur in fluent speech: their limits are their own. */
+    val little: Boolean = false,
+    /** Above this it is worth trying again. */
     val limit: Double,
     /** Above this the app may say what it heard. */
     val sure: Double,
     /** Share of deliberate slips found with [limit]. */
-    val found: Double,
+    val found: Double = 0.0,
 ) {
     enum class Where { ANY, FIRST, LAST, FRONT, STRESS }
 }
 
 class Slip(val habit: Habit, val certain: Boolean)
+
+/** Lets the laboratory see the numbers behind every judgement. The app never passes one. */
+interface Witness {
+    /** Evidence that sound [i] of the sentence slipped as in [habit]: from the whole sentence, and what the second ear heard there. */
+    fun slip(i: Int, habit: Habit, ratio: Double, ear: FloatArray?)
+
+    /** Evidence of a support vowel before or after sound [i]. */
+    fun vowel(i: Int, before: Boolean, ratio: Double)
+}
 
 /**
  * A small network that hears one sound at a time without knowing the word, so it cannot guess what
@@ -41,7 +54,7 @@ fun interface SecondEar {
         fun windows(pcm: FloatArray, spans: List<FrameSpan>): Array<FloatArray> {
             var e = 0.0
             for (v in pcm) e += v * v
-            val k = (0.06 / (kotlin.math.sqrt(e / pcm.size) + 1e-6)).toFloat()
+            val k = (0.06 / (sqrt(e / pcm.size) + 1e-6)).toFloat()
             return Array(spans.size) { i ->
                 val s = spans[i]
                 val from = (if (s.isEmpty) 0 else ((s.start + s.end + 1) / 2.0 * 320).toInt()) - WINDOW / 2
@@ -52,31 +65,39 @@ fun interface SecondEar {
 }
 
 /** Looks for typical slips of Brazilian speakers, which teachers of other learners often let pass. */
-class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAfter: Limits, private val earWeight: Double = 0.0) {
+class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAfter: Limits, private val ear: EarTrust? = null) {
     @Serializable
     class Limits(val limit: Double, val sure: Double)
 
+    /** How much the second ear counts. Below [floor] a probability is a guess and says nothing. */
     @Serializable
-    private class File(val habits: List<Habit>, val vowelBefore: Limits, val vowelAfter: Limits, val earWeight: Double = 0.0)
+    class EarTrust(val weight: Double, val floor: Double)
+
+    @Serializable
+    private class File(val habits: List<Habit>, val vowelBefore: Limits, val vowelAfter: Limits, val ear: EarTrust? = null)
 
     /** True when the limits were measured with both ears, so the second one has to be there. */
-    val needsEar: Boolean get() = earWeight > 0
+    val needsEar: Boolean get() = ear != null
 
     /**
-     * The clearest slip at position [i] of the sentence, which is position [k] of its word. [ear] is
-     * the opinion of the second ear about this sound, if it was asked.
+     * The clearest slip at position [i] of the sentence, which is position [k] of its word.
+     *
+     * @param before the sound right before the word, when there was no pause
+     * @param opinion what the second ear heard here, if it was asked
      */
-    fun at(i: Int, k: Int, word: List<Sound>, r: CtcRatios, ear: FloatArray? = null): Slip? {
+    fun at(i: Int, k: Int, word: List<Sound>, little: Boolean, before: Phone?, r: CtcRatios, opinion: FloatArray? = null, witness: Witness? = null): Slip? {
         val s = word[k]
         var best: Slip? = null
         var top = 0.0
         for (h in all) {
-            if (h.sound != s.phone || !applies(h.where, k, word)) continue
+            if (h.sound != s.phone || h.little != little || !applies(h.where, k, word)) continue
             if (h.becomes == null && word.size < 3 && h.where == Habit.Where.LAST) continue
+            val ratio = if (h.becomes == null) r.deletion[i] else r.sub(i, h.becomes.ordinal)
+            witness?.slip(i, h, ratio, opinion)
+            if (k == 0 && s.phone == Phone.DH && before in melting) continue
             val v = when {
-                h.becomes == null -> r.deletion[i]
-                !needsEar -> r.sub(i, h.becomes.ordinal)
-                ear != null -> r.sub(i, h.becomes.ordinal) + earWeight * (ear[h.becomes.ordinal] - ear[s.phone.ordinal])
+                h.becomes == null || ear == null -> ratio
+                opinion != null -> ratio + ear.weight * ln((exp(opinion[h.becomes.ordinal].toDouble()) + ear.floor) / (exp(opinion[s.phone.ordinal].toDouble()) + ear.floor))
                 else -> continue // limits measured with two ears mean nothing for one
             }
             val over = v - h.limit
@@ -97,6 +118,20 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
     }
 
     companion object {
-        fun parse(text: String): Habits = Json { ignoreUnknownKeys = true }.decodeFromString<File>(text).let { Habits(it.habits, it.vowelBefore, it.vowelAfter, it.earWeight) }
+        /** "in the", "is there": the tongue is already behind the teeth, and natives let the TH melt into it. */
+        val melting = setOf(Phone.T, Phone.D, Phone.N, Phone.L, Phone.S, Phone.Z, Phone.TH, Phone.DH, Phone.SH, Phone.CH, Phone.JH)
+
+        fun parse(text: String): Habits = Json { ignoreUnknownKeys = true }.decodeFromString<File>(text).let { Habits(it.habits, it.vowelBefore, it.vowelAfter, it.ear) }
+
+        private val littleWords = (
+            "the a an and to of in on at for from with is are was were be been am do does did have has had can could will would should may might must " +
+                "i you he she it we they me him her us them my your his its our their this that these those as or but if so not than then there what who " +
+                "when where which how why all some any no up out by into about i'm you're he's she's it's we're they're i've you've we've they've i'll " +
+                "you'll he'll she'll it'll we'll they'll i'd you'd he'd she'd we'd they'd that's there's what's don't doesn't didn't isn't aren't wasn't " +
+                "weren't haven't hasn't hadn't can't couldn't won't wouldn't shouldn't"
+            ).split(' ').toSet()
+
+        /** Grammar words: short, unstressed and blurred by everybody. */
+        fun isLittle(word: String): Boolean = word.lowercase().replace('’', '\'') in littleWords
     }
 }

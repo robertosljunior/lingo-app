@@ -32,6 +32,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         accent: AccentTarget = AccentTarget.ANY,
         isChild: Boolean = false,
         ear: SecondEar? = null,
+        witness: Witness? = null,
     ): AssessedSpeech {
         AudioCheck.problem(pcm, pitch)?.let { return AssessedSpeech(SpeechAssessment.NotAssessed(it), null) }
 
@@ -61,7 +62,11 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
         val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
-        val slips = seq.indices.map { i -> units[wordOf[i]].takeIf { it.known }?.let { habits.at(i, i - starts[wordOf[i]], it.sounds, ratios, opinions?.get(i)) } }
+        val slips = seq.indices.map { i ->
+            val u = units[wordOf[i]]
+            val touching = i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150
+            if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), if (touching) sounds[i - 1].phone else null, ratios, opinions?.get(i), witness) else null
+        }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
         val mean = phoneScores.average()
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
@@ -72,7 +77,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val x = ScoringFeatures.sentence(phoneScores, wordScores, ratios.canonicalLogLik / post.frames, timing)
 
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], units, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], units, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, witness) }
         val h = calibration.utterance
         val result = SpeechAssessment.Assessed(
             text = text,
@@ -127,7 +132,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
     private fun wordResult(
         w: Int, u: Unit, idx: List<Int>, units: List<Unit>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, witness: Witness?,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -153,7 +158,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             val span = spans[i]
             SoundResult(
                 phone = s.phone, symbol = s.symbol, stress = s.stress, score = (score * 50).roundToInt().coerceIn(0, 100), verdict = verdict, certain = certain,
-                heardAs = heard, extraVowel = extraVowel(i, idx, u, units.getOrNull(w + 1), r),
+                heardAs = heard, extraVowel = extraVowel(i, idx, u, units.getOrNull(w + 1), r, witness.takeIf { u.known }),
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
             )
         }
@@ -170,8 +175,8 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
     }
 
     /** Support vowels are only reported where Portuguese speakers add them: s+consonant starts and final consonants. */
-    private fun extraVowel(i: Int, idx: List<Int>, u: Unit, next: Unit?, r: CtcRatios): SoundResult.ExtraVowel? {
-        fun added(at: Int, limit: Double) = Phone.INSERTABLE.indices.maxOf { r.ins(at, it) } > limit
+    private fun extraVowel(i: Int, idx: List<Int>, u: Unit, next: Unit?, r: CtcRatios, witness: Witness?): SoundResult.ExtraVowel? {
+        fun added(at: Int, limit: Double) = Phone.INSERTABLE.indices.maxOf { r.ins(at, it) }.also { witness?.vowel(i, at == i, it) } > limit
         val s = u.sounds
         val k = i - idx.first()
         if (k == 0 && s.size > 1 && s[0].phone == Phone.S && !s[1].phone.isVowel && added(i, habits.vowelBefore.sure)) return SoundResult.ExtraVowel.BEFORE

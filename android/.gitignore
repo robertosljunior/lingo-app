@@ -10,5 +10,7 @@ captures/
 .idea/
 __pycache__/
 *.onnx
+# Two tiny networks live inside the app; the large ones are downloaded.
+!app/src/main/assets/*.onnx
 *.npz
 *.litertlm

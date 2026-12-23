@@ -1,12 +1,13 @@
 """A second ear that cannot guess: tells English sounds apart from a quarter of a second of audio.
 
 usage: python second_ear.py align <phone model> <lexicon.bin> <librispeech dir> <out.json> <shard> <shards>
-       python second_ear.py train <librispeech dir> <dev librispeech dir> <out.onnx> <align json...>
+       python second_ear.py train <librispeech dirs, comma separated> <dev librispeech dir> <out.onnx> <align json...>
 
 The phoneme recogniser listens to whole sentences and, like people, hears what makes sense: "I sink
 it is a good idea" often sounds like "think" to it. This small network only gets 270 ms around one
 sound, so it has no idea which word it is in. It learns from native speakers reading books
-(LibriSpeech, CC BY 4.0), with noise, echo, other microphones and higher voices mixed in.
+(LibriSpeech, CC BY 4.0; more than 270 of them), with noise, echo, other microphones and higher
+voices mixed in.
 """
 from __future__ import annotations
 
@@ -36,9 +37,13 @@ def corpus(root):
 
 def align(model, lexpath, root, out, shard, shards):
     """Where each sound of the training speech is. Only sounds both the text and the recogniser agree on."""
+    import onnxruntime as ort
     import soundfile as sf
 
-    lex, judge, res = H.lexicon(lexpath), H.Judge(model), {}
+    o = ort.SessionOptions()
+    o.intra_op_num_threads = os.cpu_count() or 2
+    listen = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
+    lex, res = H.lexicon(lexpath), {}
     items = [(f, w) for f, w in corpus(root) if all(x in lex for x in w)]
     random.Random(1).shuffle(items)
     for n, (f, w) in enumerate(items[shard::shards]):
@@ -46,7 +51,7 @@ def align(model, lexpath, root, out, shard, shards):
         if len(x) > 17 * 16000:
             continue
         seq, at = H.flat([lex[q][0] for q in w])
-        lp = judge.s.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
+        lp = listen.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
         ph, bl = G.fold(lp)
         ids = [G.PIDX[p] for p in seq]
         r = G.score(ph, bl, ids)
@@ -55,9 +60,10 @@ def align(model, lexpath, root, out, shard, shards):
         seg = G.viterbi(ph, bl, ids)
         keep = []
         for k, q in enumerate(w):
-            if q in H.SMALL or len(lex[q]) > 1:
-                continue
-            for i in range(len(lex[q][0])):
+            for i, (p, _) in enumerate(lex[q][0]):
+                # Vowels of little words are blurred, and some words have two pronunciations.
+                if q in H.SMALL and p in H.VOWELS or any(len(v) != len(lex[q][0]) or v[i][0] != p for v in lex[q]):
+                    continue
                 j = at[k] + i
                 rival = np.delete(r["sub"][j], ids[j]).max()
                 if seg[j][0] >= 0 and rival < -2 and r["del"][j] < -2:
@@ -87,13 +93,21 @@ def train(root, dev, out, files):
             if m:
                 x, _ = sf.read(f, dtype="float32")
                 k = len(sounds)
-                sounds.append((x / (np.sqrt((x ** 2).mean()) + 1e-6) * 0.06).astype(np.float32))
+                x = x / (np.sqrt((x ** 2).mean()) + 1e-6) * 0.06
+                sounds.append(np.clip(np.round(x * 32767), -32768, 32767).astype(np.int16))  # a day of speech has to fit in memory
                 spots += [(k, c, p) for c, p in m]
-        return sounds, np.asarray(spots)
+        return sounds, spots
 
-    A, a = load(root)
+    A, a = [], []
+    for folder in root.split(","):
+        x, m = load(folder)
+        a += [(k + len(A), c, p) for k, c, p in m]
+        A += x
+    a = np.asarray(a)
     B, b = load(dev)
-    print("training sounds", len(a), "check sounds", len(b), flush=True)
+    b = np.asarray(b)
+    np.random.default_rng(3).shuffle(b)
+    print("recordings", len(A), "training sounds", len(a), "check sounds", len(b), flush=True)
     count = np.bincount(a[:, 2], minlength=len(G.PHONES))
     weight = torch.from_numpy((1 / np.sqrt(np.maximum(count, 50))).astype(np.float32))
     weight = weight / weight.mean()
@@ -109,7 +123,7 @@ def train(root, dev, out, files):
         y = np.zeros(n, np.float32)
         lo, hi = max(0, s), min(len(x), s + n)
         if hi > lo:
-            y[lo - s:hi - s] = x[lo:hi]
+            y[lo - s:hi - s] = x[lo:hi].astype(np.float32) / 32767
         return y
 
     def disturbed(x, c):
@@ -154,8 +168,8 @@ def train(root, dev, out, files):
             bank = np.maximum(0, np.minimum((f - edges[:-2, None]) / (edges[1:-1] - edges[:-2])[:, None], (edges[2:, None] - f) / (edges[2:] - edges[1:-1])[:, None]))
             self.register_buffer("bank", torch.from_numpy(bank.astype(np.float32)))
             block = lambda i, o, p: nn.Sequential(nn.Conv2d(i, o, 3, padding=1), nn.BatchNorm2d(o), nn.ReLU(), nn.MaxPool2d(p))  # noqa: E731
-            self.body = nn.Sequential(block(1, 32, (2, 1)), block(32, 64, (2, 1)), block(64, 64, (2, 2)), block(64, 96, (2, 1)), nn.Flatten(),
-                                      nn.Dropout(.3), nn.Linear(96 * 3 * 12, 128), nn.ReLU(), nn.Dropout(.2), nn.Linear(128, len(G.PHONES)))
+            self.body = nn.Sequential(block(1, 32, (2, 1)), block(32, 64, (2, 1)), block(64, 96, (2, 2)), block(96, 128, (2, 1)), nn.Flatten(),
+                                      nn.Dropout(.3), nn.Linear(128 * 3 * 12, 160), nn.ReLU(), nn.Dropout(.2), nn.Linear(160, len(G.PHONES)))
 
         def forward(self, x):
             s = torch.nn.functional.conv1d(x[:, None], self.dft, stride=160)
@@ -167,9 +181,9 @@ def train(root, dev, out, files):
     ear = Ear()
     print("parameters", sum(p.numel() for p in ear.parameters()))
     opt = torch.optim.AdamW(ear.parameters(), lr=2e-3, weight_decay=2e-2)
-    epochs, bs = 9, 256
+    epochs, bs = 10, 256
     # Very common sounds do not need every example.
-    keep = np.minimum(1, 5200 / count[a[:, 2]])
+    keep = np.minimum(1, 11000 / count[a[:, 2]])
     per = int(keep.sum() / bs)
     plan = torch.optim.lr_scheduler.OneCycleLR(opt, 3e-3, total_steps=epochs * per + 5)
     loss_of = torch.nn.NLLLoss(weight=weight)

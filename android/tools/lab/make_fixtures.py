@@ -1,6 +1,7 @@
 """Freezes a few clips with every intermediate number, so the Kotlin port can be checked exactly.
 
 usage: python make_fixtures.py <model.onnx> <pocket dir> <voice refs dir> <lexicon.bin> <calibration.json> <out dir>
+       python make_fixtures.py ear <ear.onnx> <out dir>      adds what the second ear hears to the same clips
 
 The clips are synthetic speech (no person is recorded) and include deliberate mistakes typical of
 Brazilian speakers. They test the arithmetic, not the quality of the judgement: that is what
@@ -41,7 +42,23 @@ def net(w, x):
     return float(np.maximum(h, 0) @ np.asarray(w["w2"]) + w["b2"])
 
 
+def add_ear(model, out):
+    """What the second ear thinks of every sound, cut exactly as in habits.py."""
+    s = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+    clips = json.load(open(os.path.join(out, "clips.json")))
+    for c in clips:
+        _, pcm = wavfile.read(os.path.join(out, c["name"] + ".wav"))
+        x = pcm.astype(np.float32) / 32768
+        y = np.pad(x / (np.sqrt((x ** 2).mean()) + 1e-6) * 0.06, 2160)
+        at = [int((a + b + 1) / 2 * 320) if a >= 0 else 0 for a, b in c["spans"]]
+        w = np.stack([np.pad(y[k:k + 4320], (0, max(0, k + 4320 - len(y)))) for k in at]).astype(np.float32)
+        c["ear"] = [round(float(v), 3) for v in s.run(None, {"windows": w})[0].ravel()]
+    json.dump(clips, open(os.path.join(out, "clips.json"), "w"))
+
+
 def main():
+    if sys.argv[1] == "ear":
+        return add_ear(*sys.argv[2:4])
     model, pocket, refs, lexpath, calpath, out = sys.argv[1:7]
     os.makedirs(out, exist_ok=True)
     cal = json.load(open(calpath))

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -21,16 +22,13 @@ class GoldenSpeechTest {
     private class Clip(
         val name: String, val spoken: String, val expected: String, val frames: Int, val vocab: Int, val phones: List<String>, val canonical: Double, val sub: List<Double>, @SerialName("del") val deletion: List<Double>,
         val ins: List<Double>, val spans: List<List<Int>>, val f0: List<Double>, val db: List<Double>, val phoneScores: List<Double>, val wordScores: List<Double>, val sentenceFeatures: List<Double>, val sentence: Map<String, Double>,
-        val freeGapPerSound: Double, val words: List<kotlinx.serialization.json.JsonArray>,
+        val freeGapPerSound: Double, val words: List<kotlinx.serialization.json.JsonArray>, val ear: List<Double>,
     )
 
     private fun bytes(name: String) = javaClass.getResourceAsStream("/speech/$name")!!.readBytes()
     private val clips = Json { ignoreUnknownKeys = true }.decodeFromString<List<Clip>>(String(bytes("clips.json")))
     private val calibration = Calibration.parse(TestData.asset("calibration.json").readText())
     private val habits = Habits.parse(TestData.asset("habits.json").readText())
-    private val layout = TokenLayout(
-        intArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39), intArrayOf(0, 10, 16, 40, 41),
-    )
 
     private fun half(h: Int): Float {
         val s = if (h and 0x8000 != 0) -1f else 1f
@@ -41,7 +39,7 @@ class GoldenSpeechTest {
 
     private fun posteriors(c: Clip): PhonePosteriors {
         val b = ByteBuffer.wrap(bytes("${c.name}.logp")).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        return PhonePosteriors.fold(FloatArray(b.remaining()) { half(b.get(it).toInt() and 0xffff) }, c.vocab, layout, 20.0)
+        return PhonePosteriors.fold(FloatArray(b.remaining()) { half(b.get(it).toInt() and 0xffff) }, c.vocab, TestData.layout, 20.0)
     }
 
     private fun pcm(c: Clip): FloatArray {
@@ -100,9 +98,19 @@ class GoldenSpeechTest {
         }
     }
 
+    @Test
+    fun theSecondEarHearsTheSameAsInTheLaboratory() {
+        assumeTrue("needs a newer Java for Windows", TestData.ear != null)
+        for (c in clips) {
+            val heard = TestData.ear!!.listen(SecondEar.windows(pcm(c), c.spans.map { FrameSpan(it[0], it[1]) }))
+            assertEquals(c.ear.size, heard.sumOf { it.size })
+            for (i in heard.indices) for (q in 0 until Phone.COUNT) assertEquals("${c.name} ${c.phones[i]} $i ${Phone.entries[q]}", c.ear[i * Phone.COUNT + q], heard[i][q].toDouble(), 0.02)
+        }
+    }
+
     private fun assess(name: String, strictness: Strictness = Strictness.NORMAL): SpeechAssessment {
         val c = clips.first { it.name == name }
-        return PronunciationAssessor(TestData.lexicon, calibration, habits, "test").assess(c.expected, pcm(c), posteriors(c), strictness = strictness).result
+        return PronunciationAssessor(TestData.lexicon, calibration, habits, "test").assess(c.expected, pcm(c), posteriors(c), strictness = strictness, ear = TestData.ear).result
     }
 
     private fun describe(name: String, s: Strictness = Strictness.NORMAL): SpeechAssessment.Assessed {
@@ -113,6 +121,7 @@ class GoldenSpeechTest {
 
     @Test
     fun brazilianSlipsAreHeardAndGoodSpeechIsLeftAlone() {
+        assumeTrue("needs a newer Java for Windows", TestData.ear != null)
         val good = describe("think_good")
         val bad = describe("think_bad")
         assertTrue(good.scores.pronunciation > bad.scores.pronunciation + 8)
