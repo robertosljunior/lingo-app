@@ -19,7 +19,7 @@ concurrency:
 env:
   TAG: android-models-1
   PHONES_RUN: "51243029373"
-  GRAMMAR_RUN: "51249624257"
+  GRAMMAR_RUN: "51265281410"
   PIPER: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
   VCTK: https://huggingface.co/kyutai/tts-voices/resolve/main/vctk
 
@@ -39,7 +39,10 @@ jobs:
         run: |
           pip install -q espeakng-loader phonemizer-fork
           mkdir -p out piper
-          cp phones/phone-en.int8.onnx grammar/grammar-encoder.int8.onnx grammar/grammar-decoder.int8.onnx out/
+          cp phones/phone-en.int8.onnx out/
+          # A new name for new contents: a file that somebody already downloaded never changes.
+          cp grammar/grammar-encoder.int8.onnx out/grammar-encoder-2.int8.onnx
+          cp grammar/grammar-decoder.int8.onnx out/grammar-decoder-2.int8.onnx
           for v in southern_english_female northern_english_male; do
             curl -fsSL --retry 5 "$PIPER/vits-piper-en_GB-$v-medium-int8.tar.bz2" | tar -xj -C piper
           done
@@ -67,5 +70,7 @@ jobs:
           EOF
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Android models 1" --notes-file notes.md
           gh release upload "$TAG" out/* -R "$GITHUB_REPOSITORY" --clobber
+          # The first export of the corrector gave garbage on some processors.
+          for f in grammar-encoder.int8.onnx grammar-decoder.int8.onnx; do gh release delete-asset "$TAG" "$f" -R "$GITHUB_REPOSITORY" --yes || true; done
       - uses: actions/upload-artifact@v4
         with: { name: catalog, path: catalog.jsonl }

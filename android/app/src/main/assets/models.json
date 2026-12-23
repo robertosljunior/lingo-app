@@ -155,15 +155,15 @@
    "files": [
     {
      "path": "grammar/grammar-encoder.int8.onnx",
-     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-encoder.int8.onnx",
-     "bytes": 35691554,
-     "sha256": "d9204e0a0f87672075d593b47cbff7ae4ac225d1a3ba7d0ed92e873c33715615"
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-encoder-2.int8.onnx",
+     "bytes": 35553146,
+     "sha256": "4d5daebdbbb9e91b6fef2c5078b54ebdae1e0d32183c4637431c2c771be1fe1f"
     },
     {
      "path": "grammar/grammar-decoder.int8.onnx",
-     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-decoder.int8.onnx",
-     "bytes": 58797603,
-     "sha256": "859d3c6ae2c30d4088bd239d2a44d9a32cc735e858e246088bd24ad9d07013ea"
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-decoder-2.int8.onnx",
+     "bytes": 58437011,
+     "sha256": "cb2a6071cc62c24a907ae905313ede52fdad5bc29bbc6adaceafdde0f1ba83cd"
     }
    ]
   },
