@@ -111,6 +111,21 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
         )
     }
 
+    /** The last call that was cut off after the learner had said something. Older and empty ones are dropped. */
+    suspend fun interrupted(p: Profile): SessionRow? {
+        val old = dao.unfinishedCalls(p.id).filter { it.startedAt < clock() - 60_000 }
+        val last = old.firstOrNull { s -> dao.turns(s.id).any { it.byLearner } }
+        old.filter { it.id != last?.id }.forEach { dao.deleteSession(it.id) }
+        return last
+    }
+
+    /** Recordings leave the phone by themselves after a month; what was learned from them stays. */
+    suspend fun tidy() = withContext(Dispatchers.IO) {
+        dao.forgetRecordings(clock() - KEEP_RECORDINGS)
+        val used = dao.allRecordings().toSet()
+        recordings.listFiles()?.filter { it.name !in used && it.lastModified() < clock() - 3_600_000 }?.forEach(File::delete)
+    }
+
     /** Closes a call: numbers, evidence, level, new lessons, things to review, points and badges. */
     suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?): SessionRow = withContext(Dispatchers.Default) {
         val now = clock()
@@ -253,6 +268,7 @@ class Study(private val dao: LingoDao, private val settings: Settings, private v
     fun scene(r: SceneRow): Situation = json.decodeFromString(Situation.serializer(), r.situationJson)
 
     companion object {
+        private const val KEEP_RECORDINGS = 30 * 86_400_000L
         val json = Json { ignoreUnknownKeys = true }
 
         fun TurnRow.speech(): SpeechAssessment? = assessmentJson?.let { runCatching { json.decodeFromString(SpeechAssessment.serializer(), it) }.getOrNull() }

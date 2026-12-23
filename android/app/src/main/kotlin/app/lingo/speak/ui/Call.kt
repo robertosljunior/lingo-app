@@ -73,7 +73,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -229,6 +231,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     LaunchedEffect(live) { while (live) { delay(1000); seconds++ } }
     LaunchedEffect(v.phase) { if (v.phase == CallPhase.DONE) if (v.sessionId > 0) onReport(v.sessionId) else onLeave() }
     LaunchedEffect(v.turns) { if (v.turns == 1) goalsOpen = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session.pause() }
     BackHandler { if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(person.skyNow()))) {

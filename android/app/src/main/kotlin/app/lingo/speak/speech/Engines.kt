@@ -107,8 +107,12 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         }.also { Log.d("Lingo", "voice of %s: first sound after %d ms, %.1f s in %d ms".format(p.id, first, it.seconds, (System.nanoTime() - t) / 1_000_000)) }
     }
 
+    /** A call is going on, perhaps paused behind another app: its models must stay. */
+    @Volatile var busy = false
+
     /** Called when the app goes to the background: the largest models are given back to the phone. */
     suspend fun rest() {
+        if (busy) return
         mind.free()
         phones.free()
         ears.free()

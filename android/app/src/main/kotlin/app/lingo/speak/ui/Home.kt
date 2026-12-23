@@ -57,6 +57,8 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
 import app.lingo.core.scenario.Situation
 import app.lingo.speak.data.Profile
+import app.lingo.speak.data.SessionRow
+import app.lingo.speak.talk.rescue
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.time.LocalTime
@@ -78,6 +80,8 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
     val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
     var turn by remember { mutableIntStateOf(0) }
     val plan by produceState<List<PlanItem>>(emptyList(), p.id, p.level, days.size, turn) { value = kit.study.plan(p) }
+    var rescuing by remember { mutableStateOf(false) }
+    val interrupted by produceState<SessionRow?>(null, p.id) { value = kit.study.interrupted(p) }
     val today = kit.study.today()
     val streak = Streak.current(days.filter { it.xp > 0 }.map { it.epochDay }, today)
     val spoken = days.firstOrNull { it.epochDay == today }?.speakingMs ?: 0
@@ -100,6 +104,19 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
         }
 
+        interrupted?.let { s ->
+            Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
+                Text("A ligação com ${People.get(s.personId.orEmpty())?.name ?: "alguém"} caiu no meio", style = T.strong, color = L.c.ink)
+                Text(if (rescuing) "Ouvindo de novo o que você disse…" else "O que você falou está salvo.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                if (!rescuing) BigButton("Ver o relatório", Modifier.fillMaxWidth()) {
+                    rescuing = true
+                    scope.launch {
+                        kit.rescue(p, s)
+                        nav.navigate(Report(s.id, true))
+                    }
+                }
+            }
+        }
         plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.let { c ->
             CallCard(c.scenario, Modifier.padding(top = 20.dp), onCall = { nav.call(c.scenario) }, onOther = { turn++ })
         }

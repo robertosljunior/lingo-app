@@ -195,6 +195,7 @@ interface LingoDao {
     @Query("SELECT * FROM session WHERE id = :id") suspend fun session(id: Long): SessionRow?
     @Query("SELECT * FROM session WHERE id = :id") fun sessionFlow(id: Long): Flow<SessionRow?>
     @Query("DELETE FROM session WHERE id = :id") suspend fun deleteSession(id: Long)
+    @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'CALL' AND endedAt = 0 ORDER BY startedAt DESC") suspend fun unfinishedCalls(p: Long): List<SessionRow>
     @Query("SELECT * FROM session WHERE profileId = :p AND endedAt > 0 ORDER BY startedAt DESC LIMIT :n") fun sessions(p: Long, n: Int): Flow<List<SessionRow>>
     @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'CALL' ORDER BY startedAt DESC LIMIT :n") suspend fun recentCalls(p: Long, n: Int): List<SessionRow>
     @Query("SELECT DISTINCT personId FROM session WHERE profileId = :p AND kind = 'CALL' AND endedAt > 0 AND personId IS NOT NULL") suspend fun peopleMet(p: Long): List<String>

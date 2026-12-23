@@ -51,6 +51,7 @@ class LingoApp : Application() {
             kit.knowledge.lexicon
             kit.knowledge.situations
             kit.knowledge.sentences
+            kit.study.tidy()
         }
     }
 

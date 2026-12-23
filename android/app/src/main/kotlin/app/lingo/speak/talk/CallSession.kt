@@ -137,11 +137,14 @@ class CallSession(
 
     @Volatile private var tapped = false
     @Volatile private var hangUp = false
+    @Volatile private var away = false
+    private val cut: Boolean get() = tapped || hangUp || away
 
     fun mouth(): Mouth = speaker.mouth()
 
     fun start() {
         if (main != null) return
+        engines.busy = true
         main = scope.launch {
             try {
                 ring()
@@ -155,6 +158,7 @@ class CallSession(
                 withContext(NonCancellable) {
                     speaker.close()
                     partner?.close()
+                    engines.busy = false
                 }
             }
         }
@@ -174,8 +178,21 @@ class CallSession(
         tap()
     }
 
+    /** Another app came to the front, maybe a real phone call: the talk waits for the learner. */
+    fun pause() {
+        if (view.value.phase !in setOf(CallPhase.RINGING, CallPhase.SPEAKING, CallPhase.LISTENING, CallPhase.THINKING)) return
+        away = true
+        tap()
+    }
+
     fun resume() {
         if (view.value.phase == CallPhase.PAUSED) view.update { it.copy(phase = CallPhase.LISTENING) }
+    }
+
+    private suspend fun hold() {
+        view.update { it.copy(phase = CallPhase.PAUSED) }
+        while (view.value.phase == CallPhase.PAUSED && !hangUp) delay(120)
+        away = false
     }
 
     /** The ring is not decoration: it covers the time the models need to wake up. */
@@ -202,22 +219,24 @@ class CallSession(
 
     private suspend fun talk() {
         val p = partner!!
+        if (away) hold()
         actor.turn(Mood.GREETING)
         speak(listOf(scenario.opener).let { f -> flow { f.forEach { emit(it) } } }, slow = false)
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
         if (engines.hasMind) scope.launch(Dispatchers.Default) { fillers.forEach { f -> runCatching { engines.voices.use { it.speak(person, f) { _, _ -> !hangUp } } } } }
         var silences = 0
         while (!hangUp && !p.finished) {
+            if (away) hold()
             val pcm = hear()
             if (hangUp) break
+            if (away) continue
             if (pcm == null) {
                 // Silence is not a mistake: first a hint, then an invitation, then the call waits.
                 when (++silences) {
                     1 -> askForHints()
                     2 -> speak(flow { emit("Take your time. I'm still here.") }, slow = false)
                     else -> {
-                        view.update { it.copy(phase = CallPhase.PAUSED) }
-                        while (view.value.phase == CallPhase.PAUSED && !hangUp) delay(120)
+                        hold()
                         silences = 0
                     }
                 }
@@ -290,14 +309,14 @@ class CallSession(
                 written.close()
             }
             for (s in written) {
-                engines.speak(person, s) { pcm, rate -> !tapped && !hangUp && parts.trySend(Part(s, pcm, rate)).isSuccess }
-                if (tapped || hangUp) break
+                engines.speak(person, s) { pcm, rate -> !cut && parts.trySend(Part(s, pcm, rate)).isSuccess }
+                if (cut) break
             }
             parts.close()
         }
         val said = ArrayList<String>()
         for (p in parts) {
-            if (tapped || hangUp) break
+            if (cut) break
             if (said.isEmpty()) {
                 withContext(Dispatchers.IO) { speaker.open(p.rate, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed) }
                 if (turns.isNotEmpty()) actor.turn(Mood.SPEAKING)
@@ -310,7 +329,7 @@ class CallSession(
             if (!withContext(Dispatchers.IO) { speaker.write(p.pcm) }) break
         }
         maker.cancel()
-        if (said.isNotEmpty() && !tapped && !hangUp) speaker.finish() else speaker.close()
+        if (said.isNotEmpty() && !cut) speaker.finish() else speaker.close()
         if (said.isNotEmpty()) {
             val text = said.joinToString(" ")
             turns += Turn(false, text)
