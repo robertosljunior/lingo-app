@@ -1,0 +1,68 @@
+# Auditions the ready-made voices of two public models. See tools/lab/audition.py.
+name: Android lab · voices
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/audition.py", ".github/workflows/android-lab-voices.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voices-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+  A: android/app/src/main/assets
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: british, voice: vits-piper-en_GB-vctk-medium-int8, shard: 0, shards: 1 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 0, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 1, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 2, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 3, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 4, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 5, shards: 7 }
+          - { kind: american, voice: vits-piper-en_US-libritts_r-medium-int8, shard: 6, shards: 7 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx==2.0.4 speechbrain transformers soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/${{ matrix.voice }}.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 "$ASR/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
+          python android/tools/lab/audition.py ${{ matrix.kind }} ${{ matrix.voice }} rp.txt $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "voices-${{ matrix.kind }}-${{ matrix.shard }}.json" ${{ matrix.shard }} ${{ matrix.shards }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "voices-${{ matrix.kind }}-${{ matrix.shard }}", path: "voices-*.json" }
+
+  short:
+    needs: listen
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "voices-*", path: parts, merge-multiple: true }
+      - run: |
+          pip install -q numpy scipy
+          python android/tools/lab/audition.py short auditions.json parts/*.json
+      - uses: actions/upload-artifact@v4
+        with: { name: auditions, path: auditions.json }
