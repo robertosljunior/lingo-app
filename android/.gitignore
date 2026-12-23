@@ -8,3 +8,7 @@ local.properties
 *.keystore
 captures/
 .idea/
+__pycache__/
+*.onnx
+*.npz
+*.litertlm
