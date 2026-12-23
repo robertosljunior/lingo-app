@@ -27,13 +27,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Heard so far: vctk-medium (109 speakers) and libritts_r-medium (904), run 51357917013.
+        # Heard so far: vctk-medium (109 speakers) and libritts_r-medium (904), run 51357917013; southern_english_female, cori and jenny_dioco, run 51375683522.
         include:
-          - { kind: british, voice: vits-piper-en_GB-southern_english_female-medium-int8 }
           - { kind: british, voice: vits-piper-en_GB-aru-medium-int8 }
           - { kind: british, voice: vits-piper-en_GB-alba-medium-int8 }
-          - { kind: british, voice: vits-piper-en_GB-cori-high-int8 }
-          - { kind: irish, voice: vits-piper-en_GB-jenny_dioco-medium-int8 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

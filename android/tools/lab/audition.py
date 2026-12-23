@@ -110,7 +110,7 @@ def audition(kind, folder, british, lexpath, parakeet, out, shard, shards):
     accent = EncoderClassifier.from_hparams("Jzuluaga/accent-id-commonaccent_ecapa", savedir="accent")
     labels = [accent.hparams.label_encoder.ind2lab[i] for i in range(len(accent.hparams.label_encoder.ind2lab))]
     who = EncoderClassifier.from_hparams("speechbrain/spkrec-ecapa-voxceleb", savedir="who")
-    mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True)
+    mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True, skip_validation=True)
     age = age_model()
 
     def judge(sid, pitch):
