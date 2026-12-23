@@ -65,10 +65,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
         val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
+        // Children get fewer marks, and only the ones both ears are sure of.
+        val careful = isChild && strictness == Strictness.NORMAL
         val slips = seq.indices.map { i ->
             val u = units[wordOf[i]]
             val touching = i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150
-            if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), if (touching) sounds[i - 1].phone else null, ratios, opinions?.get(i), witness) else null
+            val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), if (touching) sounds[i - 1].phone else null, ratios, opinions?.get(i), witness) else null
+            slip?.takeIf { it.certain || !careful }
         }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
         val mean = phoneScores.average()
@@ -87,10 +90,10 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             strictness = strictness,
             words = words,
             scores = SentenceScores(
-                overall = percent(h.overall.run(x), strictness),
-                pronunciation = percent(h.accuracy.run(x), strictness),
-                fluency = percent(h.fluency.run(x), strictness),
-                rhythmAndMelody = percent(h.prosody.run(x), strictness),
+                overall = percent(calibration.spread.overall.at(h.overall.run(x)), strictness),
+                pronunciation = percent(calibration.spread.pronunciation.at(h.accuracy.run(x)), strictness),
+                fluency = percent(calibration.spread.fluency.at(h.fluency.run(x)), strictness),
+                rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(x)), strictness),
             ),
             fluency = fluency(timing, units.size, strictness),
             intonation = Intonation.describe(pitch, strictness),
@@ -213,7 +216,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         /** Experts' 0..10 to percent; the advanced scale is deliberately harsher for the same evidence. */
         fun percent(score: Double, strictness: Strictness): Int {
             val s = min(10.0, max(0.0, score)) / 10
-            return ((if (strictness == Strictness.ADVANCED) s.pow(1.7) else s) * 100).roundToInt()
+            return ((if (strictness == Strictness.ADVANCED) s.pow(1.5) else s) * 100).roundToInt()
         }
     }
 }

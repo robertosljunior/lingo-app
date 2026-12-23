@@ -3,6 +3,18 @@ package app.lingo.core.speech
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** Points of a line that only goes up. */
+typealias Curve = List<List<Double>>
+
+fun Curve.at(x: Double): Double {
+    if (x <= first()[0]) return first()[1]
+    for (i in 1 until size) {
+        val (a, b) = this[i - 1] to this[i]
+        if (x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+    }
+    return last()[1]
+}
+
 /**
  * What five expert teachers taught the scorer: small networks fitted on the "train" speakers of
  * speechocean762 by tools/lab/calibrate.py and checked on people it never heard. The same file
@@ -19,7 +31,16 @@ class Calibration(
     val phone: Net,
     val word: Net,
     val utterance: Heads,
+    val spread: Spread = Spread(),
 ) {
+    /**
+     * Networks are shy: they rarely give a very low or a very high mark, not even to a native speaker.
+     * Pairs of (mark of the network, mark of the experts) at the same rank, both 0..10, put the marks
+     * where the experts would. Written by tools/lab/spread.py.
+     */
+    @Serializable
+    class Spread(val overall: Curve = straight, val pronunciation: Curve = straight, val fluency: Curve = straight, val melody: Curve = straight)
+
     /** Children are harder to judge, so they get their own, more careful limits. */
     @Serializable
     class Groups(val adult: Thresholds, val child: Thresholds)
@@ -60,6 +81,8 @@ class Calibration(
     }
 
     companion object {
+        private val straight: Curve = listOf(listOf(0.0, 0.0), listOf(10.0, 10.0))
+
         private val json = Json { ignoreUnknownKeys = true }
 
         fun parse(text: String): Calibration = json.decodeFromString<Calibration>(text).also {
