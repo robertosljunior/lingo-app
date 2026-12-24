@@ -407,6 +407,24 @@ class HistoryTest {
         ui.shot("cenas-parecidas")
     }
 
+    /** What a lesson promised to bring back is there on the next day, in Portuguese first, and once. */
+    @Test
+    fun whatALessonPromisedComesBack() = runBlocking {
+        val sentence = kit.knowledge.sentences.sentences.first { it.words in 5..7 }
+        val m = lesson(Step(StepKind.RECALL, sentence.english, translation = sentence.portuguese, sentenceId = sentence.id))
+        keep(m)
+        kit.study.leaveLesson(ana, m, 0, evidence(), listOf(60), 4000, setOf(sentence.id), setOf(sentence.english))
+        kit.study.finishLesson(ana, m, evidence(), listOf(60), 4000, setOf(sentence.id), 77, setOf(sentence.english))
+        val r = kit.dao.allReviews(ana.id).single()
+        assertEquals(ReviewKind.SENTENCE to sentence.english, r.kind to r.text)
+        val hours = (r.due - System.currentTimeMillis()) / 3_600_000.0
+        assertTrue("not today, and not in a week: in $hours hours", hours > 0 && hours <= 24)
+        assertTrue(kit.study.reviews(ana).isEmpty())
+        kit.dao.update(r.copy(due = 1))
+        val t = kit.study.reviews(ana).single()
+        assertEquals(sentence.english to sentence.portuguese, t.sentence to t.translation)
+    }
+
     /** 45. The same sentence with less and less to read. */
     @Test
     fun aSentenceWithLessToRead() {

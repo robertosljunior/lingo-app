@@ -16,6 +16,7 @@ import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
+import app.lingo.speak.audio.Quiet
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -70,6 +71,9 @@ class Take(
     /** 0..100, the sounds and how much of the sentence there was; null when it could not be judged fairly. */
     val score: Int? get() = assessed?.let { a -> (a.scores.overall * (0.45 + 0.55 * (matched ?: 1.0))).toInt().coerceIn(0, 100) }
 
+    /** Whether it says anything about the sentence: it has a mark, or was another sentence. Silence and noise say nothing. */
+    val tells: Boolean get() = score != null || (speech as? SpeechAssessment.NotAssessed)?.reason == NotAssessedReason.DIFFERENT_TEXT
+
     /** Words to look at again, worst first. */
     val weak: List<String>
         get() = missing + assessed?.words.orEmpty().filter { w -> w.score != null && (w.score!! < 66 || w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }) }
@@ -94,7 +98,10 @@ class Booth(private val kit: Kit, private val who: Profile) {
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
     private val turn = AtomicInteger()
-    private var quiet = false
+    private var ticket: Quiet.Ticket? = null
+
+    /** A real phone call took the sound, or the headphones were pulled out: it has to be asked for again. */
+    @Volatile private var taken = false
 
     @Volatile private var enough = false
 
@@ -105,8 +112,10 @@ class Booth(private val kit: Kit, private val who: Profile) {
         val mine = turn.incrementAndGet()
         val current = { turn.get() == mine }
         // Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard.
-        if (!quiet) kit.quiet.ask { quiet = false; hush() }
-        quiet = true
+        if (taken || ticket?.let(kit.quiet::holds) != true) {
+            taken = false
+            ticket = kit.quiet.ask { taken = true; hush() }
+        }
         enough = false
         trouble.value = null
         now.value = s
@@ -209,8 +218,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
 
     fun close() {
         hush()
-        if (quiet) kit.quiet.leave()
-        quiet = false
+        ticket?.let(kit.quiet::leave)
+        ticket = null
     }
 
     private companion object {

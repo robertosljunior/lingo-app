@@ -81,6 +81,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -231,11 +232,16 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             }
             stats?.let { Text("Minutos falando. Total: ${duration(it.speakingSeconds * 1000L)}, melhor sequência: ${it.bestStreak} ${if (it.bestStreak == 1) "dia" else "dias"}.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
         }
+        // Making a lesson takes a moment: a second tap in it asks for the same one.
+        var opening by remember { mutableStateOf<Job?>(null) }
+        fun train(skill: Skill, slips: Int?) {
+            if (opening?.isActive != true) opening = scope.launch { nav.go(Lesson(kit.study.lessonFor(p, skill, slips))) }
+        }
         val week by produceState<Study.Week?>(null, sessions.size, rows) { value = kit.study.week(p) }
-        week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> scope.launch { nav.go(Lesson(kit.study.lesson(p, a.skill, a.slips).id)) } } }
+        week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> train(a.skill, a.slips) } }
 
         val vowels by produceState<ShipAndSheep?>(null, sessions.size) { value = kit.study.shipAndSheep(p) }
-        vowels?.let { v -> TwoVowels(v, Modifier.padding(top = 10.dp)) { scope.launch { nav.go(Lesson(kit.study.lesson(p, Skills[SHIP]!!).id)) } } }
+        vowels?.let { v -> TwoVowels(v, Modifier.padding(top = 10.dp)) { train(Skills[SHIP]!!, null) } }
 
         Section("O que já sei de você")
         Panel { SkillArea.entries.forEachIndexed { i, a -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(a.title, model.area(a)?.let { (it * 100).toInt() }) } } }

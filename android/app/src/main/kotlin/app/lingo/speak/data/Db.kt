@@ -138,7 +138,7 @@ data class ModuleRow(
     val score: Int? = null,
 )
 
-/** USE is a word that has to be used in a new sentence each time; it never comes back alone. */
+/** USE is a word that has to be used in a new sentence each time; it never comes back alone. SENTENCE is one that a lesson promised to bring back, and FIX one that was said wrong. */
 enum class ReviewKind { USE, SENTENCE, FIX }
 
 /** Something worth saying again on the right day. */

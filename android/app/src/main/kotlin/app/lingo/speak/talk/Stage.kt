@@ -120,13 +120,19 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             }
             for (c in written) {
                 val t = Take(c)
-                takes.send(t)
+                if (takes.trySend(t).isFailure) break
                 val who = c.who
                 if (who != null && c.text.isNotEmpty()) engines.speak(who, if (natural && Voices.melts(who)) engines.knowledge.connected.of(c.text).voiced ?: c.text else c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
                 t.complete = true
                 t.parts.close()
                 if (cut()) break
             }
+            takes.close()
+        }
+        // Whoever interrupts while the next sentence is still being written does not have to wait for it.
+        val guard = launch {
+            while (!cut()) delay(40)
+            maker.cancel()
             takes.close()
         }
         val runs = ArrayList<Run>()
@@ -178,6 +184,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
         runs.onEach { it.close() }.map { it.job }.joinAll()
         if (cut()) hush()
         laughs.joinAll()
+        guard.cancel()
         maker.cancel()
     }
 

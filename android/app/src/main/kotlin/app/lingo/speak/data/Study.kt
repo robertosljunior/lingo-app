@@ -50,6 +50,7 @@ import app.lingo.speak.audio.Wav
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
 import java.io.File
+import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -375,6 +376,9 @@ class Study(
         ShipAndSheep.of(dao.lastJudged(p.id, 200).mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
     }
 
+    /** The lesson that is waiting for this skill, and a new one only when there is none. */
+    suspend fun lessonFor(p: Profile, skill: Skill, known: Int? = null): String = dao.openModulesNow(p.id).firstOrNull { it.skillId == skill.id }?.id ?: lesson(p, skill, known).id
+
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
         val now = clock()
         val slips = known ?: model(p)[skill.id].slips
@@ -394,14 +398,21 @@ class Study(
     suspend fun lessonAt(id: String): Pair<LearningModule, Int>? = dao.module(id)?.let { decode(it) to if (it.doneAt > 0) 0 else it.nextStep }
 
     /** Left in the middle: what was practised counts at once, and the lesson goes on from [next] another day. */
-    suspend fun leaveLesson(p: Profile, m: LearningModule, next: Int, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>) = together {
+    suspend fun leaveLesson(p: Profile, m: LearningModule, next: Int, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, owed: Set<String> = emptySet()) = together {
         val row = dao.module(m.id)?.takeIf { it.doneAt == 0L }
         if (row != null) {
+            bringBack(p, m, owed)
             learn(p, null, EvidenceMaker.settle(evidence))
             dao.insertSeen(said.map { SeenRow(p.id, it) })
             dao.upsert(row.copy(nextStep = next, score = average(row, scores)))
             if (speakingMs > 0) dao.addToDay(p.id, today(), 0, speakingMs, 0, 0)
         }
+    }
+
+    /** "Essa volta outro dia": and it does, from tomorrow on. */
+    private suspend fun bringBack(p: Profile, m: LearningModule, sentences: Set<String>) {
+        val tomorrow = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        dao.insertReviews(sentences.map { ReviewRow(profileId = p.id, kind = ReviewKind.SENTENCE, text = it, skillId = m.skillId, due = tomorrow) })
     }
 
     /** The mark of a lesson done in two sittings weighs both. */
@@ -416,8 +427,9 @@ class Study(
      *
      * @param said the sentences of the bank that were really said; the others are still new
      * @param began when this sitting began; the same sitting is never counted twice
+     * @param owed sentences that the lesson promised to bring back
      */
-    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, began: Long): Int {
+    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, began: Long, owed: Set<String> = emptySet()): Int {
         var xp = 0
         together {
             val done = dao.lessonRun(p.id, m.id, began)
@@ -431,6 +443,7 @@ class Study(
             xp = Xp.forLesson(m.steps.size, mark ?: 0)
             val session = dao.insert(SessionRow(profileId = p.id, kind = SessionKind.LESSON, title = m.title, moduleId = m.id, strictness = p.strictness, startedAt = began, endedAt = now, speakingMs = speakingMs, turns = scores.size, overall = mark, xp = xp))
             learn(p, session, EvidenceMaker.settle(evidence))
+            bringBack(p, m, owed)
             dao.insertSeen(said.map { SeenRow(p.id, it) })
             row?.let { dao.upsert(it.copy(doneAt = now, score = mark, nextStep = 0)) }
             dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
@@ -444,8 +457,13 @@ class Study(
     suspend fun reviews(p: Profile, limit: Int = 12): List<ReviewTask> = withContext(Dispatchers.Default) {
         val seen = dao.seen(p.id).toSet()
         dao.due(p.id, clock(), limit).map { r ->
-            // A word is never reviewed alone: it returns in a sentence the learner has not seen.
-            val s = if (r.kind == ReviewKind.USE) knowledge.sentences.using(r.text).filter { (!p.isChild || it.kidSafe) && it.words in 3..10 }.sortedBy { (if (it.id in seen) 100 else 0) + kotlin.math.abs(it.level - p.level) }.take(4).randomOrNull() else null
+            val s = when (r.kind) {
+                // A word is never reviewed alone: it returns in a sentence the learner has not seen.
+                ReviewKind.USE -> knowledge.sentences.using(r.text).filter { (!p.isChild || it.kidSafe) && it.words in 3..10 }.sortedBy { (if (it.id in seen) 100 else 0) + kotlin.math.abs(it.level - p.level) }.take(4).randomOrNull()
+                // The very sentence that was forgotten.
+                ReviewKind.SENTENCE -> knowledge.sentences.sentences.firstOrNull { it.english == r.text }
+                ReviewKind.FIX -> null
+            }
             ReviewTask(r, s?.english ?: r.text, s?.portuguese, s?.id)
         }
     }

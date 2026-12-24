@@ -151,7 +151,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
         val total = p.bytes
         fun done() = p.files.sumOf { f -> file(f.path).length().takeIf { it == f.bytes } ?: part(f).length() }
         // While only something extra is missing the pack is ready, and stays so whatever becomes of the download.
-        val working = present(p)
+        var working = present(p)
         fun tell(s: PackState) {
             if (!working) set(p.id, s)
         }
@@ -164,7 +164,11 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
             if (net.activeNetwork == null) return fail(PackState.Reason.NO_NETWORK)
             if (net.isActiveNetworkMetered && !allowMobileData) return fail(PackState.Reason.NEEDS_WIFI)
             if (root.usableSpace < total - done() + SPARE) return fail(PackState.Reason.NO_SPACE)
-            for (f in p.files) {
+            for (f in p.files.sortedBy { it.extra }) {
+                if (!working && present(p)) {
+                    set(p.id, PackState.Ready)
+                    working = true
+                }
                 if (here(f)) continue
                 var before = done() - part(f).length()
                 get(f) { tell(PackState.Downloading(before + it, total)) }

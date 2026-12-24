@@ -88,13 +88,23 @@ fun FailuresScreen(onBack: () -> Unit) {
             checking = true
             done = null
             scope.launch {
-                val bad = kit.store.catalog.packs.filter { kit.store.ready(it.id) }.sumOf { kit.store.verify(it.id) }
-                done = when (bad) {
-                    0 -> "Conferi cada byte: os arquivos estão perfeitos."
-                    1 -> "Um arquivo estava estragado e foi apagado. Baixe de novo em Opções: é só ele que falta."
-                    else -> "$bad arquivos estavam estragados e foram apagados. Baixe de novo em Opções: são só eles que faltam."
-                }
+                val packs = kit.store.catalog.packs
+                val here = packs.filter { kit.store.ready(it.id) }
+                val bad = here.sumOf { kit.store.verify(it.id) }
+                val gone = (packs.filter { it.required } + here).distinct().filter { !kit.store.ready(it.id) }
+                val extra = bad > 0 && packs.any { kit.store.ready(it.id) && kit.store.left(it) > 0 }
+                done = listOfNotNull(
+                    when {
+                        here.isEmpty() -> null
+                        bad == 0 -> if (gone.isEmpty()) "Conferi cada byte: os arquivos estão perfeitos." else "Conferi cada byte do que já está aqui, e está certo."
+                        bad == 1 -> "Um arquivo estava estragado e foi apagado."
+                        else -> "$bad arquivos estavam estragados e foram apagados."
+                    },
+                    gone.takeIf { it.isNotEmpty() }?.let { g -> "Ainda falta baixar: ${g.joinToString { it.title }}. É em Opções, e só vem o que falta." },
+                    "O app continua funcionando sem ele, e ele volta sozinho pelo Wi-Fi.".takeIf { extra && gone.isEmpty() },
+                ).joinToString(" ")
                 checking = false
+                if (extra) kit.scope.launch { kit.store.fetchExtras() }
             }
         }
         if (list.isNotEmpty()) QuietButton("Apagar os registros", Modifier.fillMaxWidth()) { BlackBox.clear() }

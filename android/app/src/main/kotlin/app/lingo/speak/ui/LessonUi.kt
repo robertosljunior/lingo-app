@@ -147,7 +147,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
             // Left in the middle: what was done is kept, and the lesson goes on from here another day.
             if (step != null && !calling && count > 0) {
                 val at = flow.next
-                kit.scope.launch { kit.study.leaveLesson(p, m, at, evidence, scores, booth.spokenMs, flow.sentencesSaid) }
+                kit.scope.launch { kit.study.leaveLesson(p, m, at, evidence, scores, booth.spokenMs, flow.sentencesSaid, flow.owed) }
             }
         }
     }
@@ -164,7 +164,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         count++
         if (step == null) scope.launch {
             // Whoever closes the screen at this moment has still finished the lesson.
-            points = kit.scope.async { kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began) }.await()
+            points = kit.scope.async { kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed) }.await()
         }
     }
     BackHandler { nav.back() }
@@ -185,7 +185,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
                     calling = true
                     scope.launch {
                         val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began)
+                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed)
                         nav.navigate(ringing(call)) { popUpTo<Lesson> { inclusive = true } }
                     }
                 }
@@ -227,6 +227,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     var job by remember { mutableStateOf<Job?>(null) }
     var shown by remember { mutableStateOf(!s.earFirst) }
     val read = shown || take != null
+    // What has to be remembered stays hidden until a try says something about it: after noise it is still to be remembered.
+    val hidden = s.kind == StepKind.RECALL || s.kind == StepKind.GAP || s.veil > 0
+    val told = takes.firstOrNull { it.tells }
+    var gaveUp by remember { mutableStateOf(false) }
+    val open = !hidden || gaveUp || told != null
     val setting = if (s.kind == StepKind.WORDS || s.kind == StepKind.CHUNK) Setting.DRILL else if (s.kind == StepKind.ANSWER) Setting.CONVERSATION else Setting.READING
 
     // At normal speed the voice says what is written under the sentence, "didja see it?"; slowly it says every word.
@@ -300,10 +305,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                 }
                 StepKind.RECALL -> {
                     Text(s.translation.orEmpty(), style = T.speech, color = L.c.ink)
-                    Text(if (take == null) s.hint.orEmpty() else s.text, style = if (take == null) T.body else T.speech, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+                    Text(if (open) s.text else s.hint.orEmpty(), style = if (open) T.speech else T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+                    if (!open) QuietButton("Mostrar a frase", Modifier.padding(top = 12.dp)) { gaveUp = true }
                 }
                 StepKind.GAP -> {
-                    Text((if (take == null) s.options.first() else s.text) + (s.hint?.takeIf { take == null }?.let { "  $it" } ?: ""), style = T.speech, color = L.c.ink)
+                    Text((if (open) s.text else s.options.first()) + (s.hint?.takeIf { !open }?.let { "  $it" } ?: ""), style = T.speech, color = L.c.ink)
                     s.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                 }
                 StepKind.FIX_SENTENCE -> {
@@ -319,10 +325,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     Text(s.hint.orEmpty(), style = T.body, color = L.c.soft)
                     CallTeaser(teacher)
                 }
-                StepKind.SAY_SENTENCE if (s.veil > 0 && take == null) -> {
+                StepKind.SAY_SENTENCE if (!open) -> {
                     val left = remember(s) { Veil.of(s.text, s.veil) }
                     Text(left, style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = "Frase com palavras escondidas: " + left.replace(Regex("${Veil.GAP}+"), "…") })
                     s.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                    QuietButton("Mostrar a frase", Modifier.padding(top = 12.dp)) { gaveUp = true }
                 }
                 StepKind.SHADOW if (!read) -> {
                     Text("Ouça sem ler. O que ela disse?", style = T.speech, color = L.c.ink)
@@ -338,7 +345,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             if (takes.size >= 2 && s.kind != StepKind.ANSWER) Compare(takes.first(), takes.last(), kit.knowledge.connected, Modifier.padding(top = 14.dp)) { t -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm) } }
             if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
                 Buttons(Modifier.padding(top = 14.dp)) {
-                    if (s.kind != StepKind.RECALL && s.kind != StepKind.GAP || take != null) {
+                    if (open) {
                         QuietButton("Ouvir", icon = Icons.Sound) { say(slow = false) }
                         QuietButton("Devagar") { say(slow = true) }
                     }
@@ -359,7 +366,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = takes.lastOrNull()
-                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, read = hidden && (gaveUp || (told?.score ?: 0) < LessonFlow.CLOSE)), evidence())
             })
         }
     }
@@ -593,36 +600,46 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                 var left by remember(i) { mutableStateOf(false) }
                 // Trying to remember is what makes it stay: the Portuguese first, the English when it was said, or given up.
                 var shown by remember(i) { mutableStateOf(false) }
-                val recall = t.row.kind == ReviewKind.USE && t.translation != null && !shown && take == null
+                // The only try that tells about memory: the first one that says anything, before the sentence could be read.
+                var first by remember(i) { mutableStateOf<Take?>(null) }
+                val fix = t.row.kind == ReviewKind.FIX
+                val hidden = !shown && first == null && (fix || t.translation != null)
+                val recall = hidden && !fix
                 val ready = settled(i)
                 val state by booth.state.collectAsStateWithLifecycle()
                 val hearing by booth.hearing.collectAsStateWithLifecycle()
                 val problem by booth.problem.collectAsStateWithLifecycle()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(if (t.row.kind == ReviewKind.FIX) "Você disse assim um dia" else if (recall) "Como se diz?" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
-                    if (t.row.kind == ReviewKind.FIX) {
+                    Text(if (fix) "Você disse assim um dia" else if (recall) "Como se diz?" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
+                    if (fix) {
                         Text(t.row.said.orEmpty(), style = T.speech, color = L.c.soft)
-                        Text(if (take == null) "Como fica certo?" else t.sentence, style = if (take == null) T.body else T.speech, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
+                        Text(if (hidden) "Como fica certo?" else t.sentence, style = if (hidden) T.body else T.speech, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
                         t.row.note?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
                     } else if (recall) {
                         Text(t.translation!!, style = T.speech, color = L.c.ink)
-                        Text("Use “${t.row.text}”. A frase tem ${t.sentence.count { it == ' ' } + 1} palavras.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
-                        QuietButton("Mostrar a frase", Modifier.padding(top = 14.dp)) { shown = true }
+                        val start = if (t.row.kind == ReviewKind.USE) "Use “${t.row.text}”." else "Comece com “${t.sentence.substringBefore(' ')}…”."
+                        Text("$start A frase tem ${t.sentence.count { it == ' ' } + 1} palavras.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
                     } else {
                         Text(highlighted(t.sentence, listOf(t.row.text), kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
                         t.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                     }
-                    if (t.row.kind != ReviewKind.FIX && !recall || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
+                    if (hidden) QuietButton("Mostrar a frase", Modifier.padding(top = 14.dp)) { shown = true }
+                    else QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
                     take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), Modifier.padding(top = 18.dp), { w -> scope.launch { booth.say(teacher, w) } }, { a, b -> scope.launch { booth.playMine(x.pcm, a, b) } }) }
                 }
                 SayBar(state, hearing.level, take != null, problem, onMic = {
-                    if (state == Booth.State.LISTENING) booth.done() else scope.launch { take = booth.take(t.sentence) ?: take }
+                    if (state == Booth.State.LISTENING) booth.done() else scope.launch {
+                        booth.take(t.sentence)?.let { x ->
+                            take = x
+                            if (hidden && !shown && x.tells) first = x
+                        }
+                    }
                 }, onNext = {
                     val x = take
                     if (!left && ready()) scope.launch {
                         left = true
-                        // Read from the screen it was not remembered, however well it was said.
-                        val mark = x?.score?.let { m -> if (shown) minOf(m, 71) else m }
+                        // Read from the screen it was not remembered, however well it was said; and whoever knew it at once may go on practising.
+                        val mark = first?.score ?: x?.score?.let { m -> if (shown || first != null) minOf(m, 71) else m }
                         // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
                         kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech, if (mark == null) null else sitting.await())
                         if (mark != null) counted++

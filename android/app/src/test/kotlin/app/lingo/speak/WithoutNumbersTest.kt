@@ -73,7 +73,7 @@ class WithoutNumbersTest {
         val id = runBlocking { call() }
         shown { ReportScreen(leo, Report(id), rememberNavController()) }
         wait("Pronúncia")
-        val marks = Regex("(?<![0-9+:])\b(8[0-9]|7[0-9]|9[0-9])\b")
+        val marks = Regex("(?<![0-9+:])\\b(8[0-9]|7[0-9]|9[0-9])\\b")
         assertEquals(emptyList<String>(), all().filter { marks.containsMatchIn(it) })
         assertTrue(seen("muito bom") || seen("excelente"))
         ui.shot("relatorio-sem-numeros")
@@ -85,7 +85,7 @@ class WithoutNumbersTest {
         shown { ProgressScreen(leo, rememberNavController()) }
         wait("Sua melhor frase da semana")
         wait("Suas últimas ligações")
-        assertEquals(emptyList<String>(), all().filter { Regex("\b(8[0-9]|9[0-9]) pontos|^[0-9]{2}$").containsMatchIn(it) })
+        assertEquals(emptyList<String>(), all().filter { Regex("\\b(8[0-9]|9[0-9]) pontos|^[0-9]{2}$").containsMatchIn(it) })
         ui.onNodeWithText("Suas últimas ligações").performScrollTo()
         ui.shot("progresso-sem-numeros")
     }
@@ -129,6 +129,6 @@ class WithoutNumbersTest {
         wait("Progresso")
         ui.onNodeWithText("Progresso").performClick()
         wait("Sua melhor frase da semana")
-        assertEquals(emptyList<String>(), all().filter { Regex("\b[0-9]{2} pontos$|^[0-9]{2}$").containsMatchIn(it) })
+        assertEquals(emptyList<String>(), all().filter { Regex("\\b[0-9]{2} pontos$|^[0-9]{2}$").containsMatchIn(it) })
     }
 }

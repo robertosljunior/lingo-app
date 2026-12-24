@@ -249,7 +249,12 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     // The button on the call is for this call; the options say how the next ones begin.
     var switched by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val captions = switched ?: (mode != CaptionMode.OFF)
+    // In the report it counts whether there was something to read, whatever the options say.
+    LaunchedEffect(captions) { session.captions(captions) }
     var word by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** Half a sentence, kept while a word of the captions is looked up. */
+    var typed by rememberSaveable { mutableStateOf("") }
     var goalsOpen by rememberSaveable { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var leaving by remember { mutableStateOf(false) }
@@ -366,7 +371,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
                     QuietButton("Voltar", Modifier.padding(top = 14.dp), onClick = onLeave)
                 }
-                CallPhase.WRITING -> WriteBar(onSend = session::send, onSpeak = { session.write(false) })
+                CallPhase.WRITING -> WriteBar(typed, { typed = it }, onSend = { session.send(typed); typed = "" }, onSpeak = { session.write(false) })
                 else -> TalkBar(v.phase, session.hearing, names, group, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, onWrite = { goalsOpen = false; session.write(true) })
             }
             if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED && v.phase != CallPhase.WRITING) {
@@ -618,17 +623,16 @@ private fun TalkBar(phase: CallPhase, hearing: StateFlow<Hearing>, name: String,
 
 /** For a bus, a waiting room or a sleeping house. */
 @Composable
-private fun WriteBar(onSend: (String) -> Unit, onSpeak: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+private fun WriteBar(text: String, onType: (String) -> Unit, onSend: () -> Unit, onSpeak: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         RoundButton(Icons.Mic, "Voltar a falar", size = 48.dp, color = Color(0x40FFFFFF), tint = Color.White, onClick = onSpeak)
         OutlinedTextField(
-            text, { text = it.take(240) }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Escreva em inglês", style = T.body, color = Color(0xB3FFFFFF)) }, textStyle = T.body.copy(color = Color.White), shape = RoundedCornerShape(24.dp), maxLines = 3,
+            text, { onType(it.take(240)) }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Escreva em inglês", style = T.body, color = Color(0xB3FFFFFF)) }, textStyle = T.body.copy(color = Color.White), shape = RoundedCornerShape(24.dp), maxLines = 3,
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.White, unfocusedBorderColor = Color(0x66FFFFFF), cursorColor = Color.White, focusedContainerColor = Color(0x8C070B1E), unfocusedContainerColor = Color(0x8C070B1E)),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend(text) }),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend() }),
         )
-        RoundButton(Icons.Send, "Enviar", size = 48.dp, color = if (text.isBlank()) Color(0x40FFFFFF) else Color.White, tint = if (text.isBlank()) Color.White else Color(0xFF11162A)) { onSend(text) }
+        RoundButton(Icons.Send, "Enviar", size = 48.dp, color = if (text.isBlank()) Color(0x40FFFFFF) else Color.White, tint = if (text.isBlank()) Color.White else Color(0xFF11162A), onClick = onSend)
     }
 }

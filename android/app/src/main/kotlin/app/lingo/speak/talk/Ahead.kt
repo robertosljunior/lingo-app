@@ -10,7 +10,7 @@ import kotlinx.coroutines.async
  * words are there the moment the silence is long enough, and the other person does not have to think about them first.
  */
 class Ahead<T>(private val scope: CoroutineScope, private val understand: suspend (FloatArray) -> T) {
-    private class Guess<T>(val samples: Int, val result: Deferred<Result<T>>)
+    private class Guess<T>(val sound: FloatArray, val result: Deferred<Result<T>>)
 
     @Volatile private var last: Guess<T>? = null
 
@@ -22,9 +22,9 @@ class Ahead<T>(private val scope: CoroutineScope, private val understand: suspen
      */
     fun begin(soFar: FloatArray): Deferred<Result<T>>? {
         if (last?.result?.isActive == true) return null
-        return scope.async(Dispatchers.Default) { runCatching { understand(soFar) } }.also { last = Guess(soFar.size, it) }
+        return scope.async(Dispatchers.Default) { runCatching { understand(soFar) } }.also { last = Guess(soFar, it) }
     }
 
-    /** What [whole] says. Nothing was added since the last silence when it is just as long: then it is known already. */
-    suspend fun of(whole: FloatArray): T = last?.takeIf { it.samples == whole.size }?.result?.await()?.getOrNull() ?: understand(whole)
+    /** What [whole] says: known already when nothing was added since the last silence. Another answer may be just as long, so the sounds are compared. */
+    suspend fun of(whole: FloatArray): T = last?.takeIf { it.sound.contentEquals(whole) }?.result?.await()?.getOrNull() ?: understand(whole)
 }

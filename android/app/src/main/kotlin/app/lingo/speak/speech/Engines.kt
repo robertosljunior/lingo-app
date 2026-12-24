@@ -82,6 +82,9 @@ class Knowledge(private val context: Context) {
 class Slot<T : Closeable>(private val name: String, private val refused: () -> Unit = {}, private val load: () -> T) {
     private val lock = Mutex()
     @Volatile private var value: T? = null
+
+    /** The files were looked at already: a phone that cannot open an intact model is not asked to read it all again at every sentence. */
+    private var doubted = false
     val loaded: Boolean get() = value != null
 
     /** For what can be done while somebody else is using it, such as asking it to hurry. */
@@ -93,10 +96,12 @@ class Slot<T : Closeable>(private val name: String, private val refused: () -> U
         try {
             load()
         } catch (e: Exception) {
-            refused()
+            if (!doubted) refused()
+            doubted = true
             throw e
         }.also {
             value = it
+            doubted = false
             BlackBox.note("$name$LOADED ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
         }
     }
