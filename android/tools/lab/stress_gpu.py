@@ -2,7 +2,7 @@
 
 usage: python stress_gpu.py natives <librispeech split> <its TextGrids> <out.npz> [hours]
        python stress_gpu.py voices <librispeech split, for its texts> <out.npz> <hours> <seed> <voice.onnx> [...]
-       python stress_gpu.py learners <speechocean762> <out.npz> test
+       python stress_gpu.py learners <speechocean762> <out.npz> train|test
        python stress_gpu.py exam <net.onnx> <some.npz> ...
        python stress_gpu.py train <out.onnx> <minutes> --teach a.npz:share ... --check name=b.npz ...
 
@@ -374,7 +374,8 @@ def judge(net, file, batches=40):
 
 
 def learners(root, out, half):
-    """Words of learners whose stress was judged by teachers, five of them for each word. Never taught, only for the exam.
+    """Words of learners whose stress was judged by teachers, five of them for each word. The training half may be taught, the
+    test half, with other people in it, is only the exam.
     Where the vowels are is told by a phoneme recogniser, as in the app, and not by hand."""
     import soundfile as sf
     import torch
@@ -409,6 +410,12 @@ def learners(root, out, half):
                 continue
             strong = [d for _, d in v].index("1")
             words.append((len(where), len(vowels), len(v), strong, strong))
+            if half == "train" and not ok:
+                # To learn from, a wrong word of two vowels has the force on the other one; of longer words nobody wrote down where.
+                if len(v) > 2:
+                    words.pop()
+                    continue
+                words[-1] = (len(where), len(vowels), 2, 1 - strong, strong)
             # Frames of 20 ms, in steps of 5 ms.
             vowels += [(spans[k][0] + spans[k][1] + 1) * 2 for k, _ in v]
             right.append(ok)
