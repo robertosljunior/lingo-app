@@ -141,6 +141,7 @@ class SecondReviewedTest {
         runBlocking { kit.dao.insertReviews(listOf(ReviewRow(profileId = ana.id, kind = ReviewKind.FIX, text = "Yesterday I went to the beach.", said = "Yesterday I go to the beach.", skillId = "grm.past", stability = 3.7, difficulty = 5.0, last = 1000, due = 2000, reviews = 1))) }
         ui.show { ReviewScreen(ana, rememberNavController()) }
         wait("Como fica certo?")
+        ui.shot("revisao-de-uma-correcao")
         assertFalse("the answer is not there yet", seen("Ouvir"))
         say()
         wait("Parece que saiu outra frase")
@@ -162,6 +163,7 @@ class SecondReviewedTest {
         assertTrue(seen("Comece com “${sentence.english.substringBefore(' ')}…”"))
         say()
         wait("Tinha barulho demais em volta.")
+        ui.shot("revisao-com-barulho")
         assertTrue("still to be remembered", seen("Como se diz?") && seen("Mostrar a frase"))
         say()
         wait("excelente")
@@ -179,6 +181,7 @@ class SecondReviewedTest {
         kit.senses = PretendSenses(kit, Said("I really have no idea at all", 20), Said(sentence.english, 95))
         ui.show { LessonScreen(ana, m.id, rememberNavController()) }
         wait("Mostrar a frase")
+        ui.shot("aula-de-cabeca")
         assertFalse(seen("Ouvir"))
         say()
         wait("Parece que saiu outra frase")
