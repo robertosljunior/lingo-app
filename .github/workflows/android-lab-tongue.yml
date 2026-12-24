@@ -69,6 +69,8 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/download-artifact@v4
         with: { pattern: "tongue-*", path: heard, merge-multiple: true }
-      - run: pip install -q numpy && python $LAB/tongue.py decide tongue.json heard | tee tongue.txt
+      - run: |
+          pip install -q numpy onnx && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python $LAB/tongue.py decide tongue heard | tee tongue.txt && mv tongue.txt tongue/
       - uses: actions/upload-artifact@v4
-        with: { name: tongue, path: "tongue.*" }
+        with: { name: tongue, path: tongue }

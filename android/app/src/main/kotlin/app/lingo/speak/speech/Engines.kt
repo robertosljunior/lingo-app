@@ -58,8 +58,8 @@ class Knowledge(private val context: Context) {
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
-    /** Null while its numbers did not pass their exam (tools/lab/tongue.py): then everything counts as English. */
-    val tongue: Tongue? by lazy { runCatching { Tongue.parse(text("tongue.json")) }.getOrNull() }
+    /** Null while its network is not in the app, because it did not pass its exam (tools/lab/tongue.py): then everything counts as English. */
+    val tongue: Tongue? by lazy { runCatching { Tongue(TongueNet(open("tongue.onnx").use { it.readBytes() }), text("tongue.json")) }.getOrNull() }
 
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }

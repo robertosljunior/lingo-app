@@ -299,6 +299,10 @@ def main():
     for f in sorted(os.listdir(recordings)):
         with open(os.path.join(recordings, f), "rb") as i:
             subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
+    # From here on there is no internet: everything has to happen on the phone.
+    sh("cmd connectivity airplane-mode enable")
+    offline = sh("settings get global airplane_mode_on").strip() == "1" and "bytes from" not in sh("ping -c 1 -W 2 8.8.8.8")
+    note("airplane mode, nothing reaches the internet:", offline)
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
     watch = Watch()
@@ -372,7 +376,10 @@ def main():
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
     calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
-    r = {"calls that ended well": ok, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
+    for w in re.findall(r"espera pela resposta: (.*)", log()):
+        note("waiting for an answer:", w)
+    tap("Progresso", wait=8) and shot("progress")
+    r = {"calls that ended well": ok, "without the internet": offline, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)
     note(json.dumps(r, indent=1))
 

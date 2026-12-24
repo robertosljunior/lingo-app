@@ -18,6 +18,7 @@ import app.lingo.core.talk.WordPieces
 import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
 import app.lingo.core.speech.Tongue
+import app.lingo.core.speech.TongueEar
 import app.lingo.core.speech.Transducer
 import app.lingo.speak.diagnostics.BlackBox
 import java.io.Closeable
@@ -200,6 +201,17 @@ class LinkNet(model: ByteArray) : LinkEar, Closeable {
     override fun close() = session.close()
 }
 
+/** Tells Portuguese from English; made by tools/lab/tongue.py. */
+class TongueNet(model: ByteArray) : TongueEar, Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val session = env.createSession(model)
+
+    override fun portuguese(numbers: FloatArray): Float =
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(numbers), longArrayOf(1, numbers.size.toLong())).use { t -> session.run(mapOf("numbers" to t)).use { r -> (r[0] as OnnxTensor).floatBuffer.get(0) } }
+
+    override fun close() = session.close()
+}
+
 /**
  * Turns speech into words with Parakeet, a network with three parts: one listens to the whole
  * sentence, one remembers the words so far, and one puts both together (see [Transducer]).
@@ -242,7 +254,7 @@ class Ears(net: Networks, tokens: File, threads: Int, private val tongue: Tongue
                 for (i in 0 until width) now[i] = heard[i * moments + at]
                 floats(now, 1, width, 1).use { e -> judge.run(mapOf("encoder_outputs" to e, "decoder_outputs" to soFar[0] as OnnxTensor)).use { it.floats() } }
             }
-            val portuguese = tongue?.isPortuguese(heard, moments, read.certainty)
+            val portuguese = tongue?.isPortuguese(heard, moments, pcm, read.certainty)
             return Heard(read.text, read.sure, portuguese == true)
         } finally {
             last?.close()

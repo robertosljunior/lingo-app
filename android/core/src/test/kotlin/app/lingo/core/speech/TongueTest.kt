@@ -1,24 +1,38 @@
 package app.lingo.core.speech
 
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TongueTest {
-    // Two numbers: the first counts by its average, the second by how much it moves.
-    private val t = Tongue.parse("""{"version": 1, "limit": 1.5, "bias": -0.5, "weights": [2.0, 0.0, 0.0, 3.0], "certainty": -2.0, "report": {"check portuguese": 0.95}}""")
+    private fun sound(vararg loud: Float) = FloatArray(1280 * loud.size) { (if (it % 2 == 0) 1 else -1) * loud[it / 1280] }
+
+    /** Silence before and after a short answer weighed as much as the answer itself. */
+    @Test
+    fun onlyTheMomentsWithAVoiceCount() {
+        // Two numbers over four moments; the first and the last are silent.
+        val heard = floatArrayOf(9f, 1f, 3f, 9f, -5f, 4f, 4f, 7f)
+        assertArrayEquals(floatArrayOf(2f, 4f, 1f, 0f), Tongue.numbers(heard, 4, sound(.001f, .5f, .4f, .002f)), 1e-5f)
+        // The recogniser may hear one moment more than there is sound.
+        assertArrayEquals(floatArrayOf(2f, 4f, 1f, 0f), Tongue.numbers(heard, 4, sound(.001f, .5f, .4f)), 1e-5f)
+        assertArrayEquals("nothing but silence is not a crash", floatArrayOf(5.5f, 2.5f), Tongue.numbers(heard, 4, FloatArray(1280 * 4)).copyOf(2), 1e-5f)
+    }
 
     @Test
-    fun oneCutThroughTheNumbers() {
-        val still = floatArrayOf(5f, 5f, 5f, 5f)
-        assertTrue(t.isPortuguese(floatArrayOf(1f, 2f, 1f, 2f) + still, 4, 0f))
-        assertFalse("not sure enough", t.isPortuguese(floatArrayOf(1f, 1f, 1f, 1f) + still, 4, 0f))
-        assertTrue("it moves as Portuguese does", t.isPortuguese(floatArrayOf(1f, 1f, 1f, 1f) + floatArrayOf(4f, 6f, 4f, 6f), 4, 0f))
-        assertFalse("the words were clear, so they were English", t.isPortuguese(floatArrayOf(1f, 2f, 1f, 2f) + still, 4, 0.95f))
+    fun theLimitDecides() {
+        var seen = 0
+        val t = Tongue({ seen = it.size; it[0] - it.last() }, """{"version": 2, "limit": 1.5, "report": {"check portuguese": 0.95}}""")
+        val heard = floatArrayOf(2f, 2f, 0f, 0f)
+        assertTrue(t.isPortuguese(heard, 2, sound(.5f, .5f), 0.2f))
+        assertEquals("average and spread of two numbers, and the certainty", 5, seen)
+        assertFalse("the words were clear, so they were English", t.isPortuguese(heard, 2, sound(.5f, .5f), 0.95f))
+        assertFalse(t.isPortuguese(FloatArray(0), 0, FloatArray(0), 0f))
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun numbersOfAnotherRecogniserMeanNothing() {
-        t.isPortuguese(FloatArray(1024 * 4), 4, 0f)
+    fun numbersOfAnotherLaboratoryMeanNothing() {
+        Tongue({ 1f }, """{"version": 1, "limit": 1.5}""")
     }
 }
