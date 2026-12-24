@@ -1,8 +1,14 @@
 package app.lingo.core.talk
 
+import app.lingo.core.TestData
+import app.lingo.core.scenario.PlayerContext
+import app.lingo.core.scenario.Repair
+import app.lingo.core.scenario.ScenarioFactory
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlikeTest {
@@ -35,5 +41,22 @@ class AlikeTest {
         assertNull("another word was unclear", doubt("I need thirteen chairs", "chairs"))
         assertNull("nobody knows which word was unclear", Alike.doubt("I need thirteen chairs", listOf(.2f)))
         assertNotNull(doubt("Ninety people came", "Ninety"))
+    }
+
+    /** 61. "I want two. Actually, just one": the last word is the one that counts. */
+    @Test
+    fun whatWasTakenBackIsNotHeard() {
+        assertEquals("just one.", Repair.last("I want two. Actually, just one."))
+        assertEquals("two nights", Repair.last("A week. No, wait, two nights"))
+        assertEquals("the green one, please.", Repair.last("The blue one, sorry, I mean the green one, please."))
+        assertEquals("three", Repair.last("Two coffees, make that three"))
+        for (kept in listOf("The blue one is actually nice.", "I have to wait for my son", "Two, please.", "I like what you mean", "Actually.")) assertEquals(kept, Repair.last(kept))
+        val s = TestData.book.situations.first { it.title == "Check-in no hotel" }
+        fun reply(said: String) = GuidedTalk(ScenarioFactory(TestData.book, Random(1)).cast(s, PlayerContext(2.0, false), null), "Ana", Random(5), TestData.book.talk(s.id)).run {
+            answer("Yes, I have a booking.")
+            answer(said).text
+        }
+        assertTrue(reply("A week. Actually, just one night."), "whole week" !in reply("A week. Actually, just one night.") && "Just one night?" in reply("A week. Actually, just one night."))
+        assertTrue("whole week" in reply("I'm staying for a week."))
     }
 }
