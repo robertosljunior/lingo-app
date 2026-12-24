@@ -96,7 +96,10 @@ class LingoApp : Application() {
             kit.knowledge.sentences
             kit.settings.wholeSince(System.currentTimeMillis())
             kit.study.tidy()
-            if (kit.store.essentialsReady) kit.store.tidy()
+            if (kit.store.essentialsReady) {
+                kit.store.tidy()
+                kit.store.fetchExtras()
+            }
         }
     }
 

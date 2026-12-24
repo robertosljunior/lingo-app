@@ -152,7 +152,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
-    LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
+    LaunchedEffect(Unit) { kit.scope.launch { kit.engines.warmEars(); kit.engines.phones.warm() } }
 
     // A step leaves its evidence when the learner moves on, not at each recording: trying ten times is one occasion.
     fun advance(r: StepResult, found: List<Evidence>) {

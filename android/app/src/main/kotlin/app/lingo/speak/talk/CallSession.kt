@@ -435,7 +435,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                     v.prepare(people)
                 }
             },
-            launch { engines.ears.warm() },
+            launch { engines.warmEars() },
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
         )
         ambience.prepare(Stage.SCENE_SOUNDS)
@@ -715,7 +715,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (!roomy) {
             // This phone cannot hold everybody at once: who spoke and who listened leaves before the judges come in.
             engines.voices.free()
-            engines.ears.free()
+            engines.freeEars()
         }
         kit.desk.take(who, id, goals.achieved, ended = view.value.problem) {
             if (mind && !roomy) {

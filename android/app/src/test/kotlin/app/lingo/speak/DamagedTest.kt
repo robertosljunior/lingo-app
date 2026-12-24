@@ -29,7 +29,7 @@ class DamagedTest {
     private val pack = ModelPack("ears", "Ouvido", "", true, "", "", listOf(file("ears/a.bin", "first file"), file("ears/b.bin", "second file")))
     private fun store(): ModelStore {
         val c = ApplicationProvider.getApplicationContext<Application>()
-        val root = java.io.File(c.filesDir, "models/ears").apply { mkdirs() }
+        val root = java.io.File(c.filesDir, "models/ears").apply { deleteRecursively(); mkdirs() }
         java.io.File(root, "a.bin").writeText("first file")
         java.io.File(root, "b.bin").writeText("second file")
         return ModelStore(c, ModelCatalog(1, listOf(pack)))
@@ -54,6 +54,30 @@ class DamagedTest {
         assertFalse(s.file("ears/b.bin").exists())
         assertEquals(PackState.Reason.BROKEN, (s.state.value["ears"] as PackState.Failed).reason)
         assertEquals(pack.files[1].bytes, s.left(pack))
+    }
+
+    /** 148. A new version may bring a file that makes the app better: whoever updates without internet goes on as before. */
+    @Test
+    fun nobodyWaitsForSomethingExtra() = runBlocking {
+        store()
+        val c = ApplicationProvider.getApplicationContext<Application>()
+        val more = pack.copy(files = pack.files + file("ears/turn.bin", "something new").copy(extra = true))
+        val s = ModelStore(c, ModelCatalog(2, listOf(more)))
+        assertTrue(s.ready("ears") && s.essentialsReady)
+        assertEquals("it is still told", "something new".length.toLong(), s.left(more))
+        s.tidy()
+        assertTrue(s.ready("ears"))
+        // It came, and storage damaged it: it goes, and calls go on.
+        s.file("ears/turn.bin").writeText("something odd")
+        assertEquals(0L, s.left(more))
+        assertEquals(1, s.verify("ears"))
+        assertFalse(s.file("ears/turn.bin").exists())
+        s.refresh()
+        assertTrue(s.ready("ears") && s.essentialsReady)
+        // Without the ears themselves nothing works.
+        s.file("ears/a.bin").delete()
+        s.refresh()
+        assertFalse(s.essentialsReady)
     }
 
     @Test

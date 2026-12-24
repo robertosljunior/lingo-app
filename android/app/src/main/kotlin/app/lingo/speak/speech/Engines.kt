@@ -31,6 +31,7 @@ import app.lingo.speak.talk.MindGuard
 import app.lingo.speak.talk.mindFile
 import java.io.Closeable
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -144,7 +145,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
     /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
-    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
@@ -197,11 +198,29 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      * the [words] are known. Nothing is told while the rule or its network are not on the phone.
      */
     suspend fun wait(pcm: FloatArray, words: suspend () -> String?, tell: (Double) -> Unit) {
-        val rule = knowledge.turns ?: return
-        if (!store.file("ears/turn.onnx").exists()) return
-        val melody = turn.use { it.finished(pcm) }
+        val rule = knowledge.turns?.takeIf { hearsEnds } ?: return
+        val melody = runCatching { timed("fim da fala", pcm.size / 16000f) { turn.use { it.finished(pcm) } } }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            // Without it the silence is counted, as always.
+            BlackBox.note("fim da fala", e)
+            return
+        }
         tell(rule.stretch(melody))
         words()?.let { tell(rule.stretch(melody, it)) }
+    }
+
+    /** The rule passed its exam, and the network it needs has arrived. */
+    private val hearsEnds: Boolean get() = knowledge.turns != null && store.file("ears/turn.onnx").exists()
+
+    /** Everything that listens to an answer, awake before the first one comes. */
+    suspend fun warmEars() {
+        ears.warm()
+        if (hearsEnds) runCatching { turn.warm() }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    suspend fun freeEars() {
+        ears.free()
+        turn.free()
     }
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
@@ -244,7 +263,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         if (busy) return
         mind.free()
         phones.free()
-        ears.free()
+        freeEars()
         voices.free()
         grammar.free()
     }

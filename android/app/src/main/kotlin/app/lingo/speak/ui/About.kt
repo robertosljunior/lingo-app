@@ -24,7 +24,7 @@ import app.lingo.speak.BuildConfig
 
 private val texts = listOf(
     "Quem gravou cada som" to "sounds.txt",
-    "Apache 2.0" to "apache-2.0.txt", "MIT (ONNX Runtime)" to "onnxruntime-MIT.txt", "MIT (Silero VAD)" to "silero-MIT.txt", "BSD (CMU Dictionary)" to "cmudict.txt", "CMU ARCTIC" to "cmu-arctic.txt",
+    "Apache 2.0" to "apache-2.0.txt", "MIT (ONNX Runtime)" to "onnxruntime-MIT.txt", "MIT (Silero VAD)" to "silero-MIT.txt", "BSD (CMU Dictionary)" to "cmudict.txt", "BSD (Smart Turn)" to "smart-turn-BSD.txt", "CMU ARCTIC" to "cmu-arctic.txt",
     "OFL (Gabarito)" to "gabarito-OFL.txt", "OFL (Atkinson Hyperlegible Next)" to "atkinson-OFL.txt", "OFL (Andika)" to "andika-OFL.txt",
 )
 

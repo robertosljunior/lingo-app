@@ -1,5 +1,11 @@
 package app.lingo.core.talk
 
+import app.lingo.core.TestData
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +33,24 @@ class TurnRuleTest {
     fun someWordsCannotBeTheLast() {
         for (s in listOf("I went to the", "and I", "to work and", "because um", "She is a", "my brother is")) assertTrue(s, TurnRule.dangling(s.split(' ').takeLast(3)))
         for (s in listOf("Where are you from?", "Yes, I am.", "I don't know who they are", "My name is Ana.", "I like it.", "")) assertFalse(s, TurnRule.dangling(s.split(' ').takeLast(3)))
+    }
+
+    /** Its numbers come from the exam of 24 December 2026: 60 people in conversations that did not make the rule, and 249 learners. */
+    @Test
+    fun theRuleInTheAppIsTheOneThatPassedItsExam() {
+        val written = TestData.asset("turns.json").readText()
+        val rule = TurnRule(written)
+        assertTrue(rule.stretch(0.99f) < 1.0)
+        assertTrue(rule.stretch(0.02f, "Yesterday I went to the") > 1.5)
+        assertEquals(1.0, rule.stretch(0.6f, "Yesterday I went to the beach."), 0.0)
+        val report = Json.parseToJsonElement(written).jsonObject.getValue("report").jsonObject
+        for (who in listOf("test", "learners")) for (level in 2..4) {
+            val (inside, insideNow, between, betweenNow, wait) = report.getValue("$who level $level").jsonArray.map { it.jsonPrimitive.double }
+            val waitNow = report.getValue("$who level $level").jsonArray[5].jsonPrimitive.double
+            assertTrue("$who $level: cut in the middle of a sentence $inside -> $insideNow", insideNow <= 0.8 * inside)
+            assertTrue("$who $level: cut between two sentences $between -> $betweenNow", betweenNow <= between + 0.01)
+            assertTrue("$who $level: waits $wait -> $waitNow ms", waitNow <= 1.05 * wait)
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
