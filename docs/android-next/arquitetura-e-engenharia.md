@@ -2,7 +2,7 @@
 
 [Instalação e comandos](../../android/README.md) · [Decisão do motor nativo](adr/0001-motor-novo.md) · [Resultados da 0.3](evidence/2026-12-24-terceira-rodada.md) · [Projeto da 0.5 beta](v0.5-beta/README.md)
 
-Este mapa descreve o código inspecionado em [38bfaef, versão 0.3.0](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5), em 24/12/2026. Verificar alterações da 0.4 em V05-00 e V05-03, inclusive os modelos que ainda estão em treinamento. Qwen, as novas direções de voz e os critérios da beta são projetos separados. Registrar a próxima revisão deste mapa com SHA e versão.
+Este mapa descreve o código inspecionado em [38bfaef, versão 0.3.0](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5), em 24/12/2026. Verificar alterações da 0.4 em V05-00 e V05-03, inclusive os modelos que ainda estão em treinamento. Qwen, as novas direções de voz e os critérios da beta são projetos separados. Registrar a próxima revisão deste mapa com SHA e versão. O que mudou depois está na [revisão da linha da 0.5](#revisão-da-linha-da-05).
 
 ## Componentes e responsabilidades
 
@@ -86,6 +86,23 @@ cd android
 - [Laboratório de voz](../../.github/workflows/android-lab-voices.yml), [rostos](../../.github/workflows/android-lab-avatars.yml) e [telefone](../../.github/workflows/android-lab-phone.yml) respondem a perguntas diferentes. Verificar gatilho, permissões, versão, artefatos e custo antes de executar. A referência `PUBLISHED` do telefone ainda aponta para `android-v0.2.1` nesta revisão. Parametrizar a 0.4 verificada para a próxima comparação e preservar a cobertura anterior.
 - [Preparação de modelos](../../.github/workflows/android-models.yml) tem capacidade de publicação. Não disparar para validar documentação. Separar teste sem publicação da promoção de pesos. A versão do catálogo e os nomes das releases de arquivos são independentes.
 - Em caso de falha, recolher versão, ABI, estado de memória, pacote, rota e último evento técnico pelo registro de falhas. Reproduzir com entradas sintéticas ou autorizadas. Priorizar recuperação de pacote e desativação do recurso experimental. Preservar o banco e a chave de atualização.
+
+## Revisão da linha da 0.5
+
+Conferida em 24/12/2026 no commit 7e1c59a, ramo `android-next/v05-c-new-voices`. O texto acima continua valendo para a 0.3.0. As três trilhas, de Opções à voz, da nota à evidência e do rosto a quem o fez, estão na [V05-37](evidence/V05-37.md).
+
+| Onde | O que mudou | O que testar se mudar |
+|---|---|---|
+| [core/voice](../../android/core/src/main/kotlin/app/lingo/core/voice) | Novo. `Line` é o pedido, `Ability` o que uma voz sabe fazer, `Router` escolhe, `Speaking` fala e ajuda uma vez se falhar, `Kept` guarda. `Phonon` e `Pieces` são o primeiro motor escrito em Kotlin. **O app ainda não usa nada disto** | `SpeakingTest`, `PhononTest` |
+| [core/build.gradle.kts](../../android/core/build.gradle.kts) | O núcleo compila contra a interface do ONNX Runtime; o app traz a do Android e os testes a do computador. O mesmo código fala nos dois | versão igual nas três |
+| [core/speech](../../android/core/src/main/kotlin/app/lingo/core/speech) | `Homographs` e `WordStress` dizem qual sílaba é forte, ou calam. Na 0.4, `Linking` tem limites para fala rápida e para lenta | `HomographsTest`, `WordStressTest`, `StrongSyllableTest`, `LinkingTest` |
+| [core/talk](../../android/core/src/main/kotlin/app/lingo/core/talk) | `Actor` recebe o que acontece numa fila e não dá trancos. `FaceMix` mistura bocas e olhos. `LipTrack` tem o relógio do som, o compasso dos quadros e a regularidade deles | `FaceTest` |
+| [app/avatar](../../android/app/src/main/kotlin/app/lingo/speak/avatar) | Pessoa e parede em imagens separadas (`Avatar`), quadros no compasso da tela (`FaceView`), foto e rosto no mesmo lugar (`Photo`, `Framing`). Falha da placa de vídeo leva à foto | `FacesTest`, celulares virtuais filmados |
+| [app/audio](../../android/app/src/main/kotlin/app/lingo/speak/audio/Audio.kt) | `Speaker.mouth` pergunta ao sistema o que já saiu do alto-falante | medir num celular |
+| [tools/lab](../../android/tools/lab) | `voice_audit`, `voice_rivals`, `voice_cast` e `phonon` para vozes; `avatars/film` e `avatars/settle` para rostos | textos congelados, ver [V05-02](evidence/V05-02.md) |
+| [Telefone virtual](../../.github/workflows/android-lab-phone.yml) | Compara com a 0.3.0 e ganhou um aparelho que filma os rostos. Os outros mostram fotos, porque emuladores de teste desligam as animações | `drive.py`, `update.py` |
+
+Decisões desta linha: [quem escolhe a voz](adr/0002-um-lugar-decide-quem-fala.md), [vozes em pacotes opcionais](adr/0003-vozes-em-pacotes-opcionais.md), [rostos recortados](adr/0004-rostos-recortados.md), [relógio do som](adr/0005-relogio-do-som.md), [calar sobre a tônica do aluno](adr/0006-calar-sobre-a-tonica-do-aluno.md), [não treinar voz própria](adr/0007-sem-treinar-voz-propria.md). O que sai do celular e as licenças novas: [privacidade e licenças](privacidade-e-licencas.md).
 
 ## Histórico e manutenção
 
