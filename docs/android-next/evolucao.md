@@ -88,7 +88,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
-| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, 1.950 leituras por 15 vozes: 23 formas (“didja”, “doncha”, “wanna”…) são entendidas tão bem quanto as palavras separadas, e só elas são ditas e escritas. “Gonna”, “lemme” e “hasta” não passaram e são ditas por extenso |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, dois exames com 15 vozes: 21 formas são entendidas tão bem quanto as duas palavras, e só elas são faladas e escritas; três que passaram no primeiro exame (“lotta”, “aboutcher”, “getcher”) não passaram nos dois juntos e saíram |
 | 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | em parte · uma frase que sai bem volta com parte das palavras escondida e depois só com o começo; “falar junto” depende de fone e de um aparelho real |
@@ -117,13 +117,13 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 61 | Estado da situação | **Falta** | em parte · `bd8c891`: não repete o que já foi respondido; e quem muda de ideia (“Two. Actually, just one.”) é entendido pelo que disse por último. Não guarda ainda uma lista do que foi combinado |
+| 61 | Estado da situação | **Falta** | feito · 27 cenas guardam o que a pessoa escolheu ou contou (o prato, o tamanho, a cor, o dia, o destino, o nome) e usam nas falas seguintes; o que já foi dito não é perguntado de novo, e uma surpresa pode desfazer a escolha. Cada frase que isso pode gerar foi impressa e lida (`MemoryTest`). Na conversa livre quem lembra é o modelo |
 | 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
 | 63 | Pedir esclarecimento | **Falta** | feito · `105a247` e agora também “Thirteen or thirty?”: na dúvida entre dois números parecidos a pessoa pergunta, e a resposta corrige a frase antes de a conversa seguir |
-| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
-| 65 | Conversa longa | **Parte.** Só com o modelo | em parte · a conversa livre guarda tudo o que foi dito e se despede antes de a memória do modelo encher; quem pediu 20 minutos ou mais por dia conversa até 25 falas em vez de 14. Falta provar 25 falas com o modelo de verdade |
+| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · responde ao que a própria cena manda perguntar (1.124 de 1.128), aceita pedidos, lembra do que foi escolhido, pula a pergunta que já foi respondida, e o que cada pessoa sabe muda ao longo da cena. As falas ainda seguem uma ordem |
+| 65 | Conversa longa | **Parte.** Só com o modelo | feito · com o modelo de verdade, num emulador de 8 GB: 24 respostas seguidas, 5,5 minutos, despedida sozinha, 651 MB no máximo só do app, metade das respostas em até 5,1 s e 95% em até 7,4 s (execução 51591537368) |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | em parte · quem você chama pelo nome responde primeiro; papéis e desacordos estão nas 33 cenas em grupo |
-| 67 | Interrupção natural | **Parte.** Por toque | em parte · com um toque, em qualquer ligação. Falando, só com fone de ouvido e como experiência desligada (Opções, “Interromper falando”): quem começa a falar é ouvido desde a primeira palavra, e uma tosse não para ninguém. Provado com testes; falta um celular de verdade |
+| 67 | Interrupção natural | **Parte.** Por toque | em parte · com um toque, em qualquer ligação, e na hora: ninguém espera a frase seguinte ficar pronta. Falando, só com fone de ouvido e como experiência desligada (Opções, “Interromper falando”); uma caixa de som que o Android toma por fone é percebida pelo eco. Provado com ligações inteiras nos testes e no emulador; falta um celular de verdade |
 | 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | feito: “Preciso de mais tempo para pensar” na ligação e em Opções (espera 1,6 vez mais); quem é cortado duas vezes ganha tempo sem pedir; depois de 24 s o próximo respiro encerra, em vez de cortar uma palavra. Falta ouvir pela voz se a pessoa terminou (148) |
 | 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | feito: uma sugestão só aparece se houver uma fala sua por trás, e cita a fala como ela foi |
 | 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | feito: a cena inventada aparece antes da ligação, com papéis, lugar, objetivos e dificuldade; sem o modelo, o pedido em português encontra as cenas escritas mais parecidas |
@@ -289,6 +289,35 @@ teste que falhava. Todos foram corrigidos e viraram testes do projeto (`SecondRe
 | 183 | O app mandava ligar duas palavras exatamente onde mostrava o lugar de respirar | onde se respira não se liga nada |
 
 Quatro verificações minhas nunca poderiam falhar, porque uma barra invertida tinha se perdido (`"\b"`): estão consertadas, e passam.
+
+### Terceira revisão independente, de 24/12/2026
+
+Outro agente leu o que mudou depois da segunda revisão e trouxe 17 achados, 16 com teste que falhava. Para isso construiu um “mundo de
+mentira” em que a ligação de verdade roda inteira, em tempo real, com vozes, ouvido e modelo de linguagem fingidos: ele ficou no
+projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligação.
+
+| Nº | O que acontecia | Agora |
+|---|---|---|
+| 184 | **A ligação congelava** (“está pensando…” para sempre) para quem desligasse, saísse ou tocasse enquanto a voz da próxima frase era feita. Defeito novo, meu, da mesma manhã; o emulador o achou uma hora antes da revisão | corrigido na raiz, com testes do palco. Nunca chegou a uma versão publicada |
+| 185 | “Once again, please” deixou de ser entendido; “I can't hear anything”, numa cena sobre um fone quebrado, virava pedido de repetição | os dois certos |
+| 186 | “Who do you live with?”, “Where in Brazil do you live?” e “What's your WhatsApp?” passavam para uma criança, também em cenas criadas; “moved to Recife” ficava guardado | barrados; numa cena criada a pergunta é trocada por outra, e nenhum lugar é guardado sobre uma criança |
+| 187 | O que se dizia por cima de “Let me think.” virava a resposta da pergunta seguinte (só com fone e a experiência ligada) | não é ouvido |
+| 188 | “Thirteen or thirty?” “No, forty.” virava “thirty”; pedir para repetir a dúvida perdia a frase | aceita um terceiro número, pergunta de novo uma vez, e vale também por escrito |
+| 189 | Quem serve ou ensina ainda recebia dicas de cliente em cinco cenas | dicas próprias nas cinco |
+| 190 | “I love coffee” cumpria o objetivo “Order a coffee” numa cena criada | contar algo não é fazer |
+| 191 | Ao voltar de uma pausa a tela dizia “Sua vez” antes da hora; durante um silêncio dizia “está falando” | a tela diz quem pensa e quem fala |
+| 192 | Numa aula, barulho contava como esquecimento; sair em “vou encurtar um pouco” pulava aquela frase para sempre | pergunta de novo; a frase encurtada continua por fazer |
+| 193 | Um microfone podia ficar aberto depois da ligação, num celular sem memória | um de cada vez, sempre fechado |
+| 194 | Uma caixa de som Bluetooth passa por fone, e as pessoas se interromperiam sozinhas (só lido, sem teste do revisor) | o eco é percebido, a fala recomeça, e a tela avisa; com teste |
+
+### Achados dos laboratórios, 24/12/2026
+
+| Nº | O que se viu | Agora |
+|---|---|---|
+| 195 | Nas cenas em que a pessoa serve, o modelo trocava de papel: o cliente oferecia mesa, porque na biografia tem um restaurante. E contava conversas que nunca houve (“when we talked last week”) | as instruções separam a cena da biografia e fecham a memória; as dez cenas são jogadas no laboratório, e os papéis se mantêm |
+| 196 | “O que pedirem primeiro acabou” era sorteado também para quem vinha comprar | cada surpresa só para quem combina com ela |
+| 197 | Cenas criadas com a missão em inglês, exemplos com “[Your Name]”, e a avó que dizia “Hello, Grandma!” | trocados por algo certo antes de aparecer |
+| 198 | **Nativos perdem 14% dos TH do fim da palavra (“month”) e 8% dos do meio (“without”)**, contra 1,5% no começo: a média escondia | em prova: um limite para cada lugar da palavra, e nenhum som de nativo com mais de 3% de engano. Régua escrita antes: no máximo 5% nos dois lugares, com outros leitores |
 
 ## Entregas
 
