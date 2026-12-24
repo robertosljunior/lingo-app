@@ -14,6 +14,8 @@ class Gist private constructor(
     val denies: Boolean,
     /** What would answer it: a moment, a place, a person, a reason…; null for yes or no, and for what is not a question. */
     private val wants: Want?,
+    /** Only the mark at the end says that it asks: "Two nights?", "Breakfast included?". */
+    val onlyMarked: Boolean = false,
 ) {
     private enum class Want { MOMENT, PLACE, PERSON, REASON, TIME, PRICE, AGE, DISTANCE, NUMBER, THING }
 
@@ -49,11 +51,12 @@ class Gist private constructor(
 
         fun of(text: String): Gist {
             var s = " " + SpokenText.words(text).joinToString(" ") { it.lowercase() } + " "
-            val asks = if (knowing.containsMatchIn(s)) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || question.containsMatchIn(s.trim())
+            val ordered = question.containsMatchIn(s.trim())
+            val asks = if (knowing.containsMatchIn(s)) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || ordered
             val denies = denial.containsMatchIn(s)
             for ((pattern, idea) in same) s = pattern.replace(s, " $idea ")
             val wants = if (asks == false) null else wanted.firstOrNull { it.first.containsMatchIn(s) }?.second
-            return Gist(s.trim().split(whitespace).filter { it.length > 1 && it !in empty }.map(::stem).toSet(), asks, denies, wants)
+            return Gist(s.trim().split(whitespace).filter { it.length > 1 && it !in empty }.map(::stem).toSet(), asks, denies, wants, onlyMarked = asks == true && !ordered && !knowing.containsMatchIn(s))
         }
 
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }

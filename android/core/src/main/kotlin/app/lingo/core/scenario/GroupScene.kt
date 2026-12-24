@@ -25,10 +25,10 @@ data class ScriptLine(val who: Char, val join: Join, val laugh: Boolean, val tex
     }
 }
 
-/** Something said only when the learner used one of the [words]. */
+/** Something said only when the learner used one of the [words], and did not deny it. */
 class Echo(words: List<String>, val line: ScriptLine) {
-    private val pattern = Regex("\\b(${words.joinToString("|") { Regex.escape(it) }})\\b", RegexOption.IGNORE_CASE)
-    fun fits(heard: String): Boolean = pattern.containsMatchIn(heard)
+    private val trigger = Trigger(words)
+    fun fits(heard: String): Boolean = trigger.fits(heard)
 }
 
 /** What happens between two moments in which the learner speaks. */
@@ -43,9 +43,15 @@ class GroupScene(
     /** What somebody there knows when asked; each answer says who gives it: "B: At seven." */
     val facts: List<Fact> = emptyList(),
 ) {
+    /** For the language model, which plays the rest of an own scene by itself. */
+    fun onlyOpening() = GroupScene(situation, place, casts, choices, beats.take(1), goals, words, facts)
+
     companion object {
-        /** A scene from the learner's own words: only its first line exists, the rest is improvised. */
-        fun improvised(s: Scenario) = GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), listOf(Beat(listOf(ScriptLine('A', Join.AFTER, false, s.situation.lines.first())), emptyList())))
+        /** A scene from the learner's own words. Its people take turns with the few lines that fit any subject. */
+        fun improvised(s: Scenario): GroupScene {
+            val people = s.cast.size.coerceIn(1, 3)
+            return GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), s.situation.lines.mapIndexed { i, l -> Beat(listOf(ScriptLine('A' + i % minOf(people, 2), Join.AFTER, false, l)), emptyList()) })
+        }
     }
 }
 

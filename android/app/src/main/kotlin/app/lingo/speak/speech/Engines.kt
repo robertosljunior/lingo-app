@@ -16,6 +16,7 @@ import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.Linking
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
@@ -29,6 +30,7 @@ import app.lingo.speak.talk.mindFile
 import java.io.Closeable
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -51,7 +53,10 @@ class Knowledge(private val context: Context) {
     fun waysToReachGoals(id: String): List<List<String>> = situations.talk(id)?.goals ?: groups[id]?.goals.orEmpty()
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
+
+    /** Null until the lab has said how often it is right (tools/lab/links.py): nothing about links is shown then. */
+    private val linking: Linking? by lazy { runCatching { Linking.parse(text("links.json")) }.getOrNull() }
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     /** Null while the network is not in the app: goals then follow the words alone. */
@@ -83,12 +88,12 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
 
     suspend fun warm() = use { }
 
+    /** Forgotten first and closed to the end, even if whoever asked has left: a model closed halfway must never be used again. */
     suspend fun free() = lock.withLock {
-        value?.let {
-            withContext(Dispatchers.Default) { it.close() }
-            BlackBox.note("$name solto, ${BlackBox.memory()}")
-        }
+        val old = value ?: return@withLock
         value = null
+        withContext(NonCancellable + Dispatchers.Default) { runCatching { old.close() }.onFailure { BlackBox.note("$name não fechou bem", it) } }
+        BlackBox.note("$name solto, ${BlackBox.memory()}")
     }
 }
 
@@ -122,8 +127,14 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      * Asked right before a call: other apps may have taken the memory the language model needs. On the processor a
      * whole call takes 0.5 to 0.6 GB (measured on emulators). On the graphics chip of a real phone nobody has measured
      * it, so there one fall asks for much more room the next time; see [MindGuard] for when that is forgiven.
+     *
+     * A model that is awake already (it may have just invented a scene) has taken its part, and says nothing about the
+     * rest: the ears and the voices still have to come in.
      */
-    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
+    fun roomForMind(): Boolean = memory().let { m ->
+        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !voices.loaded) 700_000_000L else 0L
+        !m.lowMemory && m.availMem > asked
+    }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem; ${BlackBox.memory()}") }
 
     /**
      * Asked when everything a call needs is awake and nobody has spoken yet. Close to the limit the
@@ -164,8 +175,17 @@ class Engines(private val context: Context, private val store: ModelStore, val k
 
     private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
 
+    @Volatile private var caller: Any? = null
+
     /** A call is going on, perhaps paused behind another app: its models must stay. */
-    @Volatile var busy = false
+    val busy: Boolean get() = caller != null
+
+    @Synchronized fun engage(who: Any) {
+        caller = who
+    }
+
+    /** False when another call has begun meanwhile: then nothing that both share may be touched. */
+    @Synchronized fun release(who: Any): Boolean = (caller === who).also { if (it) caller = null }
 
     /** Called when the app goes to the background: the largest models are given back to the phone. */
     suspend fun rest() {

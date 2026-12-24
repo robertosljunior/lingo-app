@@ -1,6 +1,7 @@
 package app.lingo.core.talk
 
 import app.lingo.core.people.Person
+import app.lingo.core.scenario.Denial
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.SceneTalk
 import app.lingo.core.scenario.WordNote
@@ -9,32 +10,47 @@ import kotlin.random.Random
 
 /** What a learner may say in any conversation, and what it means for whoever listens. */
 internal object Talk {
-    private val bye = Regex("\\b(bye|goodbye)\\b|^(okay |well |so |thanks |thank you )*see you\\b|\\bsee you (soon|later|tomorrow|then|next|on)\\b|\\b(have to|need to|got to|gotta|must|should) go( now| then| sorry| thanks| thank you)*$")
+    private val bye = Regex(
+        "\\b(bye|goodbye)\\b|^(okay |well |so |thanks |thank you )*see you\\b|\\bsee you (soon|later|tomorrow|then|next|on)\\b|" +
+            "\\bi( really| just)? ?(have to|need to|must|should|'ve got to|gotta) (go|leave|hang up)( now| then| sorry| thanks| thank you)*$|\\b(got to|gotta) go( now| then| sorry)*$",
+    )
 
-    /** Saying goodbye. "I have to go to work" and "do I have to go by bus?" are part of the talk. */
-    fun leaving(heard: String): Boolean = SpokenText.words(heard).let { w -> w.size <= 7 && bye.containsMatchIn(w.joinToString(" ") { it.lowercase() }) } && Gist.of(heard).asks != true
+    /** Saying goodbye. "I have to go to work", "it's so good to see you" and "can I see you on Friday?" are part of the talk. */
+    fun leaving(heard: String): Boolean = SpokenText.words(heard).let { w -> w.size <= 7 && bye.containsMatchIn(w.joinToString(" ") { it.lowercase() }) } && Gist.of(heard).asks != true && !heard.trim().endsWith("?")
 
-    /** Not "is the bus slower?". */
-    val slowDown = Regex("\\b(repeat|again please|say (it|that) again|slow down|one more time|pardon)\\b|\\b(speak|talk|say|go|it|that|bit|little|more) (more )?(slower|slowly)\\b|^(slower|slowly)( please)?$")
-    val lost = Regex("\\b(don't|do not|didn't|not) (understand|get it|know what)\\b|^(help|help me|i'm lost|what|sorry|excuse me)$")
+    /** Asked of the other person. "I repeat: one in the morning" and "is the bus slower?" ask nothing. */
+    val slowDown = Regex(
+        "\\b(can|could|would|will) you (please )?(repeat|say (it|that) (again|slower|slowly)|slow down)\\b|^(please |sorry |okay )*(repeat|say (it|that) again|slow down|one more time|pardon)( that| it| me| again| the question| please| sorry)*$|" +
+            "\\bagain please$|\\b(speak|talk|say|go|it|that|bit|little|more|again) (more )?(slower|slowly)\\b|^(slower|slowly)( please)?$",
+    )
+
+    /** They did not follow. "I don't understand modern art" is an opinion. */
+    val lost = Regex(
+        "\\b(don't|do not|didn't|did not|can't|cannot|not) (understand|get it|get that|follow)( (you|that|it|this|the question|anything|a word|well|very well|what you (said|say|mean)|sorry|sir|please))*$|" +
+            "^(sorry |but |and )*i (don't|do not) know what (you|that|this|it) .*$|^(help|help me|i'm lost|what|sorry|excuse me)$",
+    )
 
     /** Something was said that was not clear, without naming a word. */
     val unclear = Regex("^(sorry )?(what do you mean|what does (that|this|it) mean|can you explain|could you explain|explain please|i don't follow|say that in another way)( please| that| it| by| with)*$")
 
-    /** A word somebody wants explained. After "what's the price?" nobody can be [sure] that the word is the problem. */
-    class Asked(val word: String, val sure: Boolean)
+    /**
+     * A word somebody wants explained. After "what is rent?" nobody can be [sure] that the word is the problem, and
+     * with [the] ("what's the rent?") it hardly ever is.
+     */
+    class Asked(val word: String, val sure: Boolean, val the: Boolean = false)
 
     private val meaning = listOf(
         "\\bwhat (?:do|did) you mean (?:by |with )?(?:the word |saying )?(.+)$", "\\bwhat (?:does|do|is|means?) (?:the word |the )?(.+?) means?\\b", "^(?:sorry |but )?what means? (.+)$",
         "\\bmeaning of (?:the word )?(.+)$", "\\bdon't (?:know|understand) (?:the word|what is|what) (.+?)(?: is| means?)?$", "\\bthe word (.+)$",
     ).map(::Regex)
-    private val whatIs = Regex("^(?:sorry |but |and )?what(?:'s| is| are) (?:a |an |the )?(\\w+(?: \\w+)?)$")
+    private val whatIs = Regex("^(?:sorry |but |and |so )?what(?:'s| is| are) (?:a |an |(?:the|your|our) )?(\\w+(?: \\w+)?)$")
+    private val value = Regex("^(?:sorry |but |and |so )?what(?:'s| is| are) (?:the|your|our) ")
     private val nothing = setOf("that", "this", "it", "you", "", "your name", "the time", "your job")
 
     /** The word somebody wants explained; null when they ask for something else. */
     fun wordAsked(text: String): Asked? {
         fun Regex.word() = findAll(text).lastOrNull()?.groupValues?.get(1)?.trim()?.removePrefix("the word ")?.takeIf { it !in nothing && it.count { c -> c == ' ' } < 4 }
-        return meaning.firstNotNullOfOrNull { it.word() }?.let { Asked(it, true) } ?: whatIs.word()?.let { Asked(it, false) }
+        return meaning.firstNotNullOfOrNull { it.word() }?.let { Asked(it, true) } ?: whatIs.word()?.let { Asked(it, false, value.containsMatchIn(text)) }
     }
 
     fun sameWord(a: String, b: String): Boolean {
@@ -54,8 +70,19 @@ internal object Talk {
     val numbers = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen " +
         "twenty thirty forty fifty sixty seventy eighty ninety hundred thousand half").split(' ').toSet()
     val yesOrNo = Regex("^(yes|yeah|yep|no|nope|sure|of course|not really|i do|i don't)\\b")
-    val sad = Regex("\\b(sad|bad|terrible|awful|sick|ill|died|death|lost|problem|hurt|pain|worried|afraid|angry|hate|difficult|horrible|tired|broken)\\b")
-    val happy = Regex("\\b(love|loved|great|good|happy|amazing|beautiful|fun|funny|excited|best|wonderful|nice|won|enjoy|enjoyed|delicious|cool)\\b")
+    private val sad = Regex("(?<![\\w'])(sad|bad|terrible|awful|sick|ill|died|death|lost|problem|hurt|pain|worried|afraid|angry|hate|difficult|horrible|tired|broken)(?![\\w'])")
+    private val happy = Regex("(?<![\\w'])(love|loved|great|good|happy|amazing|beautiful|fun|funny|excited|best|wonderful|nice|won|enjoy|enjoyed|delicious|cool)(?![\\w'])")
+    private val well = Regex("(?<![\\w'])(great|good(?! (?:idea|time|place|reason|at|enough))|happy|nice|fun|funny|enjoy|enjoyed)(?![\\w'])")
+
+    /** What to feel about it: true for joy, false for sorrow, null when there is no telling. "No problem" is no problem, and in "hard, but I loved it" the end counts. */
+    fun feeling(heard: String): Boolean? = Denial.clauses(heard).asReversed().firstNotNullOfOrNull { c ->
+        val no = Denial.of(c)
+        when {
+            !no && sad.containsMatchIn(c) || no && well.containsMatchIn(c) -> false
+            !no && happy.containsMatchIn(c) -> true
+            else -> null
+        }
+    }
 
     /** Words that are kind and say nothing: they do not answer a question. */
     val greeting = Regex("^((hello|hi|hey|good (morning|afternoon|evening|night|day)|excuse me|sorry|please|thanks|thank you( very much| so much)?|okay|oh|great|nice to meet you|sir|madam|miss)( there| again)? ?)+$")
@@ -95,6 +122,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
     /** Everything was said and the learner was asked if there is anything else. */
     private var closing = false
+
+    /** The question that was left open for a moment. */
+    private var waited: Int? = null
     private val usedReactions = HashSet<String>()
     private val facts = Answers(talk?.facts.orEmpty())
 
@@ -119,18 +149,26 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
             }
         }
 
-        val reaction = at?.let { i -> talk?.reactions?.getOrNull(i)?.firstOrNull { it.fits(text) } }?.text
+        val woken = at?.let { i -> talk?.reactions?.getOrNull(i)?.firstOrNull { it.fits(heard) } }
+        // "I need a minute" gets its minute, once for each question.
+        if (woken?.waits == true && waited != at) {
+            waited = at
+            return Reply(woken.text)
+        }
+        val reaction = woken?.takeIf { !it.waits }?.text
         var known: String? = null
         var lead: String? = null
         val asking = parts.filter { s -> s.endsWith("?") || Gist.of(s).asks != false }.ifEmpty { if (expected != null) parts else emptyList() }
         if (asking.isNotEmpty()) {
-            known = expected ?: personal(text) ?: asking.firstNotNullOfOrNull(facts::find)
+            known = expected ?: personal(text) ?: asking.firstNotNullOfOrNull(facts::find) ?: Talk.wordAsked(text)?.takeIf { it.the }?.let { facts.about(it.word) }
             // A wish or an idea moves the talk forward by itself. A question only comes back to what was being asked when nobody had answered that yet.
             val wish = asking.all { Gist.of(it).asks == null || Talk.offer.containsMatchIn(Answers.plain(it)) || Talk.proposal.containsMatchIn(Answers.plain(it)) }
             val goesOn = wish || answeredToo(parts) || offersHelp.containsMatchIn(last) || wantsQuestions.containsMatchIn(last)
             when {
                 known != null -> if (!goesOn || next >= lines.size) return aside(known)
                 reaction != null -> Unit
+                // "Two nights?", with a doubt in the voice, answers us. Only the mark says that it is a question.
+                asking.all { Gist.of(it).onlyMarked } -> Unit
                 Talk.offer.containsMatchIn(text) -> lead = pick(accepts)
                 Talk.proposal.containsMatchIn(text) -> if (next >= lines.size) lead = pick(agreed)
                 // Often the very thing the scene is about, so it is never refused.
@@ -165,7 +203,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         val line = lines[next++]
         last = line
         first?.let { return Reply("$it " + withoutGreeting(line)) }
-        return Reply(if (startsWithReaction.containsMatchIn(line)) line else react(text, words) + " " + line)
+        return Reply(if (startsWithReaction.containsMatchIn(line)) line else react(heard, words) + " " + line)
     }
 
     /** Answers, and comes back to what was being asked; not every time, because nobody repeats the same question three times in a row. */
@@ -181,9 +219,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
     private fun finish(first: String? = null): Reply = Reply(listOfNotNull(first, pick(goodbyes).replace("{name}", learnerName)).joinToString(" "), ends = true)
 
-    private fun react(text: String, words: List<String>): String = when {
-        Talk.sad.containsMatchIn(text) -> pick(sorry)
-        Talk.happy.containsMatchIn(text) -> pick(great)
+    private fun react(heard: String, words: List<String>): String = when {
+        Talk.feeling(heard) == false -> pick(sorry)
+        Talk.feeling(heard) == true -> pick(great)
         words.first() in setOf("no", "nope", "not", "never") -> pick(noted)
         words.size >= 14 -> pick(impressed)
         else -> pick(neutral)
@@ -199,6 +237,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** "What do you mean by spoiling?" gets an explanation, and then the question again, without the hard word. */
     private fun explain(text: String): Reply? {
         val about = Talk.wordAsked(text) ?: return null
+        if (about.the && facts.about(about.word) != null) return null
         val note = talk?.words?.firstOrNull { Talk.explains(it.word, about) }
         if (note != null) return Reply("${note.word.replaceFirstChar { it.uppercase() }}? It means ${note.simple}. " + easier(), slow = true, note = note)
         person.localWords.firstOrNull { Talk.explains(it.word, about) }?.let { return Reply("Ah, that's a word we use here. You can see it on your screen. " + easier(), slow = true, note = WordNote(it.word, "", it.meaning)) }
@@ -207,12 +246,12 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         return if (ours) Reply("Let me say it without that word. " + easier(), slow = true) else null
     }
 
-    /** Simple questions about the partner have real answers. */
+    /** Simple questions about the partner have real answers. Who they are in the scene comes first: a classmate is ten, whoever plays the part. */
     private fun personal(text: String): String? = when {
-        Regex("\\bhow old are you\\b").containsMatchIn(text) -> "I'm ${SpokenText.number(person.age.toLong()).joinToString("-")}. Don't tell anyone!"
-        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> "I live in ${person.cityInEnglish}."
-        Regex("\\bwhat('s| is) your name\\b|\\bwho are you\\b").containsMatchIn(text) -> "I'm ${person.name}."
-        Regex("\\bhow are you\\b(?!.*\\b(going|getting)\\b)").containsMatchIn(text) && text.split(' ').size <= 9 -> "I'm very well, thank you."
+        Regex("\\bhow old are you\\b").containsMatchIn(text) -> facts.expected("How old are you?") ?: "I'm ${SpokenText.number(person.age.toLong()).joinToString("-")}."
+        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> facts.expected("Where are you from?") ?: facts.expected("Where do you live?") ?: "I live in ${person.cityInEnglish}."
+        Regex("\\bwhat('s| is) your name\\b|\\bwho are you\\b").containsMatchIn(text) -> facts.expected("What is your name?") ?: facts.expected("Who are you?") ?: "I'm ${person.name}."
+        Regex("\\bhow are you\\b(?!.*\\b(going|getting)\\b)").containsMatchIn(text) && text.split(' ').size <= 9 -> facts.expected("How are you?") ?: "I'm very well, thank you."
         Regex("\\bare you (a )?(real|robot|human|ai|an ai|a robot|a person)\\b").containsMatchIn(text) -> "I'm a character in the Lingo app, but I love talking to you."
         Regex("\\b(can|could) you help me( please)?$").containsMatchIn(text) -> "Of course I can."
         Talk.andYou.containsMatchIn(text) -> if (howAreYou.containsMatchIn(last)) "I'm very well, thank you." else pick(aboutMe)

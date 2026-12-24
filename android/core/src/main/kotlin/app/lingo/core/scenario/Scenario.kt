@@ -68,10 +68,16 @@ class WordNote(val word: String, val simple: String, val portuguese: String)
 /** Something the other person knows and tells when asked. */
 class Fact(val questions: List<String>, val answer: String)
 
-/** A reaction to an answer that has one of the [words]. */
-class Reaction(words: List<String>, val text: String) {
-    private val pattern = Regex("\\b(${words.joinToString("|") { Regex.escape(it) }})\\b", RegexOption.IGNORE_CASE)
-    fun fits(heard: String): Boolean = pattern.containsMatchIn(heard)
+/** A reaction to an answer that has one of the [words]. One that [waits] leaves the question open: "I need a minute" is no answer yet. */
+class Reaction(words: List<String>, written: String) {
+    private val trigger = Trigger(words)
+    val waits: Boolean = written.startsWith(WAIT)
+    val text: String = written.removePrefix(WAIT)
+    fun fits(heard: String): Boolean = trigger.fits(heard)
+
+    private companion object {
+        const val WAIT = "(wait) "
+    }
 }
 
 /** What makes the lines of a scene a talk. It stays out of [Situation], which travels with every saved call. */

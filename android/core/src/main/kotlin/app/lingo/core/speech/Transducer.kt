@@ -38,8 +38,11 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
             val piece = best(v, 0, pieces.size)
             var jump = best(v, pieces.size, v.size) - pieces.size
             if (piece != nothing) {
-                val p = probability(v, piece)
-                if (sure.isEmpty() || pieces[piece].startsWith('▁')) sure += p else sure[sure.lastIndex] = minOf(sure.last(), p)
+                // Whether a full stop or a comma comes next says nothing about the words.
+                if (pieces[piece].any(Char::isLetterOrDigit)) {
+                    val p = probability(v, piece)
+                    if (sure.isEmpty() || pieces[piece].startsWith('▁')) sure += p else sure[sure.lastIndex] = minOf(sure.last(), p)
+                }
                 said.append(pieces[piece])
                 memory = remember(piece, memory)
             }

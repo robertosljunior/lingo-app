@@ -59,8 +59,16 @@ class Skill(
             Spot.BEFORE_I -> next == IY || next == IH
             Spot.FIRST -> i == 0
             Spot.BARE -> if (s.phone == S) i == 0 && next?.isVowel == false else next == null
-            Spot.ED -> next == null && word.length > 4 && word.endsWith("ed")
+            Spot.ED -> next == null && isPast(word)
         }
+    }
+
+    companion object {
+        private val notPast = setOf("hundred", "sacred", "hatred", "naked", "wicked", "kindred", "crooked", "rugged", "infrared", "aged", "beloved")
+        private val pastInEed = setOf("agreed", "disagreed", "freed", "guaranteed", "refereed")
+
+        /** Whether the -ED at the end of a word is the one of the past: "speed", "indeed" and "hundred" only look like it. */
+        fun isPast(word: String): Boolean = word.lowercase().let { w -> w.length > 4 && w.endsWith("ed") && w !in notPast && (!w.endsWith("eed") || w in pastInEed) }
     }
 }
 

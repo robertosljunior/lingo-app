@@ -19,6 +19,13 @@ class Answers(facts: List<Fact>) {
         return known.map { f -> f to f.ways.maxOf { (q, gist) -> if (g.about.isEmpty()) alike(p, q) else g.like(gist) } }.maxByOrNull { it.second }?.takeIf { it.second >= 0.5 }?.first?.answer
     }
 
+    /** The fact about one thing: "what's the rent?" is answered by what the scene says of the rent. */
+    fun about(word: String): String? {
+        val ideas = Gist.of(word).about
+        if (ideas.isEmpty()) return null
+        return known.flatMap { f -> f.ways.map { f to it.second.about } }.filter { it.second.containsAll(ideas) }.minByOrNull { it.second.size }?.first?.answer
+    }
+
     /** "What should I do?" has no word that says what it is about: there the whole sentence has to be nearly the same. */
     private fun alike(a: String, b: String): Double {
         val (x, y) = a.split(' ').toSet() to b.split(' ').toSet()
@@ -26,7 +33,9 @@ class Answers(facts: List<Fact>) {
     }
 
     companion object {
-        /** The words alone, as they are compared. */
-        fun plain(s: String): String = SpokenText.words(s).joinToString(" ") { it.lowercase() }
+        private val short = Regex("\\b(what|where|who|how|when|why|that|it|there|here|he|she)'s\\b")
+
+        /** The words alone, as they are compared: "What's your name?" and "what is your name" are the same question. */
+        fun plain(s: String): String = short.replace(SpokenText.words(s).joinToString(" ") { it.lowercase() }, "$1 is").replace("i'm ", "i am ").replace("you're ", "you are ").replace("they're ", "they are ")
     }
 }

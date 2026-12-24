@@ -1,5 +1,6 @@
 package app.lingo.core.scenario
 
+import app.lingo.core.content.Decency
 import app.lingo.core.people.People
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -155,7 +156,10 @@ object Prompts {
         val goals: List<String>,
         val words: List<String>,
         @SerialName("first_line") val firstLine: String,
-    )
+    ) {
+        /** Whatever the model invented is shown and said, so all of it has to be fit for this learner. */
+        fun fits(child: Boolean): Boolean = (listOf(title, mission, place, learnerRole, partnerRole, firstLine) + goals + words).all { Decency.fits(it, child) }
+    }
 
     val SCENE_SCHEMA = """
         {"type":"object","properties":{"title_pt":{"type":"string","maxLength":40},"mission_pt":{"type":"string","maxLength":110},

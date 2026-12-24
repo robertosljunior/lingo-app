@@ -35,7 +35,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
 
     /** The learner said goodbye, and not in the first minute by mistake. */
-    fun leaving(heard: String): Boolean = at >= 3 && Talk.leaving(heard)
+    fun leaving(heard: String): Boolean = at >= minOf(3, scene.beats.size) && Talk.leaving(heard)
 
     /** The learner is lost or wants to hear it again: the scene waits for them. */
     fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
@@ -64,8 +64,8 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         // A question about the scene has its answer; other words may still wake a line written for this moment.
         val parts = Gist.sentences(heard)
         val fact = (parts.firstNotNullOfOrNull(facts::expected) ?: parts.filter { it.endsWith("?") || Gist.of(it).asks == true }.firstNotNullOfOrNull(facts::find))?.let(ScriptLine::parse)
-        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
-        if (fact == null && echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {
+        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(heard) }
+        if (fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
             return Answer(say(more))
         }
@@ -75,8 +75,8 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
                 Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted
                 Gist.of(heard).asks == null -> if (heard.trim().endsWith("?")) accepted else neutral
                 heard.trim().endsWith("?") || Gist.of(heard).asks == true -> asked
-                Talk.sad.containsMatchIn(text) -> sorry
-                Talk.happy.containsMatchIn(text) -> glad
+                Talk.feeling(heard) == false -> sorry
+                Talk.feeling(heard) == true -> glad
                 words.first() in setOf("no", "nope", "not", "never") -> noted
                 words.size >= 14 -> impressed
                 else -> neutral
@@ -179,6 +179,10 @@ class GroupLines(private val cast: List<Person>, learner: String, heard: String 
     private val stop = Regex("(?i)^${Regex.escape(learner)}$")
     private val said = SpokenText.words(heard).map { it.lowercase() }.toSet()
     private var echo = false
+
+    /** Somebody on the call has the learner's name: those lines are theirs, not words put in the learner's mouth. */
+    private val namesake = cast.any { it.name.equals(learner, true) || it.fullName.equals(learner, true) }
+
     /** A name and a colon count only where a line begins: "Be nice, Noah: it's her turn" is one person talking. */
     private val tag = Regex("(?:^|\n)\\s*[*_]*(${(cast.map { it.name } + cast.map { it.fullName } + learner).distinct().sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})[*_]*\\s*:[*_]*\\s*", RegexOption.IGNORE_CASE)
     private var who: Person = cast.first()
@@ -201,7 +205,7 @@ class GroupLines(private val cast: List<Person>, learner: String, heard: String 
         for (m in tag.findAll(sentence)) {
             cue(sentence.substring(from, m.range.first))?.let { out += it }
             from = m.range.last + 1
-            if (stop.matches(m.groupValues[1])) {
+            if (!namesake && stop.matches(m.groupValues[1])) {
                 val words = SpokenText.words(sentence.substring(from)).map { it.lowercase() }
                 echo = words.isNotEmpty() && words.count { it in said } * 10 >= words.size * 6
                 if (!echo) overstepped = true

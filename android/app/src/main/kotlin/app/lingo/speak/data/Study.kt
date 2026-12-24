@@ -37,6 +37,7 @@ import app.lingo.core.scenario.Situation
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
 import java.io.File
 import java.time.ZoneId
@@ -128,8 +129,11 @@ class Study(
     )
 
     suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000): Long = withContext(Dispatchers.IO) {
-        val name = pcm?.takeIf { settings.keepRecordings.first() }?.let { "$session-$position.wav" }
-        if (name != null) Wav.write(File(recordings, name), pcm, rate)
+        // Without room for the sound the words are still kept, and the call goes on.
+        val name = pcm?.takeIf { settings.keepRecordings.first() }?.let { "$session-$position.wav" }?.takeIf { n ->
+            val f = File(recordings, n)
+            runCatching { Wav.write(f, pcm, rate) }.onFailure { BlackBox.note("gravação não coube", it); f.delete() }.isSuccess
+        }
         dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate))
     }
 
@@ -238,7 +242,8 @@ class Study(
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
         val now = clock()
         val slips = known ?: model(p)[skill.id].slips
-        val own = dao.slips(p.id, skill.id, 6).map { OwnExample(it.said!!, it.better) }
+        val whole = settings.wholeSince(now)
+        val own = dao.slips(p.id, skill.id, 6).map { e -> OwnExample(e.said!!, e.better?.takeIf { e.atMillis >= whole }) }
         val previous = dao.allModules(p.id).filter { it.skillId == skill.id }.maxByOrNull { it.createdAt }?.let { decode(it).shape }
         val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous))
         dao.upsert(ModuleRow(m.id, p.id, skill.id, json.encodeToString(LearningModule.serializer(), m), now))

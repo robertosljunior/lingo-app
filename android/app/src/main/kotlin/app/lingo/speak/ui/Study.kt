@@ -91,7 +91,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
         Text("Praticar", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp))
         Text("Aulas curtas, feitas com frases de verdade e com os seus tropeços.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
         if (due > 0) {
-            Panel(onClick = { nav.navigate(Review) }, color = L.c.closeSoft) {
+            Panel(onClick = { nav.go(Review) }, color = L.c.closeSoft) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Dizer de novo", style = T.heading)
@@ -103,12 +103,12 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
         }
         if (open.isNotEmpty()) {
             Section("Feitas para você")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.go(Lesson(m.id)) } } }
         }
         Section("Tudo que dá para treinar")
         Buttons { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
         Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-            Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.navigate(SkillRoute(s.id)) } }
+            Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.go(SkillRoute(s.id)) } }
         }
         Spacer(Modifier.height(28.dp))
     }
@@ -146,7 +146,7 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
     var making by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+            Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.back() } }
             Text(s.title, style = T.hero, color = L.c.ink)
             Text(s.problem, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
             Panel(Modifier.padding(top = 16.dp), color = L.c.accentSoft) { Text(s.howTo, style = T.strong) }
@@ -162,7 +162,7 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
             scope.launch {
                 val m = kit.study.lesson(p, s)
                 making = false
-                nav.navigate(Lesson(m.id))
+                nav.go(Lesson(m.id))
             }
         }
     }
@@ -239,7 +239,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             sessions.take(30).forEach { s ->
                 val when_ = Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault()).format(f)
-                Panel(onClick = if (s.kind == SessionKind.CALL) ({ nav.navigate(Report(s.id)) }) else null, pad = 14.dp) {
+                Panel(onClick = if (s.kind == SessionKind.CALL) ({ nav.go(Report(s.id)) }) else null, pad = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(when (s.kind) { SessionKind.CALL -> Icons.Call; SessionKind.LESSON -> Icons.School; SessionKind.REVIEW -> Icons.Again }, null, Modifier.size(20.dp), L.c.soft)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -273,7 +273,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     fun save(q: Profile) = scope.launch { kit.dao.update(q) }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
-        Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+        Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.back() } }
         Text("Quem está falando?", style = T.title, color = L.c.ink)
         Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
             profiles.forEach { q ->
@@ -282,7 +282,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                     Text(q.name, style = T.label, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { nav.navigate(NewProfile()) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { nav.go(NewProfile()) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(60.dp).clip(CircleShape).background(L.c.raised), Alignment.Center) { Icon(Icons.Add, null, Modifier.size(28.dp), L.c.ink) }
                 Text("Novo", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
             }
@@ -323,7 +323,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 
         Section("Partes do Lingo")
         LaunchedEffect(Unit) { kit.store.refresh() }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.navigate(Models) } } }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
 
         Section("Cópia de segurança")
         var note by remember { mutableStateOf<String?>(null) }
@@ -361,20 +361,21 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                 Buttons {
                     QuietButton("Manter") { deleting = false }
                     QuietButton("Apagar tudo") {
-                        scope.launch {
-                            val files = kit.dao.allTurns(p.id).mapNotNull { it.audio }
-                            val other = profiles.firstOrNull { it.id != p.id }
+                        val other = profiles.firstOrNull { it.id != p.id }
+                        nav.navigate(if (other == null) NewProfile(true) else Today) { popUpTo(0) }
+                        // This screen goes away with the profile: what deletes it has to outlive the screen.
+                        kit.scope.launch {
                             kit.settings.setCurrentProfile(other?.id ?: 0)
+                            val files = kit.dao.allTurns(p.id).mapNotNull { it.audio }
                             kit.dao.deleteProfile(p.id)
                             files.forEach { java.io.File(kit.recordings, it).delete() }
-                            nav.navigate(if (other == null) NewProfile(true) else Today) { popUpTo(0) }
                         }
                     }
                 }
             }
         }
-        QuietButton("Registro de falhas", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(Failures) }
-        QuietButton("Fontes e licenças", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(About) }
+        QuietButton("Registro de falhas", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.go(Failures) }
+        QuietButton("Fontes e licenças", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.go(About) }
         Text("Notas e níveis são estimativas do Lingo, não um certificado. As pessoas das ligações são fictícias.", style = T.small, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 26.dp).fillMaxWidth())
     }
 }

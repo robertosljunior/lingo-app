@@ -11,7 +11,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -119,6 +118,7 @@ import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
 import app.lingo.speak.talk.Caption
+import app.lingo.speak.talk.Manner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -299,15 +299,10 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (noise == Noise.OFF) Color(0x33FFFFFF) else Color.White, tint = if (noise == Noise.OFF) Color.White else Color(0xFF11162A)) { tuning = !tuning }
                 RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }
             }
-            if (group) Spacer(Modifier.height(stageHeight + 14.dp))
+            // The three goals, when open, lie over the faces for a moment: below them there is hardly room with large letters.
+            if (group && !goalsOpen) Spacer(Modifier.height(stageHeight + 14.dp))
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, enter = fadeIn(), exit = fadeOut()) {
-                        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(if (group) Color(0xF2151B36) else Color(0x80070B1E)).clickable { goalsOpen = false }.padding(16.dp)) {
-                            Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
-                            session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
-                        }
-                    }
                     // One line, so that the face stays free: what to do next. A tap shows the three.
                     if (v.phase != CallPhase.RINGING && !goalsOpen) {
                         val next = v.goals.indexOf(false)
@@ -325,7 +320,13 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
             val talking = v.phase !in setOf(CallPhase.RINGING, CallPhase.WRAPPING_UP, CallPhase.DONE, CallPhase.FAILED)
             // What is said takes the room that is left; the controls below never move or shrink.
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), Alignment.BottomStart) {
-                if (talking) Column(Modifier.heightIn(max = if (group) Dp.Unspecified else captionHeight).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                androidx.compose.animation.AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
+                    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(if (group) Color(0xF2151B36) else Color(0xB3070B1E)).clickable { goalsOpen = false }.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
+                        session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
+                    }
+                }
+                if (talking && !goalsOpen) Column(Modifier.heightIn(max = if (group) Dp.Unspecified else captionHeight).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                     val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
                     if (captions) v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) }
                     v.note?.let { n -> Text("${n.word} = ${n.portuguese}", style = T.strong, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
@@ -339,7 +340,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 }
             }
             when (v.phase) {
-                CallPhase.RINGING -> Ringing(session)
+                CallPhase.RINGING -> Ringing(session, free = v.manner == Manner.FREE)
                 CallPhase.WRAPPING_UP, CallPhase.DONE -> Text("Ouvindo de novo o que você disse…", style = T.title, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 80.dp))
                 CallPhase.FAILED -> Column(Modifier.fillMaxWidth().padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
@@ -501,7 +502,7 @@ private fun Goal(text: String, done: Boolean) {
 }
 
 @Composable
-private fun Ringing(s: CallSession) {
+private fun Ringing(s: CallSession, free: Boolean) {
     val t = rememberInfiniteTransition(label = "ring")
     val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "ring")
     LaunchedEffect(Unit) { s.stage.mood(Mood.IDLE) }
@@ -509,7 +510,7 @@ private fun Ringing(s: CallSession) {
         Text("Chamando…", style = T.title, color = Color.White.copy(alpha = a))
         Text(s.scenario.situation.title, style = T.heading, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
         Text(s.scenario.situation.mission, style = T.body, color = Color(0xE6FFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        (s.scenario.cast.takeIf { s.scenario.isGroup }?.tie()?.plus(".") ?: s.scenario.hint())?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
+        (s.scenario.cast.takeIf { s.scenario.isGroup }?.tie()?.plus(".") ?: s.scenario.hint().takeIf { free })?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
         Text(s.scenario.situation.words.joinToString("  ·  "), style = T.label, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
     }
 }

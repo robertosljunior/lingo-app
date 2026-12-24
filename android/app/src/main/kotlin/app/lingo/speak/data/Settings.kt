@@ -43,6 +43,9 @@ class Settings(private val context: Context) {
     suspend fun setMind(v: String) = write(MIND, v)
     suspend fun currentProfileNow(): Long = currentProfile.first()
 
+    /** From when on it is known whether a correction read the whole sentence. The versions before did not say, so theirs are no model for a lesson. */
+    suspend fun wholeSince(now: Long): Long = context.store.edit { if (it[WHOLE_SINCE] == null) it[WHOLE_SINCE] = now }[WHOLE_SINCE] ?: now
+
     private fun <T> read(key: Preferences.Key<T>, default: T): Flow<T> = context.store.data.map { it[key] ?: default }.distinctUntilChanged()
     private suspend fun <T> write(key: Preferences.Key<T>, v: T) {
         context.store.edit { it[key] = v }
@@ -54,5 +57,6 @@ class Settings(private val context: Context) {
         val KEEP_AUDIO = booleanPreferencesKey("keepRecordings")
         val MOBILE_DATA = booleanPreferencesKey("mobileData")
         val MIND = stringPreferencesKey("mind")
+        val WHOLE_SINCE = longPreferencesKey("wholeSince")
     }
 }

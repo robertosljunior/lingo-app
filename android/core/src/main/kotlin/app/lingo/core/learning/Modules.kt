@@ -8,6 +8,7 @@ import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkKind
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Sound
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -92,7 +93,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private val speech = ConnectedSpeech(lexicon)
 
     /** How each word of the bank sounds, looked up once: choosing sentences by where a sound is asks for thousands. */
-    private val sounds = HashMap<String, List<Sound>>()
+    private val sounds = ConcurrentHashMap<String, List<Sound>>()
     private fun sounds(w: String): List<Sound> = sounds.getOrPut(w) { lexicon.find(w)?.pronunciations?.first()?.sounds.orEmpty() }
 
     class Request(
@@ -187,7 +188,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                     "snd.ih_iy", "snd.oo" -> skill.phones.all { p -> words.any { w -> skill.places(w, sounds(w)).any { sounds(w)[it].phone == p } } }
                     // The start of "school" is the hard part; an ending alone is not enough.
                     "snd.extra_vowel" -> words.any { w -> clusters.containsMatchIn(w) }
-                    "snd.ed" -> words.isNotEmpty()
+                    "snd.ed" -> words.any { Skill.isPast(it) }
                     else -> words.size >= 2
                 }
             }
@@ -256,12 +257,12 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         private val wh = Regex("^(what|where|when|why|how|who|which)", RegexOption.IGNORE_CASE)
 
         private val gapPatterns = mapOf(
-            "grm.past" to Regex("\\b(went|saw|bought|ate|took|made|came|got|gave|found|told|said|thought|knew|left|met|ran|wrote|spoke|slept|felt|kept|brought|taught|drove)\\b"),
+            "grm.past" to Regex("\\b(went|saw|bought|ate|took|made|came|got|gave|found|told|said|thought|knew|(?<!\\b(?:my|your|his|her|the|turn|to|on|at|are|is) )left(?! (?:arm|hand|side|leg|foot|eye|ear|turn|or)\\b)|met|ran|wrote|spoke|slept|felt|kept|brought|taught|drove)\\b"),
             "grm.sva" to Regex("\\b(?:[Hh]e|[Ss]he|[Ii]t) (?:always |never |often |usually |really )?(works|lives|likes|plays|wants|needs|looks|goes|has|does|makes|takes|knows|speaks|eats|reads|sleeps|comes|gets|gives|says|thinks|watches|teaches|loves|runs|walks|studies)\\b"),
             "grm.perfect" to Regex("\\b(?:have|has|haven't|hasn't|I've|you've|we've|they've|You've|We've|They've)(?: never| ever| already| just| always)? (been|done|gone|seen|had|made|taken|given|eaten|written|spoken|known|lived|worked|finished|started|visited|heard|lost|found|bought|met|read|told|forgotten)\\b"),
             "grm.prep" to Regex("\\b(?:depend\\w*|listen\\w*|wait\\w*|look\\w*|think\\w*|talk\\w*|belong\\w*|interested|good|afraid|arriv\\w*|worried) (on|to|for|at|of|about|in|after)\\b"),
             "grm.prep_time" to Regex("\\b(in|on|at|under|behind|between|near) (?:the|my|your|his|her|our|a|this|that)\\b"),
-            "grm.modal" to Regex("\\b(can|could|should|must|might|may|can't|couldn't|shouldn't)\\b"),
+            "grm.modal" to Regex("\\b(can't|couldn't|shouldn't|mustn't|can|could|should|must|might|may)(?![\\w'])"),
             "grm.question" to Regex("^(Do|Does|Did)\\b|^\\w+ (do|does|did)\\b"),
             "grm.there_is" to Regex("\\b[Tt]here (is|are|was|were|isn't|aren't)\\b"),
             "grm.article" to Regex("\\b(a|an|the)\\b"),

@@ -6,10 +6,11 @@
 # words: useful words
 # - lines of the other person, in order. Each works whatever the learner answered.
 # ~ the line above, said in an easier way
-# ? word|word => a reaction, when the answer to that line has one of these words
+# ? word|word => a reaction, when the answer to that line has one of these words and does not deny them. A list about
+#   saying no (no, not, never) hears a no. With (wait) in front of it, the person waits and the question stays open.
 # @ question | question => what the other person knows, when the learner asks
 # = word | what it means here, in easy English | in Portuguese
-# * something unexpected, now and then, in the middle of the talk
+# * something unexpected, now and then, between the third line and the fourth: it may contradict neither
 
 
 ## travel | Check-in no hotel | the front desk of a small hotel | a guest who has just arrived | the receptionist | 2 | all
@@ -24,14 +25,14 @@ words: booking, key card, floor, breakfast, quiet
 ? no|not|don't => No problem, we still have a few rooms.
 - Lovely. How many nights are you staying?
 ~ How many nights: one, two or three?
-? one => Just one night? That's short, but you'll sleep well.
+? one night|just one|only one => Just one night? That's short, but you'll sleep well.
 ? week|seven|ten => A whole week! You'll know every cat in this street.
 - And what brings you to the city?
 ~ Are you here for work or for fun?
 ? work|meeting|business|conference => Work, I see. Then you need a good desk and a strong coffee.
 ? holiday|vacation|fun|visit|tourist|tourism => A holiday! The old town is ten minutes on foot.
 - I have a room near the lift or one with a view of the garden. Which one would you like?
-~ Room one is near the lift. Room two looks at the garden. Which one do you want?
+~ Room one is near the lift. From room two you can see the garden. Which one do you want?
 ? garden|second|quiet|two => The garden room is my favourite. You only hear birds.
 ? lift|first|near => Good, then you won't have to walk far with your bags.
 - Breakfast is from seven to ten. Is there anything you can't eat?
@@ -52,7 +53,7 @@ words: booking, key card, floor, breakfast, quiet
 = key card | a plastic card that opens your door | cartão que abre a porta
 = view | what you can see from the window | vista
 = staying | sleeping here, in this hotel | ficando, hospedado
-* Oh, one moment. I'm so sorry, the garden room has just been taken. Would a room on the top floor be all right?
+* Oh, this computer! It says that you arrived last week. Could you spell your name for me, please?
 
 ## travel | Mala perdida | the lost luggage desk at an airport | a traveller whose bag did not arrive | the airline employee | 3 | all
 mission: Descrever sua mala e descobrir quando ela chega.
@@ -230,7 +231,7 @@ words: window seat, land, trip, visit, nervous
 ? fun|holiday|vacation => Lucky you! I need one of those.
 - I always get a little nervous when we take off. How about you?
 ~ Flying makes me a little afraid. And you?
-? no|not|never|love => You're brave. May I hold your arm if it shakes?
+? no|not|never|love => You're brave. Will you talk to me if it shakes?
 ? yes|too|also|little|afraid|nervous => Then we can be nervous together. That's nicer.
 - What do you usually do to pass the time on a flight?
 ~ What do you do on a long flight: sleep, read, watch films?
@@ -346,11 +347,11 @@ goals: Order something to eat and drink | Ask what a dish is | Ask for the bill
 words: menu, starter, main course, still water, bill
 - Good evening! Here's the menu. Can I get you something to drink?
 ~ Do you want something to drink first?
-? water => Water, of course. With gas or without?
+? water => Water, of course. Still or sparkling?
 ? juice|coke|soda|tea|coffee => Coming right up.
 - Of course. Are you ready to order, or do you need a minute?
 ~ Do you know what you want to eat, or do you need more time?
-? minute|time|not yet|wait => Take your time. The kitchen isn't going anywhere.
+? minute|time|not yet|wait => (wait) Take your time. The kitchen isn't going anywhere.
 ? chicken|fish|meat|pasta|soup|pizza|salad => That's what I eat on my break.
 - Great choice. Would you like rice or potatoes with that?
 ~ With rice, or with potatoes?
@@ -362,7 +363,7 @@ words: menu, starter, main course, still water, bill
 ? cold|salty|bad|not => Oh, I'm sorry. I'll take it back to the kitchen for you.
 - Can I tempt you with a dessert? The apple pie is homemade.
 ~ Do you want something sweet? We make the apple pie here.
-? yes|please|sure|pie => One apple pie, with a little cream.
+? yes|sure|pie => One apple pie, with a little cream.
 ? no|full => I understand. The plates here are big.
 - Did you enjoy your meal?
 ~ Did you like the food?
@@ -479,7 +480,7 @@ words: small, large, with milk, to go, cake
 ? small => Small and strong. Got it.
 - Would you like something to eat with that? The carrot cake is really good.
 ~ Do you want to eat something too? We have carrot cake.
-? yes|please|cake|carrot => You won't be sorry. I had two pieces this morning.
+? yes|sure|cake|carrot => You won't be sorry. I had two pieces this morning.
 ? no|thanks|nothing => No problem. It will still be here tomorrow. Maybe.
 - Is that for here or to go?
 ~ Will you drink it here, or do you want to take it with you?
@@ -941,7 +942,7 @@ words: cough, tablets, allergic, twice a day, side effects
 = allergic | when something makes your body react badly | alérgico
 = side effects | other things a medicine does to you | efeitos colaterais
 = cough | when air comes out of your throat with noise | tosse
-* Oh, I'm afraid the syrup has just sold out. Would you like to wait until four, or take the tablets?
+* Oh! The lights have just gone out. Please don't move. Are you all right over there?
 
 ## health | Primeira aula na academia | a gym | a new member | the trainer | 2 | all
 mission: Combinar um plano de treino que dê para cumprir.
@@ -1274,7 +1275,7 @@ words: present, robot, puzzle, birthday, wrap
 = wrap | put paper around a present | embrulhar
 = pieces | small parts | peças
 = owner | the person that the shop belongs to | dono
-* Oh no! The robot has just walked out of the door! Quick, what should we shout?
+* Oh no! A little train has just gone out of the door! Quick, what should we shout?
 
 ## home | Alugando um apartamento | an empty flat | a person looking for a place to live | the landlord | 3 | adult
 mission: Descobrir tudo antes de assinar.
@@ -1357,7 +1358,7 @@ words: loud, wall, late, turn down, mind
 = carpet | something soft that covers the floor | carpete, tapete
 = practise | do something again and again to get better | praticar
 = embarrassed | when your face goes red | sem graça
-* Hold on. Eleven o'clock on Friday? I wasn't home on Friday! Are you sure that it came from my flat?
+* Wait, can you hear that? That isn't me! Somebody upstairs is singing. What should we do about it?
 
 ## home | Chamando o encanador | your kitchen, with water everywhere | someone with a broken pipe | the plumber on the phone | 3 | adult
 mission: Explicar a emergência e combinar a visita.
@@ -1374,7 +1375,7 @@ words: leak, pipe, sink, turn off, fix
 ? sink|under|kitchen => Under the sink. It's nearly always there.
 ? wall|ceiling|roof => From there? Hmm. Please don't touch the lights in that room.
 - First, you need to turn off the water. Can you see a tap under the sink?
-~ First, close the water. Look for a tap under the sink. Do you see it?
+~ First, turn off the water. Look for a tap under the sink. Do you see it?
 ? yes|found|see => Great. Turn it to the right, slowly.
 ? no|can't|don't => Look behind the bottles. It's small, and it's shy.
 - Good job. How long has it been leaking?
@@ -1398,7 +1399,7 @@ words: leak, pipe, sink, turn off, fix
 = tap | what you turn to get water | torneira, registro
 = sink | where you wash the dishes | pia
 = plumber | the person who fixes pipes | encanador
-* I'm sorry, my van won't start. I can only come tomorrow morning. Can you live without water until then?
+* Sorry about the noise! My dog is in the van with me, and he wants to say hello. Are you afraid of dogs?
 
 ## home | Meu quarto novo | an empty bedroom | someone decorating a new room | a designer friend | 1 | kid
 mission: Montar o quarto dos seus sonhos.
@@ -1474,7 +1475,7 @@ words: puppy, bark, feed, leash, tail
 = takes care of | gives food, water and love to | cuida de
 = puppy | a baby dog | filhote de cachorro
 = leash | the long string you hold when you walk a dog | guia, coleira
-= bark | the noise that dogs make | latir
+= bark | the noise that dogs make | latido
 * Oh no, they're both running after a duck! Quick, call your dog! What do you shout?
 
 ## school | Primeiro dia de aula | a new school | a new student | a classmate who wants to be friends | 1 | kid
@@ -1829,7 +1830,7 @@ words: forgot, hurt, make it up to you, promise, honest
 ? dinner|lunch|cake|restaurant => Food is a good start. You know me.
 ? gift|present => A present is nice. But I want your time more than a present.
 - Okay. I missed you too. What have you been doing?
-~ Okay. I missed you too. What did you do in these days?
+~ Okay. I missed you too. What did you do in the last few days?
 @ Are you still angry? | Can you forgive me? => A little less than five minutes ago.
 @ What did you do on your birthday? | How was your birthday? => I had soup and watched an old film. The film was good. The soup was not.
 @ Can we be friends again? | Are we okay? => We never stopped, silly. But you owe me a cake.
@@ -2167,7 +2168,7 @@ words: parcel, fragile, stamp, abroad, weigh
 = abroad | in another country | no exterior
 = weigh | find out how heavy it is | pesar
 = stamp | the small paper that you put on a letter | selo
-* Excuse me, but your box is making a noise. Tick, tick, tick. What is it?
+* Excuse me, but your box is making a noise. It sounds like music! What is it?
 
 ## services | Achados e perdidos | a lost and found office | someone who lost a backpack on a bus | the clerk | 2 | all
 mission: Provar que a mochila é sua.
@@ -2261,7 +2262,7 @@ words: painting, colours, strange, remind, artist
 ? sea|sky|storm|water => Interesting! I never saw it that way, and I pass by it every day.
 - And how does it make you feel?
 ~ What do you feel when you look at it?
-? sad|alone|lonely|cold => He painted it in winter, far from home. You felt that.
+? sad|alone|lonely|cold => She painted it in a very long winter. You felt that.
 ? happy|calm|good|peace => I come here on bad days, for the same reason.
 ? confused|strange|nothing => Confused is good. Art should ask questions.
 - What do you think the artist wanted to say?
@@ -2339,7 +2340,7 @@ goals: Tell the story in a few sentences | Say why it matters to you | Disagree 
 words: chapter, hero, chapter by chapter, disagree, ending
 - Good evening, everyone. Who wants to recommend something? You?
 ~ Good evening. Do you want to tell us about a book you like?
-? yes|sure|me|i => Wonderful. The floor is yours.
+? yes|sure|me => Wonderful. The floor is yours.
 ? no|don't read|shy => A film or a story from your family is fine too.
 - Lovely. What's it about, without spoiling it?
 ~ What happens in the story? But don't tell us how it ends.
@@ -3072,7 +3073,7 @@ words: passion, turning point, mistake, proud, advice
 ? wake|early|six|five => That early? I'm still a pillow at that hour.
 ? work|home|kids|coffee => So you're human, like the rest of us.
 - One piece of advice for our listeners?
-~ What is your one advice for the people who are listening?
+~ What is your best piece of advice for the people who are listening?
 @ How many people are listening? | Who listens to this? => About three thousand people. And my mum, who will call me after this.
 @ Can we stop for a minute? | Can we cut that part? => Of course. We cut everything, except the laughs.
 @ How long is the interview? | How much time do we have? => Twenty minutes. We're doing really well.

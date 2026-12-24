@@ -253,10 +253,15 @@ class GroupTest {
         }
         val s = Prompts.situation(Prompts.SceneDraft("Pedra", "Construir.", "a block game", "a player", "the others", listOf("a", "b", "c"), listOf("x"), "Hi! What are we building?"), 2.0, "custom-1")
         val own = GroupScene.improvised(app.lingo.core.scenario.Scenario(s, "zoe", opener = "", others = listOf("noah")))
+        // The language model plays all but the first line; without it both of them take turns with lines that fit any subject.
+        val free = GroupTalk(own.onlyOpening(), listOf(People["zoe"], People["noah"]), "Leo", Random(1))
+        assertEquals("Hi! What are we building?", free.open().single().text)
+        assertTrue(free.moment().isEmpty())
         val t = GroupTalk(own, listOf(People["zoe"], People["noah"]), "Leo", Random(1))
         assertEquals("Hi! What are we building?", t.open().single().text)
-        assertTrue(t.moment().isEmpty())
-        assertTrue(t.answer("I want a castle with a red door").ends)
+        val answers = generateSequence { t.answer("I want a castle with a red door") }.take(20).toList()
+        assertEquals(s.lines.size, answers.indexOfFirst { it.ends } + 1)
+        assertEquals(setOf("Zoe", "Noah"), answers.takeWhile { !it.ends }.flatMap { it.cues }.mapNotNull { it.who?.name }.toSet())
     }
 
     @Test

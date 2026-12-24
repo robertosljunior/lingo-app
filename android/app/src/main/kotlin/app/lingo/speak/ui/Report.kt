@@ -90,7 +90,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.popBackStack()) nav.navigate(Today) }
+            RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.back()) nav.navigate(Today) }
             Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
         }
         val silent = s.speakingMs == 0L
@@ -144,7 +144,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
 
         if (d.modules.isNotEmpty()) {
             Section(if (d.modules.size == 1) "Aula feita para você" else "Aulas feitas para você")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.forEach { m -> ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.forEach { m -> ModuleCard(m) { nav.go(Lesson(m.id)) } } }
         }
 
         Section("O que você disse")
@@ -187,7 +187,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         if (notes.levelAfter > 0 && Prompts.cefr(notes.levelAfter) != Prompts.cefr(notes.levelBefore)) {
             Panel(Modifier.padding(top = 14.dp), color = L.c.accentSoft) { Text("Sua estimativa mudou de ${Prompts.cefr(notes.levelBefore)} para ${Prompts.cefr(notes.levelAfter)}.", style = T.strong) }
         }
-        if (r.fresh) BigButton("Continuar", Modifier.fillMaxWidth().padding(top = 26.dp)) { if (!nav.popBackStack()) nav.navigate(Today) }
+        if (r.fresh) BigButton("Continuar", Modifier.fillMaxWidth().padding(top = 26.dp)) { if (!nav.back()) nav.navigate(Today) }
         Spacer(Modifier.height(30.dp))
     }
 }

@@ -159,7 +159,42 @@ def used():
     return len(re.findall(r"recorded microphone: \S+\.wav", log()))
 
 
-def talk(watch, name, turns, wait=420):
+def step_away(name):
+    """Goes to the home screen while the answer is being made and comes back: the answer has to be heard then."""
+    sh("input keyevent HOME")
+    time.sleep(8)
+    sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
+    time.sleep(3)
+    shot(f"{name}-away")
+    if not tap("Toque para voltar", wait=20):
+        return False
+    for _ in range(40):
+        after = re.findall(r"ligação: (\w+)", log().rpartition("ligação: PAUSED")[2])
+        if "SPEAKING" in after:
+            heard = "THINKING" not in after[:after.index("SPEAKING")]
+            note(name, "came back:", " ".join(after[:6]), "" if heard else "WITHOUT HEARING THE ANSWER")
+            shot(f"{name}-back")
+            return heard
+        time.sleep(2)
+    note(name, "NOTHING WAS SAID after coming back")
+    return False
+
+
+def goals_open(name):
+    """With large letters the three goals may not push the red button off the screen."""
+    if not tap("Objetivos: ", wait=10):
+        return False
+    shot(f"{name}-goals")
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    n = find("Desligar")
+    box = [0, 0, 0, 0] if n is None else list(map(int, re.findall(r"-?\d+", n.get("bounds"))))
+    fine = box[3] - box[1] > 90 and box[3] <= h
+    note(name, "with the goals open the red button is at", box, "of", h, "" if fine else "NOT WHOLE")
+    sh(f"input tap {w // 2} {h // 4}")
+    return fine
+
+
+def talk(watch, name, turns, wait=420, trials=None):
     """Waits until [turns] recordings were heard and answered, interrupting once, and hangs up."""
     base, pid, last = used(), sh(f"pidof {APP}").strip(), time.time()
     watch.stage = name
@@ -171,6 +206,10 @@ def talk(watch, name, turns, wait=420):
             note(name, "turn", n)
             if n in (1, 3):
                 shot(f"{name}-{n}")
+            if trials is not None and n == 1:
+                trials["the red button is whole with the goals open"] = goals_open(name)
+            if trials is not None and n == 2:
+                trials["the answer is heard after coming back"] = step_away(name)
         now = sh(f"pidof {APP}").strip()
         if now != pid:
             note("THE APP IS GONE", pid, "->", now or "nobody")
@@ -272,8 +311,13 @@ def main():
         if find("Atender") is not None:
             break
         scroll()
+    # Hanging up while it rings, and calling again at once: the first call may not take anything from the second.
     tap("Atender")
-    ok.append(talk(watch, "second", 5))
+    if tap("Desligar", wait=6):
+        time.sleep(2)
+        tap("Atender")
+    trials = {}
+    ok.append(talk(watch, "second", 5, trials=trials))
     if mind:
         # The language model reads the conversation once more; what it finds joins the open report.
         began = time.time()
@@ -300,7 +344,7 @@ def main():
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
     calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
-    r = {"calls that ended well": ok, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
+    r = {"calls that ended well": ok, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)
     note(json.dumps(r, indent=1))
 

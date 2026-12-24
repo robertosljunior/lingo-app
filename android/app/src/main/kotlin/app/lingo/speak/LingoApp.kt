@@ -67,12 +67,13 @@ class LingoApp : Application() {
         super.onCreate()
         BlackBox.open(this)
         kit = Kit(this)
-        kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value)
+        kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
         // The dictionaries are ready before anybody taps anything.
         kit.scope.launch {
             kit.knowledge.lexicon
             kit.knowledge.situations
             kit.knowledge.sentences
+            kit.settings.wholeSince(System.currentTimeMillis())
             kit.study.tidy()
             if (kit.store.essentialsReady) kit.store.tidy()
         }

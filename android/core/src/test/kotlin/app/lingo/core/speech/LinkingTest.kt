@@ -45,6 +45,23 @@ class LinkingTest {
         }
     }
 
+    /** Only an opportunity of the text with an answer of the sound says something about the learner. */
+    @Test
+    fun opportunitiesMeetWhatWasHeard() {
+        fun word(w: String, at: Int, touch: Touch?) = WordResult(w, w.lowercase(), 90, emptyList(), "", 0, 0, at = at, touch = touch)
+        val text = "Pick it up at the hotel."
+        val a = SpeechAssessment.Assessed(
+            text, Strictness.NORMAL,
+            listOf(word("Pick", 0, null), word("it", 5, Touch.APART), word("up", 8, Touch.JOINED), word("at", 11, Touch.UNSURE), word("the", 14, Touch.APART), word("hotel", 18, Touch.JOINED)),
+            SentenceScores(90, 90, 90, 90), FluencyResult(4.0, 120, 0, 0, 0.0, FluencyResult.Pace.NATURAL), null, 1.0, "test",
+        )
+        val h = LinksHeard.of(ConnectedSpeech(app.lingo.core.TestData.lexicon), a)
+        assertEquals("pick it", listOf("Pick" to "it"), h.apart.filter { it.word == 1 }.map { it.first to it.second })
+        assertEquals("the sound could not tell about up and at", false, 3 in h.byWord)
+        assertEquals("nothing links the and hotel", false, 5 in h.byWord)
+        assertEquals(h.joined + h.apart.size, h.decided)
+    }
+
     /** Silence between the words must weigh; the closed lips of a P or the K of "pick" must not look the same. */
     @Test
     fun aPauseIsLongerThanAClosedConsonant() {

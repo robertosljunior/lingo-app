@@ -1,5 +1,6 @@
 package app.lingo.speak.ui
 
+import app.lingo.core.speech.LinksHeard
 import androidx.compose.ui.text.AnnotatedString
 import app.lingo.speak.Kit
 import app.lingo.core.speech.StrongSyllable
@@ -116,7 +117,7 @@ private fun WithMic(onLeave: () -> Unit, content: @Composable () -> Unit) {
 fun LessonScreen(p: Profile, id: String, nav: NavHostController) {
     val kit = LocalKit.current
     val m by produceState<LearningModule?>(null, id) { value = kit.study.module(id) }
-    m?.let { WithMic({ nav.popBackStack() }) { Running(p, it, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
+    m?.let { WithMic({ nav.back() }) { Running(p, it, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
 }
 
 @Composable
@@ -131,38 +132,42 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
     var step by remember { mutableStateOf(flow.current) }
     var count by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
+    var calling by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
     LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
 
     // A step leaves its evidence when the learner moves on, not at each recording: trying ten times is one occasion.
     fun advance(r: StepResult, found: List<Evidence>) {
+        if (calling) return
         booth.hush()
         evidence += found
-        r.score?.let { scores += it }
+        r.score?.takeIf { r.key == null || r.key == KeyWord.Verdict.SAID }?.let { scores += it }
         step = flow.next(r)
         count++
         if (step == null) scope.launch { points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid) }
     }
-    BackHandler { nav.popBackStack() }
+    BackHandler { nav.back() }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.Close, "Sair da aula") { nav.popBackStack() }
+            RoundButton(Icons.Close, "Sair da aula") { nav.back() }
             Meter(if (step == null) 1f else flow.progress, Modifier.weight(1f))
         }
         val s = step
         if (s == null) {
-            LessonDone(m, scores, points) { nav.popBackStack() }
+            LessonDone(m, scores, points) { nav.back() }
             return@Column
         }
         AnimatedContent(count to s, Modifier.weight(1f), transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(120)) }, label = "step") { (_, now) ->
             StepView(now, flow.remark, m, p, teacher, booth, onNext = ::advance, onCall = {
-                scope.launch {
-                    val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                    points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid)
-                    nav.popBackStack()
-                    nav.call(call)
+                if (!calling) {
+                    calling = true
+                    scope.launch {
+                        val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
+                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid)
+                        nav.navigate(ringing(call)) { popUpTo<Lesson> { inclusive = true } }
+                    }
                 }
             })
         }
@@ -183,6 +188,14 @@ private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, onClo
 @Composable
 private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, teacher: Person, booth: Booth, onNext: (StepResult, List<Evidence>) -> Unit, onCall: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ready = settled(s)
+    var left by remember { mutableStateOf(false) }
+    // "Seguir" and "Pular" are in the same place: the second half of a double tap may not skip a sentence nobody has seen.
+    fun go(r: StepResult, found: List<Evidence>) {
+        if (left || !ready()) return
+        left = true
+        onNext(r, found)
+    }
     val state by booth.state.collectAsStateWithLifecycle()
     val hearing by booth.hearing.collectAsStateWithLifecycle()
     val problem by booth.problem.collectAsStateWithLifecycle()
@@ -300,17 +313,17 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             Spacer(Modifier.height(20.dp))
         }
         when (s.kind) {
-            StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { onNext(StepResult(), emptyList()) }
+            StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { go(StepResult(), emptyList()) }
             StepKind.LISTEN_PICK -> BigButton("Continuar", Modifier.fillMaxWidth().padding(vertical = 14.dp), enabled = picked != null) {
-                onNext(StepResult(), listOf(Evidence(m.skillId, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis(), sentence = s.answer)))
+                go(StepResult(), listOf(Evidence(m.skillId, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis(), sentence = s.answer)))
             }
             StepKind.MINI_CALL -> Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
                 BigButton("Ligar agora", Modifier.fillMaxWidth(), Icons.Call, onClick = onCall)
-                QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { onNext(StepResult(skipped = true), emptyList()) }
+                QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { go(StepResult(skipped = true), emptyList()) }
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = takes.lastOrNull()
-                if (t == null) onNext(StepResult(skipped = true), emptyList()) else onNext(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key), evidence())
             })
         }
     }
@@ -368,7 +381,7 @@ private fun marked(text: String, words: List<String>, lexicon: Lexicon, c: Palet
         if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) } else append(gap)
         val w = m.value
         val trained = w.lowercase() in low
-        val syllable = lexicon.find(w)?.pronunciations?.firstOrNull()?.let { StrongSyllable.of(w, it) }
+        val syllable = lexicon.find(w)?.pronunciations?.let { StrongSyllable.of(w, it) }
         when {
             // GEnius: larger, bold, in colour and in capitals, so it does not depend on seeing the colour.
             syllable != null -> withStyle(SpanStyle(fontWeight = if (trained) FontWeight.Bold else null, textDecoration = if (trained) TextDecoration.Underline else null)) {
@@ -409,6 +422,16 @@ private fun FormFound(t: Take, s: Step, modifier: Modifier = Modifier, onSaid: (
     }
 }
 
+/** What became of the words that could touch. Said only when the sound could decide; one tip at a time. */
+@Composable
+internal fun Linked(links: LinksHeard, modifier: Modifier = Modifier) {
+    if (links.decided == 0) return
+    Column(modifier) {
+        Text(if (links.apart.isEmpty()) (if (links.joined == 1) "Ligação feita: uma palavra entrou na outra." else "As ${links.joined} ligações saíram juntas.") else "Ligações: ${links.joined} de ${links.decided} juntas.", style = T.label, color = L.c.ink)
+        links.apart.firstOrNull()?.let { l -> Text("“${l.first}” e “${l.second}” saíram separadas. ${l.link.hint}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp)) }
+    }
+}
+
 /** The result of one try: the sentence itself carries the marks. */
 @Composable
 private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit) {
@@ -429,7 +452,10 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
                 }
                 RoundButton(Icons.Play, "Ouvir minha voz", size = 48.dp) { onHearMe(0, Int.MAX_VALUE) }
             }
-            SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open) { open = if (open == it) null else it }
+            val speech = LocalKit.current.knowledge.connected
+            val links = remember(a) { LinksHeard.of(speech, a) }
+            SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open, links.byWord) { open = if (open == it) null else it }
+            Linked(links, Modifier.padding(top = 8.dp))
             if (t.missing.isNotEmpty() && s.kind != StepKind.ANSWER) Text("Faltou: ${t.missing.distinct().take(4).joinToString(", ")}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
             open?.let { i -> val w = a.words[i]; WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = { onHearMe(w.startMs, w.endMs) }) }
         }
@@ -462,7 +488,7 @@ private fun SayBar(state: Booth.State, level: Float, done: Boolean, problem: Str
 
 /** Sentences coming back on the right day. A hard word always returns inside a new sentence. */
 @Composable
-fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStack() }) {
+fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
@@ -477,7 +503,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         val list = tasks
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.Close, "Sair") { nav.popBackStack() }
+            RoundButton(Icons.Close, "Sair") { nav.back() }
             Meter(if (list.isNullOrEmpty()) 1f else i / list.size.toFloat(), Modifier.weight(1f))
         }
         when {
@@ -488,12 +514,14 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                     val left = list.size - counted
                     Text(if (list.isEmpty()) "Nada para hoje" else if (left == 0) "Tudo em dia" else "Por hoje é isso", style = T.hero, color = L.c.ink, textAlign = TextAlign.Center)
                     Text(if (left > 0) (if (left == 1) "Uma frase ficou sem avaliação e continua na fila, como estava." else "$left frases ficaram sem avaliação e continuam na fila, como estavam.") else "As frases voltam sozinhas quando você estiver quase esquecendo.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
-                    BigButton("Fechar", Modifier.fillMaxWidth()) { nav.popBackStack() }
+                    BigButton("Fechar", Modifier.fillMaxWidth()) { nav.back() }
                 }
             }
             else -> {
                 val t = list[i]
                 var take by remember(i) { mutableStateOf<Take?>(null) }
+                var left by remember(i) { mutableStateOf(false) }
+                val ready = settled(i)
                 val state by booth.state.collectAsStateWithLifecycle()
                 val hearing by booth.hearing.collectAsStateWithLifecycle()
                 val problem by booth.problem.collectAsStateWithLifecycle()
@@ -514,7 +542,8 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                     if (state == Booth.State.LISTENING) booth.done() else scope.launch { take = booth.take(t.sentence) ?: take }
                 }, onNext = {
                     val x = take
-                    scope.launch {
+                    if (!left && ready()) scope.launch {
+                        left = true
                         val mark = x?.score
                         // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
                         kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech)

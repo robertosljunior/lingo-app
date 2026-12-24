@@ -48,6 +48,7 @@ object BlackBox {
     private const val KEPT = 12
     /** ApplicationExitInfo.REASON_MEMORY_LIMITER, from Android 17 QPR2 on. */
     private const val MEMORY_LIMITER = 17
+    private const val ON_SCREEN = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
     private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
     private val day = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
@@ -71,6 +72,10 @@ object BlackBox {
 
     /** How the last run of the app ended, when the system knows. Null while unknown or on old phones. */
     @Volatile var lastEnd: String? = null
+        private set
+
+    /** The last run was closed while the app waited behind others. Phones do that all day long, to the largest apps first. */
+    @Volatile var endedUnseen = false
         private set
 
     private fun notes(i: Int) = File(dir, if (i == 0) "notes.txt" else "notes-$i.txt")
@@ -195,6 +200,7 @@ object BlackBox {
         val memo = File(dir, "last-exit")
         val known = runCatching { memo.readText().trim().toLong() }.getOrDefault(0L)
         lastEnd = exits.firstOrNull()?.let(::name)
+        endedUnseen = exits.firstOrNull()?.let { it.importance > ON_SCREEN && name(it) in starved } == true
         val caught = dir!!.listFiles().orEmpty().filter { it.name.startsWith("failure-") }.mapNotNull { it.name.split('-').getOrNull(1)?.toLongOrNull() }
         for ((i, x) in exits.withIndex()) {
             if (x.timestamp <= known) continue
@@ -202,11 +208,11 @@ object BlackBox {
             val kind = if (limited(x)) Failure.Kind.MEMORY else when (x.reason) {
                 ApplicationExitInfo.REASON_CRASH -> Failure.Kind.ERROR
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> Failure.Kind.NATIVE
-                ApplicationExitInfo.REASON_LOW_MEMORY -> Failure.Kind.MEMORY
+                ApplicationExitInfo.REASON_LOW_MEMORY -> if (x.importance <= ON_SCREEN) Failure.Kind.MEMORY else continue
                 ApplicationExitInfo.REASON_ANR -> Failure.Kind.FROZEN
                 // Being closed while waiting in the background is normal; on the screen it is not.
                 ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE, ApplicationExitInfo.REASON_OTHER ->
-                    if (x.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE) Failure.Kind.KILLED else continue
+                    if (x.importance <= ON_SCREEN) Failure.Kind.KILLED else continue
                 else -> continue
             }
             if (kind == Failure.Kind.ERROR && caught.any { abs(it - x.timestamp) < 15_000 }) continue

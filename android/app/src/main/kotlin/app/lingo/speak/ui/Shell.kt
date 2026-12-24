@@ -15,10 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -30,6 +33,7 @@ import androidx.navigation.toRoute
 import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.Serializable
 
 val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
@@ -84,15 +88,15 @@ fun Shell() {
         },
     ) { pad ->
         NavHost(nav, first, Modifier.fillMaxSize().padding(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))) {
-            composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::popBackStack) }
+            composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::back) }
             composable<Models> { ModelsScreen(onDone = { nav.navigate(Today) { popUpTo(0) } }) }
             composable<Today> { WithProfile { HomeScreen(it, nav) } }
             composable<TalkRoute> { WithProfile { TalkScreen(it, nav) } }
             composable<Practice> { WithProfile { PracticeScreen(it, nav) } }
             composable<Progress> { WithProfile { ProgressScreen(it, nav) } }
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
-            composable<About> { AboutScreen(nav::popBackStack) }
-            composable<Failures> { FailuresScreen(nav::popBackStack) }
+            composable<About> { AboutScreen(nav::back) }
+            composable<Failures> { FailuresScreen(nav::back) }
             composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.popBackStack() }) } }
             composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
             composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }
@@ -100,6 +104,28 @@ fun Shell() {
             composable<SkillRoute> { e -> WithProfile { SkillScreen(it, e.toRoute<SkillRoute>().id, nav) } }
         }
     }
+}
+
+/** What a finger opens. The second of two quick taps finds the next screen already on its way, and does nothing. */
+fun NavHostController.go(route: Any) {
+    if (settled) navigate(route)
+}
+
+/** What a finger closes: two quick taps do not take the screen below away too. */
+fun NavHostController.back(): Boolean = !settled || popBackStack()
+
+private val NavHostController.settled: Boolean get() = currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false
+
+/** False for the first moments of what has just appeared, so that the second half of a double tap does not land on it. */
+@Composable
+fun settled(what: Any?): () -> Boolean {
+    val done = remember(what) { AtomicBoolean(false) }
+    LaunchedEffect(what) {
+        val from = withFrameNanos { it }
+        while (withFrameNanos { it } - from < 400_000_000L) Unit
+        done.set(true)
+    }
+    return done::get
 }
 
 fun NavHostController.tab(route: Any) = navigate(route) {

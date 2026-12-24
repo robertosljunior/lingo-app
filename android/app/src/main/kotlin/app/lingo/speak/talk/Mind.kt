@@ -235,8 +235,10 @@ class MindGuard(context: Context) {
      * the system knows. The first time, what older versions left behind counts too: a fall inside the
      * graphics chip will happen again, so that phone starts on the processor; one for lack of memory
      * asks for more room before the next try.
+     *
+     * @param unseen the app was closed behind others, for its size: that says nothing about how the model works
      */
-    fun review(end: String?, past: List<Failure>, now: Long = System.currentTimeMillis()) {
+    fun review(end: String?, past: List<Failure>, now: Long = System.currentTimeMillis(), unseen: Boolean = false) {
         if (!memo.contains(FALLS)) {
             val chip = past.any { f -> f.kind == Failure.Kind.NATIVE && runCatching { inTheChip.containsMatchIn(f.file.readText().substringBefore(Failure.SYSTEM).substringBefore(Failure.NOTES)) }.getOrDefault(false) }
             val hungry = past.any { it.kind == Failure.Kind.MEMORY || it.kind == Failure.Kind.KILLED }
@@ -247,7 +249,7 @@ class MindGuard(context: Context) {
         if (!memo.getBoolean(BUSY, false)) return forgive(now)
         memo.edit().putBoolean(BUSY, false).commit()
         // Closed by a person in the middle of a call, or by an update: nobody's fault.
-        if (end in BlackBox.harmless) return
+        if (end in BlackBox.harmless || unseen && end in BlackBox.starved) return
         // The processor takes more of the app's memory than the graphics chip: no way out when memory was missing.
         val n = if (falls == 1 && end in BlackBox.starved) 3 else falls + 1
         memo.edit().putInt(FALLS, n).putLong(FELL_AT, now).commit()

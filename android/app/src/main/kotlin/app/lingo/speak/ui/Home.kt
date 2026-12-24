@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,7 +81,8 @@ private val clock = DateTimeFormatter.ofPattern("HH:mm")
 fun Person.now(): ZonedDateTime = ZonedDateTime.now(ZoneId.of(timeZone))
 fun Person.skyNow(): List<Color> = now().let { sky(it.hour + it.minute / 60f) }
 
-fun NavHostController.call(s: Scenario) = navigate(CallRoute(Json.encodeToString(Scenario.serializer(), s)))
+fun ringing(s: Scenario) = CallRoute(Json.encodeToString(Scenario.serializer(), s))
+fun NavHostController.call(s: Scenario) = go(ringing(s))
 
 @Composable
 fun HomeScreen(p: Profile, nav: NavHostController) {
@@ -105,7 +108,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 Icon(Icons.Flame, null, Modifier.size(24.dp), L.c.close)
                 Text("$streak", style = T.title, color = L.c.ink, modifier = Modifier.padding(start = 4.dp, end = 14.dp))
             }
-            Picture(p.name, p.picture, 48.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { nav.navigate(Options) })
+            Picture(p.name, p.picture, 48.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { nav.go(Options) }.semantics { contentDescription = "Perfil e opções" })
         }
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Meter(spoken / (p.minutesPerDay * 60_000f * 0.4f), Modifier.weight(1f))
@@ -119,7 +122,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 Text("O Lingo fechou sozinho", style = T.strong, color = L.c.ink)
                 Text("${last?.kind?.plain.orEmpty()} Guardei um registro técnico que ajuda a consertar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 Buttons {
-                    QuietButton("Ver e enviar") { BlackBox.seen(); nav.navigate(Failures) }
+                    QuietButton("Ver e enviar") { BlackBox.seen(); nav.go(Failures) }
                     QuietButton("Agora não") { BlackBox.seen() }
                 }
             }
@@ -130,7 +133,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Panel(Modifier.padding(top = 20.dp), color = L.c.accentSoft) {
                 Text(if (missing.size == 1 && missing[0].id == "voices") "Tem gente nova para conversar" else "Falta baixar uma parte do Lingo", style = T.strong, color = L.c.ink)
                 Text("Baixe uma vez, no Wi-Fi, e tudo continua funcionando sem internet.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.navigate(Models) }
+                BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.go(Models) }
             }
         }
         interrupted?.let { s ->
@@ -141,7 +144,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                     rescuing = true
                     scope.launch {
                         kit.rescue(p, s)
-                        nav.navigate(Report(s.id, true))
+                        nav.go(Report(s.id, true))
                     }
                 }
             }
@@ -154,9 +157,9 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rest.forEach { item ->
                 when (item) {
-                    is PlanItem.Review -> Row1(Icons.Again, "Dizer de novo", "${item.due} frases suas voltando na hora certa", "${item.minutes} min") { nav.navigate(Review) }
+                    is PlanItem.Review -> Row1(Icons.Again, "Dizer de novo", "${item.due} frases suas voltando na hora certa", "${item.minutes} min") { nav.go(Review) }
                     is PlanItem.Lesson -> Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") {
-                        scope.launch { nav.navigate(Lesson(item.moduleId ?: kit.study.lesson(p, item.skill, item.slips).id)) }
+                        scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lesson(p, item.skill, item.slips).id)) }
                     }
                     is PlanItem.Call -> Unit
                 }
@@ -271,12 +274,16 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                     Buttons(Modifier.padding(top = 12.dp)) { listOf("Uma pessoa", "Duas", "Três").forEachIndexed { i, n -> Choice(n, company == i + 1) { company = i + 1 } } }
                     problem?.let { Text(it, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp)) }
                     BigButton(if (writing) "Inventando…" else "Criar e ligar", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
-                        writing = true
                         problem = null
+                        if (!kit.engines.roomForMind()) {
+                            problem = "Agora falta memória livre no celular para inventar uma cena. Feche outros apps e tente de novo."
+                            return@BigButton
+                        }
+                        writing = true
                         scope.launch {
                             val l = Learner(p.name, p.isChild, p.level)
                             kit.engines.mind.current?.stopAsking()
-                            val draft = runCatching { kit.engines.mind.use { Prompts.decode(it.ask("You write short role-play scenes as JSON.", Prompts.scene(wish, l), Prompts.SCENE_SCHEMA), Prompts.SceneDraft.serializer()) } }.getOrNull()
+                            val draft = runCatching { kit.engines.mind.use { Prompts.decode(it.ask("You write short role-play scenes as JSON.", Prompts.scene(wish, l), Prompts.SCENE_SCHEMA), Prompts.SceneDraft.serializer()) } }.getOrNull()?.takeIf { it.fits(p.isChild) }
                             writing = false
                             if (draft == null) {
                                 problem = "Não consegui montar essa cena. Tente com outras palavras."
@@ -290,10 +297,10 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                     }
                 } else if (kit.engines.mindResting) {
                     Text("A conversa livre fechou o app algumas vezes neste celular e está em repouso. As ligações continuam, com roteiro.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                    QuietButton("Ver o que houve") { nav.navigate(Failures) }
+                    QuietButton("Ver o que houve") { nav.go(Failures) }
                 } else {
                     Text("Com o pacote “Conversa livre” você descreve qualquer situação e o Lingo improvisa com você.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                    QuietButton("Ver o pacote", icon = Icons.Download) { nav.navigate(Models) }
+                    QuietButton("Ver o pacote", icon = Icons.Download) { nav.go(Models) }
                 }
             }
         }
@@ -364,5 +371,5 @@ private fun SituationRow(s: Situation, several: Boolean = false, onClick: () -> 
     }
 }
 
-/** The surprise of a call, told only when it helps to prepare. */
+/** The surprise of a call, told only when it helps to prepare. Only the language model plays it. */
 fun Scenario.hint(): String? = ScenarioFactory.twist(twistId)?.hint

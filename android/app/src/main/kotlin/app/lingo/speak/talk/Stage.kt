@@ -10,7 +10,9 @@ import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.speech.Engines
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -25,6 +27,10 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+
+/** Nothing is left in here and nothing will come. A closed channel does not call itself empty. */
+@OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
+internal val Channel<*>.spent: Boolean get() = isClosedForReceive || isEmpty
 
 /** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
 class Seat(val person: Person) {
@@ -69,15 +75,33 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
 
     /** Lines of one person that follow each other are played as a single breath. */
     private class Run(val seat: Seat) {
-        val takes = Channel<Take>(Channel.UNLIMITED)
+        private val takes = Channel<Take>(Channel.UNLIMITED)
+        private val sent = AtomicInteger()
+        private val begun = AtomicInteger()
+        @Volatile private var now: Take? = null
         @Volatile var closed = false
-        /** The last sound of the run was handed over: from here on what is left to hear is known. */
-        @Volatile var ending = false
         lateinit var job: Job
+
+        fun add(t: Take) {
+            sent.incrementAndGet()
+            takes.trySend(t)
+        }
+
+        suspend fun each(play: suspend (Take) -> Boolean) {
+            for (t in takes) {
+                now = t
+                begun.incrementAndGet()
+                if (!play(t)) return
+            }
+        }
+
         fun close() {
             closed = true
             takes.close()
         }
+
+        /** The last sound of the run was handed over: from here on what is left to hear is known. */
+        val ending: Boolean get() = closed && begun.get() == sent.get() && now?.let { it.complete && it.parts.spent } == true
     }
 
     /** Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts. */
@@ -114,7 +138,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             }
             val same = last
             if (c.join == Join.AFTER && !c.laugh && same != null && same.seat === seat && !same.closed && same.job.isActive) {
-                same.takes.send(t)
+                same.add(t)
                 continue
             }
             when (c.join) {
@@ -140,7 +164,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             runs.filter { it.seat === seat }.onEach { it.close() }.map { it.job }.joinAll()
             if (cut()) break
             val run = Run(seat)
-            run.takes.send(t)
+            run.add(t)
             run.job = launch { play(run, speed, cut, onLine) }
             runs.removeAll { !it.job.isActive }
             runs += run
@@ -152,15 +176,14 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
         maker.cancel()
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun CoroutineScope.play(run: Run, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
         var open = false
         try {
-            lines@ for (t in run.takes) {
+            run.each { t ->
                 var started = false
                 for ((pcm, rate) in t.parts) {
-                    if (cut()) break@lines
+                    if (cut()) return@each false
                     if (!open) {
                         withContext(Dispatchers.IO) { seat.voice.open(rate, speed) }
                         open = true
@@ -172,9 +195,9 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
                         started = true
                         onLine(t.cue)
                     }
-                    run.ending = run.closed && t.complete && t.parts.isEmpty && run.takes.isEmpty
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) break@lines
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
                 }
+                true
             }
             if (open && !cut()) seat.voice.finish() else seat.voice.close()
         } finally {

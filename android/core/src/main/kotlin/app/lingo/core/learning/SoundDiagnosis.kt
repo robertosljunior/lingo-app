@@ -45,7 +45,7 @@ object SoundDiagnosis {
 
     private fun isEdEnding(word: WordResult, i: Int): Boolean {
         val s = word.sounds[i].phone
-        return word.word.endsWith("ed") && word.word.length > 4 && i >= word.sounds.size - 2 && (s == Phone.T || s == Phone.D)
+        return Skill.isPast(word.word) && i >= word.sounds.size - 2 && (s == Phone.T || s == Phone.D)
     }
 
     fun message(word: WordResult, i: Int, skill: Skill): String {

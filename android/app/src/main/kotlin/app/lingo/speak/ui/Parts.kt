@@ -1,5 +1,8 @@
 package app.lingo.speak.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import app.lingo.core.speech.Touch
+import app.lingo.core.speech.ConnectedSpeech
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -189,13 +192,20 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modifier, selected: Int? = null, onWord: (Int) -> Unit) {
+fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modifier, selected: Int? = null, links: Map<Int, Touch> = emptyMap(), onWord: (Int) -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         words.forEachIndexed { i, w ->
             // "7:30" was judged as two words but is written once.
             if (i > 0 && words[i - 1].at == w.at && w.at > 0) return@forEachIndexed
             val after = (w.at + w.written.length).let { e -> if (e in 1 until text.length) text.substring(e).takeWhile { !it.isWhitespace() && !it.isLetterOrDigit() } else "" }
             val c = L.c
+            // An arc where the two words could touch: green when they did, orange when they came out apart.
+            links[i]?.let { t ->
+                Text(
+                    ConnectedSpeech.JOIN.toString(), style = T.speech, fontWeight = FontWeight.Bold, color = if (t == Touch.JOINED) c.good else c.close,
+                    modifier = Modifier.padding(vertical = 5.dp).semantics { contentDescription = if (t == Touch.JOINED) "juntou" else "separou" },
+                )
+            }
             val troubled = w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }
             val s = w.score
             val color = when {

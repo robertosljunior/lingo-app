@@ -162,7 +162,7 @@ object EvidenceMaker {
         val last = next == null
         return when {
             i == 0 && p == S && next?.isVowel == false -> "snd.extra_vowel"
-            last && (p == T || p == D) && w.word.endsWith("ed") && w.word.length > 4 -> "snd.ed"
+            last && (p == T || p == D) && Skill.isPast(w.word) -> "snd.ed"
             p == T && (next == IY || next == IH) -> "snd.ti"
             p == D && (next == IY || next == IH) -> "snd.di"
             p in everywhere -> Skills.forPhone.getValue(p).id
