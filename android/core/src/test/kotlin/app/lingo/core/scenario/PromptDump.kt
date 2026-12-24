@@ -43,6 +43,14 @@ class PromptDump {
                 limits[level.toInt().coerceIn(1, 5) - 1], Prompts.wrapUp(l),
             )
         }
+        // On the other side of the counter a small model likes to change sides.
+        val serving = book.situations.filter { it.leads }.mapIndexed { i, x ->
+            val child = x.audience == Audience.KID
+            val level = 1.6 + 0.4 * (i % 5)
+            val l = Learner(if (child) "Leo" else "Ana", child, level, memories = if (i % 2 == 0) emptyList() else listOf("has a dog called Max"))
+            val s = f.cast(x, PlayerContext(level, child), if (child) null else People.all.filter { !it.child }[i])
+            Call(x.id, s.personId, l.name, child, level, Prompts.persona(s, l), s.opener, x.learnerRole, x.goals, limits[level.toInt() - 1], Prompts.wrapUp(l))
+        }
         val gf = GroupFactory(TestData.groups, Random(4))
         val groups = listOf("O mundo de blocos" to 1.6, "Domingo em família" to 2.3, "Quem é o espião?" to 3.2, "O projeto atrasado" to 3.6, "Voo atrasado" to 2.8, "Corrida de kart" to 1.9).map { (title, level) ->
             val scene = TestData.groups.scenes.first { it.situation.title == title }
@@ -69,10 +77,10 @@ class PromptDump {
             Turn(false, "That sounds lovely! What did you eat?"), Turn(true, "We ate sandwich and my dog Max stealed one sandwich of me."),
             Turn(false, "Ha! Naughty Max. How old is he?"), Turn(true, "He has three years. I am very happy with him."),
         )
-        val d = Dump(calls, groups, scenes, Prompts.SCENE_SCHEMA, Prompts.review(turns, adult, "Grace"), Prompts.REVIEW_SCHEMA, Prompts.hint(f.next(PlayerContext(2.0, false)), turns.dropLast(1), adult))
+        val d = Dump(calls + serving, groups, scenes, Prompts.SCENE_SCHEMA, Prompts.review(turns, adult, "Grace"), Prompts.REVIEW_SCHEMA, Prompts.hint(f.next(PlayerContext(2.0, false)), turns.dropLast(1), adult))
         File("build").mkdirs()
         File("build/prompts.json").writeText(Json { prettyPrint = true }.encodeToString(Dump.serializer(), d))
-        assertTrue(calls.all { it.system.length < 4000 })
+        assertTrue((calls + serving).all { it.system.length < 4000 })
         println("longest instructions: ${calls.maxOf { it.system.length }} characters")
     }
 }

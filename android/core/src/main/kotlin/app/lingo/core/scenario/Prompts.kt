@@ -42,9 +42,12 @@ object Prompts {
         return buildString {
             appendLine("You are ${p.fullName}, ${p.age}, from ${p.cityInEnglish}. ${p.persona}")
             appendLine("You are on a video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English. You like ${l.name}.")
-            if (l.memories.isNotEmpty()) appendLine("You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}.")
+            // Without the second half a small model tells of talks that never happened: "when we talked last week you said…".
+            appendLine((if (l.memories.isNotEmpty()) "You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}. " else "") + "You never pretend to remember anything ${if (l.memories.isNotEmpty()) "else " else ""}about ${l.name}.")
             appendLine()
-            appendLine("Together you act out a scene. Place: ${x.place}. You play ${x.partnerRole}. ${l.name} plays ${x.learnerRole}.")
+            appendLine("Together you act out a scene. Place: ${x.place}. You play ${x.partnerRole}. ${l.name} plays ${x.learnerRole}. In this scene your own job and your own places do not exist: you are only ${x.partnerRole}.")
+            // The other side of the counter: a customer who owns a restaurant in real life starts to serve.
+            if (x.leads) appendLine("Here ${l.name} serves, helps or teaches you, not the other way round. You ask, choose, answer questions and say thank you. You never say what there is, what it costs or how it is done: only ${l.name} knows that.")
             ScenarioFactory.twist(s.twistId)?.let { appendLine(it.partnerKnows) }
             appendLine("${l.name} wants to do three things: ${x.goals.joinToString("; ")}. Give ${l.name} the chance to do each of them.")
             appendLine()

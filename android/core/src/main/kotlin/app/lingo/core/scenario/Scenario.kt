@@ -43,7 +43,13 @@ data class Situation(
 )
 
 /** Something unexpected that makes the same situation feel new. */
-data class Twist(val id: String, val partnerKnows: String, val hint: String, val minLevel: Int = 1, val adultOnly: Boolean = false)
+data class Twist(
+    val id: String, val partnerKnows: String, val hint: String, val minLevel: Int = 1, val adultOnly: Boolean = false,
+    /** Whom it suits: a customer has no prices that went up, and a friend who wants to learn a recipe has nothing that is sold out. Null for everybody. */
+    val suits: Regex? = null,
+) {
+    fun fits(s: Situation): Boolean = suits == null || !s.leads && suits.containsMatchIn(s.partnerRole)
+}
 
 /** One call ready to happen: situation, person, twist and what to practise along the way. */
 @Serializable
@@ -256,7 +262,7 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
     }
 
     /** The scene that was just played, with the same person and something unexpected in it. */
-    fun again(s: Scenario, player: PlayerContext): Scenario = s.copy(again = true, twistId = unexpected.filter { player.level >= twist(it)!!.minLevel && it != s.twistId }.random(random), opener = opener(s.situation, s.person))
+    fun again(s: Scenario, player: PlayerContext): Scenario = s.copy(again = true, twistId = unexpected.filter { player.level >= twist(it)!!.minLevel && twist(it)!!.fits(s.situation) && it != s.twistId }.random(random), opener = opener(s.situation, s.person))
 
     /** @param not people who should not be chosen again, as long as there are others */
     fun cast(s: Situation, player: PlayerContext, person: Person?, not: Set<String> = emptySet()): Scenario {
@@ -267,7 +273,7 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
             val interest = q.interests.count { i -> i.split(' ').any { w -> w.length > 3 && w in (s.place + " " + s.partnerRole + " " + s.words.joinToString(" ")) } }
             (1.0 + interest) * (if (q.child) 1.8 else 1.0) * if (recent < 0) 1.0 else 0.08 + 0.12 * recent.coerceAtMost(5)
         }
-        val twist = twists.filter { player.level >= it.minLevel && !(it.adultOnly && player.isChild) }.takeIf { it.isNotEmpty() && random.nextDouble() < 0.7 }?.random(random)
+        val twist = twists.filter { player.level >= it.minLevel && !(it.adultOnly && player.isChild) && it.fits(s) }.takeIf { it.isNotEmpty() && random.nextDouble() < 0.7 }?.random(random)
         return Scenario(s, p.id, twist?.id, player.weakSkills.take(2), opener(s, p))
     }
 
@@ -303,6 +309,10 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
         private val friendly = Regex("friend|neighbour|cousin|uncle|aunt|brother|sister|grand|classmate|teammate|flatmate", RegexOption.IGNORE_CASE)
         private val greetingStart = Regex("^(good (morning|afternoon|evening)|hello|hi|hey|hiya|welcome|ahoy|morning|we're live|come in|oh\\b|ah\\b|yay|wow)", RegexOption.IGNORE_CASE)
 
+        /** Who has something to sell, and who receives others where they work. */
+        private val sells = Regex("receptionist|rental|station assistant|shop|^the assistant|waiter|barista|stall|landlord|plumber|^the technician|hairdresser|pharmacist|helpful employee")
+        private val receives = Regex("receptionist|employee|officer|rental|station assistant|shop assistant|^the assistant|waiter|manager|barista|pharmacist|trainer|dentist|shop owner|stall|landlord|technician|coordinator|clerk|hairdresser|guide|ranger|organiser|teacher")
+
         val twists = listOf(
             Twist("hurry", "You are in a hurry because something important starts in ten minutes.", "A outra pessoa está com pressa."),
             Twist("noise", "It is noisy around you, so now and then you didn't catch a word and ask them to say it again.", "Está barulhento: talvez você precise repetir."),
@@ -313,11 +323,11 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
             Twist("tired", "You had a long day and are a little tired, but you cheer up as you talk.", "A pessoa está cansada. Anime a conversa."),
             Twist("undecided", "You can never decide, so ask them to choose for you and to explain why.", "A pessoa é indecisa: ajude a escolher.", 2),
             Twist("skeptical", "You are not easily convinced and politely ask for good reasons.", "Vai ser preciso convencer.", 3),
-            Twist("limited", "What they ask for first is not available today; offer something else.", "A primeira opção não vai estar disponível.", 2),
-            Twist("rule", "There is a strange rule here that you must explain and they must accept.", "Existe uma regra esquisita neste lugar.", 3),
+            Twist("limited", "What they ask for first is not available today; offer something else.", "A primeira opção não vai estar disponível.", 2, suits = sells),
+            Twist("rule", "There is a strange rule here that you must explain and they must accept.", "Existe uma regra esquisita neste lugar.", 3, suits = receives),
             Twist("old-friend", "You feel you have met before and try to discover where.", "Vocês talvez já se conheçam.", 2),
-            Twist("price", "The price has gone up since yesterday and you have to explain it.", "O preço mudou desde ontem.", 3, adultOnly = true),
-            Twist("boss", "Your boss is watching you, so you try to be extra correct.", "O chefe da pessoa está olhando.", 3, adultOnly = true),
+            Twist("price", "The price has gone up since yesterday and you have to explain it.", "O preço mudou desde ontem.", 3, adultOnly = true, suits = sells),
+            Twist("boss", "Your boss is watching you, so you try to be extra correct.", "O chefe da pessoa está olhando.", 3, adultOnly = true, suits = receives),
         )
 
         /** Those that change what has to be said. */

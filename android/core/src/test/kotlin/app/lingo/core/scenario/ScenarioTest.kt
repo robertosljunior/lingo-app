@@ -173,4 +173,23 @@ class ScenarioTest {
             assertTrue("${s.id}: $said", said.any { book.talk(s.id)!!.surprise!! in it })
         }
     }
+
+    /** "What they ask for first is not available today" is nothing for somebody who came to buy. */
+    @Test
+    fun aSurpriseSuitsWhoBringsIt() {
+        fun fits(id: String, title: String) = ScenarioFactory.twist(id)!!.fits(book.situations.first { it.title == title })
+        for (id in listOf("limited", "price", "rule", "boss")) {
+            assertTrue(id, fits(id, "Pedindo no restaurante"))
+            for (s in book.situations.filter { it.leads }) assertFalse("$id: ${s.title}", ScenarioFactory.twist(id)!!.fits(s))
+            for (t in listOf("Ensinando uma receita", "Guia por um dia", "Colocando o papo em dia", "Telefonema de um cliente bravo", "Trabalho em grupo")) assertFalse("$id: $t", fits(id, t))
+        }
+        assertFalse("nobody sells an entry stamp", fits("price", "Entrevista na imigração"))
+        assertTrue(fits("rule", "Entrevista na imigração"))
+        val f = ScenarioFactory(book, Random(9))
+        for (s in book.situations) repeat(6) {
+            val c = f.cast(s, PlayerContext(4.0, false), null)
+            assertTrue("${s.title}: ${c.twistId}", ScenarioFactory.twist(c.twistId)?.fits(s) != false)
+            assertTrue(ScenarioFactory.twist(f.again(c, PlayerContext(1.0, false)).twistId)!!.fits(s))
+        }
+    }
 }
