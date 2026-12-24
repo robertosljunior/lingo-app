@@ -18,10 +18,13 @@ class LinksHeard(val all: List<LinkHeard>) {
     companion object {
         fun of(speech: ConnectedSpeech, a: SpeechAssessment.Assessed): LinksHeard {
             val f = speech.of(a.text)
+            val free = Breaths.of(f.words)
             return LinksHeard(f.links.mapNotNull { l ->
                 // "7:30" is one word on paper and two in the mouth: only plain words are compared.
                 val i = a.words.indexOfFirst { it.at == f.at[l.after + 1].first }
                 val touch = a.words.getOrNull(i)?.touch ?: return@mapNotNull null
+                // Between two ideas anybody may breathe: that is no link that was missed.
+                if (touch == Touch.APART && l.after in free) return@mapNotNull null
                 if (i == 0 || a.words[i - 1].at != f.at[l.after].first) null else LinkHeard(l, i, touch, f.words[l.after], f.words[l.after + 1])
             })
         }

@@ -489,7 +489,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         speak(p.open().asFlow(), slow = false)
         stage.greeting = false
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
-        if (minded) scope.launch(Dispatchers.Default) { fillers.forEach { f -> runCatching { engines.voices.use { it.speak(people.first(), f) { _, _ -> !hangUp } } } } }
+        if (minded) scope.launch(Dispatchers.Default) { (fillers + aloud).forEach { f -> runCatching { engines.voices.use { it.speak(people.first(), f) { _, _ -> !hangUp } } } } }
         var silences = 0
         while (!hangUp && !p.finished) {
             if (away) hold()
@@ -606,7 +606,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
         judge(at, text, pcm)
-        speak(p.answer(text, turns.count { it.byLearner }), p.slow)
+        val answer = p.answer(text, turns.count { it.byLearner })
+        speak(if (minded) answer.notInSilence(4500) { aloud.filter { a -> engines.voices.use { it.ready(people.first(), a) } != null }.randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow)
     }
 
     private fun judge(at: Int, text: String, pcm: FloatArray?) {
@@ -620,7 +621,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (!engines.roomy(minded)) return
         judging += scope.launch(Dispatchers.Default) {
             // The answer comes first: the sounds are looked at while the other person is already speaking.
-            withTimeoutOrNull(8000) { view.first { it.phase != CallPhase.THINKING } }
+            withTimeoutOrNull(20_000) { view.first { it.phase != CallPhase.THINKING } }
             work()
         }
     }
@@ -747,6 +748,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private companion object {
         val fillers = GuidedTalk.fillers
+
+        /** What people say when their answer takes a while. */
+        val aloud = listOf("Let me think.", "Give me a second.", "That's a good question.")
         val inEnglishPlease = listOf(
             "Oh, that sounded like Portuguese! Can you try it in English? Take your time.", "I don't speak Portuguese yet! Say it in English, any way you can. I'll help you.", "Sorry, I only speak English. Can you say that in English?",
         )

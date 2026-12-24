@@ -400,6 +400,7 @@ internal fun Sentence(kit: Kit, s: Step, profile: Long) {
     val melted by remember(profile) { kit.settings.melted(profile) }.collectAsStateWithLifecycle(true)
     val f = remember(s.text) { kit.knowledge.connected.of(s.text) }
     Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = f.aloud(s.text) })
+    if (ConnectedSpeech.BREATH in (s.spoken ?: f.marked)) Text("A barra | é um bom lugar para respirar.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
     val sounds = f.voiced.takeIf { melted }
     if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
 }
@@ -427,7 +428,9 @@ private fun marked(text: String, words: List<String>, lexicon: Lexicon, c: Palet
     var at = 0
     for (m in ConnectedSpeech.word.findAll(text)) {
         val gap = text.substring(at, m.range.first)
-        if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) } else append(gap)
+        if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) }
+        else if (ConnectedSpeech.BREATH in gap) withStyle(SpanStyle(color = c.soft)) { append(gap) }
+        else append(gap)
         val w = m.value
         val trained = w.lowercase() in low
         val syllable = lexicon.find(w)?.pronunciations?.let { StrongSyllable.of(w, it) }

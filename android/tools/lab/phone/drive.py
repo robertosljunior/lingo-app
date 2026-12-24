@@ -392,6 +392,9 @@ def main():
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
     for w in re.findall(r"espera pela resposta: (.*)", log()):
         note("waiting for an answer:", w)
+    # The last report is still open.
+    sh("input keyevent BACK")
+    time.sleep(3)
     tap("Progresso", wait=8) and shot("progress")
     r = {"calls that ended well": ok, "without the internet": offline, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)

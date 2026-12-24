@@ -1,11 +1,15 @@
 package app.lingo.speak
 
 import app.lingo.speak.talk.Ahead
+import app.lingo.speak.talk.notInSilence
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -50,5 +54,15 @@ class AheadTest {
         val a = Ahead(scope) { if (asked.incrementAndGet() == 1) error("the first time it fails") else "fine" }
         a.begin(FloatArray(5))
         assertEquals("fine", a.of(FloatArray(5)))
+    }
+
+    @Test
+    fun aLongSilenceIsFilledOnce() = runBlocking {
+        val slow = flow { delay(400); emit("It is red."); delay(300); emit("And big.") }
+        assertEquals(listOf("Let me think.", "It is red.", "And big."), slow.notInSilence(100) { "Let me think." }.toList())
+        val quick = flow { emit("It is red."); delay(300); emit("And big.") }
+        assertEquals(listOf("It is red.", "And big."), quick.notInSilence(100) { "Let me think." }.toList())
+        assertEquals("nothing to say aloud", listOf("It is red.", "And big."), slow.notInSilence(100) { null }.toList())
+        assertEquals("an answer that never comes", listOf("Let me think."), flow<String> { delay(300) }.notInSilence(100) { "Let me think." }.toList())
     }
 }

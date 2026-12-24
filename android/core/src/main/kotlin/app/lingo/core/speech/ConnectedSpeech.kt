@@ -17,7 +17,7 @@ data class Link(val after: Int, val kind: LinkKind, val hint: String, val sounds
 
 /**
  * A sentence as it is spoken rather than written.
- * [marked] shows where words stick together ("pick‿it‿up"); [everyday] is the relaxed form when
+ * [marked] shows where words stick together ("pick‿it‿up") and where a long sentence lets one breathe ("… | because …"); [everyday] is the relaxed form when
  * there is one ("I wanna go"), which is heard all the time but not written in a formal text; [sounding]
  * also writes what melts together ("Didja see it?"); [voiced] is what a voice is given to say it like that, with only
  * the words that [ConnectedSpeech.melted] tells it how to say.
@@ -40,13 +40,15 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
             if (text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }) continue
             link(i, low)?.let { links += it }
         }
-        val joined = links.map { it.after }.toSet()
+        // A long sentence has a place to breathe, and there it is shown instead of the arc.
+        val breaths = if (words.size >= LONG) Breaths.of(words).filter { i -> text.substring(at[i].range.last + 1, at[i + 1].range.first).isBlank() }.toSet() else emptySet()
+        val joined = links.map { it.after }.toSet() - breaths
         val marked = buildString {
             append(text, 0, at.firstOrNull()?.range?.first ?: text.length)
             at.forEachIndexed { i, m ->
                 append(m.value)
                 val end = if (i + 1 < at.size) at[i + 1].range.first else text.length
-                append(if (i in joined) JOIN.toString() else text.substring(m.range.last + 1, end))
+                append(if (i in joined) JOIN.toString() else if (i in breaths) " $BREATH " else text.substring(m.range.last + 1, end))
             }
         }
         val ranges = at.map { it.range }
@@ -147,6 +149,10 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
 
     companion object {
         const val JOIN = '‿'
+
+        /** Between two ideas of a long sentence: "I stayed at home | because it was raining". */
+        const val BREATH = '|'
+        private const val LONG = 8
 
         /**
          * What the voices may melt: only what the ears of the app understood as well as the two words, with fifteen voices

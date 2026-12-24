@@ -105,7 +105,7 @@ class LearningTest {
             assertEquals(s.id, StepKind.MINI_CALL, m.steps.last().kind)
             assertTrue("${s.id} ${m.shape} uses real sentences", m.steps.count { it.sentenceId != null } >= 2)
             m.steps.filter { it.kind == StepKind.LISTEN_PICK }.forEach { assertTrue(it.answer in it.options && it.options.toSet().size == 2 && ' ' in it.text) }
-            m.steps.filter { it.kind == StepKind.LINKED }.forEach { assertTrue(it.text, it.spoken!!.replace('‿', ' ') == it.text && '‿' in it.spoken!!) }
+            m.steps.filter { it.kind == StepKind.LINKED }.forEach { assertTrue(it.text, it.spoken!!.replace('‿', ' ').replace(" | ", " ") == it.text && '‿' in it.spoken!!) }
             m.steps.filter { it.kind == StepKind.GAP }.forEach {
                 assertTrue(it.options.single().contains("____"))
                 assertEquals(it.text, it.options.single().replace("____", it.answer!!))

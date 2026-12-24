@@ -49,6 +49,7 @@ import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.names
+import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
@@ -312,7 +313,12 @@ private fun Pace(turns: List<TurnRow>) {
             },
             style = T.body, color = L.c.soft,
         )
-        if (flat) Text("Sua voz ficou reta em várias frases. Escolha uma palavra por frase para brilhar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+        // One tip at a time. Looking for a word is everybody's right: only when most pauses break an idea is it worth saying.
+        val pauses = judged.map(Breaths::pauses)
+        val broken = pauses.flatMap { it.broken }
+        if (broken.size >= 3 && broken.size > pauses.sumOf { it.natural }) broken.maxBy { it.ms }.let { b ->
+            Text("Quase todas as pausas foram no meio de uma ideia, como em “${b.first} … ${b.second}”. Se precisar pensar, pare entre uma ideia e outra.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+        } else if (flat) Text("Sua voz ficou reta em várias frases. Escolha uma palavra por frase para brilhar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

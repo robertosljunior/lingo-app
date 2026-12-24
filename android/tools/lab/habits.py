@@ -508,7 +508,7 @@ def report(out, folders):
             for q, (ph, acc, _) in zip(w, item["truth"]):
                 s = [t.split() for t in q["sounds"]]
                 if [t[0] for t in s] == [G.norm_phone(p) for p in ph]:
-                    pairs[group] += [(a, t[2].rstrip("!") != "GOOD", t[2].endswith("!") and t[2] != "GOOD!") for a, t in zip(acc, s)]
+                    pairs[group] += [(a, t[2].rstrip("!") != "GOOD", t[2].endswith("!") and t[2] != "GOOD!", t[0]) for a, t in zip(acc, s)]
     pct = lambda a, b: round(100 * a / max(b, 1), 2)  # noqa: E731
     R["refused"] = {f"{g}: {w}": n for (g, w), n in sorted(refused.items())}
     R["marks"] = {}
@@ -525,12 +525,35 @@ def report(out, folders):
                   for (h, l), c in sorted(slips.items(), key=lambda t: (not t[0][0].startswith("all"), str(t[0])))}
     R["experts"] = {}
     for g, v in pairs.items():
-        a, said, sure = (np.asarray(t) for t in zip(*v))
+        a, said, sure, sound = (np.asarray(t) for t in zip(*v))
         bad, off = a < .75, a < 1.5
         R["experts"][g] = {"sounds": len(a), "wrong for the experts %": pct(bad.sum(), len(a)), "marked %": pct(said.sum(), len(a)), "marked and wrong %": pct((said & bad).sum(), said.sum()), "marked and not perfect %": pct((said & off).sum(), said.sum()),
                            "wrong and marked %": pct((said & bad).sum(), bad.sum()), "right but marked %": pct((said & ~bad).sum(), (~bad).sum()), "sure and wrong %": pct((sure & bad).sum(), sure.sum()), "sure and not perfect %": pct((sure & off).sum(), sure.sum())}
+    # Each sound by itself: what holds for all of them together may hold for none of them.
+    R["by sound"] = {}
+
+    def share(k, n):
+        """The share and its interval of 95% (Wilson): with few cases it is wide, and says so."""
+        if n == 0:
+            return None
+        p, z = k / n, 1.96
+        c, h = (p + z * z / 2 / n) / (1 + z * z / n), z * np.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / (1 + z * z / n)
+        return [round(100 * float(x), 1) for x in (p, max(0, c - h), min(1, c + h))]
+    for g, v in pairs.items():
+        a, said, _, sound = (np.asarray(t) for t in zip(*v))
+        bad = a < .75
+        rows = {}
+        for ph in sorted(set(sound)):
+            m = sound == ph
+            tp, fp, fn, tn = (int((x & m).sum()) for x in (said & bad, said & ~bad, ~said & bad, ~said & ~bad))
+            rows[str(ph)] = {"n": int(m.sum()), "tp fp fn tn": [tp, fp, fn, tn], "precision %": share(tp, tp + fp), "recall %": share(tp, tp + fn), "false alarms %": share(fp, fp + tn)}
+        R["by sound"][g] = rows
     json.dump(R, open(out, "w"), indent=1)
-    print(json.dumps(R, indent=1))
+    print(json.dumps({k: v for k, v in R.items() if k != "by sound"}, indent=1))
+    for g, rows in R["by sound"].items():
+        print(g)
+        for ph, r in sorted(rows.items(), key=lambda t: -(t[1]["tp fp fn tn"][0] + t[1]["tp fp fn tn"][2])):
+            print(f"  {ph:4s} n {r['n']:5d}, tp fp fn tn {r['tp fp fn tn']}, precision {r['precision %']}, recall {r['recall %']}, false alarms {r['false alarms %']}")
 
 
 if __name__ == "__main__":
