@@ -17,7 +17,7 @@ concurrency:
 
 env:
   FLEURS: https://huggingface.co/datasets/google/fleurs/resolve/main/data
-  SLR: https://openslr.trmal.net/resources
+  EDACC: https://huggingface.co/datasets/edinburghcstr/edacc/resolve/main/data
   LAB: android/tools/lab
 
 jobs:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [fit-portuguese, check-portuguese, fit-english, check-english, fit-readers, check-readers, fit-learners, check-learners, check-brazilians]
+        part: [fit-portuguese, check-portuguese, fit-english, check-english, fit-readers, check-readers, fit-learners, check-learners, check-brazilians, judge-portuguese, judge-readers, judge-talkers, judge-brazilians]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,10 +37,17 @@ jobs:
         with: { path: people, key: brazilians-1, fail-on-cache-miss: true }
       - env: { PART: "${{ matrix.part }}" }
         run: |
-          pip install -q onnxruntime soundfile scipy numpy
+          pip install -q onnxruntime soundfile scipy numpy pyarrow
           get() { for m in https://openslr.trmal.net https://us.openslr.org https://www.openslr.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/$1" -o "$2" && return 0; done; return 1; }
           S=${PART%%-*}; if [ $S = fit ]; then F=dev; else F=test; fi
           case $PART in
+            judge-portuguese) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/dev.tar.gz"; FROM=a.tar.gz ;;
+            judge-readers) get 12/dev-other.tar.gz a.tar.gz; FROM=a.tar.gz ;;
+            judge-talkers)
+              for f in test-00001-of-00010-856b016d9d438ff3 test-00004-of-00010-806407c9bc68112a test-00006-of-00010-cc4648d0f66f65a4 test-00009-of-00010-648ce5002d124496; do
+                curl -fsSL --retry 5 -o $f.parquet "$EDACC/$f.parquet"; FROM="$FROM $f.parquet"
+              done ;;
+            judge-brazilians) python $LAB/tongue.py brazilians some; FROM=some ;;
             *portuguese)
               if [ $S = fit ]; then F=train; fi
               curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/$F.tar.gz"; FROM=a.tar.gz ;;

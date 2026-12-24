@@ -23,7 +23,7 @@ class TongueTest {
     @Test
     fun theLimitDecides() {
         var seen = 0
-        val t = Tongue({ seen = it.size; it[0] - it.last() }, """{"version": 2, "limit": 1.5, "report": {"check portuguese": 0.95}}""")
+        val t = Tongue({ seen = it.size; it[0] - it.last() }, """{"version": 3, "limit": 1.5, "least": 0.16, "report": {"check portuguese": 0.95}}""")
         val heard = floatArrayOf(2f, 2f, 0f, 0f)
         assertTrue(t.isPortuguese(heard, 2, sound(.5f, .5f), 0.2f))
         assertEquals("average and spread of two numbers, and the certainty", 5, seen)
@@ -31,8 +31,19 @@ class TongueTest {
         assertFalse(t.isPortuguese(FloatArray(0), 0, FloatArray(0), 0f))
     }
 
+    @Test
+    fun aVeryShortAnswerIsNotJudged() {
+        var asked = 0
+        val t = Tongue({ asked++; 9f }, """{"version": 3, "limit": 1.5, "least": 0.24}""")
+        val heard = FloatArray(8)
+        assertFalse(t.isPortuguese(heard, 4, sound(.001f, .5f, .5f, .001f), 0f))
+        assertEquals(0, asked)
+        // A pause in the middle belongs to what was said.
+        assertTrue(t.isPortuguese(heard, 4, sound(.001f, .5f, .001f, .5f), 0f))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun numbersOfAnotherLaboratoryMeanNothing() {
-        Tongue({ 1f }, """{"version": 1, "limit": 1.5}""")
+        Tongue({ 1f }, """{"version": 2, "limit": 1.5, "least": 2.0}""")
     }
 }

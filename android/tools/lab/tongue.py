@@ -1,18 +1,25 @@
 """Is this Portuguese? A child who is stuck says "não sei", and the recogniser writes some English nobody said.
 
-usage: python tongue.py hear <models.json of the app> <out.npz> <what> <folder or tar files ...>
-       python tongue.py decide <out folder> <folder with fit-*.npz and check-*.npz>
+usage: python tongue.py hear <models.json of the app> <out.npz> <what> <folder, tar or parquet files ...>
+       python tongue.py decide <out folder> <folder with fit-*.npz, check-*.npz and judge-*.npz>
+       python tongue.py brazilians <folder>   downloads the 24 who were in no other exam
 
 The first half of the recogniser turns every 80 ms of sound into 1024 numbers before any word is written. Their average
 over the moments with a voice, and how much each one moves there, know the language, although nobody taught it: a very small
 network on top of them is enough, and costs the phone nothing. Another witness is how sure the recogniser was of its words.
 What decides are pieces of one to four seconds, the length of an answer on a call:
-  Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the train part sets the numbers, the test part judges
+  Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the train part sets the numbers, the others judge
   English      FLEURS en_us, LibriSpeech, and learners (speechocean762): fit and check with other people
   the hard one English spoken by Brazilians (Speech Accent Archive, CC BY-NC-SA 4.0): only ever judged, never fitted
 Taking somebody's accent for Portuguese would hurt more than missing a sentence, so the limit is set by the English side: of
 a thousand English pieces by people the numbers were not made from, five may be taken for Portuguese. The bar for the app are
 other people altogether: at most ten in a thousand, and nine of ten Portuguese pieces found.
+
+Five exams showed that shorter answers hold too little: of those under two seconds a quarter was missed, of the longer ones a
+tenth or less. So the app has no opinion below LEAST seconds of speech, and the limit is made without them. As the check
+people had been looked at five times by then, the verdict belongs to others who were in no exam before, with the same bar:
+FLEURS pt_br dev, LibriSpeech dev-other, 24 more Brazilians, and conversations in English between people of many countries
+(EdAcc, Edinburgh, CC BY-SA 4.0, only judged).
 """
 from __future__ import annotations
 
@@ -22,14 +29,19 @@ import io
 import json
 import os
 import random
+import re
 import sys
 import tarfile
+import time
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 SR, MOMENT = 16000, 1280
+LEAST = 2.0  # seconds from the first moment with a voice to the last
+# Speech Accent Archive, from Brazil, and not among the 33 of brazilians.py.
+OTHERS = "39 43 44 45 47 48 49 50 51 52 53 54 55 56 58 59 60 61 62 63 66 67 68 69"
 
 
 def recordings(what, paths):
@@ -49,7 +61,19 @@ def recordings(what, paths):
                 except Exception as e:  # noqa: BLE001  one broken file is not worth a failed run
                     print("unreadable", os.path.basename(f), e, flush=True)
                     continue
-                yield os.path.basename(f), os.path.basename(f).split("-")[0], ready(x, rate)
+                stem = os.path.splitext(os.path.basename(f))[0]
+                # speechocean762 writes the speaker in the first five of nine figures.
+                yield os.path.basename(f), stem[:5] if stem.isdigit() and len(stem) == 9 else stem.split("-")[0], ready(x, rate)
+            continue
+        if p.endswith(".parquet"):
+            import pyarrow.parquet as pq
+            for batch in pq.ParquetFile(p).iter_batches(64, columns=["speaker", "text", "audio"]):
+                for r in batch.to_pylist():
+                    # A word of another language in the middle of the English is marked, and nobody asks about it here.
+                    if "foreign" in r["text"].lower() or len(re.sub("<[^>]*>", " ", r["text"]).split()) < 4:
+                        continue
+                    x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")
+                    yield r["speaker"], r["speaker"], ready(x, rate)
             continue
         with tarfile.open(p) as t:
             for m in t:
@@ -59,12 +83,33 @@ def recordings(what, paths):
 
 
 def numbers(heard, pcm):
-    """Average and spread of each of the 1024 numbers over the moments with a voice. As in Tongue.kt."""
+    """Average and spread of each of the 1024 numbers over the moments with a voice, and seconds from the first to the last. As in Tongue.kt."""
     n = heard.shape[1]
     loud = np.array([np.sqrt(np.mean(pcm[i * MOMENT:(i + 1) * MOMENT] ** 2) + 1e-12) if i * MOMENT < len(pcm) else 0 for i in range(n)])
-    voice = loud > .1 * loud.max()
+    voice = np.flatnonzero(loud > .1 * loud.max())
     h = heard[:, voice]
-    return np.r_[h.mean(1), h.std(1)]
+    return np.r_[h.mean(1), h.std(1)], (voice[-1] - voice[0] + 1) * MOMENT / SR
+
+
+def brazilians(folder):
+    import urllib.request
+
+    def get(url):
+        for k in range(5):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "python-urllib"}), timeout=120) as r:
+                    return r.read()
+            except OSError as e:
+                print("again", e, flush=True)
+                time.sleep(5 * 2 ** k)
+        raise SystemExit("the archive does not answer")
+    os.makedirs(folder, exist_ok=True)
+    there = json.loads(get("https://api.osf.io/v2/nodes/yh23d/files/osfstorage/698a8f0a9a43a780c6c72b76/?page%5Bsize%5D=100&filter%5Bname%5D=portuguese"))["data"]
+    want = {f"portuguese{k}.mp3" for k in OTHERS.split()}
+    for f in there:
+        if f["attributes"]["name"] in want:
+            open(os.path.join(folder, f["attributes"]["name"]), "wb").write(get(f["links"]["download"]))
+    print(len(os.listdir(folder)), "of", len(want), "Brazilians")
 
 
 def hear(catalog, out, what, *paths):
@@ -102,10 +147,11 @@ def hear(catalog, out, what, *paths):
             piece = np.concatenate([np.zeros(SR // 5, np.float32), piece.astype(np.float32), np.zeros(SR // 5, np.float32)]) + nrng.standard_normal(len(piece) + 2 * (SR // 5)).astype(np.float32) * 2e-4
             seen = []
             said = words_of(ears, piece, seen)
-            rows.append(numbers(seen[0], piece))
+            row, spoken = numbers(seen[0], piece)
+            rows.append(row)
             sure.append(np.mean([p for _, p in said]) if said else 0.0)
             who.append(person)
-            long.append(n / SR)
+            long.append(spoken)
             taken += 1
         if len(rows) % 200 < 2:
             print(what, len(rows), flush=True)
@@ -126,7 +172,7 @@ def decide(out, folder):
             if part == "fit":
                 who[name] = [str(p) for p in z["who"]]
         return got
-    fit, check = of("fit"), of("check")
+    fit, check, judge = of("fit"), of("check"), of("judge")
     X = np.concatenate([x for x, _ in fit.values()]).astype(np.float64)
     y = np.concatenate([np.full(len(x), k.startswith("portuguese")) for k, (x, _) in fit.items()]).astype(float)
     w = np.concatenate([np.full(len(x), (.5 if k.startswith("portuguese") else .5 / (len(fit) - 1)) / len(x)) for k, (x, _) in fit.items()])
@@ -184,26 +230,28 @@ def decide(out, folder):
     for f in range(4):
         apart[fold == f] = score(learn(fold != f), X[fold == f])
     part = np.concatenate([[k] * len(x) for k, (x, _) in fit.items()])
-    limit = max(float(np.quantile(apart[part == k], .995)) for k in fit if not k.startswith("portuguese"))
-    print("limit", round(limit, 2), "| people the network was not made from: Portuguese found", f"{(apart[y > 0] > limit).mean():.1%}")
+    enough = np.concatenate([long >= LEAST for _, long in fit.values()])
+    limit = max(float(np.quantile(apart[(part == k) & enough], .995)) for k in fit if not k.startswith("portuguese"))
+    print("limit", round(limit, 2), "| people the network was not made from: Portuguese found", f"{(apart[(y > 0) & enough] > limit).mean():.1%}", f"in {LEAST} s and more")
     m = learn(np.ones(len(y), bool))
     report = {}
-    for title, part in (("fit", fit), ("check", check)):
+    for title, part in (("fit", fit), ("check", check), ("judge", judge)):
         for k, (x, long) in part.items():
             z = score(m, x) > limit
-            spans = [("1 to 2 s", long < 2), ("2 to 3 s", (long >= 2) & (long < 3)), ("3 to 4 s", long >= 3)]
-            print(f"  {title:5s} {k:22s} {len(x):5d} pieces, taken for Portuguese {z.mean():6.1%} | " + ", ".join(f"{n} {z[q].mean():.1%}" for n, q in spans if q.sum()))
-            report[f"{title} {k}"] = round(float(z.mean()), 4)
-    found = [v for k, v in report.items() if k.startswith("check portuguese")]
-    false = {k: v for k, v in report.items() if k.startswith("check") and "portuguese" not in k}
-    good = min(found) >= .9 and max(false.values()) <= .01
+            asked = long >= LEAST
+            spans = [("under 2 s", ~asked), ("2 to 3 s", asked & (long < 3)), ("3 s and more", long >= 3)]
+            print(f"  {title:5s} {k:12s} {asked.sum():5d} pieces of {LEAST} s and more, taken for Portuguese {z[asked].mean():6.2%} | " + ", ".join(f"{n} {z[q].mean():.1%}" for n, q in spans if q.sum()))
+            report[f"{title} {k}"] = round(float(z[asked].mean()), 4)
+    found = [v for k, v in report.items() if k.startswith(("check portuguese", "judge portuguese"))]
+    false = {k: v for k, v in report.items() if not k.startswith("fit") and "portuguese" not in k}
+    good = len(judge) == 4 and min(found) >= .9 and max(false.values()) <= .01
     print("GOOD ENOUGH for the app" if good else "NOT good enough for the app")
     os.makedirs(out, exist_ok=True)
     example = torch.tensor(X[:1].astype(np.float32))
     torch.onnx.export(m, (example,), os.path.join(out, "tongue.onnx"), input_names=["numbers"], output_names=["portuguese"], opset_version=17, dynamo=False)
-    json.dump({"version": 2, "limit": round(limit, 4), "report": report}, open(os.path.join(out, "tongue.json"), "w"))
+    json.dump({"version": 3, "limit": round(limit, 4), "least": LEAST, "report": report}, open(os.path.join(out, "tongue.json"), "w"))
 
 
 if __name__ == "__main__":
     v = sys.argv
-    hear(*v[2:]) if v[1] == "hear" else decide(*v[2:4])
+    hear(*v[2:]) if v[1] == "hear" else brazilians(v[2]) if v[1] == "brazilians" else decide(*v[2:4])
