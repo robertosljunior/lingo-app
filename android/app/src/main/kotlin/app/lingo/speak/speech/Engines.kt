@@ -55,8 +55,8 @@ class Knowledge(private val context: Context) {
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
 
-    /** Null until the lab has said how often it is right (tools/lab/links.py): nothing about links is shown then. */
-    private val linking: Linking? by lazy { runCatching { Linking.parse(text("links.json")) }.getOrNull() }
+    /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
+    private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     /** Null while the network is not in the app: goals then follow the words alone. */

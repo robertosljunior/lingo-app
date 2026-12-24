@@ -6,7 +6,9 @@ import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
+import app.lingo.core.speech.Boundary
 import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.LinkEar
 import app.lingo.core.speech.SecondEar
 import app.lingo.core.speech.TokenLayout
 import java.io.File
@@ -30,6 +32,18 @@ object TestData {
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(asset("minimal_pairs.tsv").readText()) }
     val book: ScenarioBook by lazy { ScenarioBook.parse(asset("scenarios.txt").readText()) }
     val groups: GroupBook by lazy { GroupBook.parse(asset("groups.txt").readText()) }
+
+    /** The network that hears whether two words touched, when it is in the app and this computer can run it. */
+    val links: LinkEar? by lazy {
+        if (oldMicrosoftLibrary() || !asset("links.onnx").exists()) return@lazy null
+        val env = OrtEnvironment.getEnvironment()
+        val session = env.createSession(asset("links.onnx").path)
+        LinkEar { pcm, at ->
+            fun row(f: (Boundary) -> Int) = OnnxTensor.createTensor(env, LongArray(at.size) { f(at[it]).toLong() })
+            val inputs = mapOf("sound" to OnnxTensor.createTensor(env, arrayOf(pcm)), "a" to row { it.from }, "b" to row { it.to }, "first" to row { it.last.ordinal }, "second" to row { it.first.ordinal })
+            session.run(inputs).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+        }
+    }
 
     /**
      * The network that ships in the app, on the computer. Null with a Java for Windows that brings a

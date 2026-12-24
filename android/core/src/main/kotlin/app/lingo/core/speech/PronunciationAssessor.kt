@@ -91,7 +91,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
         val x = ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.canonicalPerFrame, timing)
 
-        val touches = linking?.touches(pcm, pitch, sounds, wordOf, spans)
+        val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
         val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w)) }
         val h = calibration.utterance

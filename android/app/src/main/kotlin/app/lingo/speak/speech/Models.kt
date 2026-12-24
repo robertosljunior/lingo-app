@@ -8,6 +8,8 @@ import app.lingo.core.grammar.Correction
 import app.lingo.core.grammar.GreedyCorrector
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.grammar.SentenceCorrector
+import app.lingo.core.speech.LinkEar
+import app.lingo.core.speech.Boundary
 import app.lingo.core.speech.PhonePosteriors
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SecondEar
@@ -168,6 +170,29 @@ class SoundEar(model: ByteArray) : SecondEar, Closeable {
                 val b = (r[0] as OnnxTensor).floatBuffer
                 Array(windows.size) { FloatArray(b.remaining() / (windows.size - it)).also(b::get) }
             }
+        }
+    }
+
+    override fun close() = session.close()
+}
+
+/** Hears whether two words touched; made by tools/lab/links_gpu.py. */
+class LinkNet(model: ByteArray) : LinkEar, Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val session = OrtSession.SessionOptions().use { o ->
+        o.setIntraOpNumThreads(2)
+        env.createSession(model, o)
+    }
+
+    override fun listen(pcm: FloatArray, at: List<Boundary>): FloatArray {
+        if (at.isEmpty()) return FloatArray(0)
+        fun row(f: (Boundary) -> Int) = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(at.size) { f(at[it]).toLong() }), longArrayOf(at.size.toLong()))
+        val sound = OnnxTensor.createTensor(env, FloatBuffer.wrap(pcm), longArrayOf(1, pcm.size.toLong()))
+        val inputs = mapOf("sound" to sound, "a" to row { it.from }, "b" to row { it.to }, "first" to row { it.last.ordinal }, "second" to row { it.first.ordinal })
+        return try {
+            session.run(inputs).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+        } finally {
+            inputs.values.forEach { it.close() }
         }
     }
 

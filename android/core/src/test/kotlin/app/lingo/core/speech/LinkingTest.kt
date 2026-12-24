@@ -1,22 +1,20 @@
 package app.lingo.core.speech
 
+import app.lingo.core.TestData
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** The phone measures the boundary between two words as the laboratory does (tools/lab/links.py golden). */
+/** The phone asks the network about the same places as the laboratory, and hears the same answer (tools/lab/links.py golden). */
 class LinkingTest {
     @Serializable
-    private class Case(val name: String, val phones: List<String>, val words: List<Int>, val lengths: List<Int>, val tones: List<Int>, val silence: Int, val spans: List<List<Int>>, val row: List<Double>)
+    private class Case(val name: String, val phones: List<String>, val words: List<Int>, val lengths: List<Int>, val tones: List<Int>, val silence: Int, val spans: List<List<Int>>, val open: List<Double>)
 
-    @Serializable
-    private class Golden(val names: List<String>, val cases: List<Case>)
-
-    private val golden = Json.decodeFromString<Golden>(String(javaClass.getResourceAsStream("/speech/links.json")!!.readBytes()))
+    private val golden = Json.decodeFromString<List<Case>>(String(javaClass.getResourceAsStream("/speech/links.json")!!.readBytes()))
 
     private fun sound(c: Case): FloatArray {
         val x = ArrayList<Double>()
@@ -33,16 +31,31 @@ class LinkingTest {
         }
     }
 
-    private fun rows(c: Case) = sound(c).let { pcm -> Linking.measure(pcm, PitchTracker.track(pcm), c.phones.map(Phone::valueOf), c.words.toIntArray(), c.spans.map { FrameSpan(it[0], it[1]) }) }
+    private fun spans(c: Case) = c.spans.map { FrameSpan(it[0], it[1]) }
 
     @Test
-    fun theNumbersAreThoseOfTheLaboratory() {
-        assertEquals(golden.names, Linking.NAMES)
-        for (c in golden.cases) {
-            val got = rows(c)
-            assertEquals("the first word has nobody before it", null, got[0])
-            for ((k, n) in golden.names.withIndex()) assertEquals("${c.name}: $n", c.row[k], got[1]!![k], 0.002)
+    fun theAnswersAreThoseOfTheLaboratory() {
+        val ear = TestData.links
+        assumeTrue("the network is in the app and this computer can run it", ear != null)
+        for (c in golden) {
+            val at = Linking.boundaries(c.phones.map(Phone::valueOf), c.words.toIntArray(), spans(c))
+            assertEquals("the first word has nobody before it", null, at[0])
+            val got = ear!!.listen(sound(c), at.filterNotNull())
+            assertEquals(c.name, c.open.size, got.size)
+            for (k in got.indices) assertEquals("${c.name} $k", c.open[k], got[k].toDouble(), 0.01)
         }
+    }
+
+    @Test
+    fun aSoundThatWasNotFoundSaysNothing() {
+        val asked = ArrayList<Boundary>()
+        val linking = Linking({ _, at -> asked += at; FloatArray(at.size) { floatArrayOf(-3f, 0f, 3f)[it] } }, """{"version": 2, "joined": -1.0, "apart": 1.0, "report": {}}""")
+        val phones = "AY S IY Y UW T UW K AE N".split(' ').map(Phone::valueOf)
+        val spans = listOf(FrameSpan(0, 3), FrameSpan(4, 6), FrameSpan(7, 9), FrameSpan(-1, -1), FrameSpan(12, 14), FrameSpan(15, 16), FrameSpan(17, 19), FrameSpan(20, 21), FrameSpan(22, 25), FrameSpan(26, 27))
+        val got = linking.touches(FloatArray(16_000), phones, intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 4), spans)
+        assertEquals(listOf(null, Touch.JOINED, null, Touch.UNSURE, Touch.APART), got)
+        assertEquals("the middle of AY and of S, in steps of 5 ms", 8 to 22, asked[0].from to asked[0].to)
+        assertEquals(Phone.AY to Phone.S, asked[0].last to asked[0].first)
     }
 
     /** Only an opportunity of the text with an answer of the sound says something about the learner. */
@@ -55,19 +68,10 @@ class LinkingTest {
             listOf(word("Pick", 0, null), word("it", 5, Touch.APART), word("up", 8, Touch.JOINED), word("at", 11, Touch.UNSURE), word("the", 14, Touch.APART), word("hotel", 18, Touch.JOINED)),
             SentenceScores(90, 90, 90, 90), FluencyResult(4.0, 120, 0, 0, 0.0, FluencyResult.Pace.NATURAL), null, 1.0, "test",
         )
-        val h = LinksHeard.of(ConnectedSpeech(app.lingo.core.TestData.lexicon), a)
+        val h = LinksHeard.of(ConnectedSpeech(TestData.lexicon), a)
         assertEquals("pick it", listOf("Pick" to "it"), h.apart.filter { it.word == 1 }.map { it.first to it.second })
         assertEquals("the sound could not tell about up and at", false, 3 in h.byWord)
         assertEquals("nothing links the and hotel", false, 5 in h.byWord)
         assertEquals(h.joined + h.apart.size, h.decided)
-    }
-
-    /** Silence between the words must weigh; the closed lips of a P or the K of "pick" must not look the same. */
-    @Test
-    fun aPauseIsLongerThanAClosedConsonant() {
-        val (joined, apart, closed) = golden.cases.map { rows(it)[1]!! }
-        val quiet = Linking.NAMES.indexOf("quiet")
-        assertTrue("${apart[quiet]}", joined[quiet] < 0.1 && apart[quiet] > 1.0)
-        assertTrue("a closed K is ${closed[quiet]}", closed[quiet] in 0.2..0.8 && closed[quiet] < apart[quiet])
     }
 }
