@@ -3,3 +3,5 @@
 # voice | word | why          the voice puts its strong syllable somewhere else than the screen shows, or does not say it
 # voice | word:role | why     only when the word is that: "where do you live" is the verb, "live music" the adjective
 # voice | "sentence" | why    a word of it is missing, or it means something else
+# A voice is "piper england 85", "pocket 0" or "phonon <its file>". "words british" is the list that all British voices of Piper
+# read, and "bare british" the same list for words with two readings, until the text names the reading: core/voice/WordList.kt.

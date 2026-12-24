@@ -51,9 +51,22 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 8
       matrix:
-        who: ["olivia priya lindiwe", "amina lily rohan", "tom dorothy aoife", "isla arjun mei", "sofia leila elena", "zoe noah camila", "grace", "marcus", new-0, new-1, new-2, new-3, new-4, new-5, new-6, new-7]
+        # Everybody with the voice of today, and whoever has one with the new one.
+        who:
+          - olivia priya lindiwe
+          - amina lily rohan
+          - tom dorothy aoife
+          - isla arjun mei
+          - sofia leila elena
+          - zoe noah camila
+          - grace marcus
+          - phonon:grace phonon:marcus phonon:mei
+          - phonon:sofia phonon:leila phonon:elena
+          - phonon:olivia phonon:priya phonon:lindiwe
+          - phonon:amina phonon:tom phonon:dorothy
+          - phonon:arjun phonon:zoe phonon:camila
+          - phonon:noah phonon:lily phonon:rohan
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -70,9 +83,8 @@ jobs:
           mkdir -p models/refs models/phonon/onnx models/phonon/voices heard
           take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
           case "$WHO" in
-            new-*)
-              WHO=$(cd $LAB && python -c "import voice_cast as V; print(*['phonon:' + r['voice_id'] for r in V.cast('$PWD/../../../models/phonon') if r['language'] == 'en'][${WHO#new-}::8])") ;;
-            grace|marcus)
+            phonon:*) ;;
+            grace*)
               take sherpa-onnx-pocket-tts-int8-2026-01-26
               for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done ;;
             *) for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-jenny_dioco en_GB-alba en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done ;;
@@ -81,10 +93,9 @@ jobs:
           for w in $WHO; do
             python $LAB/voice_check.py say "$w" models british.txt american.txt taught said
             python $LAB/voice_check.py hear said phone.onnx $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "heard/${w/:/-}.json"
-            # A few of them for people to listen to.
-            mkdir -p "listen/${w/:/-}" && cp said/homograph-0[0-4]*-0.flac said/sense-00*-0.flac "listen/${w/:/-}/" && rm -r said
+            python $LAB/voice_check.py keep said "listen/${w/:/-}" && rm -r said
           done
-          echo "NAME=$(echo ${{ matrix.who }} | tr ' ' '-')" >> $GITHUB_ENV
+          echo "NAME=$(echo ${{ matrix.who }} | tr ' :' '--')" >> $GITHUB_ENV
       - uses: actions/upload-artifact@v4
         with: { name: "heard-${{ env.NAME }}", path: heard, retention-days: 60 }
       - uses: actions/upload-artifact@v4

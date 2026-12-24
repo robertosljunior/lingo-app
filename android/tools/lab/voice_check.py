@@ -3,19 +3,26 @@
 usage: python voice_check.py lists <british.txt> <american.txt> <taught folder> <out.json>
        python voice_check.py say <voice> <folder of the models> <british.txt> <american.txt> <taught folder> <out folder>
        python voice_check.py hear <folder of say> <phone model> <lexicon.bin> <parakeet folder> <out.json>
+       python voice_check.py keep <folder of say> <folder for people>
        python voice_check.py decide <lists.json> <folder with the *.json of hear> <voice-blocks.txt>
+       python voice_check.py focus <voice> <folder of the models> <british.txt> <american.txt> <taught folder> <parakeet folder>
 
 <taught folder> is written by the app itself (core/bench/SayingBench.kt): which syllable of each word its screens show as strong, and
-sentences in which a word has to be read in one of two ways. A <voice> is a person of the app ("olivia") or "phonon:<voice id>".
+sentences in which a word has to be read in one of two ways. A <voice> is a person of the app with the voice of Voices.kt ("olivia"),
+with the new one of Timbre.kt ("phonon:olivia"), or any of the new ones ("phonon:<voice id>").
 
 Three things are asked, by different means, because none of them may judge alone:
   * what the word lists of the voices say. They are followed to the letter, so nothing has to be heard: a strong syllable in another
-    place, or "live" with the sound of the adjective where the verb is meant. This settles the voices that read lists;
+    place, or "live" with the sound of the adjective where the verb is meant. This settles the voices that read lists. For what has
+    two readings the app writes a word of its own (core/voice/WordList.kt), and the voices are heard with it;
   * what the sound says, for the voices that read letters by themselves: which of the two readings the phoneme recogniser finds the
-    likelier, and which vowel of the word stands out by length, loudness, height and fullness;
+    likelier, and by what the strong syllable stands out from the others: length, loudness, height, brightness, fullness;
   * which words another network understands: one that is missing, or "can" where "can't" was written.
-The second is first tried on the voices whose word lists are known, and the table says how often it was right there. What is
-unsure is left alone. People have to listen to what is blocked, and to a part of what is not: this only finds where to begin.
+What a wrong reading looks like in the sound of one sentence is not known beforehand. So the voices that read lists are also told to
+say every sentence twice more, with its word as it should be and as it should not ("PAper", "paPER"), and the ruler learns from
+these pairs. It is tried on what other such voices say by themselves, where the list tells the truth, and the table says how often
+it was right. What is unsure is left alone. People have to listen to what is blocked, and to a part of what is not: this only finds
+where to begin.
 """
 from __future__ import annotations
 
@@ -35,7 +42,7 @@ import habits as H  # noqa: E402
 import voice_audit as A  # noqa: E402
 
 SR = 16000
-SLOW = .72
+TOLD = ("right", "wrong")
 WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)*")
 NUCLEUS = re.compile("aɪ|aʊ|eɪ|oʊ|əʊ|ɔɪ|[iuɑɔɜoeaæɛɪʊʌəɐɒᵻɚ]ː?")
 # From the marks of the voices to the sounds of the dictionary; the longest first.
@@ -48,11 +55,24 @@ def plain(w):
     return w.lower().replace("’", "'")
 
 
-DIGITS = dict(zip("0 1 2 3 4 5 6 7 8 9 10 11 12".split(), "zero one two three four five six seven eight nine ten eleven twelve".split()))
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+SHORT = {"'re": " are", "'m": " am", "'ll": " will", "'ve": " have", "'d": " would"}
+
+
+def number(n):
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10 - 2] + (" " + ONES[n % 10] if n % 10 else "")
+    return ONES[n // 100] + " hundred" + (" " + number(n % 100) if n % 100 else "") if n < 1000 else str(n)
 
 
 def understood(text):
-    return A.norm(re.sub(r"\d+", lambda m: DIGITS.get(m.group(), m.group()), text))
+    """The words of a text, whichever way they are written: 40 and forty, they're and they are."""
+    t = re.sub(r"\d+", lambda m: f" {number(int(m.group()))} ", plain(text).replace("%", " percent "))
+    t = re.sub(r"\b(it|he|she|that|what|where|here|there|who|how)'s\b", r"\1 is", t).replace("let's", "let us").replace("cannot", "can't")
+    return A.norm(re.sub(r"'(?:re|m|ll|ve|d)\b", lambda m: SHORT[m.group()], t))
 
 
 def rows(path):
@@ -133,26 +153,31 @@ def lists(british, american, taught, out):
                 return apart(mine, [q for q, _ in p]) + (1.5 if here is not None and k is not None and here != k else 0)
             right, other = far(r["said"]), min(far(s) for s in r["other"].split(";"))
             turns.append({"id": r["id"], "word": w, "role": r["role"], "right": right <= other, "said": m})
-            if right > other:
-                bad.append([f"{w}:{r['role']}", f"lida com o som da outra: {m}"])
-        found[name] = {"compared": compared, "homographs": turns, "bad": bad}
-        moved = sum(":" not in b[0] for b in bad)
-        print(f"{name}: {compared} words compared, {moved} with the force elsewhere ({moved / compared:.1%}); {sum(not t['right'] for t in turns)} of {len(turns)} readings of words written the same are the other one")
-        print("   ", ", ".join(b[0] for b in bad[:60]))
+        # Only who reads the bare list says these wrongly: with WordList.kt the text names the reading.
+        bare = [[f"{t['word']}:{t['role']}", f"a lista só tem a outra leitura: {t['said']}"] for t in turns if not t["right"]]
+        found[name] = {"compared": compared, "bad": bad}
+        found[name.replace("words", "bare")] = {"compared": len(turns), "bad": bare}
+        print(f"{name}: {compared} words compared, {len(bad)} with the force elsewhere ({len(bad) / compared:.1%}); without help {len(bare)} of {len(turns)} readings of words written the same are the other one")
+        print("   ", ", ".join(b[0] for b in bad))
     json.dump(found, open(out, "w", encoding="utf8"), ensure_ascii=False, indent=0)
 
 
 # ------------------------------------------------------------------------------------------ what the voices say
 
-def voice(who, models, british, american):
+def voice(who, models, british, american, taught=""):
     """(its names in voice-blocks.txt, whether it is British, how to ask it): text, slowly?, which time -> sound, rate"""
     if who.startswith("phonon:"):
         import phonon as F
-        vid, home = who.split(":", 1)[1], os.path.join(models, "phonon")
+        vid, home, table = who.split(":", 1)[1], os.path.join(models, "phonon"), os.path.join(taught, "voices.tsv")
+        # A smaller throat speaks slower and is played faster by as much, as in the app.
+        pitch, natural, slowly = 1.0, .3, 1.0
+        for r in rows(table) if os.path.exists(table) else ():
+            if vid in (r["who"], r["voice"]):
+                vid, pitch, natural, slowly = r["voice"], float(r["pitch"]), float(r["natural"]), float(r["slow"])
         F.fetch(home, [vid])
         p = F.Phonon(home, "fp32")
         info = next(json.loads(l) for l in open(os.path.join(home, "voices", "voices.jsonl"), encoding="utf8") if vid in l)
-        return f"phonon {vid}", "", info["locale"] == "en-gb", lambda t, slow, n: (p(t, vid, rng=np.random.default_rng(n + 1), delta=1.0 if slow else .3), F.RATE)
+        return f"phonon {vid}", "", info["locale"] == "en-gb", lambda t, slow, n: (p(t, vid, rng=np.random.default_rng(n + 1), delta=slowly if slow else natural), round(F.RATE * pitch))
     v = A.cast()[who]
     if v["kind"] == "pocket":
         import voice_rivals as R
@@ -162,26 +187,55 @@ def voice(who, models, british, american):
     tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, .6, .75)
 
     def say(text, slow, n):
-        x, rate = tts(text, v["sid"], v["pace"] * (SLOW if slow else 1) / v["pitch"], .2)
+        x, rate = tts(text, v["sid"], v["pace"] / v["pitch"], .2)
         return x, round(rate * v["pitch"])
     return f"piper {v['pack'].lower()} {v['sid']}", f"words {words}", words == "british", say
+
+
+def coined(i, told):
+    """A word that is on no list, for the word of the line [i] as it should be said or as it should not."""
+    return "zq" + "".join("bcdfghjklm"[int(d)] for d in str(i)) + told[0]
+
+
+def coin(path, taught, which, out):
+    """The word list of a voice, with the words that the app adds to it and with the coined ones of all the lines."""
+    with open(out, "w", encoding="utf8", newline="\n") as o:
+        o.write(open(path, encoding="utf8").read().rstrip("\n") + "\n")
+        for r in rows(os.path.join(taught, "names.tsv")):
+            o.write(f"{r['word']} || {r[which]}\n")
+        for i, r in enumerate(rows(os.path.join(taught, "lines.tsv"))):
+            for told in TOLD:
+                if r[f"{told} {which}"]:
+                    o.write(f"{coined(i, told)} || {r[f'{told} {which}']}\n")
+    return out
 
 
 def say(who, models, british, american, taught, out):
     import soundfile as sf
     os.makedirs(out, exist_ok=True)
-    name, words, brit, ask = voice(who, models, british, american)
+    lines = rows(os.path.join(taught, "lines.tsv"))
+    if not who.startswith("phonon:"):
+        british, american = (coin(q, taught, w, os.path.join(out, w + ".txt")) for q, w in ((british, "british"), (american, "american")))
+    name, words, brit, ask = voice(who, models, british, american, taught)
     clips = []
+
+    def keep(r, text, told, n, slow):
+        x, rate = ask(text, slow, n)
+        f = f"{r['id']}-{told}{n}.flac"
+        sf.write(os.path.join(out, f), np.clip(np.asarray(x) / max(1e-3, np.abs(x).max()) * .7, -1, 1), int(rate), subtype="PCM_16")
+        clips.append({**{k: r[k] for k in ("id", "kind", "text", "at", "role", "said", "other", "strong")}, "file": f, "told": told, "named": text != r["text"], "slow": slow, "voice": name, "words": words, "british": brit})
     ask("Good morning.", False, 0)
-    for i, r in enumerate(rows(os.path.join(taught, "lines.tsv"))):
-        # Every line twice, for a voice may be right by chance; and slowly, for whoever asks for that.
-        for n, slow in ((0, False), (1, False), (2, True)):
-            if slow and (r["kind"] == "stress" and i % 3 or name.startswith("pocket")):
-                continue
-            x, rate = ask(r["text"], slow, n)
-            f = f"{r['id']}-{n}.flac"
-            sf.write(os.path.join(out, f), np.clip(np.asarray(x) / max(1e-3, np.abs(x).max()) * .7, -1, 1), int(rate), subtype="PCM_16")
-            clips.append({**r, "file": f, "slow": slow, "voice": name, "words": words, "british": brit})
+    for i, r in enumerate(lines):
+        # Every line twice, for a voice may be right by chance. Slowly the new voices speak anew; the others are only drawn out.
+        which = words.split()[1] if words else ""
+        text = r[which] if which else r["text"]
+        for n in range(2):
+            keep(r, text, "", n, False)
+            if name.startswith("phonon") and r["kind"] != "stress":
+                keep(r, text, "", n + 2, True)
+            for told in TOLD if which and r[f"right {which}"] else ():
+                a, b = [m.span() for m in WORD.finditer(text)][int(r["at"])]
+                keep(r, text[:a] + coined(i, told) + text[b:], told, n, False)
     json.dump(clips, open(os.path.join(out, "clips.json"), "w"), indent=0)
     print(name, len(clips), "clips", flush=True)
 
@@ -203,40 +257,48 @@ def likely(ph, bl, seq):
     return float(np.logaddexp(blank[-1], sound[-1]))
 
 
-def hear(folder, model, lexpath, parakeet, out):
-    import onnxruntime as ort
-    import sherpa_onnx as so
-    import soundfile as sf
-    from links import envelope
-    from prosody import track
-    from scipy.signal import resample_poly
-    lex = H.lexicon(lexpath)
-    o = ort.SessionOptions()
-    o.intra_op_num_threads = os.cpu_count() or 2
-    ear = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
-    net = ort.InferenceSession(os.environ["FORCE"], providers=["CPUExecutionProvider"]) if os.environ.get("FORCE") else None
-    g = lambda p: glob.glob(os.path.join(parakeet, p))[0]  # noqa: E731
-    asr = so.OfflineRecognizer.from_transducer(encoder=g("encoder*"), decoder=g("decoder*"), joiner=g("joiner*"), tokens=g("tokens.txt"), num_threads=os.cpu_count() or 2, model_type="nemo_transducer")
-    clips, kept = json.load(open(os.path.join(folder, "clips.json"))), []
-    for c in clips:
-        x, rate = sf.read(os.path.join(folder, c["file"]), dtype="float32")
-        q = int(np.gcd(SR, rate))
-        x = resample_poly(x, SR // q, rate // q).astype(np.float32)
-        s = asr.create_stream()
+class Ears:
+    """A recogniser of sounds, a recogniser of words, and the network for strong syllables when there is one."""
+
+    def __init__(self, folder, model, lexpath, parakeet):
+        import onnxruntime as ort
+        import sherpa_onnx as so
+        self.folder, self.lex = folder, H.lexicon(lexpath)
+        o = ort.SessionOptions()
+        o.intra_op_num_threads = 1
+        self.ear = ort.InferenceSession(model, o, providers=["CPUExecutionProvider"])
+        self.net = ort.InferenceSession(os.environ["FORCE"], o, providers=["CPUExecutionProvider"]) if os.environ.get("FORCE") else None
+        g = lambda p: glob.glob(os.path.join(parakeet, p))[0]  # noqa: E731
+        self.asr = so.OfflineRecognizer.from_transducer(encoder=g("encoder*"), decoder=g("decoder*"), joiner=g("joiner*"), tokens=g("tokens.txt"), num_threads=1, model_type="nemo_transducer")
+
+    def words(self, x):
+        s = self.asr.create_stream()
         s.accept_waveform(SR, x)
-        asr.decode_stream(s)
-        r = {k: c[k] for k in ("id", "kind", "text", "role", "slow", "voice", "words", "british", "strong")}
-        r["at"], r["heard"] = int(c["at"]), s.result.text
+        self.asr.decode_stream(s)
+        return s.result.text
+
+    def hear(self, c):
+        import soundfile as sf
+        from links import envelope
+        from prosody import track
+        from scipy.signal import resample_poly
+        x, rate = sf.read(os.path.join(self.folder, c["file"]), dtype="float32")
+        q = int(np.gcd(SR, rate))
+        bare = resample_poly(x, SR // q, rate // q).astype(np.float32)
+        # Some voices begin at once, and an ear that is given no silence misses their first word.
+        x = np.pad(bare, 4800)
+        r = {k: c[k] for k in ("id", "kind", "text", "role", "told", "named", "slow", "voice", "words", "british", "strong")}
+        r["at"] = int(c["at"])
+        if not c["told"]:
+            r["heard"] = [self.words(x), self.words(bare)]
         words = [plain(w) for w in WORD.findall(c["text"])]
-        r["missing"] = missing(words, understood(r["heard"]))
-        kept.append(r)
-        if r["at"] < 0 or any(w not in lex for i, w in enumerate(words) if i != r["at"]):
-            continue
-        lp = ear.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
+        if r["at"] < 0 or any(w not in self.lex for i, w in enumerate(words) if i != r["at"]):
+            return r
+        lp = self.ear.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
         ph, bl = G.fold(lp)
 
         def whole(reading, brit):
-            seq = [reading if i == r["at"] else [tuple(p) for p in lex[w][0]] for i, w in enumerate(words)]
+            seq = [reading if i == r["at"] else [tuple(p) for p in self.lex[w][0]] for i, w in enumerate(words)]
             return [H.british(w) if brit else w for w in seq]
 
         def best(reading):
@@ -245,37 +307,84 @@ def hear(folder, model, lexpath, parakeet, out):
         if c["other"]:
             r["margin"] = round(best(said) - max(best(arpabet(s)) for s in c["other"].split(";")), 2)
         if int(c["strong"]) < 0:
-            continue
+            return r
         ws = whole(said, r["british"])
         flat = [p for w in ws for p, _ in w]
         spans = G.viterbi(ph, bl, [G.PIDX[p] for p in flat]) if len(bl) >= len(flat) else None
         begin = sum(len(w) for w in ws[:r["at"]])
         mine = [begin + k for k, (_, s) in enumerate(ws[r["at"]]) if s >= 0]
         if spans is None or any(spans[k][0] < 0 for k in mine):
-            continue
+            return r
         middle = [(a + b + 1) / 2 for a, b in spans]
         e, (f0, _) = envelope(x), track(x)
-        level = np.percentile(e, 90)
+        level = np.percentile(e[60:-60], 90)
         vowels = []
         for k in mine:
             a, b = middle[k - 1] if k else middle[k] - 2, middle[k + 1] if k + 1 < len(middle) else middle[k] + 4
             m = middle[k] * 20  # milliseconds
             near = e[max(0, int(m / 5) - 8):int(m / 5) + 9]
-            h = f0[max(0, int(m / 10) - 5):int(m / 10) + 4]
-            h = h[h > 0]
+            h, high = (q[q > 0] for q in (f0[max(0, int(m / 10) - 5):int(m / 10) + 4], f0[max(0, int(m / 10) - 5):int(m / 10) + 11]))
+            z = x[max(0, int(m * 16) - 640):int(m * 16) + 640]
+            z = np.square(np.abs(np.fft.rfft(z * np.hanning(len(z)), 1280)))
             here = np.exp(ph[max(0, spans[k][0] - 1):spans[k][1] + 2]).max(0)
-            faint = here[G.PIDX["AH"]] + .5 * here[G.PIDX["IH"]]
-            vowels.append([round(float(v), 3) for v in (np.log(max(1, b - a)), (near.max() - level) / 10 if len(near) else -3, np.log2(np.median(h)) * 12 if len(h) > 1 else 0, faint, flat[k] in ("AH", "IH", "ER", "UH", "EH"))])
+            vowels.append([np.log(max(1, b - a)), (near.max() - level) / 10 if len(near) else -3, np.log2(np.median(h)) * 12 if len(h) > 1 else 0, np.log2(np.quantile(high, .9)) * 12 if len(high) > 1 else 0,
+                           np.log10(z[80:].sum() / (z.sum() + 1e-9) + 1e-3), here[G.PIDX[flat[k]]], here[G.PIDX["AH"]] + .5 * here[G.PIDX["IH"]]])
         # A vowel without a voice is no higher than the others.
-        tones = [v[2] for v in vowels if v[2]]
-        for v in vowels:
-            v[2] = round((v[2] - np.mean(tones)) / 4, 3) if v[2] else 0
+        for q in (2, 3):
+            tones = [v[q] for v in vowels if v[q]]
+            for v in vowels:
+                v[q] = (v[q] - np.mean(tones)) / 4 if v[q] else 0
+        vowels = [[round(float(q), 3) for q in v] for v in vowels]
         r["vowels"] = vowels
-        if net:
-            z = net.run(None, {"sound": x[None], "middle": np.array([round(middle[k] * 4) for k in mine], np.int64), "word": np.zeros(len(mine), np.int64)})[0]
+        if self.net:
+            z = self.net.run(None, {"sound": x[None], "middle": np.array([round(middle[k] * 4) for k in mine], np.int64), "word": np.zeros(len(mine), np.int64)})[0]
             r["force"] = [round(float(v), 3) for v in z]
+        return r
+
+
+def begin(*a):
+    global EARS
+    EARS = Ears(*a)
+
+
+def one(c):
+    return EARS.hear(c)
+
+
+def hear(folder, model, lexpath, parakeet, out):
+    from concurrent.futures import ProcessPoolExecutor
+    clips = json.load(open(os.path.join(folder, "clips.json")))
+    with ProcessPoolExecutor(os.cpu_count() or 2, initializer=begin, initargs=(folder, model, lexpath, parakeet)) as pool:
+        kept = list(pool.map(one, clips, chunksize=8))
     json.dump(kept, open(out, "w"), ensure_ascii=False, indent=0)
     print(len(kept), "heard", flush=True)
+
+
+def keep(folder, out):
+    """Every sentence once, as a small file, for people to listen to."""
+    import soundfile as sf
+    os.makedirs(out, exist_ok=True)
+    for c in json.load(open(os.path.join(folder, "clips.json"))):
+        if c["file"] == f"{c['id']}-0.flac":
+            x, rate = sf.read(os.path.join(folder, c["file"]), dtype="float32")
+            sf.write(os.path.join(out, c["id"] + ".ogg"), x, rate, format="OGG", subtype="VORBIS")
+
+
+def joined(a, b):
+    """The words of a, two neighbours made one where b writes them as one: all right, alright."""
+    out = []
+    for w in a:
+        if out and out[-1] + w in b:
+            out[-1] += w
+        else:
+            out.append(w)
+    return out
+
+
+def lost(r):
+    """Words that nobody heard, neither with silence around the clip nor without."""
+    want = understood(r["text"])
+    return set.intersection(*(set(missing(joined(want, got), joined(got, want))) for got in map(understood, r["heard"])))
 
 
 def missing(want, got):
@@ -301,105 +410,106 @@ def missing(want, got):
 
 # ------------------------------------------------------------------------------------------ what may be an example
 
-def share(z):
-    z = np.asarray(z, float)
-    z = np.exp(z - z.max())
-    return z / z.sum()
+def evidence(r):
+    """A clip in numbers: how much likelier the taught reading is than the other, and by what the taught syllable stands out."""
+    z = np.zeros(8)
+    z[0] = np.clip(r.get("margin", 0), -12, 12) / 4
+    if len(r.get("vowels", ())) > 1:
+        v, k = np.array(r["vowels"]), int(r["strong"])
+        z[1:] = v[k] - np.delete(v, k, 0).mean(0)
+    return z
 
 
-def ruler(some, truth, steps=400):
-    """Weights of the measures, so that the vowel which was told to be the strong one stands out in its word."""
-    w = np.zeros(5)
-    X = [np.array(r["vowels"], float) for r in some]
-    for _ in range(steps):
-        d = np.zeros(5)
-        for x, k in zip(X, truth):
-            d += x[k] - share(x @ w) @ x
-        w += .3 * (d / len(X) - .002 * w)
-    return w
+class Ruler:
+    """What the difference between right and wrong looks like, from voices that were told to say both: the middle between them for
+    every line, for no sentence is like another, and one weight for every measure."""
+
+    def __init__(self, pairs):
+        by = collections.defaultdict(lambda: ([], []))
+        for r in pairs:
+            by[r["id"]][r["told"] == "wrong"].append(evidence(r))
+        by = {i: tuple(np.array(q) for q in ab) for i, ab in by.items() if min(map(len, ab)) >= 3}
+        self.middle = {i: (a.mean(0) + b.mean(0)) / 2 for i, (a, b) in by.items()}
+        x = np.concatenate([np.concatenate([a, b]) - self.middle[i] for i, (a, b) in by.items()])
+        y = np.concatenate([np.r_[np.ones(len(a)), np.zeros(len(b))] for a, b in by.values()])
+        self.size = x.std(0) + 1e-6
+        x, self.w = x / self.size, np.zeros(x.shape[1])
+        for _ in range(30):
+            q = 1 / (1 + np.exp(-x @ self.w))
+            self.w += np.linalg.solve((x * (q * (1 - q))[:, None]).T @ x + 3 * np.eye(len(self.w)), x.T @ (y - q) - 3 * self.w)
+        # How far a wrong one usually is from the middle: where that is little, nobody can tell.
+        self.far = {i: -float(((b - self.middle[i]) / self.size @ self.w).mean()) for i, (_, b) in by.items()}
+
+    def __call__(self, some):
+        """Above 0 it sounds like the right ones, below like the wrong ones; the mean of several clips of a line."""
+        return float(np.mean([(evidence(r) - self.middle[r["id"]]) / self.size @ self.w for r in some]))
+
+
+def target(r):
+    return plain(WORD.findall(r["text"])[r["at"]])
 
 
 def decide(listed, folder, out):
     listed = json.load(open(listed, encoding="utf8"))
     heard = [r for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for r in json.load(open(f, encoding="utf8"))]
-    said = {(n, t["id"]): t["right"] for n, q in listed.items() for t in q["homographs"]}
+    pairs, by = [r for r in heard if r["told"]], collections.defaultdict(list)
+    for r in heard:
+        if not r["told"]:
+            by[r["voice"], r["id"]].append(r)
     print(len(heard), "clips of", len({r["voice"] for r in heard}), "voices\n")
-    # How good the means are, tried on the voices whose word lists are known. Lists say nothing about which clip it was.
-    known = [(r["margin"], said[r["words"], r["id"]]) for r in heard if r["words"] and "margin" in r and r["kind"] == "homograph" and (r["words"], r["id"]) in said]
-    m, ok = np.array([k[0] for k in known]), np.array([k[1] for k in known])
-    limit = -1.5
-    if len(m):
-        # So sure that hardly any right reading is taken for the wrong one.
-        limit = min(limit, float(np.quantile(m[ok], .01))) if ok.any() else limit
-        print(f"READINGS: tried on {len(m)} clips whose word list is known. The ear finds the reading that the list gives in {((m > 0) == ok).mean():.1%}; under {limit:.1f} it calls {(m[~ok] < limit).mean():.1%} of the wrong ones wrong, and {(m[ok] < limit).mean():.1%} of the right ones")
-    told = marks_of(listed)
-    strong = [r for r in heard if "vowels" in r and len(r["vowels"]) > 1]
-    elsewhere = {(n, what) for n, q in listed.items() for what, _ in q["bad"] if ":" not in what}
-    piper = [r for r in strong if r["words"] and (r["words"], r["id"]) not in told and (r["words"], plain(WORD.findall(r["text"])[r["at"]])) not in elsewhere]
-    truth = [int(r["strong"]) for r in piper]
-    net = piper and all("force" in r for r in piper)
-    right = lambda r, w: share(r["force"] if net else np.array(r["vowels"]) @ w)  # noqa: E731
-    cut = .1
-    w = np.zeros(5)
-    if len(piper) > 50:
-        voices, hit, low = sorted({r["voice"] for r in piper}), [], []
-        for v in voices if not net else voices[:0]:
-            q = ruler([r for r in piper if r["voice"] != v], [k for r, k in zip(piper, truth) if r["voice"] != v])
-            for r, k in zip(piper, truth):
-                if r["voice"] == v:
-                    p = right(r, q)
-                    hit.append(p.argmax() == k)
-                    low.append(p[k])
-        if net:
-            p = [right(r, None)[k] for r, k in zip(piper, truth)]
-            hit, low = [right(r, None).argmax() == k for r, k in zip(piper, truth)], p
-        else:
-            w = ruler(piper, truth)
-        cut = min(cut, float(np.quantile(low, .01)))
-        print(f"STRONG SYLLABLES: {'the network' if net else 'length, loudness, height, fullness'} finds the one that the list gives in {np.mean(hit):.1%} of {len(hit)} clips of voices it did not learn from; {np.mean(np.array(low) < cut):.1%} of the right ones fall under {cut:.2f}", "" if net else np.round(w, 2))
+
+    # How good the ruler is: tried on every voice that reads a list, after learning from the others. What it was told to say is known.
+    elsewhere = {(n, what) for n, q in listed.items() for what, _ in q["bad"]}
+    twice, tried = collections.defaultdict(list), []
+    for r in heard:
+        if r["words"] and (r["told"] == "wrong" or not r["told"] and (r["named"] if r["kind"] == "homograph" else r["at"] >= 0 and (r["words"], target(r)) not in elsewhere)):
+            twice[r["voice"], r["id"], r["told"] == ""].append(r)
+    for v in sorted({r["voice"] for r in pairs}):
+        ruler = Ruler([r for r in pairs if r["voice"] != v])
+        tried += [(right, some[0]["kind"], ruler(some), ruler.far[i]) for (who, i, right), some in twice.items() if who == v and i in ruler.middle]
+    ruler = Ruler(pairs)
+    # So sure that hardly any right one is taken for a wrong one.
+    limit = max(.5, -float(np.quantile([z for ok, _, z, _ in tried if ok], .005)))
+    print(f"THE RULER, tried on {len(tried)} pairs of clips of voices it did not learn from; under {-limit:.2f} it calls a line wrong")
+    for kind in ("homograph", "stress", "sense"):
+        ok, no = ([z for right, k, z, _ in tried if k == kind and right == want] for want in (True, False))
+        found = f"finds {np.mean(np.array(no) < -limit):5.1%} of {len(no)} wrong ones, " if no else ""
+        print(f"  {kind:10s} {found}calls {np.mean(np.array(ok) < -limit):.1%} of {len(ok)} right ones wrong; it could tell in {np.mean([f > limit for i, f in ruler.far.items() if i.startswith(kind)]):.0%} of the lines")
+    print("  weights of reading, length, loudness, height, highest, brightness, own sound, faintness:", np.round(ruler.w, 2))
 
     blocks = collections.defaultdict(dict)
     for n, q in listed.items():
         for what, why in q["bad"]:
             blocks[n][what] = why
-    by = collections.defaultdict(list)
-    for r in heard:
-        by[r["voice"], r["id"]].append(r)
     table = collections.defaultdict(collections.Counter)
     for (v, i), some in by.items():
         r, t = some[0], table[v]
         t["lines"] += 1
-        words = WORD.findall(r["text"])
-        target = plain(words[r["at"]]) if r["at"] >= 0 else ""
-        letters = not r["words"]
-        margins = [q["margin"] for q in some if "margin" in q]
-        if r["kind"] == "homograph" and margins:
-            t["readings"] += 1
-            if letters and (min(margins) < limit and np.mean(margins) < 0):
-                t["read as the other"] += 1
-                blocks[v][f"{target}:{r['role']}"] = f"lida com o som da outra em {sum(m < 0 for m in margins)} de {len(margins)} vezes"
-        forces = [right(q, w)[int(q["strong"])] for q in some if "vowels" in q and len(q["vowels"]) > 1]
-        if forces:
-            t["strong syllables"] += 1
-            if letters and min(forces) < cut and np.mean(forces) < .35:
-                t["strong elsewhere"] += 1
-                blocks[v][f"{target}:{r['role']}" if r["role"] and r["kind"] == "homograph" else target] = f"força em outra sílaba em {sum(f < .5 for f in forces)} de {len(forces)} vezes"
+        sentence = '"' + r["text"] + '"'
+        if not r["words"] and i in ruler.middle:
+            z = ruler(some)
+            t[f"{r['kind']}: asked"] += 1
+            t[f"{r['kind']}: unsure"] += ruler.far[i] <= limit or abs(z) < limit
+            if z < -limit:
+                t[f"{r['kind']}: wrong"] += 1
+                often = f"em {sum(ruler([q]) < 0 for q in some)} de {len(some)} vezes"
+                if r["kind"] == "sense":
+                    blocks[v][sentence] = f"soa como o contrário {often}"
+                elif r["kind"] == "homograph":
+                    blocks[v][f"{target(r)}:{r['role']}"] = f"soa como a outra leitura {often}"
+                else:
+                    blocks[v][target(r)] = f"a força parece cair em outra sílaba {often}"
         # At the natural pace or slowly: a word that is gone in one of them is gone for whoever asks for that pace.
         for slow in (False, True):
             q = [x for x in some if x["slow"] == slow]
-            lost = collections.Counter(w for x in q for w in set(x["missing"]))
-            gone = [w for w, k in lost.items() if k == len(q)] if q else []
+            gone = sorted(set.intersection(*map(lost, q))) if q else []
             if gone:
                 t["words lost" + (", slowly" if slow else "")] += 1
-                blocks[v]['"' + r["text"] + '"'] = f"não se ouve “{gone[0]}”" + (" devagar" if slow else "") + f": {q[0]['heard'][:60]}"
-            t["words" + (", slowly" if slow else "")] += bool(q)
-        if r["kind"] == "sense" and margins and max(margins) < limit:
-            blocks[v]['"' + r["text"] + '"'] = "soa como o contrário"
-            t["means the opposite"] += 1
-    keys = ["lines", "readings", "read as the other", "strong syllables", "strong elsewhere", "words", "words lost", "words, slowly", "words lost, slowly", "means the opposite"]
-    print("\n" + f"{'voice':26s}" + "  ".join(f"{k:>12s}" for k in keys))
+                blocks[v][sentence] = f"não se ouve “{gone[0]}”" + (" devagar" if slow else "") + f": {q[0]['heard'][0][:60]}"
+    keys = [f"{k}: {q}" for k in ("homograph", "stress", "sense") for q in ("asked", "unsure", "wrong")] + ["lines", "words lost", "words lost, slowly"]
+    print("\n" + f"{'voice':26s}" + "  ".join(keys))
     for v in sorted(table):
-        print(f"{v:26s}" + "  ".join(f"{table[v][k]:12d}" for k in keys))
+        print(f"{v:26s}" + "  ".join(f"{table[v][k]:{len(k)}d}" for k in keys))
     head = [l for l in open(out, encoding="utf8").read().splitlines() if l.startswith("#")]
     with open(out, "w", encoding="utf8", newline="\n") as o:
         o.write("\n".join(head) + "\n")
@@ -409,14 +519,60 @@ def decide(listed, folder, out):
     print("\n", sum(len(b) for b in blocks.values()), "faults of", len(blocks), "voices and word lists written to", out)
 
 
-def marks_of(listed):
-    """Lines whose word the list says with the force elsewhere, or as the other word: there the taught syllable is not the truth."""
-    out = set()
-    for n, q in listed.items():
-        out |= {(n, t["id"]) for t in q["homographs"] if not t["right"]}
-    return out
+def focus(who, models, british, american, taught, parakeet):
+    """Can a voice be asked to make one word of a sentence stand out, by writing it in CAPITALS? The same words are said twice, each
+    time with another one in capitals (V05-19). Whether they still are the same words is asked as well: "IT" may be spelled."""
+    import sherpa_onnx as so
+    from links import envelope
+    from prosody import track
+    from scipy.signal import resample_poly
+    name, _, _, ask = voice(who, models, british, american)
+    g = lambda p: glob.glob(os.path.join(parakeet, p))[0]  # noqa: E731
+    asr = so.OfflineRecognizer.from_transducer(encoder=g("encoder*"), decoder=g("decoder*"), joiner=g("joiner*"), tokens=g("tokens.txt"), num_threads=os.cpu_count() or 2, model_type="nemo_transducer")
+
+    def stands_out(text, n, first, second):
+        """By how much the first of two words stands out more than the second: loudness, height and length together."""
+        x, rate = ask(text, False, n)
+        q = int(np.gcd(SR, rate))
+        x = resample_poly(np.asarray(x, np.float32), SR // q, rate // q).astype(np.float32)
+        s = asr.create_stream()
+        s.accept_waveform(SR, x)
+        asr.decode_stream(s)
+        begins = [t for t, k in zip(s.result.timestamps, s.result.tokens) if k[:1] in (" ", "▁")]
+        words = understood(text)
+        if understood(s.result.text) != words or len(begins) != len(words):
+            return None
+        e, (f0, _) = envelope(x), track(x)
+        ends = begins[1:] + [len(x) / SR]
+
+        def much(k):
+            a, b = begins[k], min(ends[k], begins[k] + .6)
+            h = f0[int(a * 100):int(b * 100)]
+            h = h[h > 0]
+            return e[int(a * 200):max(int(a * 200) + 1, int(b * 200))].max() / 6 + (12 * np.log2(np.quantile(h, .9)) / 4 if len(h) > 2 else np.nan) + np.log2(max(.08, b - a) / .08 / len(words[k]))
+        return much(first) - much(second)
+
+    won = {True: [], False: []}
+    lost = 0
+    for r in rows(os.path.join(taught, "focus.tsv")):
+        a, b = int(r["first"]), int(r["second"])
+        at = [m.span() for m in WORD.finditer(r["text"])]
+        for capitals in (True, False):
+            means = []
+            for k in (a, b):
+                t = r["text"][:at[k][0]] + r["text"][at[k][0]:at[k][1]].upper() + r["text"][at[k][1]:] if capitals else r["text"]
+                some = [stands_out(t, n + (0 if k == a else 10), a, b) for n in range(3)]
+                lost += sum(v is None for v in some) if capitals else 0
+                some = [v for v in some if v is not None and np.isfinite(v)]
+                means.append(np.mean(some) if some else np.nan)
+            if np.isfinite(means).all():
+                won[capitals].append(means[0] - means[1])
+    for capitals, d in won.items():
+        d = np.array(d)
+        print(f"{name:28s} {'one word in capitals' if capitals else 'nothing asked for   '}: the asked one stands out more in {(d > 0).sum()} of {len(d)} pairs, by {np.median(d) if len(d) else 0:+.2f} in the middle", flush=True)
+    print(f"{name:28s} words changed by the capitals in {lost} readings", flush=True)
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"lists": lists, "say": say, "hear": hear, "decide": decide}[a[0]](*a[1:])
+    {"lists": lists, "say": say, "hear": hear, "keep": keep, "decide": decide, "focus": focus}[a[0]](*a[1:])
