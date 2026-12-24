@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -173,7 +174,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
      * @param key the word that solves an exercise, and [place] how many words come before it
      */
     suspend fun take(target: String?, key: String? = null, place: Int? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
-        val turn = TurnDetector(who.level, who.isChild)
+        val turn = TurnDetector(who.level, who.isChild, kit.settings.patience(who.id).first())
         val ahead = Ahead(kit.scope) { kit.senses.transcribe(it) }
         val pcm = kit.senses.listen(turn, 8000, { enough || !current() }, { p ->
             val words = ahead.begin(p.answer)

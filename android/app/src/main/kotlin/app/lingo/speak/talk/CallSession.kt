@@ -12,6 +12,7 @@ import app.lingo.core.scenario.SceneTalk
 import app.lingo.core.scenario.Turn
 import app.lingo.core.scenario.WordNote
 import app.lingo.core.scenario.names
+import app.lingo.core.talk.Alike
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.GoalTracker
 import app.lingo.core.talk.GroupLines
@@ -68,6 +69,8 @@ data class CallView(
     val note: WordNote? = null,
     /** The learner has just tried it in Portuguese. */
     val portuguese: Boolean = false,
+    /** Somebody asked for more time to think, and has it. */
+    val patient: Boolean = false,
     val thinkingOfHints: Boolean = false,
     val turns: Int = 0,
     val sessionId: Long = 0,
@@ -285,6 +288,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** The words are looked for while the learner is still silent. */
     private val ahead = Ahead(kit.scope) { engines.hear(it) }
 
+    /** How often the learner stopped an answer that had hardly begun: they had not finished, and were cut. */
+    private var cuts = 0
+    @Volatile private var spokeAt = 0L
+
+    /** A number that may have been another one, and the sound of the sentence it was in, until the learner says which. */
+    private var number: Pair<Alike.Doubt, FloatArray>? = null
+
     /** How often in a row somebody had to ask for English. */
     private var strange = 0
 
@@ -355,7 +365,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     fun tap() {
         tapped = true
         BlackBox.note("toque durante ${view.value.phase}")
-        if (view.value.phase == CallPhase.SPEAKING) stage.hush()
+        if (view.value.phase == CallPhase.SPEAKING) {
+            stage.hush()
+            if (!hangUp && !away && System.currentTimeMillis() - spokeAt < 1800 && ++cuts == 2) BlackBox.note("esta pessoa precisa de mais tempo: espero mais")
+        }
     }
 
     fun end() {
@@ -533,7 +546,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         view.update { it.copy(phase = CallPhase.LISTENING) }
         ambience.hush(true)
         return try {
-            val turn = TurnDetector(who.level, who.isChild)
+            val turn = TurnDetector(who.level, who.isChild, maxOf(kit.settings.patience(who.id).first(), if (cuts >= 2) 1.4 else 1.0))
             kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { ahead.begin(it.answer) }) { heardNow.value = it }
                 .also { silentSince = System.currentTimeMillis() - turn.quietMs }
         } finally {
@@ -571,6 +584,15 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             return speak(flowOf(Cue(people.first(), unsure.random())), slow = false, asks = false)
         }
         doubted = false
+        // "Thirteen or thirty?" The answer puts the sentence right, and only then does the talk go on with it.
+        number?.let { (doubt, sound) ->
+            number = null
+            doubt.settled(text)?.let { return reply(it, sound, p, 1.0) }
+        } ?: Alike.doubt(text, said.sure)?.let { d ->
+            number = d to pcm
+            view.update { it.copy(heard = text) }
+            return speak(flowOf(Cue(people.first(), d.question)), slow = false, asks = false)
+        }
         if (text.isBlank()) return speak(flowOf(Cue(people.random(), "Sorry, I didn't catch that. Could you say it again?")), slow = false, asks = false)
         reply(text, pcm, p, said.certainty.toDouble())
     }
@@ -610,6 +632,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
      * @param asks false for "can you say that again?": the learner still answers what was asked before it
      */
     private suspend fun speak(cues: Flow<Cue>, slow: Boolean, asks: Boolean = true) {
+        // Whoever asked to hear it again hears it without the street behind it.
+        if (slow) ambience.hush(true)
         val said = ArrayList<Caption>()
         val made = Collections.synchronizedList(ArrayList<Cue>())
         var next = cues.onEach { made += it }
@@ -620,7 +644,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             tapped = false
             stage.perform(next, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
-                if (silentSince > 0) waits += System.currentTimeMillis() - silentSince
+                if (silentSince > 0) {
+                    spokeAt = System.currentTimeMillis()
+                    waits += spokeAt - silentSince
+                }
                 silentSince = 0
                 synchronized(said) {
                     val i = synchronized(made) { made.indexOfFirst { it === c } }
@@ -638,12 +665,19 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             // Nothing had come yet: it is asked for once more.
             next = if (left.isEmpty()) cues.onEach { made += it } else left.asFlow()
         }
+        if (slow) ambience.hush(false)
         if (said.isNotEmpty()) {
             val text = if (scenario.isGroup) said.joinToString("\n") { "${it.who}: ${it.text}" } else said.joinToString(" ") { it.text }
             if (asks) question = text
             turns += Turn(false, text)
             study.addTurn(view.value.sessionId, position++, false, text)
         }
+    }
+
+    /** The learner asked for it: from the next sentence on everybody waits longer, today and in the calls to come. */
+    fun moreTime() {
+        kit.scope.launch { kit.settings.setMoreTime(who.id, true) }
+        view.update { it.copy(patient = true) }
     }
 
     /** Two ways to go on, for a learner who is stuck. */

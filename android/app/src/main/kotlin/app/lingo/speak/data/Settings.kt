@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+/** How much longer people wait for somebody who asked for time. */
+private const val MORE_TIME = 1.6
+
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
 /** AFTER trains the ear first: the words come when the other person has finished. */
@@ -51,6 +54,10 @@ class Settings(private val context: Context) {
     fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
     private fun meltedKey(profile: Long) = stringPreferencesKey("melted-$profile")
+
+    /** How much longer than usual people wait for this learner before they answer. */
+    fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()
+    suspend fun setMoreTime(profile: Long, on: Boolean) = write(stringPreferencesKey("time-$profile"), if (on) "more" else "usual")
     private fun noiseKey(profile: Long) = stringPreferencesKey("noise-$profile")
 
     suspend fun setCurrentProfile(id: Long) = write(PROFILE, id)

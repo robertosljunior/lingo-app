@@ -120,6 +120,7 @@ import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
 import app.lingo.speak.talk.Caption
 import app.lingo.speak.talk.Manner
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -251,6 +252,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var leaving by remember { mutableStateOf(false) }
     var tuning by remember { mutableStateOf(false) }
+    val usual by remember(p.id) { kit.settings.patience(p.id).map { it <= 1.0 } }.collectAsStateWithLifecycle(false)
     var camera by rememberSaveable { mutableStateOf(p.selfCamera && mayUseCamera(context)) }
     val scope = rememberCoroutineScope()
     fun showMe(on: Boolean) {
@@ -347,6 +349,10 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                         Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = if (group) 9.dp else 14.dp)) {
                             Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
                             if (group) Text(v.hints.joinToString("   "), style = T.strong, color = Color.White, modifier = Modifier.padding(top = 2.dp)) else v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
+                            if (!group) {
+                                if (v.patient) Text("Combinado: esperam mais por você.", style = T.small, color = Color(0xE6FFFFFF), modifier = Modifier.padding(top = 8.dp))
+                                else if (usual) Text("Preciso de mais tempo para pensar", style = T.label, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 4.dp).clickable(role = Role.Button) { session.moreTime() }.padding(vertical = 8.dp))
+                            }
                         }
                     }
                 }

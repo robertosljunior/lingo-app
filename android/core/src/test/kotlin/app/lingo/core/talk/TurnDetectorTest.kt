@@ -14,7 +14,7 @@ class TurnDetectorTest {
     }
 
     /** How long somebody of this level is waited for after two seconds of speech. */
-    private fun wait(level: Double, child: Boolean = false, opinion: Double? = null): Int = TurnDetector(level, child).run {
+    private fun wait(level: Double, child: Boolean = false, opinion: Double? = null, more: Double = 1.0): Int = TurnDetector(level, child, more).run {
         hear(2000, true)
         hear(6000, false) { if (it.asks && opinion != null) it.opinion(it.pause, opinion) }
     }
@@ -23,6 +23,7 @@ class TurnDetectorTest {
     fun beginnersGetMoreTime() {
         assertTrue(wait(1.0) > wait(3.0) && wait(3.0) > wait(5.0))
         assertTrue(wait(3.0, child = true) > wait(3.0))
+        assertTrue("whoever asked for time has it", wait(3.0, more = 1.6) >= wait(3.0) * 15 / 10)
     }
 
     @Test

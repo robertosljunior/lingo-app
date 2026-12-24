@@ -357,6 +357,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
+            val time by remember(p.id) { kit.settings.patience(p.id) }.collectAsStateWithLifecycle(1.0)
+            Toggle("Mais tempo para pensar", "Nas ligações e nas aulas, esperam mais por você antes de achar que terminou.", time > 1.0) { v -> scope.launch { kit.settings.setMoreTime(p.id, v) } }
             Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))

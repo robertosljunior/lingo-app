@@ -173,7 +173,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     }
 
     /** A sentence worth keeping: right the first time, long enough to need memory, short enough to fit in it. One in a lesson is plenty. */
-    private fun climbs(s: Step) = !climbed && s.kind in setOf(StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW) && tries[s.text] == 1 && s.text.count { it == ' ' } in 3..10 && room() && random.nextFloat() < 0.4f
+    private fun climbs(s: Step) = !climbed && (s.kind == StepKind.SAY_SENTENCE || s.kind == StepKind.LINKED) && tries[s.text] == 1 && s.text.count { it == ' ' } in 3..10 && room() && random.nextFloat() < 0.4f
 
     private fun veil(s: Step, veil: Int, why: String?) {
         if (veil == 1) {

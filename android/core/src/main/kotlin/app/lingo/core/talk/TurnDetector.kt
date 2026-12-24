@@ -9,10 +9,10 @@ package app.lingo.core.talk
  * [asks] is true once: whoever listened to what was said so far may answer with [opinion], and the wait of this one
  * silence becomes shorter or longer.
  */
-class TurnDetector(level: Double, isChild: Boolean, private val frameMs: Int = 32) {
+class TurnDetector(level: Double, isChild: Boolean, /** 1 for most people; more for somebody who asked for time, or was cut before. */ more: Double = 1.0, private val frameMs: Int = 32) {
     enum class State { WAITING, SPEAKING, ENDED }
 
-    private val patienceMs = (1900 - 230 * (level - 1).coerceIn(0.0, 4.0)).toInt() + if (isChild) 350 else 0
+    private val patienceMs = ((1900 - 230 * (level - 1).coerceIn(0.0, 4.0) + if (isChild) 350 else 0) * more).toInt()
     private var speechMs = 0
     private var silenceMs = 0
     private var run = 0
