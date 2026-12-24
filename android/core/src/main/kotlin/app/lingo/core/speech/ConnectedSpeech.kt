@@ -156,12 +156,13 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
 
         /**
          * What the voices may melt: only what the ears of the app understood as well as the two words, with fifteen voices
-         * (tools/lab/everyday.py). The others are said word by word, and nothing else is written under a sentence.
+         * (tools/lab/everyday.py), in two exams put together: "lotta", "aboutcher" and "getcher" had only been lucky in the
+         * first. The others are said word by word, and nothing else is written under a sentence.
          */
-        private val SHORT = "didja dunno hafta lotta wanna".split(' ').toSet()
+        private val SHORT = "couldja didja dunno hafta wanna".split(' ').toSet()
 
         /** These were only understood when "you" kept its whole vowel: "don-chew", not "don-cha". */
-        private val WHOLE = "aboutcha aboutcher arencha couldja doncha getcha getcher goodja gotta letcha madeja meetcha metcha mishya needja toldja whatcher wouldja".split(' ').toSet()
+        private val WHOLE = "aboutcha arencha doncha getcha goodja gotta letcha madeja meetcha metcha mishya needja toldja whatcher wouldja".split(' ').toSet()
         val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
         private val roundEnds = setOf(Phone.UW, Phone.OW, Phone.AW)
         private val frontEnds = setOf(Phone.IY, Phone.EY, Phone.AY, Phone.OY)
