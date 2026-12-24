@@ -34,7 +34,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | feito · `ee96031` |
 | 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | feito · `ee96031` |
 | 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | feito · `ee96031` |
-| 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | a fazer |
+| 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | em parte · `c51a216`: quando ouve mal, a pessoa pede para repetir; corrigir o texto à mão ainda não |
 | 09 | Repetições da mesma tentativa | **Defeito.** Cada gravação acrescenta evidência antes de seguir | feito · `ee96031` |
 | 10 | Rigor e domínio | **Defeito.** A régua avançada muda a evidência e o nível, não só a tela | feito · `ee96031` |
 
@@ -45,7 +45,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | a fazer |
 | 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | a fazer |
 | 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | a fazer |
-| 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | a fazer |
+| 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | em parte · `e6c2097`, `bd8c891`: a ligação diz se é livre ou guiada e por quê; falta alinhar o que o pacote anuncia com o que o app exige |
 | 15 | Recuo durante a chamada | **Falta.** `onTrimMemory` só age fora da tela | a fazer |
 | 16 | Cancelamento imediato | **Parte.** Desligar e interromper estão tratados; troca de perfil e avaliação em andamento não têm teste | a fazer |
 | 17 | Recursos de áudio e vídeo | **Parte.** Há foco de áudio e pausa; rotas (fone, Bluetooth) não têm teste | a fazer |
@@ -117,10 +117,10 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 61 | Estado da situação | **Falta** | a fazer |
+| 61 | Estado da situação | **Falta** | em parte · `bd8c891`: sabe quando a pessoa respondeu e perguntou junto, e não repete o que já foi respondido; não guarda o que foi combinado |
 | 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
 | 63 | Pedir esclarecimento | **Falta** | feito · `105a247`: explica a palavra, refaz a pergunta em inglês mais fácil e admite quando não sabe |
-| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `105a247`: reage ao conteúdo nas 78 cenas; as falas seguem uma ordem fixa |
+| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
 | 65 | Conversa longa | **Parte.** Só com o modelo | a fazer |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | a fazer |
 | 67 | Interrupção natural | **Parte.** Por toque | a fazer |
@@ -185,12 +185,16 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | feito · `ee96031` |
 | 107 | A vogal de apoio pesa na nota da palavra | celular do dono | feito · `ee96031` |
 | 108 | Mensagem própria para fala não entendida numa conversa | celular do dono | feito · `ee96031` |
-| 109 | Legenda que não cobre o rosto | celular do dono | a fazer |
-| 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | a fazer |
-| 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | a fazer |
+| 109 | Legenda que não cobre o rosto | celular do dono | feito · `e6c2097`: visto em emulador, rosto em cima e legenda embaixo |
+| 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | feito · `e6c2097`, `bd8c891`: diz qual é e por quê; uma queda antiga é perdoada uma vez, depois de uma semana |
+| 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | feito · `c51a216`: limite de 0,7 medido em 500 frases de alunos |
 | 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | a fazer |
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | a fazer |
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | a fazer |
+| 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
+| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | a fazer |
+| 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | a fazer |
+| 118 | Medir a memória da conversa livre na placa de vídeo de um celular de verdade | o limite foi afrouxado com base em emulador e voltou atrás | depende de aparelho |
 
 ## Entregas
 
@@ -209,10 +213,38 @@ Commits `ee96031` a `105a247`, no ramo `android-next/evolution`. Nada foi public
 | “I’m gonna the store” aceito como redução | “Gonna” só antes de verbo |
 | Som avisado como errado e palavra com nota 98 | O aviso limita a nota da palavra |
 
-**Provas.** 120 testes do núcleo e 45 das telas, todos automáticos. **Não provado:** nada disso foi ouvido num celular de verdade, e o
-efeito das mudanças na avaliação de som ainda está sendo medido no laboratório (execução 51495196841).
+**Provas.** 120 testes do núcleo e 45 das telas, todos automáticos. No laboratório de som (execução 51504510923, contra a 51474052152),
+palavras marcadas por engano em falantes nativos caíram de 1,07% para 0,95%, e a concordância com professores ficou igual ou um pouco
+melhor (0,82 para 0,83 em adultos, 0,53 para 0,54 em crianças). O erro “bad/bed” foi achado em 2 de 48 frases, contra 10 de 48 antes:
+é pouca frase para ter certeza, e é o alvo do ouvido novo. **Não provado:** nada disso foi ouvido num celular de verdade.
 
 **Lacunas.** Os objetivos ficaram severos demais: só por palavras, 12 de 702 maneiras escondidas de cumprir um objetivo são reconhecidas
 (1 engano em 1844). Uma versão com só isso deixaria de marcar objetivos cumpridos, então não deve sair antes da rede treinada.
+
+**Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.
+
+### Lote 2 · Conversa que responde, e fala conectada à vista
+
+Commits `5d1f9db` a `5049380`. Juntar na `main` foi autorizado pelo dono em 24/12/2026 (PR #135). Nenhuma versão foi publicada.
+
+| Antes | Agora |
+|---|---|
+| A pessoa dizia “não sei” a 64 de 128 perguntas e a 23 de 25 pedidos que a cena manda fazer. **Defeito do lote 1**, achado na revisão | 4 de 1.128, em qualquer momento da conversa |
+| Em grupo, “I think so, yes” para qualquer pergunta | Quem não sabe admite |
+| “Two nights. Is breakfast included?” ouvia de novo “How many nights?” | Responde e segue |
+| Uma frase mal ouvida seguia como se tivesse sido entendida | Pede para repetir, uma vez. Em 500 frases de alunos: pega 55% das perdidas e duvida de 4% das boas |
+| Frases das aulas sem pista de como soam | **GE**nius, pick‿it‿up e “Didja”, este com opção de desligar |
+| Legenda sobre o rosto | Rosto nos 60% de cima, legenda embaixo |
+| A ligação virava roteiro em silêncio | A tela diz “livre” ou “guiada”, e por quê |
+
+**Provas.** Testes do núcleo e das telas a cada envio. Emuladores de 6 e 8 GB, com todos os modelos (execução 51509992245): três
+ligações em cada, nenhuma queda, no máximo 1.031 MB só do app, relatório entre 9 e 49 segundos depois de desligar. No de 8 GB o
+aluno simulado ficou sem falas depois de dois turnos do grupo; o laboratório ganhou mais falas e uma ligação guiada com letra grande.
+
+**Voltou atrás.** O limite de memória da conversa livre tinha sido afrouxado com uma medida de emulador, que só usa o processador. No
+celular o modelo roda na placa de vídeo, onde ninguém mediu. O limite antigo voltou.
+
+**Lacunas.** Os objetivos continuam severos até a rede de intenção entrar. Perguntas que a cena não previu quase sempre recebem “não sei”.
+Nada foi ouvido num celular de verdade.
 
 **Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.
