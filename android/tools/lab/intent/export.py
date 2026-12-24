@@ -78,6 +78,9 @@ def main():
             return r
         print(name)
         T.exam(M.scenes(scenes), score, True)
+        limit, found = T.as_in_the_app(M.scenes(scenes), score)
+    # The limit belongs to this network: another one, or the same in other numbers, has another.
+    json.dump({"version": 1, "sure": round(float(1 / (1 + np.exp(-limit))), 4), "found": round(found, 3), "unrelated": .02}, open(os.path.join(out, "intent.json"), "w"), indent=1)
     # What Kotlin must repeat, digit by digit.
     pairs = [("Ask the price. How much is it? / What does it cost?", "What do I have to pay for this one?"), ("Ask the price", "I don't need the price."), ("Say where you're from", "I'm from São Paulo, in Brazil!")]
     json.dump([{"goal": a, "said": b, "ids": [new.get(i, unk) for i in tok(a, b)["input_ids"]], "sure": float(1 / (1 + np.exp(-score([(a, b)])[0])))} for a, b in pairs], open(os.path.join(out, "intent-check.json"), "w"), indent=1)

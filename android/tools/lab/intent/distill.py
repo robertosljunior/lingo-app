@@ -68,6 +68,7 @@ def main():
         sure += np.array(teacher.score(pairs)) / len(a.teachers)
         print("teacher", os.path.basename(t))
         T.exam(book, teacher.score, True)
+        T.as_in_the_app(book, teacher.score)
         del teacher
         torch.cuda.empty_cache()
     soft = 1 / (1 + np.exp(-sure))

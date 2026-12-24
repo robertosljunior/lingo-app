@@ -83,6 +83,34 @@ def exam(book, score, with_ways):
     return p, kind, wrong[:25], missed[:25]
 
 
+def as_in_the_app(book, score, strangers=.02, quiet=False):
+    """What the learner lives: of the three goals of the scene the likeliest is taken, if it is likely enough.
+
+    Returns the limit at which one unrelated sentence in fifty ticks a goal, and how many right sentences pass there."""
+    rng = np.random.default_rng(8)
+    every = [(i, e) for i, s in enumerate(book) for g in s["goals"] for e in g]
+    ask, what = [], []
+    for i, s in enumerate(book):
+        for g, own in enumerate(s["goals"]):
+            for e in own:
+                ask += [(shown(name, [x for x in s["goals"][k] if x != e]), e) for k, name in enumerate(s["names"])]
+                what.append(g)
+        for j in rng.choice(len(every), 40, replace=False):
+            if every[j][0] != i:
+                ask += [(shown(name, s["goals"][k]), every[j][1]) for k, name in enumerate(s["names"])]
+                what.append(-1)
+    p, what = np.array(score(ask)).reshape(-1, 3), np.array(what)
+    best, top = p.argmax(1), p.max(1)
+    own = what >= 0
+    limit = float(np.quantile(top[~own], 1 - strangers))
+    if not quiet:
+        print("as in the app, the best of three goals:")
+        for q in (.005, .01, .02, .03, .05):
+            z = float(np.quantile(top[~own], 1 - q))
+            print(f"   unrelated sentences {q:.1%}: right goal {np.mean((best == what)[own] & (top[own] > z)):.1%}, another goal of the scene {np.mean((best != what)[own] & (top[own] > z)):.1%} (limit {z:.2f})", flush=True)
+    return limit, float(np.mean((best == what)[own] & (top[own] > limit)))
+
+
 def exam_words(book):
     """Everything the exam will ask: none of it may be in the lessons."""
     return {plain(x) for s in book for x in s["names"] + [e for g in s["goals"] for e in g]}
@@ -148,6 +176,7 @@ def report(book, score):
     exam(book, score, False)
     print("the goal and two or three ways to reach it:")
     _, _, wrong, missed = exam(book, score, True)
+    as_in_the_app(book, score)
     print("passes and should not?")
     for v, a in wrong:
         print(f"  {v:5.2f} [{a[0]}] {a[1]}")
