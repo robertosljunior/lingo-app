@@ -1,6 +1,5 @@
 package app.lingo.speak.talk
 
-import app.lingo.core.content.Decency
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupScene
@@ -15,11 +14,9 @@ import app.lingo.core.scenario.names
 import app.lingo.core.talk.Alike
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.GoalTracker
-import app.lingo.core.talk.GroupLines
 import app.lingo.core.talk.GroupTalk
 import app.lingo.core.talk.GuidedTalk
 import app.lingo.core.talk.Mood
-import app.lingo.core.talk.SentenceSplitter
 import app.lingo.core.talk.Starters
 import app.lingo.core.speech.Heard
 import app.lingo.core.talk.TurnDetector
@@ -43,7 +40,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -82,176 +78,6 @@ data class CallView(
 enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), FAILED("guiada: a livre não abriu"), RESTING("guiada: a livre está em repouso") }
 
 data class Caption(val who: String, val text: String)
-
-/** Whoever answers the learner: the language model, or the guided scene when there is none. */
-private interface Partner {
-    fun open(): List<Cue>
-    /** Sentences, as soon as each one is complete. */
-    fun answer(heard: String, turn: Int): Flow<Cue>
-    /** What happens when the learner says nothing for the [times]th time in a row; null puts the call on hold. */
-    fun silence(times: Int): Flow<Cue>?
-    val finished: Boolean
-    val slow: Boolean get() = false
-    val note: WordNote? get() = null
-    fun close() {}
-}
-
-private class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?) : Partner {
-    private val talk = GuidedTalk(scenario, name, talk = scene)
-    override var note: WordNote? = null
-    override var finished = false
-    override var slow = false
-
-    override fun open() = listOf(Cue(scenario.person, scenario.opener))
-    override fun silence(times: Int): Flow<Cue>? = when (times) {
-        1 -> emptyFlow()
-        2 -> flowOf(Cue(scenario.person, "Take your time. I'm still here."))
-        else -> null
-    }
-
-    override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
-        // Nobody answers in zero seconds.
-        delay(350L + Random.nextLong(450))
-        val r = talk.answer(heard)
-        finished = r.ends
-        slow = r.slow
-        note = r.note
-        SentenceSplitter().let { s -> (s.add(r.text + " ") + listOfNotNull(s.rest())).forEach { emit(Cue(scenario.person, it)) } }
-    }
-}
-
-/** Several people from a written scene. */
-private class GroupPartner(private val talk: GroupTalk) : Partner {
-    override var finished = false
-    override var slow = false
-    override var note: WordNote? = null
-
-    override fun open() = talk.open()
-    override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play { talk.silence(times) }
-    override fun answer(heard: String, turn: Int): Flow<Cue> = play { talk.answer(heard) }
-
-    private fun play(next: () -> GroupTalk.Answer): Flow<Cue> = flow {
-        // In a group somebody always answers quickly.
-        delay(180L + Random.nextLong(320))
-        val a = next()
-        finished = a.ends
-        slow = a.slow
-        note = a.note
-        a.cues.forEach { emit(it) }
-    }
-}
-
-/**
- * Several people played by the language model. The written scene is the skeleton: it says what
- * happens next, and the model plays it in its own words around what the learner has just said. When
- * the scene is over they improvise a little more, and the app decides when to say goodbye.
- */
-private class GroupMindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk, private val freeTurns: Int) : Partner {
-    override var finished = false
-    override var slow = false
-    private var free = 0
-
-    override fun open() = opening
-    override fun silence(times: Int): Flow<Cue>? = when (times) {
-        1 -> scene.silence(1).cues.asFlow()
-        2 -> scene.moment().asFlow()
-        else -> null
-    }
-
-    override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
-        if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.cast.random(), Prompts.CHARACTER))
-        slow = scene.lost(heard)
-        val next = if (slow || scene.leaving(heard)) emptyList() else scene.moment()
-        if (next.isEmpty() && !slow) free++
-        val ends = !slow && (free > freeTurns || scene.leaving(heard))
-        next.filter { it.sound != null }.forEach { emit(it) }
-        val written = next.filter { it.who != null && it.text.isNotEmpty() }
-        val note = if (slow) Prompts.again(learner) else if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
-        var last: Cue? = null
-        var asked = false
-        play(Prompts.heard(learner, heard, note), heard) {
-            asked = '?' in it.text || asked && last?.who == it.who
-            last = it
-            emit(it)
-        }
-        // Nothing usable came: the scene goes on as it was written.
-        if (last == null) (if (ends || written.isEmpty()) scene.answer(heard).cues else next.filter { it.sound == null }).forEach { emit(it) } else if (!ends && !asked) emit(scene.invite(last!!.who))
-        finished = ends
-    }
-
-    private suspend fun play(message: String, heard: String, onCue: suspend (Cue) -> Unit) {
-        val lines = GroupLines(scenario.cast, learner.name, heard)
-        val raw = StringBuilder()
-        var shown = 0
-        var said = 0
-        val careful = learner.isChild || scenario.cast.any { it.child }
-        suspend fun say(c: Cue) {
-            if (said >= MOST_LINES || !Decency.fits(c.text, careful)) return
-            said++
-            onCue(c)
-        }
-        call.say(message).collect { piece ->
-            raw.append(piece)
-            // The end mark may arrive cut in two, so nothing after an open bracket is read yet.
-            val safe = raw.lastIndexOf("[").let { if (it < 0 || raw.indexOf("]", it) >= 0) raw.length else it }
-            if (safe > shown && !lines.overstepped) {
-                lines.add(raw.substring(shown, safe)).forEach { say(it) }
-                shown = safe
-            }
-        }
-        if (!lines.overstepped) (lines.add(raw.substring(shown.coerceAtMost(raw.length))) + lines.rest()).forEach { say(it) }
-    }
-
-    override fun close() = call.close()
-
-    private companion object {
-        const val MOST_LINES = 8
-    }
-}
-
-private class MindPartner(private val call: Mind.Call, private val scenario: Scenario, private val learner: Learner) : Partner {
-    override var finished = false
-
-    override fun open() = listOf(Cue(scenario.person, scenario.opener))
-    override fun silence(times: Int): Flow<Cue>? = when (times) {
-        1 -> emptyFlow()
-        2 -> flowOf(Cue(scenario.person, "Take your time. I'm still here."))
-        else -> null
-    }
-
-    override fun answer(heard: String, turn: Int): Flow<Cue> = flow {
-        if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.person, Prompts.CHARACTER))
-        val s = SentenceSplitter()
-        val raw = StringBuilder()
-        var shown = 0
-        var said = 0
-        suspend fun say(sentence: String) {
-            val clean = Prompts.clean(sentence).first
-            if (clean.isBlank() || !Decency.fits(clean, learner.isChild || scenario.person.child)) return
-            said++
-            emit(Cue(scenario.person, clean))
-        }
-        call.say(if (turn >= LONG_CALL) "$heard ${Prompts.wrapUp(learner)}" else heard).collect { piece ->
-            raw.append(piece)
-            // Marks like [END] may arrive cut in two, so nothing after a bracket is spoken yet.
-            val safe = raw.indexOf("[").let { if (it < 0) raw.length else it }
-            if (safe > shown) {
-                s.add(raw.substring(shown, safe)).forEach { say(it) }
-                shown = safe
-            }
-        }
-        s.rest()?.let { say(it) }
-        if (said == 0) emit(Cue(scenario.person, "Let's talk about something else. What do you like doing at the weekend?"))
-        // Small models sometimes hang up after one answer: only a real goodbye counts.
-        finished = Prompts.clean(raw.toString()).second && turn >= Prompts.MIN_TURNS || turn >= LONG_CALL + 1
-    }
-
-    override fun close() = call.close()
-
-    private companion object {
-        const val LONG_CALL = 13
-    }
-}
 
 /**
  * One video call, with one person or several, from the first ring to the report. The learner's sounds
@@ -444,7 +270,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id), engines.knowledge.intention)
         }
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else {
-            (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner) } else null) ?: GuidedPartner(scenario, who.name, scene)
+            (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner, if (who.minutesPerDay >= 20) VERY_LONG_CALL else LONG_CALL) } else null) ?: GuidedPartner(scenario, who.name, scene)
         }
         ready.joinAll()
         val gasped = minded && engines.gasping()

@@ -97,6 +97,17 @@ internal object Talk {
     val proposal = Regex("\\b((how|what) about (?!(you|yours|yourself)\\b)|(can|could|shall|should) we|why don't (we|you)|would .{1,30} (be better|work|suit you))\\b")
 }
 
+/** Whether the learner followed what was said to them. */
+object Following {
+    private fun plain(heard: String) = SpokenText.words(heard).joinToString(" ") { it.lowercase() }
+
+    /** "Can you say that again?": the same words once more, slowly. */
+    fun wantsAgain(heard: String): Boolean = Talk.slowDown.containsMatchIn(plain(heard))
+
+    /** "I don't understand": other words would help. */
+    fun isLost(heard: String): Boolean = plain(heard).let { Talk.lost.containsMatchIn(it) || Talk.unclear.containsMatchIn(it) }
+}
+
 /** What the partner says next and whether the call is over. */
 data class Reply(val text: String, val ends: Boolean = false, /** Say it slowly: the learner asked for help. */ val slow: Boolean = false, /** The word that was explained, for the screen. */ val note: WordNote? = null)
 

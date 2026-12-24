@@ -117,6 +117,9 @@ object Prompts {
 
     fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
 
+    /** The same for a talk between two. */
+    fun easier(l: Learner) = "(${l.name} did not understand. Say your last idea again with easier words, in one or two short sentences, and ask the same question again. Nothing new.)"
+
     /** Whether the person on the screen exists is never left to a model: the app answers that by itself, honestly. */
     val areYouReal = Regex("\\bare (you|they) (all )?(a )?(real|robots?|human|humans|ai|an ai|people|a person|a computer)\\b", RegexOption.IGNORE_CASE)
     const val CHARACTER = "I'm a character in the Lingo app, not a real person. But I love talking to you!"
