@@ -7,6 +7,8 @@ import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Mouth
 import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Intent
+import app.lingo.core.voice.pace
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
@@ -128,7 +130,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                 val t = Take(c)
                 if (takes.trySend(t).isFailure) break
                 try {
-                    if (c.who != null && c.text.isNotEmpty()) voices.say(c, natural, pace) { chunk -> !cut() && t.parts.trySend(chunk).isSuccess }
+                    if (c.who != null && c.text.isNotEmpty()) voices.say(c, natural, pace * c.intent.pace) { chunk -> !cut() && t.parts.trySend(chunk).isSuccess }
                 } finally {
                     // Also when somebody interrupts while the voice is being made: whoever plays this line waits for its end.
                     t.complete = true
@@ -237,6 +239,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                     }
                     if (!started) {
                         started = true
+                        // The face means it when the words are heard, not when they were written.
+                        seat.actor.feel(t.cue.intent)
                         onLine(t.cue)
                     }
                     if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm) }) return@each false
@@ -247,6 +251,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         } finally {
             silences.cancel()
             speakingNow.update { it - seat.person.id }
+            seat.actor.feel(Intent.PLAIN)
             if (open) seat.actor.turn(Mood.LISTENING)
         }
     }

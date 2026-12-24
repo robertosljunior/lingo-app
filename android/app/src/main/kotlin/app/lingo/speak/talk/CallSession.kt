@@ -24,7 +24,9 @@ import app.lingo.core.talk.Starters
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.voice.Direction
 import app.lingo.core.voice.Line
+import app.lingo.core.voice.Moment
 import app.lingo.core.voice.Purpose
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
@@ -144,6 +146,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** An answer is on its way and nobody has heard any of it: a second tap on "I'm done" may not throw it away. */
     @Volatile private var awaited = false
+
+    /** Faces and pace follow how a line is meant: only for who turned it on, see Settings.expressive. */
+    private var expressive = false
 
     /** It is the turn of the others, from the last word of the learner to the last of theirs. */
     @Volatile private var theirs = false
@@ -327,6 +332,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         learner = learner.copy(memories = facts, practise = scenario.focusSkillIds.mapNotNull { Skills[it]?.english })
         everyday = who.level >= EVERYDAY_FROM && kit.settings.melted(who.id).first()
         upright = kit.settings.speakingUp(who.id).first()
+        expressive = kit.settings.expressive(who.id).first()
         val began = System.currentTimeMillis()
         minded = engines.hasMind && engines.roomForMind()
         val roomy = minded
@@ -396,7 +402,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val p = partner!!
         if (away) hold() else ambience.start(scenario.soundsLike, noise)
         stage.greeting = true
-        speak(p.open().asFlow(), slow = false)
+        speak(p.open().asFlow(), slow = false, moment = Moment(opening = true))
         stage.greeting = false
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
         if (minded) scope.launch(Dispatchers.Default) { (fillers + aloud).forEach { f -> runCatching { engines.say(line(people.first(), f, everyday)) { !hangUp } } } }
@@ -407,7 +413,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             starved = if (minded && engines.starving()) starved + 1 else 0
             if (starved >= 2 && turns.any { it.byLearner }) {
                 view.update { it.copy(problem = NO_MEMORY) }
-                speak(flowOf(Cue(people.first(), "Oh, I'm so sorry, I have to go now! It was lovely talking to you, ${who.name}. Bye!")), slow = false)
+                speak(flowOf(Cue(people.first(), "Oh, I'm so sorry, I have to go now! It was lovely talking to you, ${who.name}. Bye!")), slow = false, moment = Moment(closing = true))
                 break
             }
             if (writing) {
@@ -432,7 +438,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 val help = p.silence(silences)
                 if (help != null) {
                     // One person only says "take your time"; in a group the others go on, and ask something new.
-                    speak(help, slow = false, asks = scenario.isGroup)
+                    speak(help, slow = false, asks = scenario.isGroup, moment = Moment(lost = true))
                 } else {
                     hold()
                     silences = 0
@@ -505,7 +511,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (said.portuguese && strange < 2) {
             strange++
             BlackBox.note("ouvi português")
-            speak(flowOf(Cue(people.first(), (if (who.isChild) inEnglishPlease.take(2) else inEnglishPlease).random())), slow = false, asks = false)
+            speak(flowOf(Cue(people.first(), (if (who.isChild) inEnglishPlease.take(2) else inEnglishPlease).random())), slow = false, asks = false, moment = Moment(lost = true))
             view.update { it.copy(portuguese = true) }
             return askForHints()
         }
@@ -544,7 +550,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), portuguese = false, captions = emptyList(), note = null) }
         turns += Turn(true, text)
         if (pcm != null) spokenAnswers++
+        val before = goals.achieved.count { it }
         withContext(Dispatchers.Default) { goals.hear(text) }
+        val reached = goals.achieved.count { it } > before
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
@@ -554,7 +562,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         wasSlow = p.slow
         // "That's a good question" is for whoever asked one.
         val asked = text.trimEnd().endsWith("?") || Gist.of(text).asks == true
-        speak(if (minded) answer.notInSilence(4500) { (if (asked) aloud else aloud - GOOD_QUESTION).filter(::ready).randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow)
+        speak(if (minded) answer.notInSilence(4500) { (if (asked) aloud else aloud - GOOD_QUESTION).filter(::ready).randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow, moment = Moment(closing = p.finished, lost = p.slow, explaining = p.note != null, reached = reached))
     }
 
     private fun judge(at: Int, text: String, pcm: FloatArray?) {
@@ -578,8 +586,12 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
      * and the sentence that was cut is said again from its beginning.
      *
      * @param asks false for "can you say that again?": the learner still answers what was asked before it
+     * @param moment what has just happened: how the lines are meant follows from it, for who turned that on
      */
-    private suspend fun speak(cues: Flow<Cue>, slow: Boolean, asks: Boolean = true) {
+    private suspend fun speak(written: Flow<Cue>, slow: Boolean, asks: Boolean = true, moment: Moment = Moment()) {
+        var spoken = 0
+        // Sounds and laughs keep their place; only what is said is meant in some way.
+        val cues = if (!expressive) written else written.map { c -> if (c.who == null || c.text.isEmpty() || c.text in aloud) c else c.copy(intent = Direction.of(moment, c.text, spoken++)) }
         // Whoever asked to hear it again hears it without the street behind it.
         if (slow) ambience.hush(true)
         val said = ArrayList<Caption>()

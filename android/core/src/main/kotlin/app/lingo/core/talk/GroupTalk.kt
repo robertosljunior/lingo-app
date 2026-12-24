@@ -8,10 +8,11 @@ import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.ScriptLine
 import app.lingo.core.scenario.WordNote
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.voice.Intent
 import kotlin.random.Random
 
 /** One thing that happens on a call: somebody speaks, laughs, or a sound is heard ([who] is null). */
-data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, val laugh: Boolean = false, val sound: String? = null)
+data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, val laugh: Boolean = false, val sound: String? = null, /** How it is meant, see [app.lingo.core.voice.Direction]. */ val intent: Intent = Intent.PLAIN)
 
 /**
  * A group call without a language model. The scene brings the jokes and the quarrels; this class

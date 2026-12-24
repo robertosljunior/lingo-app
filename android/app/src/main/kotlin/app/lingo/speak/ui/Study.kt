@@ -387,6 +387,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Toggle("Interromper falando (experimental)", "Só com fone de ouvido: comece a falar, e a pessoa para e escuta. Sem fone, toque na tela. Ainda não foi provado num celular de verdade.", up) { v -> scope.launch { kit.settings.setSpeakingUp(p.id, v) } }
             val still by remember { kit.settings.still }.collectAsStateWithLifecycle(false)
             Toggle("Rosto parado", "Nas ligações, a pessoa aparece numa foto que não se mexe. Gasta menos bateria.", still) { v -> scope.launch { kit.settings.setStill(v) } }
+            val expressive by remember(p.id) { kit.settings.expressive(p.id) }.collectAsStateWithLifecycle(false)
+            Toggle("Rosto acompanha a cena (teste)", "Quem fala com você sorri mais numa boa notícia, ergue a sobrancelha numa pergunta e fala mais claro quando explica. Depende só da cena, nunca de como você está. Ainda não foi conferido por pessoas.", expressive) { v -> scope.launch { kit.settings.setExpressive(p.id, v) } }
             Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))

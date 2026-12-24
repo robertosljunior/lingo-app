@@ -70,6 +70,10 @@ class Settings(private val context: Context) {
     val newVoices: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("new-voices")] == true }.distinctUntilChanged()
     suspend fun setNewVoices(on: Boolean) = write(booleanPreferencesKey("new-voices"), on)
 
+    /** Whether faces and pace follow how a line is meant. Nobody has checked yet that people see in it what was meant: it stays off until somebody turns it on. */
+    fun expressive(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("expressive-$profile")] == "on" }.distinctUntilChanged()
+    suspend fun setExpressive(profile: Long, on: Boolean) = write(stringPreferencesKey("expressive-$profile"), if (on) "on" else "off")
+
     /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
