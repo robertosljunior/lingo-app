@@ -11,6 +11,7 @@ import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
+import app.lingo.core.scenario.Situation
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
@@ -52,8 +53,8 @@ class Knowledge(private val context: Context) {
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
 
-    /** Examples of what reaches each goal of a scene; empty for the ones the learner invented. */
-    fun waysToReachGoals(id: String): List<List<String>> = situations.talk(id)?.goals ?: groups[id]?.goals.orEmpty()
+    /** Examples of what reaches each goal of a scene. */
+    fun waysToReachGoals(s: Situation): List<List<String>> = situations.talk(s.id)?.goals ?: groups[s.id]?.goals ?: s.ways
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }

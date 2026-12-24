@@ -49,6 +49,17 @@ class Gist private constructor(
         /** Each sentence on its own: "Yes, for two nights. Is breakfast included?" does two things. */
         fun sentences(text: String): List<String> = text.split(ends).map { it.trim() }.filter { it.isNotEmpty() }
 
+        /**
+         * "I'd like a coffee and a piece of cake, please" asks for two things. Each is given back with the beginning they share, so
+         * that one breath may do two things of a list; a part with a beginning of its own stays as it is.
+         */
+        fun parts(sentence: String): List<String> {
+            val m = wish.find(sentence) ?: return listOf(sentence)
+            val things = sentence.substring(m.range.last + 1).split(joint).map { it.trim() }.filter { it.isNotEmpty() && !polite.matches(it) }
+            if (things.size < 2) return listOf(sentence)
+            return things.mapIndexed { i, x -> if (i > 0 && clause.containsMatchIn(x)) x else m.value + " " + x }
+        }
+
         fun of(text: String): Gist {
             var s = " " + SpokenText.words(text).joinToString(" ") { it.lowercase() } + " "
             val ordered = question.containsMatchIn(s.trim())
@@ -61,6 +72,10 @@ class Gist private constructor(
 
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }
 
+        private val wish = Regex("^.*?\\b((can|could|may) (i|we) (please )?(have|get|order)|(i|we)( would|'d) (also |really )?like( to have| to order)?|(i|we)('ll| will) (have|take)|(i|we) (want|need)|give (me|us)|do you have)\\b", RegexOption.IGNORE_CASE)
+        private val joint = Regex("\\s*,\\s*(?:and\\s+)?|\\s+and\\s+", RegexOption.IGNORE_CASE)
+        private val polite = Regex("(please|thanks|thank you|sir|madam)[.!?]*", RegexOption.IGNORE_CASE)
+        private val clause = Regex("^(i|you|we|they|he|she|it|that's|this|there|then|can|could|may|is|are|do|does|did|will|would|how|what|where|when|who|why|if|to)\\b", RegexOption.IGNORE_CASE)
         private val ends = Regex("(?<=[.!?])\\s+")
         private val whitespace = Regex("\\s+")
         private const val HELPERS = "is|are|was|were|do|does|did|can|could|will|would|should|have|has|isn't|aren't|wasn't|don't|doesn't|didn't|can't|won't"
@@ -82,6 +97,7 @@ class Gist private constructor(
         private val request = Regex("\\b((can|could|may) (i|we|you|somebody|someone|anybody)|(i'd|i would|we'd) like|i (want|need)|give me)\\b")
         private val denial = Regex("\\b(not|no|never|nothing|without|\\w+n't)\\b")
         private val same = listOf(
+            "all together|altogether|in total|in all" to "",
             "how much time|how long|how many (?:minutes|hours|days)" to "#long",
             "how much (?:is|are|does|do|will|would|for)|(?:the )?(?:price|prices|cost|costs|expensive|cheap)|how much" to "#price",
             "how old" to "#age", "how far" to "#far",

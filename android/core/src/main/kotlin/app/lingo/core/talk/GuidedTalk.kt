@@ -351,13 +351,13 @@ object Starters {
 class GoalTracker(private val goals: List<String>, examples: List<List<String>> = emptyList(), private val intention: Intention? = null) {
     private val done = BooleanArray(goals.size)
     private val asked = goals.mapIndexed { i, g -> Intention.shown(g, examples.getOrNull(i).orEmpty()) }
-    private val ways = goals.mapIndexed { i, g -> examples.getOrNull(i)?.map(Gist::of) ?: listOf(Gist.of(g + if (g.startsWith("Ask", true)) "?" else "")) }
+    private val ways = goals.mapIndexed { i, g -> (examples.getOrNull(i).orEmpty().ifEmpty { listOf(g + if (g.startsWith("Ask", true)) "?" else "") + GoalWays.of(g) }).map(Gist::of) }
 
     val achieved: List<Boolean> get() = done.toList()
 
     fun hear(text: String) {
         // Each sentence on its own: "Hello, I have a booking. Is breakfast included?" does two things.
-        for (s in Gist.sentences(text)) {
+        for (s in Gist.sentences(text).flatMap { listOf(it) + Gist.parts(it) }.distinct()) {
             val g = Gist.of(s)
             val best = goals.indices.filter { !done[it] }.map { i -> i to ways[i].maxOf { g.like(it) } }.maxByOrNull { it.second } ?: return
             if (best.second >= ENOUGH) {

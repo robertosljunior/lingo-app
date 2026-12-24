@@ -36,6 +36,8 @@ data class Situation(
     val words: List<String>,
     /** Lines that keep the talk going even without a language model. */
     val lines: List<String>,
+    /** For each goal of a scene that somebody invented, sentences that reach it. Those of the written scenes are in [SceneTalk]. */
+    val ways: List<List<String>> = emptyList(),
 )
 
 /** Something unexpected that makes the same situation feel new. */

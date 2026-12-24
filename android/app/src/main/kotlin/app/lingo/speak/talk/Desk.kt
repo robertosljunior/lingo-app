@@ -85,7 +85,7 @@ class Desk(private val kit: Kit) {
         val row = kit.dao.session(id)?.takeIf { it.endedAt == 0L } ?: return
         val began = System.currentTimeMillis()
         val scene = row.scenario()
-        val tracker = GoalTracker(scene?.situation?.goals.orEmpty(), scene?.let { kit.knowledge.waysToReachGoals(it.situation.id) }.orEmpty(), kit.knowledge.intention)
+        val tracker = GoalTracker(scene?.situation?.goals.orEmpty(), scene?.let { kit.knowledge.waysToReachGoals(it.situation) }.orEmpty(), kit.knowledge.intention)
         val turns = kit.dao.turns(id).filter { it.byLearner }
         for (t in turns) {
             if (goals == null) tracker.hear(t.text)

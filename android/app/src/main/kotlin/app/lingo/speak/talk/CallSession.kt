@@ -313,7 +313,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         ambience.prepare(Stage.SCENE_SOUNDS)
         withContext(Dispatchers.Default) {
             scene = engines.knowledge.situations.talk(scenario.situation.id)
-            goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id), engines.knowledge.intention)
+            goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation), engines.knowledge.intention)
         }
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else {
             (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner, if (who.minutesPerDay >= 20) VERY_LONG_CALL else LONG_CALL) } else null) ?: GuidedPartner(scenario, who.name, scene)

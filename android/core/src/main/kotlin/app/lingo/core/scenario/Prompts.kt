@@ -161,6 +161,8 @@ object Prompts {
         val goals: List<String>,
         val words: List<String>,
         @SerialName("first_line") val firstLine: String,
+        /** For each goal, sentences that would reach it: without them nobody could tell that "a coffee, please" orders one. */
+        val ways: List<List<String>> = emptyList(),
     ) {
         /** Whatever the model invented is shown and said, so all of it has to be fit for this learner. */
         fun fits(child: Boolean): Boolean = (listOf(title, mission, place, learnerRole, partnerRole, firstLine) + goals + words).all { Decency.fits(it, child) }
@@ -170,8 +172,9 @@ object Prompts {
         {"type":"object","properties":{"title_pt":{"type":"string","maxLength":40},"mission_pt":{"type":"string","maxLength":110},
         "place":{"type":"string","maxLength":60},"learner_role":{"type":"string","maxLength":80},"partner_role":{"type":"string","maxLength":80},
         "goals":{"type":"array","items":{"type":"string","maxLength":80},"minItems":3,"maxItems":3},
-        "words":{"type":"array","items":{"type":"string","maxLength":24},"minItems":5,"maxItems":5},"first_line":{"type":"string","maxLength":140}},
-        "required":["title_pt","mission_pt","place","learner_role","partner_role","goals","words","first_line"]}
+        "words":{"type":"array","items":{"type":"string","maxLength":24},"minItems":5,"maxItems":5},"first_line":{"type":"string","maxLength":140},
+        "ways":{"type":"array","items":{"type":"array","items":{"type":"string","maxLength":80},"minItems":2,"maxItems":2},"minItems":3,"maxItems":3}},
+        "required":["title_pt","mission_pt","place","learner_role","partner_role","goals","words","first_line","ways"]}
     """.trimIndent().replace("\n", "")
 
     fun scene(wish: String, l: Learner): String = """
@@ -179,14 +182,16 @@ object Prompts {
         Reply with JSON only.
         title_pt: short title, written in Brazilian Portuguese. mission_pt: what they must achieve, written in Brazilian Portuguese, starting with a verb.
         place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who wrote the wish and wants something; the partner is the other one.
-        Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?"}
+        Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?","ways":[["These shoes are too small for me.","They hurt my feet."],["Do you have a bigger size?","Can I try them in size nine?"],["Can I get my money back?","I would like a refund, please."]]}
         goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
+        ways: for each goal, in the same order, two different short sentences that the learner could say to do it.
         first_line: what the partner says first, in natural spoken English, ending with a question.${if (l.isChild) " Keep it playful and safe for a child." else ""}
     """.trimIndent()
 
     fun situation(d: SceneDraft, level: Double, id: String): Situation = Situation(
         id = id, domain = Domain.CUSTOM, title = d.title.trim(), place = d.place.trim(), learnerRole = d.learnerRole.trim(), partnerRole = d.partnerRole.trim(),
         level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim(), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
+        ways = d.ways.takeIf { it.size == d.goals.size }.orEmpty().map { w -> w.map { it.trim() }.filter { it.isNotEmpty() } },
         lines = listOf(d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
     )
 
