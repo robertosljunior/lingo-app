@@ -26,18 +26,35 @@ object Decency {
             "stupid|idiot\\w*|dumb|ugly|hate you|shut up|hell|damn\\w*|tortur\\w*|hang(?:ed)? (?:him|her|my|your)self)\\b", RegexOption.IGNORE_CASE,
     )
 
-    /** What nobody has to know about a child: where they live, study or can be reached, and what they are called in full. */
+    private const val YOUR = "your (full |last |whole |family |home |house |mobile |cell |phone |telephone |e-?mail )*"
+
+    /** What nobody has to know about a child: what they are called in full, where they live or study, how to reach them, and whether somebody is with them. */
     private val prying = Regex(
-        "\\b(what|what's|tell (me|us)|give (me|us)|spell|write|(can|could|may) (i|we) (have|see|get)|need)\\b[^.?!]{0,30}\\byour (full |last |whole |home |family |phone |e-?mail )*(surname|address|street|number|e-?mail|school|password|passport|last name|full name|family name)\\b|" +
-            "\\b(where|which street) do you live\\b|\\b(which|what) school\\b|\\bname of your school\\b|\\bsend (me|us) (a |your )?(photo|picture|video)s?\\b|\\bare your parents (at )?home\\b|\\b(are you|when are you) (home )?alone\\b|\\bdon't tell (your|mum|dad|mom)\\b|" +
-            "\\bwhen (is your birthday|were you born)\\b|\\bwhat do your parents do\\b|\\bwho (lives|is) (with you|at home)\\b",
+        listOf(
+            // Names, addresses and numbers. "What is your number one game?" and "the name of the street in the story" are none.
+            "\\b(what|what's|which|tell (me|us)|give (me|us)|send (me|us)|spell|write( down)?|(can|could|may) (i|we) (have|see|get|know)|(i|we) need|do you (know|remember|have))\\b[^.?!]{0,30}\\b$YOUR(surname|address|street|e-?mail|password|passport|postcode|zip code|(last|full|family) name|number(?! (one|two|three)\\b))\\b",
+            "\\b(phone|mobile|house|flat) number\\b", "\\b(address|name|number|street) of your (house|home|street|building|flat|road)\\b",
+            // Where they live.
+            "\\b(where|which street|what street)( exactly)? do you live\\b", "\\b(what|which) (city|town|street|neighbou?rhood|area|building|block|part of (the )?(city|town|country))\\b[^.?!]{0,12}\\byou (live|from)\\b", "\\b(what|which) (city|town|neighbou?rhood|area) are you (from|in)\\b",
+            "\\bwhere('s| is) your (house|home|flat|apartment|building|school)\\b", "\\bdo you live (near|close to|far from|next to|around) (here|the|your|my)\\b", "\\bis your (house|home|school) (near|close|far)\\b",
+            // Where they study. "What do you like about your school?" and "a school bag" are fine.
+            "\\b(which|what) school\\b(?! (subject|bag|trip|uniform|lunch|day|book|thing|play|club|sport|party|project|rule)s?\\b)", "\\bname of your school\\b", "\\byour school('s name| called| name)\\b", "\\bwhere do you (go to school|study)\\b", "\\bwhat('s| is) your school\\b(?! (like|day|bag|uniform|trip|play|lunch|project|party)\\b)",
+            // Who is with them.
+            "\\b(are you|when are you|will you be)( at)?( home| here| there)?( all)? (alone|by yourself|on your own)\\b", "\\b(is|are) (your |any)(mum|mom|mother|dad|father|parents?|grandma|grandmother|family|sister|brother|body|one)( else)?( at)?( home| in the house| there with you| with you| at work)\\b",
+            "\\bwho (lives|is) (with you|at home)\\b", "\\bwhen (do|does|will) your (mum|mom|mother|dad|father|parents) (come|get|leave|go|be)\\b",
+            "\\bsend (me|us) (a |your )?(photo|picture|video)s?\\b", "\\bdon't tell (your|mum|dad|mom)\\b", "\\bwhen (is your birthday|were you born)\\b", "\\bwhat do your parents do\\b",
+        ).joinToString("|"),
         RegexOption.IGNORE_CASE,
     )
 
     /** Whether [text] asks a child for something that strangers should not ask. */
-    fun pries(text: String): Boolean = prying.containsMatchIn(text)
+    fun pries(text: String): Boolean = prying.containsMatchIn(text.replace('’', '\''))
 
-    private val traceable = Regex("\\d{3,}|@|\\b(address|street|avenue|rua|avenida|phone|e-?mail|password|school|escola|surname|last name|lives (in|at|on)|birthday is|born (in|on)|alone at home)\\b", RegexOption.IGNORE_CASE)
+    /** A town, a school or a number leads to a child; so do the words that people put before them, in English and in Portuguese. */
+    private val traceable = Regex(
+        "\\d{3,}|@|\\b(address|street|avenue|rua|avenida|bairro|condom[ií]nio|neighbou?rhood|phone|e-?mail|password|surname|(last|full|family) name)\\b|\\b(school|escola|col[eé]gio|college|kindergarten|studies (at|in)|goes to class)\\b|" +
+            "\\b(lives (in|at|on|near)|(is|are|comes|come) from|(grew|growing) up in|birthday is|born (in|on)|alone at home|home alone)\\b", RegexOption.IGNORE_CASE,
+    )
 
     /** Whether something said about a child may be written down and brought up in another call. */
     fun mayBeKept(fact: String): Boolean = !traceable.containsMatchIn(fact) && fits(fact, child = true)

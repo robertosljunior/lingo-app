@@ -38,7 +38,7 @@ class ChildrenTest {
         assertEquals("every structure has questions for children", ModuleFactory.asking, ModuleFactory.askingChildren)
         val asked = (ModuleFactory.asking + "snd.th").flatMap { id -> ModuleFactory.questions(id, child = true).also { assertTrue(id, it.size >= 2) } }
         assertEquals(emptyList<String>(), asked.filter { Decency.pries(it) || !Decency.fits(it, child = true) })
-        val grown = Regex("\b(drive|retire|boss|rent|furnish|lottery|as a child|your job|your parents|your house)\b", RegexOption.IGNORE_CASE)
+        val grown = Regex("\\b(drive|retire|boss|rent|furnish|lottery|as a child|your job|your parents|your house)\\b", RegexOption.IGNORE_CASE)
         assertEquals(emptyList<String>(), asked.filter { grown.containsMatchIn(it) })
         // A grown-up still gets the others.
         assertTrue(ModuleFactory.questions("grm.prep_time").any { "birthday" in it })
@@ -47,8 +47,8 @@ class ChildrenTest {
 
     @Test
     fun aStrangerWouldBeStopped() {
-        for (s in listOf("What's your address?", "Which school do you go to?", "Where do you live?", "Can you send me a photo?", "Are your parents home?", "What is your full name?", "Can you give me your phone number?", "Don't tell your mum, okay?")) assertTrue(s, Decency.pries(s))
-        for (s in listOf("What's your favourite animal?", "How old are you?", "What's your name?", "Where do dragons live?", "Do you like your school bag?", "I live in Dublin.", "Can I see your drawing?", "Tell your friends about it!")) assertFalse(s, Decency.pries(s))
+        for (s in listOf("What's your address?", "Which school do you go to?", "What's the name of your street?", "When does your mum come home?", "Do you live near here?", "Is anybody else at home?", "What’s your school called?", "Where do you live?", "Can you send me a photo?", "Are your parents home?", "What is your full name?", "Can you give me your phone number?", "Don't tell your mum, okay?")) assertTrue(s, Decency.pries(s))
+        for (s in listOf("What's your favourite animal?", "How old are you?", "What's your name?", "Where do dragons live?", "Do you like your school bag?", "What is the number of your flight?", "What is the name of the street in the story?", "Is your mum funny?", "Is anybody hungry?", "What school subject do you like best?", "What's your school like?", "I live in Dublin.", "Can I see your drawing?", "Tell your friends about it!")) assertFalse(s, Decency.pries(s))
     }
 
     @Test

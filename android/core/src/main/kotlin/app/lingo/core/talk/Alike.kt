@@ -17,7 +17,7 @@ object Alike {
     /** Under this the recogniser is asked not to decide alone. */
     private const val SURE = 0.8f
 
-    class Doubt internal constructor(private val sentence: String, private val word: String, private val pair: Int) {
+    class Doubt internal constructor(/** As it was heard. */ val sentence: String, private val word: String, private val pair: Int) {
         val question: String = "Sorry, ${teens[pair]} or ${tens[pair]}?"
 
         /** The sentence with the number that was meant. Null when [answer] names neither of them, or both. */

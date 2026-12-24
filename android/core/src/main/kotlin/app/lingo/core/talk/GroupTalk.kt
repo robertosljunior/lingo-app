@@ -41,7 +41,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun leaving(heard: String): Boolean = at >= minOf(3, scene.beats.size) && Talk.leaving(heard)
 
     /** The learner is lost or wants to hear it again: the scene waits for them. */
-    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
+    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || (if (scene.situation.leads) Talk.plea else Talk.slowDown).containsMatchIn(it) } }
 
     /** Hands the floor to the learner when nobody else did. */
     fun invite(not: Person?): Cue = Cue(cast.filter { it != not }.random(random), invitations.random(random).replace("{name}", learner))
@@ -52,23 +52,25 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         called = cast.firstOrNull { p -> words.any { it == p.name.lowercase() } }
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
         if (leaving(heard)) return finish(emptyList())
-        when {
-            Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
+        val parts = Gist.sentences(heard)
+        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(heard) }
+        // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
+        val expected = parts.firstNotNullOfOrNull { facts.expected(it, at) }
+        if (expected == null) when {
+            Talk.plea.containsMatchIn(text) || echo == null && Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
-        val word = Talk.wordAsked(text)
+        val word = Talk.wordAsked(text).takeIf { expected == null }
         scene.words.firstOrNull { word != null && Talk.explains(it.word, word) }?.let { n ->
             // Friends help: whoever did not ask explains, and the question comes back.
             val helper = cast.filter { it != asker }.random(random)
             return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), Cue(asker, question)), slow = true, note = n)
         }
-        if (Talk.unclear.containsMatchIn(text) || word != null && word.sure && SpokenText.words(question).any { Talk.sameWord(it, word.word) }) {
+        if (expected == null && Talk.unclear.containsMatchIn(text) || word != null && word.sure && SpokenText.words(question).any { Talk.sameWord(it, word.word) }) {
             return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         // A question about the scene has its answer; other words may still wake a line written for this moment.
-        val parts = Gist.sentences(heard)
-        val fact = (parts.firstNotNullOfOrNull(facts::expected) ?: parts.filter { it.endsWith("?") || Gist.of(it).asks == true }.firstNotNullOfOrNull(facts::find))?.let(ScriptLine::parse)
-        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(heard) }
+        val fact = (expected ?: parts.filter { it.endsWith("?") || Gist.of(it).asks == true }.firstNotNullOfOrNull { facts.find(it, at) })?.let(ScriptLine::parse)
         if (fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
             return Answer(say(more))

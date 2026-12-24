@@ -9,6 +9,8 @@
 # ? word|word => a reaction, when the answer to that line has one of these words and does not deny them. A list about
 #   saying no (no, not, never) hears a no. With (wait) in front of it, the person waits and the question stays open.
 # @ question | question => what the other person knows, when the learner asks
+# @4 question => the same from the fourth line on, where things have changed; before that the plain one counts
+# {me} in an answer is the name of whoever plays the other person
 # = word | what it means here, in easy English | in Portuguese
 # * something unexpected, now and then, between the third line and the fourth: it may contradict neither
 # swap: the title of the scene that this one turns around, optional
@@ -2089,7 +2091,7 @@ mission: Sair com o corte que você imaginou.
 goals: Say what you want | Say what you don't want | Make small talk
 1 I want it short at the sides. | Just a trim, please. | I'd like a new look, something modern.
 2 Please don't cut it too short. | I don't want a fringe. | Leave it long at the back.
-3 Do you live near here too? | Is it always this busy? | How long have you worked here?
+3 Do you live near here? | Is it always this busy? | How long have you worked here?
 words: short, fringe, trim, sides, wash
 - Hi there, take a seat. What are we doing today?
 ~ Hello, sit down. What do you want to do with your hair?
@@ -2104,8 +2106,8 @@ words: short, fringe, trim, sides, wash
 ~ When did you last cut your hair?
 ? month|months|ago => It grew nicely.
 ? year|years|long|remember => That long ago? Your hair has its own passport now.
-- So, do you live near here?
-~ Is your house near here?
+- So, is this your first time here?
+~ Have you been here before?
 - Have you got anything special coming up?
 ~ Is there a party or a special day soon?
 ? party|wedding|date|birthday|interview => Then this has to be perfect. No pressure on me!
@@ -2117,7 +2119,7 @@ words: short, fringe, trim, sides, wash
 @ How much is it? | What is the price? => Twenty-five for the cut, thirty with a wash.
 @ How long will it take? | Are you quick? => Half an hour. Forty minutes, if the story is good.
 @ What do you think? | What would you do? => Short at the sides, and a little longer on top. It would suit your face.
-@ Do you live near here too? | Where do you live? => Upstairs! I come to work in my slippers.
+@ Do you live near here? | Where do you live? => Upstairs! I come to work in my slippers.
 @ How long have you worked here? | Do you like your job? => Twelve years. I know all the secrets of this street.
 @ Can you wash it first? | Is the wash included? => Of course. Lean back, close your eyes, and don't fall asleep.
 @ Is it always this busy? | Do you have many customers? => Only when it rains. Everybody wants good hair and a dry seat.
@@ -3185,8 +3187,8 @@ words: order, size, cash, card, change
 ? cookie|cookies|croissant|muffin => Oh, I can never say no to that.
 - That sounds great. Can I sit outside with it, or is it too cold today?
 ~ Can I eat and drink outside? Is it cold?
-? yes|sure|course => Lovely. I'll take the table in the sun.
-? inside|cold => Inside is fine. I'll look for a quiet corner.
+? inside|cold|raining|windy => Inside is fine. I'll look for a quiet corner.
+? yes|sure|course|outside|warm|sunny => Lovely. I'll take the table in the sun.
 - Wait, where did I put my wallet? Ah, here it is. How much is everything?
 ~ Here is my money. How much do I have to pay?
 ? dollars|pounds|euros|five|six|seven|eight|nine|ten => That's a good price for a good morning.
@@ -3202,13 +3204,14 @@ words: order, size, cash, card, change
 @ Do you want it with milk or without? | Would you like sugar in that? | How do you like your coffee? => With a little milk and no sugar, please.
 @ How would you like to pay? | Cash or card? | Are you paying by card? => By card, please, if that's all right.
 @ Would you like anything else? | Do you want something to eat? => Yes, something sweet would be nice.
+@3 Would you like anything else? | Do you want something to eat? => No, thank you. That's all for now.
 @ Is it for here or to go? | Do you want to drink it here? => For here, thank you. My feet hurt.
 @ Are you here on holiday? | Is this your first time here? => Yes, it's my first day in town, and I love it already.
 = order | what somebody asks for in a restaurant | pedido
 = wallet | a small thing for your money and your cards | carteira
 = strong | with a lot of coffee in it | forte
 = change | the money that you get back | troco
-* Oh no, I'm so sorry! My cup is on the floor and there's coffee everywhere. Can you help me, please?
+* Oh no, I'm so sorry! My cup is on the floor, in a hundred pieces. Can you help me, please?
 
 ## food | Você é o garçom | a small family restaurant | the waiter | a customer who can't decide | 2 | all
 swap: Pedindo no restaurante
@@ -3232,8 +3235,8 @@ words: menu, recommend, starter, dessert, bill
 - Mmm, that sounds good. And what does it come with?
 ~ I'd like that. What else is on the plate?
 ? rice|potatoes|salad|vegetables => Good. I'll eat everything, even the green things.
-- Perfect, I'll have that. I'm thirsty too. What do you have to drink?
-~ I'll take that dish. What drinks are there?
+- Good, now I know what I want to eat. And I'm thirsty too. What do you have to drink?
+~ I know what I want to eat now. What drinks are there?
 ? water => Water is fine. I have to work tomorrow.
 ? juice|lemonade|orange => Fresh juice! Yes, please.
 ? tea|coffee => Maybe after dinner.
@@ -3245,7 +3248,10 @@ words: menu, recommend, starter, dessert, bill
 @ Do you have a booking? | Did you book a table? => No, I'm sorry. I was just walking by, and it smelled so good.
 @ A table for how many people? | How many people are there? => Just me tonight. My friends are all at home.
 @ Are you ready to order? | What would you like to eat? => Almost. I can't choose between two dishes.
-@ Is everything all right? | How is your food? | Are you enjoying your meal? => It's wonderful, thank you. Please tell the cook.
+@4 Are you ready to order? | What would you like to eat? => Yes, the dish that you told me about, please.
+@5 Are you ready to order? | What would you like to eat? => Something sweet, but only a small one.
+@ Is everything all right? | How is your food? | Are you enjoying your meal? => Everything is fine, thank you. It smells wonderful in here.
+@5 Is everything all right? | How is your food? | Are you enjoying your meal? => It's wonderful, thank you. Please tell the cook.
 @ Is there anything you can't eat? | Do you have any allergies? | Are you allergic to anything? => Only nuts. I can eat everything else.
 @ Would you like still or sparkling water? | Do you want ice in your water? => Still water, please, and no ice.
 @ How would you like to pay? | Are you paying by card? | Cash or card? => By card, please.
@@ -3253,7 +3259,7 @@ words: menu, recommend, starter, dessert, bill
 = dessert | something sweet after the meal | sobremesa
 = bill | the paper that says how much you have to pay | conta
 = still water | water without bubbles | água sem gás
-* Excuse me, I think this is somebody else's dish. There's a whole fish looking at me! Can you check, please?
+* Excuse me, there's a cat under my table, and it's playing with my shoe! Can you help me, please?
 
 ## travel | Você é o recepcionista | the front desk of a small hotel | the receptionist | a very tired guest who has just arrived | 2 | all
 swap: Check-in no hotel
@@ -3282,7 +3288,8 @@ words: booking, key, floor, lift, passport
 ? password|free|wi-fi|key|card => Easy. Even I can do that.
 - Thank you so much for your patience. Which way is the lift?
 ~ Thanks for your help! Where is the lift?
-@ Do you have a booking? | What name is the reservation under? | Can I have your name, please? => Yes, I booked three nights, under my own name.
+@ Do you have a booking? | Did you book a room? => Yes, for three nights. I did it on my phone.
+@ What name is the reservation under? | Can I have your name, please? | What is your name? => It's {me}.
 @ How was your trip? | Did you have a good flight? => Long! We sat in the plane for four hours before it moved.
 @ Can I help you with your bags? | Do you need help with your luggage? => Yes, please. The big one is full of books.
 @ Do you need anything else? | Can I do anything else for you? => Just a glass of water, please, and a very soft pillow.
@@ -3293,7 +3300,7 @@ words: booking, key, floor, lift, passport
 = lift | the little room that takes you up and down in a building | elevador
 = alarm | a sound that wakes you up | despertador
 = patience | being able to wait without getting angry | paciência
-* I'm sorry, but this key doesn't open my door. It says room twelve, and somebody is singing in there! What shall I do?
+* I'm sorry, I think there's something wrong. This key says room twelve, but my booking says room twenty. Which one is right?
 
 ## shopping | Você é o vendedor | a small clothes shop | the shop assistant | a customer who needs something for a wedding | 2 | all
 swap: Comprando roupa
@@ -3310,7 +3317,8 @@ words: size, try on, fitting room, suit, expensive
 ~ I like it. What other colours do you have?
 ? blue|green => My favourite colour. How did you know?
 ? red|yellow|orange|pink => Wow! They'll see me from the moon.
-? black|white|grey => Simple and safe. My mother will be happy.
+? white => White, like the bride? Then I'll take the first one.
+? black|grey|brown => Simple and safe. My mother will be happy.
 - Good. Where can I try it on?
 ~ I want to put it on. Where can I go?
 ? fitting|room|there|back|left|right => Thanks. Don't go away, I need your opinion.
@@ -3332,6 +3340,7 @@ words: size, try on, fitting room, suit, expensive
 @ Would you like to try it on? | Do you want to try it? => Yes, please. I can never tell before I put it on.
 @ How would you like to pay? | Cash or card? | Are you paying by card? => By card, please.
 = wedding | the party when two people get married | casamento
+= bride | the woman who is getting married | noiva
 = try on | put clothes on to see if they are right for you | experimentar, provar
 = fit | be the right size | servir
 = honest | somebody who tells the truth | sincero
@@ -3362,8 +3371,8 @@ words: straight on, corner, turn, bridge, far
 - And is there anything else near there that I should see?
 ~ What other places can I see near the market?
 ? beach|river|museum|park|square|castle|church => I'll go there after lunch, then.
-- You're so kind. If you ever come to my city, I'll show you everything!
-~ Thank you! Come and see my city one day.
+- You're so kind. Now I can find everything by myself. Have a lovely day!
+~ Thank you! Now I know the way. Goodbye!
 @ Where do you want to go? | Where are you going? => To the old market. Everybody says that I have to see it.
 @ Are you lost? | Do you need help? | Can I help you? => Yes! I've walked past this same tree three times.
 @ Are you here on holiday? | Are you a tourist? => Yes, I have a week here, and this is my first day.
@@ -3374,7 +3383,7 @@ words: straight on, corner, turn, bridge, far
 = on foot | walking | a pé
 = block | the houses between one street and the next | quarteirão
 = wall | the side of a house or a room | parede, muro
-* Oh! It's starting to rain, and I don't have an umbrella. Where can we wait?
+* Oh! It's starting to rain, and I don't have an umbrella. Where can I buy one?
 
 ## work | Você é o entrevistador | an office with a long table | the interviewer | a nervous candidate | 4 | adult
 swap: Entrevista de emprego
@@ -3391,8 +3400,8 @@ words: experience, strength, team, salary, pressure
 ~ I sold things for six years and taught two people. Is that good for this job?
 ? yes|exactly|perfect|great => I'm glad to hear that.
 ? no|not => I understand. But I learn very fast.
-- To tell the truth, I left my last job because I had stopped learning. What would I learn here?
-~ I wanted to learn new things, so I left. What can I learn in this job?
+- To tell the truth, I want to leave my job because I've stopped learning. What would I learn here?
+~ I want to learn new things, so I'm looking for a new job. What can I learn in this one?
 - That sounds interesting. And how would you describe a normal day in this team?
 ~ What do people do here on a normal day?
 ? busy|meetings|fast => I like it when the day goes by quickly.
@@ -3401,7 +3410,7 @@ words: experience, strength, team, salary, pressure
 ? time|long|pressure|clients|hours => Thank you for being honest with me. Not everybody is.
 - Thank you for your time. When will I hear from you?
 ~ Thank you. When will you call me?
-@ What did you do in your last job? | Tell me about your experience. | How long have you worked in this area? => I sold software to small companies for six years, and I trained the new people.
+@ What did you do in your last job? | Tell me about your experience. | How long have you worked in this area? => I sell software to small companies. I've done that for six years, and I train the new people.
 @ Tell me about a problem that you solved. | How do you work under pressure? | What was the hardest moment in your career? => Once our biggest client wanted to leave. I listened to them for an hour, and they stayed.
 @ What are your strengths? | What are you good at? => I listen well, and I don't give up easily.
 @ What is your weakness? | What are you bad at? => I find it hard to say no. I'm working on it.
@@ -3485,8 +3494,15 @@ words: turn off, turn on, screen, button, password
 ~ Thank you! I'll tell your boss that you are very good.
 @ What happened? | When did it stop working? => It was fine yesterday evening. This morning, nothing.
 @ What do you see on the screen? | What does the screen say? => Nothing. It's black, with a little red light in the corner.
-@ Is it working now? | Does it work now? | Can you see the pictures now? => Wait. Yes! Yes, I think it is.
+@3 What do you see on the screen? | What does the screen say? => Something blue, and a lot of small words. I need my glasses.
+@4 What do you see on the screen? | What does the screen say? => A little white box, and it wants a password.
+@5 What do you see on the screen? | What does the screen say? => My photos! Look, that's my cat on the sofa.
+@ Is it working now? | Does it work now? | Can you see the pictures now? => No, not yet. It's still black.
+@3 Is it working now? | Does it work now? | Can you see the pictures now? => I don't think so. But something is moving.
+@4 Is it working now? | Does it work now? | Can you see the pictures now? => Almost! It only wants the password.
+@5 Is it working now? | Does it work now? | Can you see the pictures now? => Yes! Everything is there again.
 @ Did you turn it off and on again? | Did you restart it? => No. Is that what people do?
+@2 Did you turn it off and on again? | Did you restart it? => Yes, just now! My hands are still shaking.
 @ Is it plugged in? | Is the cable connected? => The cable? Oh. I can see two cables here.
 @ What kind of computer do you have? | Is it a laptop? => A grey one. It's old, but it was very expensive.
 @ Are you connected to the internet? | Do you have Wi-Fi at home? => I think so. The little box in the living room has green lights.
@@ -3521,6 +3537,8 @@ words: wand, spell, cloud, frog, practise
 ? fly|cat|dragon|animal|invisible => Yes! My brother won't believe it.
 - Thank you, teacher! Tomorrow I'll bring you a cake. I promise that it won't be a frog.
 ~ Thank you! Tomorrow I'll bring a cake for you.
+@ How old are you? => I'm eight. But my grandmother says that I'm old for a frog.
+@ Say it again. | Say them again. | Repeat after me. | Try again. | Once more. | Again, please. => Okay! I'm saying it slowly this time. Oh, the book is smiling at me!
 @ Are you ready? | Do you want to try again? => Yes! But please stand behind that big tree.
 @ What happened? | What did you do? => I said the words too fast, and then the book laughed at me.
 @ Did you practise at home? | Did you do your homework? => Yes, and now our dog can sing.
@@ -3555,12 +3573,13 @@ words: big, teeth, leaves, egg, careful
 - Listen! There's a small noise behind that tree. Can we go and look?
 ~ There is a noise there. Can we see what it is?
 ? yes|okay|sure|slowly|careful => Slowly, then. I'm holding your hand.
-? no|not|dangerous => All right, I'll stay here with you.
-- It's an egg, and it's moving! What do we do?
-~ The egg is moving! What now?
+? no|not|dangerous => All right. We can look from here.
+- Oh, there's an egg behind the tree, and it's moving! What do we do?
+~ I see an egg, and it's moving! What now?
 ? wait|quiet|watch|look => Shh! I can see a little nose.
 - This is the best day of my life! Can I come back tomorrow?
 ~ I love this park! Can I come again tomorrow?
+@ How old are you? => I'm eight. How old is that big one?
 @ Do you like dinosaurs? | What is your favourite dinosaur? => I love them! The ones with the long neck are the best.
 @ Are you afraid? | Are you scared? => Me? No. My legs are just a little cold.
 @ Where are your parents? | Are you here alone? => They're having coffee. They think that dinosaurs are for children.

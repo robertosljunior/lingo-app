@@ -38,6 +38,8 @@ data class Situation(
     val lines: List<String>,
     /** For each goal of a scene that somebody invented, sentences that reach it. Those of the written scenes are in [SceneTalk]. */
     val ways: List<List<String>> = emptyList(),
+    /** The learner is the one who serves, helps, teaches or guides here, and is asked what others usually ask of us. */
+    val leads: Boolean = false,
 )
 
 /** Something unexpected that makes the same situation feel new. */
@@ -69,8 +71,18 @@ data class Scenario(
 /** A hard word of a scene, explained as the person on the call would, and in Portuguese for the screen. */
 class WordNote(val word: String, val simple: String, val portuguese: String)
 
-/** Something the other person knows and tells when asked. */
-class Fact(val questions: List<String>, val answer: String)
+/** Something the other person knows and tells when asked. @param from the line after which it is so; before it, what was true until then */
+class Fact(val questions: List<String>, val answer: String, val from: Int = 1) {
+    companion object {
+        /** "@ question | question => answer", or "@4 question => answer" for what is so only from the fourth line on. */
+        fun parse(line: String): Fact = line.split("=>").let { (asked, answer) ->
+            val from = asked.drop(1).takeWhile(Char::isDigit)
+            Fact(asked.drop(1 + from.length).split('|').map { it.trim() }, answer.trim(), from.toIntOrNull() ?: 1)
+        }
+
+        fun fits(line: String): Boolean = line.length > 2 && line[0] == '@' && (line[1] == ' ' || line[1].isDigit())
+    }
+}
 
 /** A reaction to an answer that has one of the [words]. One that [waits] leaves the question open: "I need a minute" is no answer yet. */
 class Reaction(words: List<String>, written: String) {
@@ -129,7 +141,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                     id = h[0] + "-" + h[1].lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").replace(Regex("-+"), "-").trim('-'),
                     domain = Domain.of(h[0]), title = h[1], place = h[2], learnerRole = h[3], partnerRole = h[4], level = h[5].toInt(),
                     audience = Audience.valueOf(h[6].uppercase()), mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","),
-                    lines = lines.toList(),
+                    lines = lines.toList(), leads = "swap" in fields,
                 )
                 fields["swap"]?.let { swaps[out.last().id] = it }
                 if (easier.isNotEmpty()) {
@@ -156,7 +168,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                     l.startsWith("- ") -> { lines += l.drop(2); reactions += ArrayList<Reaction>() }
                     l.startsWith("~ ") -> easier += l.drop(2)
                     l.startsWith("? ") -> reactions.last() += l.drop(2).split("=>").let { Reaction(parts(it[0]), it[1].trim()) }
-                    l.startsWith("@ ") -> facts += l.drop(2).split("=>").let { Fact(parts(it[0]), it[1].trim()) }
+                    Fact.fits(l) -> facts += Fact.parse(l)
                     l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
                     l.startsWith("* ") -> surprise = l.drop(2)
                     l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))

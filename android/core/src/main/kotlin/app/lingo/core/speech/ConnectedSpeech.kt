@@ -34,15 +34,15 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         val at = word.findAll(text).toList()
         val words = at.map { it.value }
         val low = words.map(::plain)
+        // A long sentence has a place to breathe: it is shown, and nobody is told to join the words around it.
+        val breaths = if (words.size >= LONG) Breaths.of(words).filter { i -> text.substring(at[i].range.last + 1, at[i + 1].range.first).isBlank() }.toSet() else emptySet()
         val links = ArrayList<Link>()
         for (i in 0 until words.size - 1) {
             // Punctuation is a pause: nothing links across it.
-            if (text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }) continue
+            if (i in breaths || text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }) continue
             link(i, low)?.let { links += it }
         }
-        // A long sentence has a place to breathe, and there it is shown instead of the arc.
-        val breaths = if (words.size >= LONG) Breaths.of(words).filter { i -> text.substring(at[i].range.last + 1, at[i + 1].range.first).isBlank() }.toSet() else emptySet()
-        val joined = links.map { it.after }.toSet() - breaths
+        val joined = links.map { it.after }.toSet()
         val marked = buildString {
             append(text, 0, at.firstOrNull()?.range?.first ?: text.length)
             at.forEachIndexed { i, m ->

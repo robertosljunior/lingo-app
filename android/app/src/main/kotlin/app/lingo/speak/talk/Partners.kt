@@ -186,7 +186,7 @@ internal class MindPartner(private val call: Writer, private val scenario: Scena
     }
 
     override fun answer(heard: String, turn: Int): Flow<Cue> {
-        val again = Following.wantsAgain(heard)
+        val again = Following.wantsAgain(heard, scenario.situation.leads)
         val lost = !again && Following.isLost(heard)
         slow = again || lost
         // The very same words, and at once: a model would find others, and that is no second chance to understand these.

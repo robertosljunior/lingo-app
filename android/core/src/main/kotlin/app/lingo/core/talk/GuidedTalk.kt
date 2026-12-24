@@ -18,11 +18,19 @@ internal object Talk {
     /** Saying goodbye. "I have to go to work", "it's so good to see you" and "can I see you on Friday?" are part of the talk. */
     fun leaving(heard: String): Boolean = SpokenText.words(heard).let { w -> w.size <= 7 && bye.containsMatchIn(w.joinToString(" ") { it.lowercase() }) } && Gist.of(heard).asks != true && !heard.trim().endsWith("?")
 
-    /** Asked of the other person. "I repeat: one in the morning" and "is the bus slower?" ask nothing. */
-    val slowDown = Regex(
-        "\\b(can|could|would|will) you (please )?(repeat|say (it|that) (again|slower|slowly)|slow down)\\b|^(please |sorry |okay )*(repeat|say (it|that) again|slow down|one more time|pardon)( that| it| me| again| the question| please| sorry)*$|" +
-            "\\bagain please$|\\b(speak|talk|say|go|it|that|bit|little|more|again) (more )?(slower|slowly)\\b|^(slower|slowly)( please)?$",
+    private const val AGAIN = "(again|once more|one more time|((a|one) (little |bit |little bit )?)?(more )?(slower|slowly)|more slow|slow please)"
+    private const val WHAT = "( it| that| this| the question| your question| the last (word|part|sentence|thing|bit))?"
+    private const val KINDLY = "( that| it| me| again| the question| please| sorry| okay)*$"
+
+    /** Asked of whoever spoke, beyond doubt. "I eat more slowly than my sister" and "is the bus slower?" ask nothing. */
+    val plea = Regex(
+        "\\b(can|could|would|will) you (please |just |maybe )*(repeat|slow down|((say|read|explain)$WHAT|tell me|(speak|talk)( english| to me)?) $AGAIN)\\b|\\b(would|do) you mind (repeating|(saying|speaking|talking)$WHAT $AGAIN)\\b|" +
+            "\\bwhat did you( just)? say$KINDLY|\\b(didn't|did not|can't|cannot|couldn't) hear( you| that| it| what you said| well| very well| anything| properly| please| sorry)*$|" +
+            "\\b(you|you're|you are) (speak|talk|speaking|talking) (too|very|so|really) (fast|quickly)$|^(sorry |oh |um |excuse me )*(pardon( me)?|i beg your pardon|come again|say again)( please| sorry)*$",
     )
+
+    /** The same without a "can you". A teacher says it to a pupil too, so a line that was written for these words goes first. */
+    val slowDown = Regex(plea.pattern + "|^(please |sorry |okay |no |hey )*(repeat|slow down|((say|read)$WHAT|tell me|(speak|talk)( english| to me)?) $AGAIN|$AGAIN)$KINDLY")
 
     /** They did not follow. "I don't understand modern art" is an opinion. */
     val lost = Regex(
@@ -101,8 +109,12 @@ internal object Talk {
 object Following {
     private fun plain(heard: String) = SpokenText.words(heard).joinToString(" ") { it.lowercase() }
 
-    /** "Can you say that again?": the same words once more, slowly. */
-    fun wantsAgain(heard: String): Boolean = Talk.slowDown.containsMatchIn(plain(heard))
+    /**
+     * "Can you say that again?": the same words once more, slowly.
+     *
+     * @param leads the learner teaches, helps or serves here: "say it again" is what the other person has to do
+     */
+    fun wantsAgain(heard: String, leads: Boolean = false): Boolean = (if (leads) Talk.plea else Talk.slowDown).containsMatchIn(plain(heard))
 
     /** "I don't understand": other words would help. */
     fun isLost(heard: String): Boolean = plain(heard).let { Talk.lost.containsMatchIn(it) || Talk.unclear.containsMatchIn(it) }
@@ -150,17 +162,17 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         if (Talk.leaving(heard) && next >= 3) return finish()
         val parts = Gist.sentences(heard)
         // Word for word a question of the scene: no general rule may take it for something else. A monster asked who it is says so.
-        val expected = parts.firstNotNullOfOrNull(facts::expected)
+        val expected = parts.firstNotNullOfOrNull { facts.expected(it, next) }
+        val woken = at?.let { i -> talk?.reactions?.getOrNull(i)?.firstOrNull { it.fits(heard) } }
         if (expected == null) {
             explain(text)?.let { return it }
             when {
-                Talk.slowDown.containsMatchIn(text) -> return Reply("Of course. $last", slow = true)
+                Talk.plea.containsMatchIn(text) || woken == null && Talk.slowDown.containsMatchIn(text) -> return Reply("Of course. $last", slow = true)
                 Talk.lost.containsMatchIn(text) || Talk.unclear.containsMatchIn(text) -> return Reply(pick(again) + " " + easier(), slow = true)
                 mayIAsk.containsMatchIn(text) -> return Reply("Of course! Go ahead.")
             }
         }
 
-        val woken = at?.let { i -> talk?.reactions?.getOrNull(i)?.firstOrNull { it.fits(heard) } }
         // "I need a minute" gets its minute, once for each question.
         if (woken?.waits == true && waited != at) {
             waited = at
@@ -171,7 +183,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         var lead: String? = null
         val asking = parts.filter { s -> s.endsWith("?") || Gist.of(s).asks != false }.ifEmpty { if (expected != null) parts else emptyList() }
         if (asking.isNotEmpty()) {
-            known = expected ?: personal(text) ?: asking.firstNotNullOfOrNull(facts::find) ?: Talk.wordAsked(text)?.takeIf { it.the }?.let { facts.about(it.word) }
+            known = (expected ?: personal(text) ?: asking.firstNotNullOfOrNull { facts.find(it, next) } ?: Talk.wordAsked(text)?.takeIf { it.the }?.let { facts.about(it.word, next) })?.replace("{me}", person.fullName)
             // A wish or an idea moves the talk forward by itself. A question only comes back to what was being asked when nobody had answered that yet.
             val wish = asking.all { Gist.of(it).asks == null || Talk.offer.containsMatchIn(Answers.plain(it)) || Talk.proposal.containsMatchIn(Answers.plain(it)) }
             val goesOn = wish || answeredToo(parts) || offersHelp.containsMatchIn(last) || wantsQuestions.containsMatchIn(last)
@@ -248,7 +260,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** "What do you mean by spoiling?" gets an explanation, and then the question again, without the hard word. */
     private fun explain(text: String): Reply? {
         val about = Talk.wordAsked(text) ?: return null
-        if (about.the && facts.about(about.word) != null) return null
+        if (about.the && facts.about(about.word, next) != null) return null
         val note = talk?.words?.firstOrNull { Talk.explains(it.word, about) }
         if (note != null) return Reply("${note.word.replaceFirstChar { it.uppercase() }}? It means ${note.simple}. " + easier(), slow = true, note = note)
         person.localWords.firstOrNull { Talk.explains(it.word, about) }?.let { return Reply("Ah, that's a word we use here. You can see it on your screen. " + easier(), slow = true, note = WordNote(it.word, "", it.meaning)) }
@@ -259,10 +271,10 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
     /** Simple questions about the partner have real answers. Who they are in the scene comes first: a classmate is ten, whoever plays the part. */
     private fun personal(text: String): String? = when {
-        Regex("\\bhow old are you\\b").containsMatchIn(text) -> facts.expected("How old are you?") ?: "I'm ${SpokenText.number(person.age.toLong()).joinToString("-")}."
-        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> facts.expected("Where are you from?") ?: facts.expected("Where do you live?") ?: "I live in ${person.cityInEnglish}."
-        Regex("\\bwhat('s| is) your name\\b|\\bwho are you\\b").containsMatchIn(text) -> facts.expected("What is your name?") ?: facts.expected("Who are you?") ?: "I'm ${person.name}."
-        Regex("\\bhow are you\\b(?!.*\\b(going|getting)\\b)").containsMatchIn(text) && text.split(' ').size <= 9 -> facts.expected("How are you?") ?: "I'm very well, thank you."
+        Regex("\\bhow old are you\\b").containsMatchIn(text) -> facts.expected("How old are you?", next) ?: "I'm ${SpokenText.number(person.age.toLong()).joinToString("-")}."
+        Regex("\\bwhere (are|do) you (from|live)\\b|\\bwhere you (from|live)\\b").containsMatchIn(text) -> facts.expected("Where are you from?", next) ?: facts.expected("Where do you live?", next) ?: "I live in ${person.cityInEnglish}."
+        Regex("\\bwhat('s| is) your name\\b|\\bwho are you\\b").containsMatchIn(text) -> facts.expected("What is your name?", next) ?: facts.expected("Who are you?", next) ?: "I'm ${person.name}."
+        Regex("\\bhow are you\\b(?!.*\\b(going|getting)\\b)").containsMatchIn(text) && text.split(' ').size <= 9 -> facts.expected("How are you?", next) ?: "I'm very well, thank you."
         Regex("\\bare you (a )?(real|robot|human|ai|an ai|a robot|a person)\\b").containsMatchIn(text) -> "I'm a character in the Lingo app, but I love talking to you."
         Regex("\\b(can|could) you help me( please)?$").containsMatchIn(text) -> "Of course I can."
         Talk.andYou.containsMatchIn(text) -> if (howAreYou.containsMatchIn(last)) "I'm very well, thank you." else pick(aboutMe)
@@ -323,8 +335,12 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
 /** Ways to start an answer, for a learner who is stuck and has no language model on the phone. */
 object Starters {
-    fun forQuestion(line: String): List<String> {
+    private val yesNo = Regex("^(so |and |okay,? )?(do|does|did|are|is|was|were|have|has|can|will|would|could)\\b")
+
+    /** @param leads the learner is the one who serves, helps or teaches: whoever is asked "what do you have?" does not answer "I'd like" */
+    fun forQuestion(line: String, leads: Boolean = false): List<String> {
         val q = Regex("[^.!?]*\\?").findAll(line).lastOrNull()?.value?.trim()?.lowercase() ?: return listOf("I think…", "For me,…")
+        if (leads) return leading(q)
         return when {
             Regex("\\bwhy\\b").containsMatchIn(q) -> listOf("Because…", "The main reason is…")
             q.contains("would you like") || q.contains("can i get") || q.contains("do you want") -> listOf("Yes, please. I'd like…", "No, thank you. Could I have…")
@@ -333,11 +349,31 @@ object Starters {
             Regex("how (many|much|long|often|old)").containsMatchIn(q) -> listOf("About…", "I'm not sure, maybe…")
             Regex("\\bhow (do|did|are|was) you\\b|how was").containsMatchIn(q) -> listOf("I feel…", "It was…, because…")
             Regex("what happened|tell me").containsMatchIn(q) -> listOf("Well, first I…", "I was…, and then…")
-            Regex("^(so |and |okay,? )?(do|does|did|are|is|was|were|have|has|can|will|would|could)\\b").containsMatchIn(q) -> listOf("Yes, I…", "Not really. I prefer…")
+            yesNo.containsMatchIn(q) -> listOf("Yes, I…", "Not really. I prefer…")
             Regex("\\bwho\\b").containsMatchIn(q) -> listOf("My…", "It's a person who…")
             Regex("\\bwhat\\b|\\bwhich\\b").containsMatchIn(q) -> listOf("I think it's…", "I'd like…")
             else -> listOf("I think…", "For me,…")
         }
+    }
+
+    private fun leading(q: String): List<String> = when {
+        Regex("\\bwhy\\b").containsMatchIn(q) -> listOf("Because…", "The main reason is…")
+        Regex("what now|(what|how) (do|should|shall|can|must) (i|we)\\b(?!.*\\b(look|learn|eat|see|visit|wear)\\b)|what do i have to|how does (it|this) work").containsMatchIn(q) -> listOf("First,…", "You have to…")
+        Regex("\\bhow (much|many)\\b").containsMatchIn(q) -> listOf("That's…", "It costs…")
+        Regex("\\bhow (long|far)\\b").containsMatchIn(q) -> listOf("About…", "It takes…")
+        Regex("\\bhow do i look\\b").containsMatchIn(q) -> listOf("You look…", "I think it's a little…")
+        Regex("which way|how do i get").containsMatchIn(q) -> listOf("Go straight on, and then…", "It's next to…")
+        Regex("where would you like|where shall we").containsMatchIn(q) -> listOf("Let's start with…", "Tell me about…")
+        Regex("\\bwhere\\b").containsMatchIn(q) -> listOf("You can…", "It's over there, next to…")
+        Regex("\\bwhen\\b|what time").containsMatchIn(q) -> listOf("At…", "From… to…")
+        Regex("what (do|have) you (have|got|need)\\b.*\\bfrom me|what do you need").containsMatchIn(q) -> listOf("I need…", "Can you give me…?")
+        Regex("what (do|have) you (have|got)|what can you (show|offer)|what else").containsMatchIn(q) -> listOf("We have…", "You could try…")
+        Regex("what is good|what's good|recommend|what (should|can) (i|we)|what would you|which .*\\b(learn|try|take)\\b").containsMatchIn(q) -> listOf("You should…", "Try…")
+        Regex("what would (i|we)|what will (i|we)").containsMatchIn(q) -> listOf("You will…", "There is…")
+        Regex("^(so |and |or |but )?(is|was) (that|it|this)\\b").containsMatchIn(q) -> listOf("Yes, it is, because…", "No, don't worry…")
+        yesNo.containsMatchIn(q) -> listOf("Yes, of course…", "I'm sorry, but…")
+        Regex("\\bhow\\b").containsMatchIn(q) -> listOf("Well, usually we…", "You can…")
+        else -> listOf("It's…", "I think it's…")
     }
 }
 

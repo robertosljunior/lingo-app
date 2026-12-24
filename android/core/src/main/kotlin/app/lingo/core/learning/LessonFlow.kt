@@ -17,6 +17,8 @@ data class StepResult(
     val key: KeyWord.Verdict? = null,
     /** Pairs of words that could touch and came out apart, as far as the sound could tell: "pick" and "it". */
     val apart: List<Pair<String, String>> = emptyList(),
+    /** It had to be remembered and was not: what [score] marks was read from the screen after the first try. */
+    val read: Boolean = false,
 )
 
 /**
@@ -49,8 +51,14 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     val progress: Float get() = if (current == null) 1f else (begun + finished) / (begun + finished + ahead.size + 1f)
     private val begun = plan.size - ahead.size - (if (current == null) 0 else 1)
 
-    /** The planned step where somebody who leaves now goes on another day. What was added on the way is not planned again. */
-    val next: Int get() = plan.size - (listOfNotNull(current) + ahead).count { s -> plan.any { it === s } }
+    /** The first planned step that was not done: somebody who leaves now goes on there another day. What was added on the way is not planned again. */
+    val next: Int get() = (listOfNotNull(current) + ahead).map { s -> plan.indexOfFirst { it === s } }.firstOrNull { it >= 0 } ?: plan.size
+
+    /** Sentences that were forgotten or did not come out: what the lesson promises to bring back is to come back. */
+    val owed: Set<String> get() = promised
+    private val promised = LinkedHashSet<String>()
+
+    private fun owe(s: Step): Boolean = s.text in promised || promised.size < MOST_OWED && promised.add(s.text)
 
     fun next(r: StepResult): Step? {
         val s = current ?: return null
@@ -88,7 +96,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     }
 
     private fun sentence(s: Step, r: StepResult) {
-        if (s.veil > 0) return remembered(s, r)
+        if (s.veil > 0 || s.kind == StepKind.RECALL && r.read) return remembered(s, r)
         val n = tries.merge(s.text, 1, Int::plus)!!
         val score = r.score
         if (score == null) {
@@ -133,7 +141,8 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         }
         wins = 0
         if (n >= MAX_TRIES || !room()) {
-            if (++struggles >= 2) ease() else remark = pick("Melhorou. Essa a gente vê de novo outro dia.", "Está no caminho. Vamos para outra.", null, "Boa tentativa. Próxima!")
+            val back = owe(s)
+            if (++struggles >= 2) ease() else remark = pick("Melhorou. Essa a gente vê de novo outro dia.".takeIf { back }, "Está no caminho. Vamos para outra.", null, "Boa tentativa. Próxima!")
             return
         }
         // Almost there: insisting would only be annoying, most of the time.
@@ -187,11 +196,11 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
 
     /** Said with part of it hidden. Forgetting is no mistake: the whole sentence is there again after the try, and the lesson goes on. */
     private fun remembered(s: Step, r: StepResult) {
-        val score = r.score
+        val score = r.score.takeIf { !r.read }
         when {
             score != null && score >= CLOSE && s.veil < Veil.MOST && room() -> veil(s, s.veil + 1, pick("Agora de cabeça: só o começo está aí.", "Quase sem ler. Você consegue."))
             score != null && score >= CLOSE -> remark = pick("De cabeça! Essa frase agora é sua.", "Sem ler. É assim que ela sai numa conversa.")
-            else -> remark = pick("Essa volta outro dia, na revisão.", null)
+            else -> remark = if (owe(s)) pick("Essa volta outro dia, na revisão.", null) else null
         }
     }
 
@@ -233,6 +242,9 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         const val HARD = 52
         private const val MAX_TRIES = 2
         private const val MAX_EXTRA = 9
+
+        /** More of them would turn another day into homework. */
+        private const val MOST_OWED = 3
     }
 }
 

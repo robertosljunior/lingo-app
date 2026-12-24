@@ -2,7 +2,8 @@
 # ## domain | title (pt) | place id | who the learner is | level 1-5 | kid or adult or all | who can play it: a+b, c+d+e
 # mission, goals, words: as in scenarios.txt
 # 1 2 3 and = word   as in scenarios.txt
-# @ question | question => B: what one of them answers
+# @ question | question => B: what one of them answers   @4 question => B: the same from the fourth moment on, where things have changed
+# leads: yes   the learner is the one who knows the way, and is asked for it
 # x: one / two / three     something that changes every time, used as {x}
 # A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
 # [laugh] laughs   ! sound, played by the game or the place
@@ -1593,12 +1594,13 @@ A~ Yes, I need a name, not a department.
 ? team|colleague|daniel => B: Good people. I don't think they ever sleep.
 --
 A: So when will the report be right again?
-? today|hour|hours|afternoon|tonight => B: Today? I don't believe it. Last time it took three days.
-? tomorrow|morning => B: Tomorrow? That's what everybody always says.
+? today|tonight|this afternoon|an hour|one hour|two hours|three hours|four hours|five hours|few hours => B: Today? I don't believe it. Last time it took three days.
+? tomorrow|morning|twenty four => B: Tomorrow? That's what everybody always says.
 ? week|weeks => A: That's too long for me, {name}.
+? days|forty eight|monday|tuesday|wednesday|thursday|friday => A: Hmm. That's a long time without numbers.
 --
-B: I'm sorry, but I don't agree with that plan. These things always take longer. I'd say three days.
-A: {B} says three days. {name}, can we meet in the middle? What can you promise me?
+B: I'm sorry, but I don't agree with that plan. We need a day that we can really keep.
+A: {B} has a point. {name}, can we meet in the middle? What can you promise me?
 ? two|day|days|tomorrow => A: All right, that's a deal.
 ? can't|cannot|sorry => B: See? At least {name} is honest.
 --
@@ -1625,6 +1627,17 @@ words: under, behind, next to, key, treasure
 = rope | a long, strong string | corda
 = bench | a long seat in a park | banco de praça
 = gate | the big door of a garden or a park | portão
+leads: yes
+@ Do you understand? | Did you understand? | Is that clear? => B: Yes, captain! Straight away!
+@4 Do you understand? | Did you understand? | Is that clear? => A: Yes! You say it, and we do it.
+@ Did you find it? | Did you find something? | Have you found it? => B: Not yet, but I'm close. I can feel it!
+@3 Did you find it? | Did you find something? | Have you found it? => A: Only a key and an old shoe. No treasure yet!
+@6 Did you find it? | Did you find something? | Have you found it? => B: Yes! Yes! There's something big in here!
+@ Can you see it now? | Do you see it? | What can you see? => A: I see a lot of trees and one angry duck.
+@3 Can you see it now? | Do you see it? | What can you see? => B: Not the treasure. But I can see a wall behind the trees!
+@4 Can you see it now? | Do you see it? | What can you see? => B: I can see three doors, and a spider on the green one!
+@5 Can you see it now? | Do you see it? | What can you see? => A: Not yet, it's too dark. Somebody is holding my hand. Who is it?
+@6 Can you see it now? | Do you see it? | What can you see? => B: Yes! It's old, and it's really heavy!
 chest: a wooden box / an old suitcase / a blue box with a gold star
 prize: chocolate coins / funny hats / toy cars / stickers
 A: {name}, you have the map! We're at the gate. Where do we go first?
@@ -1656,8 +1669,9 @@ B: It's open! But it's so dark in there. What should we do now?
 A: I can see something in the corner! It's {chest}!
 B= No way!
 A: {name}, who should open it?
-? me|i|i'll => B: You? Okay, but close your eyes!
-? you|together|all|we => A: All together. One, two, three!
+? me|i'll|i will|let me|i want|i can|can i|i should|i open => B: You? Okay, but close your eyes!
+? you|together|all|we|everybody => A: All together. One, two, three!
+? zoe|noah|lily|rohan|camila => B: Okay, okay! Ready? One, two, three!
 --
 B: It's full of {prize}! This is the best day ever!
 A: What will you do with your part, {name}?

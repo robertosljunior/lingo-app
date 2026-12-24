@@ -89,7 +89,7 @@ class GroupBook(val scenes: List<GroupScene>) {
                 val s = Situation(
                     id = PREFIX + h[1].lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").replace(Regex("-+"), "-").trim('-'),
                     domain = Domain.of(h[0]), title = h[1], place = place.english, learnerRole = h[3], partnerRole = "the other people on the call", level = h[4].toInt(), audience = Audience.valueOf(h[5].uppercase()),
-                    mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(),
+                    mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(), leads = fields["leads"] == "yes",
                 )
                 out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList(), facts.toList())
                 facts.clear()
@@ -109,7 +109,7 @@ class GroupBook(val scenes: List<GroupScene>) {
                     l.isEmpty() || l.startsWith("#") -> Unit
                     l == "--" -> endBeat()
                     l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))
-                    l.startsWith("@ ") -> facts += l.drop(2).split("=>").let { Fact(parts(it[0]), it[1].trim()) }
+                    Fact.fits(l) -> facts += Fact.parse(l)
                     l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
                     l.startsWith("?") -> l.drop(1).split("=>").let { (words, line) -> echoes += Echo(words.split('|').map { it.trim() }.filter { it.isNotEmpty() }, ScriptLine.parse(line.trim())) }
                     l[0] in "ABC*!" && (l[0] == '!' || l.length > 1 && l[1] in ":~=") -> lines += ScriptLine.parse(l)

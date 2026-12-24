@@ -1,5 +1,8 @@
 package app.lingo.core.learning
 
+import java.time.Instant
+import java.time.ZoneId
+
 /**
  * One week of a learner, told from what was really said: what used to go wrong and comes out well now, and what went wrong on
  * more than one day. A handful of words proves nothing, so with little to go by both lists are empty.
@@ -14,7 +17,8 @@ class WeekReview(val better: List<Better>, val again: List<Again>) {
         private const val DAY = 86_400_000L
         private const val ENOUGH = 6
 
-        fun of(evidence: List<Evidence>, now: Long): WeekReview {
+        /** @param zone where the learner lives: one evening is one day there, also when midnight in London lies in the middle of it */
+        fun of(evidence: List<Evidence>, now: Long, zone: ZoneId = ZoneId.systemDefault()): WeekReview {
             val spoken = evidence.filter { it.setting != Setting.LISTENING && it.weight >= 0.3 && Skills[it.skillId] != null }.groupBy { it.skillId }
             val better = ArrayList<Pair<Double, Better>>()
             val again = ArrayList<Pair<Double, Again>>()
@@ -23,7 +27,7 @@ class WeekReview(val better: List<Better>, val again: List<Again>) {
                 val week = all.filter { it.atMillis > now - 7 * DAY && it.atMillis <= now }
                 val past = all.filter { it.atMillis > now - 35 * DAY && it.atMillis <= now - 7 * DAY }
                 fun share(e: List<Evidence>) = e.sumOf { it.weight * it.outcome } / e.sumOf { it.weight }
-                fun days(e: List<Evidence>) = e.map { (now - it.atMillis) / DAY }.distinct().size
+                fun days(e: List<Evidence>) = e.map { Instant.ofEpochMilli(it.atMillis).atZone(zone).toLocalDate() }.distinct().size
                 if (week.size >= ENOUGH && past.size >= ENOUGH && days(week) >= 2) {
                     val (a, b) = share(past) to share(week)
                     if (a < 0.75 && b >= a + 0.15) better += (b - a) * skill.impact to Better(skill, a, b, week.filter { it.outcome >= 0.8 }.maxByOrNull { it.atMillis }?.let { it.sentence ?: it.said })

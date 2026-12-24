@@ -129,6 +129,8 @@ class GroupTest {
         for (g in book.scenes) for (f in g.facts) for (q in f.questions) {
             val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(2))
             t.open()
+            assertTrue("${g.situation.id}: ${f.from}", f.from in 1..g.beats.size && f.questions.all { x -> g.facts.any { it.from == 1 && x in it.questions } })
+            repeat(f.from - 1) { t.answer("I think it is a good idea for me") }
             val said = t.answer(q).cues.joinToString(" ") { it.text }
             val answer = ScriptLine.parse(f.answer).text.substringAfterLast('}').trim(' ', '.', ',')
             assertTrue("${g.situation.id}: $q -> $said", answer in said)
