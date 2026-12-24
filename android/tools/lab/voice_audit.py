@@ -293,6 +293,7 @@ def score(folder, parakeet, out):
         h = prosody.track(y)[0]
         h = h[h > 0]
         c["melody"] = round(float(np.std(12 * np.log2(h / np.median(h)))), 2) if len(h) > 10 else None
+        c["hz"] = round(float(np.median(h)), 1) if len(h) > 10 else None
     json.dump(clips, open(out, "w"), indent=0)
     print(len(clips), "scored")
 
