@@ -87,22 +87,23 @@ def main(folder, british, american, out):
         x, rate = p(text, t["voice"], rng=np.random.default_rng(abs(hash(text)) % 1000), delta=d), round(24000 * t["pitch"])
         return A.stretched(np.clip(x * t["gain"], -1, 1), rate, left, out) if left < .97 else (x, rate)
 
-    # Everybody who has a new voice twice, against 0.4; and the voices that stay, calmer, against 0.4.
-    plan = [(who, "new") for who in new for _ in range(2)] + [(who, "calm") for who in ("dorothy", "arjun", "aoife", "isla", "olivia", "tom", "mei", "zoe")]
+    # Everybody who has a new voice twice, against 0.4 and against the calmer voice of 0.5: the new ones also speak more slowly, and
+    # only the second pair tells whether it is the voice or the pace that people like. And the voices that stay, calmer, against 0.4.
+    plan = [(who, "new", other) for who in new for other in ("0.4", "calm")] + [(who, "calm", "0.4") for who in ("dorothy", "arjun", "aoife", "isla", "olivia", "tom", "mei", "zoe")]
     key = []
-    for n, (who, other) in enumerate(plan):
+    for n, (who, one, other) in enumerate(plan):
         text = rows[n]["text"]
-        clips = {"0.4": listed(who, text, False), other: streamed(who, text) if other == "new" else listed(who, text, True)}
-        first = ["0.4", other][int(rng.integers(2))]
-        order = [first, other if first == "0.4" else "0.4"]
+        make = {"0.4": lambda: listed(who, text, False), "calm": lambda: listed(who, text, True), "new": lambda: streamed(who, text)}  # noqa: B023
+        clips = {one: make[one](), other: make[other]()}
+        order = [one, other] if rng.integers(2) else [other, one]
         for side, kind in zip("ab", order):
             x, rate = clips[kind]
             y = level(resample_poly(x, 24000 // np.gcd(24000, rate), rate // np.gcd(24000, rate)))
             wav, mp3 = os.path.join(out, "x.wav"), os.path.join(out, f"{n + 1:02d}{side}.mp3")
             sf.write(wav, np.clip(np.concatenate([np.zeros(2400), y, np.zeros(4800)]), -1, 1), 24000, subtype="PCM_16")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-ac", "1", "-b:a", "56k", mp3], check=True)
-        key.append({"pair": n + 1, "who": who, "id": rows[n]["id"], "text": text, "other": other, "a": order[0], "b": order[1]})
-        print(n + 1, who, other, flush=True)
+        key.append({"pair": n + 1, "who": who, "id": rows[n]["id"], "text": text, "a": order[0], "b": order[1]})
+        print(n + 1, who, one, "against", other, flush=True)
     os.remove(os.path.join(out, "x.wav"))
     json.dump(key, open(os.path.join(out, "key.json"), "w"), indent=1)
     json.dump([{"pair": k["pair"], "text": k["text"]} for k in key], open(os.path.join(out, "pairs.json"), "w"), indent=0)
