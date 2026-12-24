@@ -18,6 +18,9 @@ enum class Spot {
 
     /** S and a consonant at the start, or a stop at the end: where a support vowel slips in. */
     BARE,
+
+    /** S before M, N or L at the start, where Portuguese lends it a voice. */
+    HUMMING,
     ED,
 }
 
@@ -59,6 +62,7 @@ class Skill(
             Spot.BEFORE_I -> next == IY || next == IH
             Spot.FIRST -> i == 0
             Spot.BARE -> if (s.phone == S) i == 0 && next?.isVowel == false else next == null
+            Spot.HUMMING -> i == 0 && (next == M || next == N || next == L)
             Spot.ED -> next == null && isPast(word)
         }
     }
@@ -116,6 +120,8 @@ object Skills {
             "Um som só: língua recolhida, sem tocar em nada, e dentes quase fechados. A vogal já é o R.", "work girl first learn world", listOf(ER), "ER_AO", 1.1),
         sound("z", "O Z do fim", "Vira S: “eyes” soa como “ice”.",
             "Ligue a voz até o final e deixe a vogal antes dele mais comprida.", "eyes is was dogs because", listOf(Z), "S_Z", 0.9, spot = Spot.LAST),
+        sound("snow", "O S de “snow”", "Ganha voz antes de M, N e L: “snow” soa como “znow”.",
+            "Faça um S comprido, só ar, como um pneu furando: “sssss”. A voz só entra no som seguinte: “sss-now”.", "snow small slow smile sleep", listOf(S), null, 0.8, spot = Spot.HUMMING),
         sound("ed", "O final -ED", "Ganha uma sílaba: “worked” soa como “uórkedi”.",
             "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 1.2, 2, Spot.ED),
         sound("sh_ch", "“Wash” ou “watch”", "SH e CH se misturam.",

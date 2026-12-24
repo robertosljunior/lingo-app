@@ -31,6 +31,7 @@ object SoundDiagnosis {
             isEdEnding(word, i) -> "ed"
             // An M, an N, an NG or an L that is gone from the end has its own advice, see [Skills.forPhone].
             s.verdict == SoundVerdict.MISSING && last && !s.phone.isVowel && s.phone !in ownEnding -> "final_cons"
+            i == 0 && s.phone == Phone.S && s.heardAs == Phone.Z && (next == Phone.M || next == Phone.N || next == Phone.L) -> "snow"
             s.phone == Phone.T && s.heardAs == Phone.CH -> "ti"
             s.phone == Phone.D && s.heardAs == Phone.JH -> "di"
             (s.phone == Phone.T || s.phone == Phone.D) && last -> "final_cons"

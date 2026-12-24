@@ -38,6 +38,24 @@ class HabitsTest {
     }
 
     @Test
+    fun aHabitMayHaveItsOwnBalanceOfTheEars() {
+        val alike = habit(Phone.TH, Phone.S)
+        val r = ratios(4, 0, Phone.S, -3.0)
+        val heard = opinion(Phone.S to 0.6, Phone.TH to 0.3)
+        assertNull(Habits(listOf(alike), limits, limits, Habits.EarTrust(weight = 2.0, floor = 0.02)).at(0, 0, word, false, null, r, heard))
+        assertNotNull(Habits(listOf(alike.copy(ear = Habits.EarTrust(weight = 16.0, floor = 0.02))), limits, limits, Habits.EarTrust(weight = 2.0, floor = 0.02)).at(0, 0, word, false, null, r, heard))
+        assertTrue(Habits(listOf(alike.copy(ear = Habits.EarTrust(1.0, 0.02))), limits, limits).needsEar)
+    }
+
+    @Test
+    fun anSBeforeNIsSearchedForAZ() {
+        val h = Habits(listOf(Habit(Phone.S, Phone.Z, Habit.Where.HUMMING, limit = 0.0, sure = 3.0)), limits, limits)
+        assertTrue(h.at(0, 0, Lexicon.pronunciation("S N OW1").sounds, false, null, ratios(3, 0, Phone.Z, 5.0))!!.certain)
+        assertNull(h.at(0, 0, Lexicon.pronunciation("S T AA1 P").sounds, false, null, ratios(4, 0, Phone.Z, 5.0)))
+        assertNull(h.at(0, 0, Lexicon.pronunciation("S OW1").sounds, false, null, ratios(2, 0, Phone.Z, 5.0)))
+    }
+
+    @Test
     fun littleWordsHaveTheirOwnLimits() {
         val content = Habits(listOf(habit(Phone.DH, Phone.D)), limits, limits)
         val little = Habits(listOf(habit(Phone.DH, Phone.D, little = true)), limits, limits)

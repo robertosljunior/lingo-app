@@ -49,7 +49,15 @@ HABITS = [
     ("Z", "S", "LAST", "z", "s", 1), ("SH", "CH", "ANY", "ʃ", "tʃ", 1), ("CH", "SH", "ANY", "tʃ", "ʃ", 1), ("V", "F", "LAST", "v", "f", 1), ("V", "B", "ANY", "v", "b", .5), ("OW", "AA", "STRESS", "əʊ", "ɔː", 1), ("EY", "EH", "STRESS", "eɪ", "ɛ", 1),
     ("Y", "JH", "FIRST", "j", "dʒ", .5), ("W", "-", "FIRST", "w", "", 1), ("K", "-", "LAST", "k", "", .5),
     ("S", "+", "CLUSTER", "s", "ɪs", 2), ("*", "+", "LAST", "", "i", 2),
+    # "Znow", "zmall": Portuguese lends its voice to an S before M, N and L. In the hand transcriptions of the Speech Accent
+    # Archive 33 Brazilians do it in 39% of the cases, and 185 natives never.
+    ("S", "Z", "HUMMING", "s", "z", 2),
 ]
+# Rows that came later draw their own luck, so that the older ones keep their sentences and their voices.
+LATER = {"S>Z@HUMMING"}
+# The voices say "sheep" for "ship" with a long vowel; Brazilians say a short one, which is harder to tell. Those are extra
+# examples of the same habit: the limits have to cope with them, and the report counts them apart, as "IH>IY@STRESS, short".
+SHORT = {"IH>IY@STRESS": "i"}
 LONE = {"ɪ": r"(?<![eaɔ])ɪ(?!ə)", "ʊ": r"(?<![əa])ʊ(?!ə)", "t": r"t(?!ʃ)", "d": r"d(?!ʒ)", "ʃ": r"(?<!t)ʃ", "ɛ": r"ɛ(?!ə|ː)", "i": "i"}
 AMERICAN = dict(zip("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW B CH D DH F G HH JH K L M N NG P R S SH T TH V W Y Z ZH".split(),
                     "ɑː æ ə ɔː aʊ aɪ ɛ ɚ eɪ ɪ i oʊ ɔɪ ʊ uː b tʃ d ð f ɡ h dʒ k l m n ŋ p ɹ s ʃ t θ v w j z ʒ".split()))
@@ -110,6 +118,8 @@ def places(h, ph):
         if where == "FRONT" and (last or ph[i + 1][0] not in ("IY", "IH")):
             continue
         if where == "CLUSTER" and not (first and len(ph) > 2 and ph[1][0] in "T P K M N L W".split()):
+            continue
+        if where == "HUMMING" and not (first and len(ph) > 1 and ph[1][0] in ("M", "N", "L")):
             continue
         if where == "LAST" and h[1] == "-" and len(ph) < 3:
             continue
@@ -220,8 +230,8 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
     rng.shuffle(sents)
     each = 30 if part == "fit" else 24
 
-    def change(h, q):
-        """The word with its one sound changed, or None when that is not possible or still good English."""
+    def change(h, q, way=None):
+        """The word with its one sound changed, or None when that is not possible or still good English. way: say it like this instead."""
         ph = lex[q][0] if us else british(lex[q][0])
         p = places(h, ph)
         if len(p) != 1 or (h[0], q) in {("IH", "been"), ("DH", "with"), ("TH", "with")}:
@@ -236,16 +246,17 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
         if us:
             parts = say_american(full[q][0], q in SMALL)
             mark = parts[p[0]][:1] if parts[p[0]][:1] in "ˈˌ" else ""
-            new = "" if h[1] == "-" else {"IY": "iː"}.get(h[1], AMERICAN.get(h[1], ""))
+            new = way or ("" if h[1] == "-" else {"IY": "iː"}.get(h[1], AMERICAN.get(h[1], "")))
             return p[0], "".join(parts[:p[0]] + [mark + new] + parts[p[0] + 1:])
         hits = [m.start() for m in re.finditer(LONE.get(h[3], re.escape(h[3])), say[q])]
         if h[2] == "LAST":
             hits = [a for a in hits if a + len(h[3]) == len(say[q])]
-        return (p[0], say[q][:hits[0]] + h[4] + say[q][hits[0] + len(h[3]):]) if len(hits) == 1 else None
+        return (p[0], say[q][:hits[0]] + (way or h[4]) + say[q][hits[0] + len(h[3]):]) if len(hits) == 1 else None
 
     jobs, extra = [], []
-    for h, little in [(h, l) for h in HABITS for l in (False, True)][shard::shards]:
-        got = 0
+    todo = [(h, l) for h in HABITS for l in (False, True)][shard::shards]
+    for h, little, way in [(h, l, None) for h, l in todo] + [(h, l, SHORT[name(h)]) for h, l in todo if name(h) in SHORT]:
+        got, luck = 0, random.Random(f"{name(h)} {way} {voice} {part} {shard} {little}") if way or name(h) in LATER else rng
         for s in sents:
             w = re.findall(r"[a-z]+(?:'[a-z]+)?", s.lower())
             if got >= each:
@@ -258,14 +269,14 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
                     continue
                 if h[0] == "DH" and k > 0 and lex[w[k - 1]][0][-1][0] in MELTING and lex[q][0][0][0] == "DH":
                     continue
-                new = change(h, q)
+                new = change(h, q, way)
                 if new:
                     opts.append((k, new))
             if opts:
-                k, (i, new) = rng.choice(opts)
+                k, (i, new) = luck.choice(opts)
                 fake = "zq" + "".join(chr(97 + (len(extra) // 26 ** e) % 26) for e in range(3))
                 extra.append(f"{fake} || {' '.join(new)}")
-                jobs.append((h, little, w, k, i, fake))
+                jobs.append((h, little, w, k, i, fake, way))
                 got += 1
     mine = os.path.join(folder, f"lexicon-{part}-{shard}.txt")
     used = sorted({q for j in jobs for q in j[2]})
@@ -274,14 +285,14 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
         model=glob.glob(os.path.join(folder, "*.onnx"))[0], tokens=os.path.join(folder, "tokens.txt"), lexicon=mine))))
     speakers = [i for i in range(tts.num_speakers) if i % 2 == (part == "check")]
     shelf = Shelf(out)
-    for n, (h, little, w, k, i, fake) in enumerate(jobs):
+    for n, (h, little, w, k, i, fake, way) in enumerate(jobs):
         sid, disturbed = rng.choice(speakers), rng.random() < .5
         for good in (True, False):
             o = tts.generate(" ".join(w if good else w[:k] + [fake] + w[k + 1:]) + ".", sid=sid, speed=rng.uniform(.85, 1.05))
             x = resample_poly(np.asarray(o.samples, np.float64), 16000 // 50, o.sample_rate // 50)
             if disturbed:
                 x = room(x, np.random.default_rng(n))
-            shelf.add(x, " ".join(w), kind="swap", voice=voice, good=good, habit=name(h), little=little, word=k, place=i, style="room" if disturbed else "clean")
+            shelf.add(x, " ".join(w), kind="swap", voice=voice, good=good, habit=name(h), little=little, word=k, place=i, style="room" if disturbed else "clean", **({"short": True} if way else {}))
     shelf.close()
 
 
@@ -346,6 +357,23 @@ def evidence(folders):
     return out, words
 
 
+def balance(slips, calm):
+    """How much the second ear counts for one habit, and under which probability it only guesses: what finds most slips
+    while 0.2%, 0.5%, 1%, 2% and 5% of the calm sounds pass. One weight for all lets the habits where the first ear
+    is the better judge pay for the others. values(rows, weight, floor) gives the evidence."""
+    def found(w, f):
+        c = values(calm, w, f)
+        return np.mean([smooth(values(slips, w, f), np.quantile(c, 1 - q))[0] for q in (.002, .005, .01, .02, .05)])
+    if len(slips[0]) < 3:  # a missing sound: the second ear has no say
+        return None
+    return max(((w, f) for w in (1, 2, 4, 8, 16) for f in (.0005, .002, .005, .02, .05)), key=lambda t: found(*t))
+
+
+def values(rows, w, f):
+    a = np.asarray(rows, float).reshape(len(rows), -1)
+    return a[:, 0] if a.shape[1] < 3 else a[:, 0] + w * np.log((np.exp(a[:, 2]) + f) / (np.exp(a[:, 1]) + f))
+
+
 # Share of the words of calm speech that all habits together may mark, counted on the safe side: every
 # value could have come out one unit higher, and the worse of real and synthetic voices counts. On
 # real native speakers a quarter of this is seen.
@@ -363,21 +391,18 @@ def decide(out, folders):
     keys = [k for k in ev["bad"] if len(ev["bad"][k]) >= 20 and len(ev["native"][k]) + len(ev["good"][k]) >= 40]
     print("calm words:", words["native"], "native,", words["good"], "synthetic; slips:", words["bad"], "| habits with enough examples:", len(keys), "of", len(ev["bad"]))
 
-    def values(rows, w, f):
-        a = np.asarray(rows, float).reshape(len(rows), -1)
-        return a[:, 0] if a.shape[1] < 3 else a[:, 0] + w * np.log((np.exp(a[:, 2]) + f) / (np.exp(a[:, 1]) + f))
-
-    def curves(w, f):
-        """For each habit: possible limits, slips found and false alarms per spoken word."""
+    def curves(w, f, own=None):
+        """For each habit: possible limits, slips found and false alarms per spoken word. own: habits with a balance of their own."""
         res = {}
         for k in keys:
-            b = values(ev["bad"][k], w, f)
+            mine = own[k] if own else (w, f)
+            b = values(ev["bad"][k], *mine)
             t = np.quantile(b, np.linspace(.02, .9, 45))
             t = np.r_[t, t[-1] + 2, t[-1] + 5]
             alarm = np.zeros(len(t))
             for g in ("native", "good"):
                 if ev[g][k]:
-                    alarm = np.maximum(alarm, smooth(values(ev[g][k], w, f), t) * len(ev[g][k]) / words[g])
+                    alarm = np.maximum(alarm, smooth(values(ev[g][k], *mine), t) * len(ev[g][k]) / words[g])
             res[k] = t, smooth(b, t), alarm
         return res
 
@@ -403,12 +428,15 @@ def decide(out, folders):
             if f == .02:
                 print(f"second ear counts {w}: {100 * s:.1f}% of the slips found")
     s, w, f = best
-    c = curves(w, f)
-    maybe, total, _ = share(c, MAYBE)
+    print(f"the same weight for all, {w} with floor {f}: {100 * s:.1f}% found")
+    own = {k: balance(ev["bad"][k], ev["native"][k] + ev["good"][k]) for k in keys}
+    trust = {k: t or (w, f) for k, t in own.items()}
+    c = curves(w, f, trust)
+    maybe, total, s = share(c, MAYBE)
     sure, total_sure, s_sure = share(c, SURE)
-    print(f"best weight {w}, floor {f}: {100 * s:.1f}% found with alarms in {100 * total:.2f}% of the words; sure: {100 * s_sure:.1f}% with {100 * total_sure:.2f}%")
+    print(f"each habit its own: {100 * s:.1f}% found with alarms in {100 * total:.2f}% of the words; sure: {100 * s_sure:.1f}% with {100 * total_sure:.2f}%")
     rows, ends = [], {k: {"limit": -2.0, "sure": 1.0} for k in ("vowelBefore", "vowelAfter")}
-    print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words |  sure  found")
+    print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words |  sure  found | weight floor")
     for h in HABITS:
         for little in (False, True):
             k = name(h), little
@@ -416,14 +444,15 @@ def decide(out, folders):
                 continue
             t, found, alarm = c[k]
             i, j = maybe[k], max(sure[k], maybe[k])
-            print(f"{k[0]:16s} {'little' if little else 'other':7s} {len(ev['native'][k]) + len(ev['good'][k]):6d} {len(ev['bad'][k]):5d} | {t[i]:6.2f} {100 * found[i]:4.0f}% {1000 * alarm[i]:6.2f} | {t[j]:6.2f} {100 * found[j]:4.0f}%")
+            print(f"{k[0]:16s} {'little' if little else 'other':7s} {len(ev['native'][k]) + len(ev['good'][k]):6d} {len(ev['bad'][k]):5d} | {t[i]:6.2f} {100 * found[i]:4.0f}% {1000 * alarm[i]:6.2f} | {t[j]:6.2f} {100 * found[j]:4.0f}% | {'%5g %g' % own[k] if own[k] else ''}")
             if h[1] == "+":
                 ends["vowelBefore" if h[2] == "CLUSTER" else "vowelAfter"] = {"limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2)}
             elif found[i] >= .15:
-                rows.append({"sound": h[0], "becomes": None if h[1] == "-" else h[1], "where": h[2], "little": little, "limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2), "found": round(float(found[i]), 3)})
+                rows.append({"sound": h[0], "becomes": None if h[1] == "-" else h[1], "where": h[2], "little": little, "limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2), "found": round(float(found[i]), 3),
+                             **({"ear": {"weight": own[k][0], "floor": own[k][1]}} if own[k] else {})})
     if words["small"]:
         for title, pick in (("maybe", maybe), ("sure", sure)):
-            n = sum(int((values(ev["small"][k], w, f) > c[k][0][i]).sum()) for k, i in pick.items() if ev["small"][k])
+            n = sum(int((values(ev["small"][k], *trust[k]) > c[k][0][i]).sum()) for k, i in pick.items() if ev["small"][k])
             print(f"with the voice of a child, {title}: alarms in {100 * n / words['small']:.2f}% of {words['small']} words")
     os.makedirs(out, exist_ok=True)
     json.dump({"habits": rows, **ends, "ear": {"weight": w, "floor": f}}, open(os.path.join(out, "habits.json"), "w"), indent=1)
@@ -466,7 +495,7 @@ def report(out, folders):
             c["no sure alarm"] += not any(s.endswith("!") for q in w for s in q["said"])
         elif kind == "swap":
             q, h = w[item["word"]], item["habit"]
-            for key in ((h, item["little"]), ("all", item["little"]), ("all " + item["voice"], None)):
+            for key in ((h + ", short", item["little"]),) if item.get("short") else ((h, item["little"]), ("all", item["little"]), ("all " + item["voice"], None)):
                 c = slips[key]
                 c["n"] += 1
                 c["said"] += bool(q["said"])

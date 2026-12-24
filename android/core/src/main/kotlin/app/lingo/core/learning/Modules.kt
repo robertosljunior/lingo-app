@@ -196,6 +196,8 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                     // The start of "school" is the hard part; an ending alone is not enough.
                     "snd.extra_vowel" -> words.any { w -> clusters.containsMatchIn(w) }
                     "snd.ed" -> words.any { Skill.isPast(it) }
+                    // Two in one sentence would leave a handful of tongue twisters.
+                    "snd.snow" -> words.isNotEmpty()
                     else -> words.size >= 2
                 }
             }

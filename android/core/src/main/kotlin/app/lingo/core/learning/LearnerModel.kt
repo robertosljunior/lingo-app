@@ -172,6 +172,8 @@ object EvidenceMaker {
         val next = w.sounds.getOrNull(i + 1)?.phone
         val last = next == null
         return when {
+            // "Small" without a vowel before it says something about that vowel; whether the S was all air is the other half.
+            i == 0 && p == S && (next == M || next == N || next == L) -> "snd.snow"
             i == 0 && p == S && next?.isVowel == false -> "snd.extra_vowel"
             last && (p == T || p == D) && Skill.isPast(w.word) -> "snd.ed"
             p == T && (next == IY || next == IH) -> "snd.ti"
