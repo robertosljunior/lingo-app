@@ -253,9 +253,9 @@ class QwenTest {
     @Test
     fun aModelThatFindsNoEndIsStopped() = runTest {
         var long = 0
-        qwen(Fake(100_000)).speak("Yes.", QwenVoice(speaker), Random(1)) { long += it.size / 8; true }
-        assertEquals(Qwen.longest("Yes."), long)
-        assertTrue("three seconds and a little for one word", long < 50)
+        qwen(Fake(100_000)).speak("Yes.", QwenVoice(speaker), Random(1)) { long += it.size; true }
+        assertEquals(Qwen.longest("Yes."), long / shape.frame)
+        assertTrue("three seconds and a little for one word", long / shape.frame < 50)
     }
 
     /** Whoever asks to hear it again hears the same; another reading of the same words may differ. */

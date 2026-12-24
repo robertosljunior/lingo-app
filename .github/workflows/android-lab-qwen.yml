@@ -35,7 +35,7 @@ jobs:
       # incident, and asked not to be tried again by machines.
       - run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q openjdk-21-jdk-headless > /dev/null && echo "JAVA_HOME=$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/javac)")")" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
-      - run: cd android && ./gradlew :core:test --tests '*QwenTest' :core:bench --console=plain -q
+      - run: cd android && ./gradlew :core:test --tests '*QwenTest' :core:bench --console=plain
       - uses: actions/upload-artifact@v4
         with: { name: bench, path: android/core/build/bench, retention-days: 7, compression-level: 0 }
 
