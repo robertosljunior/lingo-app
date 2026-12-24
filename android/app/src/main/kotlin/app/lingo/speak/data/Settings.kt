@@ -30,6 +30,10 @@ class Settings(private val context: Context) {
     /** How loud places are for this learner; null lets the app follow their level. */
     fun noise(profile: Long): Flow<Noise?> = context.store.data.map { p -> Noise.entries.firstOrNull { it.name == p[noiseKey(profile)] } }.distinctUntilChanged()
     suspend fun setNoise(profile: Long, n: Noise) = write(noiseKey(profile), n.name)
+    /** Whether lessons also write what melts together: "did you" as "didja". */
+    fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
+    suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
+    private fun meltedKey(profile: Long) = stringPreferencesKey("melted-$profile")
     private fun noiseKey(profile: Long) = stringPreferencesKey("noise-$profile")
 
     suspend fun setCurrentProfile(id: Long) = write(PROFILE, id)

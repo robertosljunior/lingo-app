@@ -264,6 +264,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val states by kit.store.state.collectAsStateWithLifecycle()
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
     val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
+    val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
     val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
     val chosenNoise by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
@@ -309,6 +310,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
+            Toggle("Mostrar sons que se misturam", "Embaixo da frase, como ela soa: “did you” vira “didja”.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam 30 dias, só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }

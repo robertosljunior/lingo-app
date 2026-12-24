@@ -112,6 +112,17 @@ class TalkTest {
     }
 
     @Test
+    fun textIsCutLikeInTraining() {
+        val w = WordPieces(listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "ask", "the", "price", "how", "much", "is", "it", "?", "cafe", "##s", "don", "'", "t"))
+        assertEquals(listOf(7, 8, 9, 10, 11), w.pieces("How much is it?"))
+        assertEquals(listOf(12, 13, 14, 15, 16, 1), w.pieces("Cafés don't xyz"))
+        val p = w.pair("Ask the price", "How much?")
+        assertEquals(listOf(2L, 4L, 5L, 6L, 3L, 7L, 8L, 11L, 3L), p.ids.toList())
+        assertEquals(listOf(0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L), p.types.toList())
+        assertEquals(96, w.pair("price", "much ".repeat(300)).ids.size)
+    }
+
+    @Test
     fun startersFitTheQuestion() {
         assertEquals("Because…", Starters.forQuestion("I see. Why do you want to go there?").first())
         assertTrue(Starters.forQuestion("Would you like some tea?").first().startsWith("Yes, please"))

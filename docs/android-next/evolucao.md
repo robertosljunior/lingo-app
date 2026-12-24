@@ -111,7 +111,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 57 | Certeza de cada aviso | **Falta** | a fazer |
 | 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | feito · `ee96031` |
 | 59 | Origem do erro | **Falta** | a fazer |
-| 60 | Sílaba tônica | **Existe** como pedido: sem diagnóstico (AUC 0,73). Falta mostrar a referência | a fazer |
+| 60 | Sílaba tônica | **Existe** como pedido: sem diagnóstico (AUC 0,73). Falta mostrar a referência | em parte · a referência aparece (103); continua sem diagnóstico (AUC 0,73) |
 
 ## G · Conversas que respondem ao que foi dito (P1)
 
@@ -179,8 +179,8 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 |---|---|---|---|
 | 101 | Explicar palavras e refazer a pergunta quando alguém pede (“What do you mean by…?”) | celular do dono | feito · `105a247`: também em grupo, com o português na tela |
 | 102 | Nota só com fala suficiente, com a margem de erro à vista | celular do dono | feito · `ee96031` |
-| 103 | Sílaba forte maior e em cor nas palavras de treino: “GEnius” | pedido do dono | a fazer |
-| 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | a fazer |
+| 103 | Sílaba forte maior e em cor nas palavras de treino: “GEnius” | pedido do dono | feito · em todas as frases das aulas e revisões, em maiúsculas para não depender só da cor |
+| 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | feito nas aulas · arcos em toda frase; “did you → didja” liga e desliga em Opções. Falta na ligação e no relatório |
 | 105 | Botões que quebram linha com letra grande | celular do dono | feito · `ee96031` |
 | 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | feito · `ee96031` |
 | 107 | A vogal de apoio pesa na nota da palavra | celular do dono | feito · `ee96031` |

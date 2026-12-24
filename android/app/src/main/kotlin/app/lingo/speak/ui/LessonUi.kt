@@ -1,5 +1,10 @@
 package app.lingo.speak.ui
 
+import app.lingo.speak.Kit
+import app.lingo.core.speech.StrongSyllable
+import app.lingo.core.speech.Lexicon
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -231,7 +236,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                 StepKind.LEARN -> {
                     Text(m.skill.problem, style = T.body, color = L.c.soft)
                     Panel(Modifier.padding(vertical = 14.dp), color = L.c.accentSoft) { Text(m.skill.howTo, style = T.strong) }
-                    Text(highlighted(s.text, s.words), style = T.speech, color = L.c.ink)
+                    Sentence(kit, s, p.id)
                     QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
                     val chips = s.chips.ifEmpty { s.words }
                     if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
@@ -276,10 +281,9 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     CallTeaser(teacher)
                 }
                 else -> {
-                    Text(if (s.kind == StepKind.WORDS) highlighted(s.words.joinToString("   "), emptyList()) else highlighted(s.spoken ?: s.text, s.words), style = T.speech, color = L.c.ink)
+                    if (s.kind == StepKind.WORDS) Text(highlighted(s.words.joinToString("   "), emptyList(), kit.knowledge.lexicon), style = T.speech, color = L.c.ink) else Sentence(kit, s, p.id)
                     s.translation?.takeIf { s.kind != StepKind.CHUNK }?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
-                    if (s.everyday != null) Text("No dia a dia: ${s.everyday}", style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
-                    s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                                        s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
             if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
@@ -337,15 +341,38 @@ private fun title(k: StepKind, m: LearningModule): String = when (k) {
     StepKind.MINI_CALL -> "Use de verdade"
 }
 
+/** A sentence as it is said: the strong syllable of each word stands out, arcs show which words stick together, and, if wanted, what melts is written below. */
 @Composable
-private fun highlighted(text: String, words: List<String>) = buildAnnotatedString {
+internal fun Sentence(kit: Kit, s: Step, profile: Long) {
+    val melted by remember(profile) { kit.settings.melted(profile) }.collectAsStateWithLifecycle(true)
+    val f = remember(s.text) { kit.knowledge.connected.of(s.text) }
+    Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
+    val sounds = if (melted) f.sounding else s.everyday
+    if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+}
+
+@Composable
+private fun highlighted(text: String, words: List<String>, lexicon: Lexicon) = buildAnnotatedString {
     val c = L.c
     val low = words.map { it.lowercase() }.toSet()
+    val strong = SpanStyle(color = c.accent, fontWeight = FontWeight.Bold, fontSize = 1.12.em)
     var at = 0
-    for (m in Regex("[A-Za-z]+(?:['’][A-Za-z]+)*").findAll(text)) {
+    for (m in ConnectedSpeech.word.findAll(text)) {
         val gap = text.substring(at, m.range.first)
         if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) } else append(gap)
-        if (m.value.lowercase() in low) withStyle(SpanStyle(color = if (c.dark) c.accent else c.accent, fontWeight = FontWeight.Bold)) { append(m.value) } else append(m.value)
+        val w = m.value
+        val trained = w.lowercase() in low
+        val syllable = lexicon.find(w)?.pronunciations?.firstOrNull()?.let { StrongSyllable.of(w, it) }
+        when {
+            // GEnius: larger, bold, in colour and in capitals, so it does not depend on seeing the colour.
+            syllable != null -> withStyle(SpanStyle(fontWeight = if (trained) FontWeight.Bold else null, textDecoration = if (trained) TextDecoration.Underline else null)) {
+                append(w.substring(0, syllable.first))
+                withStyle(strong) { append(w.substring(syllable).uppercase()) }
+                append(w.substring(syllable.last + 1))
+            }
+            trained -> withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(w) }
+            else -> append(w)
+        }
         at = m.range.last + 1
     }
     append(text.substring(at))
@@ -471,7 +498,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                         Text(if (take == null) "Como fica certo?" else t.sentence, style = if (take == null) T.body else T.speech, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
                         t.row.note?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
                     } else {
-                        Text(highlighted(t.sentence, listOf(t.row.text)), style = T.speech, color = L.c.ink)
+                        Text(highlighted(t.sentence, listOf(t.row.text), kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
                         t.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                     }
                     if (t.row.kind != ReviewKind.FIX || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }

@@ -203,8 +203,9 @@ object Starters {
  * right moment is not enough, a question is not an answer, and "I don't need the price" does not ask for it.
  *
  * @param examples for each goal, ways to reach it; without them its own words have to do
+ * @param intention the network that knows what was meant; without it only the words speak
  */
-class GoalTracker(private val goals: List<String>, examples: List<List<String>> = emptyList()) {
+class GoalTracker(private val goals: List<String>, examples: List<List<String>> = emptyList(), private val intention: Intention? = null) {
     private val done = BooleanArray(goals.size)
     private val ways = goals.mapIndexed { i, g -> examples.getOrNull(i)?.map(Gist::of) ?: listOf(Gist.of(g + if (g.startsWith("Ask", true)) "?" else "")) }
 
@@ -215,13 +216,19 @@ class GoalTracker(private val goals: List<String>, examples: List<List<String>> 
         for (s in text.split(ends).filter { it.isNotBlank() }) {
             val g = Gist.of(s)
             val best = goals.indices.filter { !done[it] }.map { i -> i to ways[i].maxOf { g.like(it) } }.maxByOrNull { it.second } ?: return
-            if (best.second >= ENOUGH) done[best.first] = true
+            if (best.second >= ENOUGH) {
+                done[best.first] = true
+            } else if (intention != null && g.about.isNotEmpty()) {
+                // One sentence does one thing: the likeliest goal, if it is likely at all.
+                goals.indices.filter { !done[it] }.map { it to intention.of(goals[it], s) }.maxByOrNull { it.second }?.takeIf { it.second >= SURE }?.let { done[it.first] = true }
+            }
         }
     }
 
     private companion object {
         val ends = Regex("(?<=[.!?])\\s+")
         const val ENOUGH = 0.6
+        const val SURE = 0.5f
     }
 }
 

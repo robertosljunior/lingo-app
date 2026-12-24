@@ -1,5 +1,9 @@
 package app.lingo.speak
 
+import app.lingo.speak.ui.LocalKit
+import app.lingo.speak.ui.Sentence
+import app.lingo.core.learning.StepKind
+import app.lingo.core.learning.Step
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -91,6 +95,12 @@ class LargeLettersTest(private val scale: Float, private val width: Int) {
         look("relatorio", "Uma ligação deste tamanho") { ReportScreen(ana, Report(id, fresh = true), rememberNavController()) }
     }
 
+    /** Strong syllables, arcs and what melts, in sentences like those of the lessons. */
+    @Test fun sentence() = look("frase", "Na fala") {
+        Column(Modifier.padding(24.dp)) {
+            for (t in listOf("Did you see the genius on TV?", "I want to pick it up at the hotel tomorrow.", "What do you mean by spoiling?")) Column(Modifier.padding(bottom = 26.dp)) { Sentence(LocalKit.current, Step(StepKind.SAY_SENTENCE, t), ana.id) }
+        }
+    }
     @Test fun home() = look("hoje", "quer falar com você") { HomeScreen(ana, rememberNavController()) }
     @Test fun talk() = look("conversar", "Quem você quer ouvir?") { TalkScreen(ana, rememberNavController()) }
     @Test fun practice() = look("praticar", "Tudo que dá para treinar") { PracticeScreen(ana, rememberNavController()) }
