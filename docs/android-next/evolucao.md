@@ -30,7 +30,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 01 | Revisão sem nota | **Defeito.** `Study.reviewed` trata nota nula como `Recall.HARD`: muda vencimento, estabilidade e contagem | feito · `ee96031` |
 | 02 | Correção gramatical incompleta | **Defeito.** Só `Study.remember` respeita `complete`. A frase meio corrigida vira exercício (`LessonFlow`), exemplo (`EvidenceMaker`, `Modules.fixes`) e gabarito no relatório | feito · `ee96031` |
 | 03 | A palavra que resolve a lacuna | **Defeito.** `Booth.take` ignora `hasKey`; “She work here every single day” passa com a nota de pronúncia | feito · `ee96031` |
-| 04 | Metas cumpridas por engano | **Defeito.** Qualquer pergunta de 5 palavras cumpre “Ask…” da 3ª fala em diante; uma palavra em comum cumpre as outras | em parte · `105a247`: não cumpre mais por engano, mas só por palavras reconhece poucos acertos (12 de 702). Uma rede pequena está sendo treinada para isso |
+| 04 | Metas cumpridas por engano | **Defeito.** Qualquer pergunta de 5 palavras cumpre “Ask…” da 3ª fala em diante; uma palavra em comum cumpre as outras | feito · por palavras só passa o que é certo, e uma rede de 31 MB, que chega depois da instalação, reconhece o resto: 482 de 1.089 maneiras escondidas cumprem o objetivo certo (14 só com palavras), 38 cumprem outro da mesma cena, e 33 de 1.936 frases de outras cenas cumprem algum |
 | 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | feito · `ee96031` |
 | 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | feito · `ee96031` |
 | 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | feito · `ee96031` |
@@ -118,9 +118,9 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 61 | Estado da situação | **Falta** | feito · 27 cenas guardam o que a pessoa escolheu ou contou (o prato, o tamanho, a cor, o dia, o destino, o nome) e usam nas falas seguintes; o que já foi dito não é perguntado de novo, e uma surpresa pode desfazer a escolha. Cada frase que isso pode gerar foi impressa e lida (`MemoryTest`). Na conversa livre quem lembra é o modelo |
-| 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
+| 62 | Negação e papéis | **Falta** | feito · negação; o que vem por último é o que vale (“two, please. Actually, just one”); e papéis: quem serve, ensina ou entrevista tem dicas próprias, e o modelo mantém quem é quem nas dez cenas (execução 51593859832) |
 | 63 | Pedir esclarecimento | **Falta** | feito · `105a247` e agora também “Thirteen or thirty?”: na dúvida entre dois números parecidos a pessoa pergunta, e a resposta corrige a frase antes de a conversa seguir |
-| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · responde ao que a própria cena manda perguntar (1.124 de 1.128), aceita pedidos, lembra do que foi escolhido, pula a pergunta que já foi respondida, e o que cada pessoa sabe muda ao longo da cena. As falas ainda seguem uma ordem |
+| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · responde ao que a própria cena manda perguntar (1.408 de 1.416) e a 49% do que se pergunta com outras palavras (116), aceita pedidos, lembra do que foi escolhido, pula a pergunta que já foi respondida, e o que cada pessoa sabe muda ao longo da cena. As falas ainda seguem uma ordem |
 | 65 | Conversa longa | **Parte.** Só com o modelo | feito · com o modelo de verdade, num emulador de 8 GB: 24 respostas seguidas, 5,5 minutos, despedida sozinha, 651 MB no máximo só do app, metade das respostas em até 5,1 s e 95% em até 7,4 s (execução 51591537368) |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | em parte · quem você chama pelo nome responde primeiro; papéis e desacordos estão nas 33 cenas em grupo |
 | 67 | Interrupção natural | **Parte.** Por toque | em parte · com um toque, em qualquer ligação, e na hora: ninguém espera a frase seguinte ficar pronta. Falando, só com fone de ouvido e como experiência desligada (Opções, “Interromper falando”); uma caixa de som que o Android toma por fone é percebida pelo eco. Provado com ligações inteiras nos testes e no emulador; falta um celular de verdade |
@@ -171,7 +171,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 97 | Uso offline | **Parte.** Funciona, sem teste | feito · nos emuladores tudo acontece em modo avião, do primeiro toque ao relatório: conversa livre, guiada e em grupo (execução 51555382733) |
 | 98 | Experiência infantil | **Parte** | feito · tudo o que uma criança pode ouvir numa cena foi varrido atrás de perguntas por dados pessoais: duas falas reescritas. As aulas têm perguntas próprias para crianças (antes podiam perguntar “How do you drive?” e quando ela nasceu), o modelo é calado se perguntar endereço, escola ou telefone, e nada disso é lembrado (`ChildrenTest`) |
 | 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | feito · telas, banco e migração da versão 1 para a 2 testados a cada envio, com lint e APK |
-| 100 | Relatório por lote | **Falta** | em andamento: um relatório por lote, abaixo |
+| 100 | Relatório por lote | **Falta** | feito · um relatório por lote, abaixo, e as provas da rodada em [`evidence/2026-12-24-terceira-rodada.md`](evidence/2026-12-24-terceira-rodada.md) |
 
 ## Descobertas (a partir do 101)
 
@@ -192,7 +192,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | feito para “ship/sheep” · em 33 brasileiros transcritos por foneticistas, a medida acha 15 dos 17 que misturam os dois sons e acusa 1 de 40 nativos; olhando palavra por palavra, achava 26%. A tela de progresso mostra as suas palavras em duas linhas de pontos. “Bad/bed” foi medido do mesmo jeito e ficou de fora: concorda só 0,18 com os foneticistas |
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | feito: a ligação espera, e a palavra aparece em até três frases de verdade, com tradução e som |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
-| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | medido, ainda não: a rede de intenção acha 19% das perguntas feitas de outro jeito, redes prontas de semelhança 30 a 32% (2% erradas), só com palavras 16%. O próximo passo é ensinar a rede de intenção com perguntas (`QuestionBench`) |
+| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | feito, por outro caminho · cada um dos 607 fatos ganhou uns cinco jeitos novos de ser perguntado (3.033), e uma tabela de 2 MB, dentro do app, sabe que “near” e “close” são quase iguais; o tipo da pergunta também conta. Nas cenas que só foram lidas depois de tudo fixado: 49% certas (17% antes) e 0,9% trocadas (1,9%). Custo: do que a cena não sabe, 11% recebe outra coisa (4% antes) |
 | 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | feito · `65ce6f8` |
 | 118 | Medir a memória da conversa livre na placa de vídeo de um celular de verdade | o limite foi afrouxado com base em emulador e voltou atrás | depende de aparelho |
 
@@ -234,7 +234,7 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | Nº | Melhoria | Medido | Situação |
 |---|---|---|---|
 | 143 | Prova com **brasileiros de verdade**: 58 pessoas no Speech Accent Archive, 33 com transcrição feita à mão (CC BY-NC-SA, só para prova) | Z final vira S em 48% das vezes, DH vira D em 42%, “ship” vira “sheep” em 34%, TH vira T, F ou S em 28%, “bad” vira “bed” em 5% | feito · `c5f5a78`: exame permanente. Ouvido atual: 0,77 em média (0,5 é chute, 1 é perfeito); melhor em “they/day” (0,85) e Z final (0,82), pior em “ship/sheep” (0,65) |
-| 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | a fazer, depois do ouvido novo |
+| 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | feito · `91141e7` e o exame completo dos arquivos do app (execução 51607104430): dos sons que os professores acharam errados, os adultos têm 63% marcados em vez de 54%, sem mais marcas injustas (5,4%); em crianças 60% em vez de 62%, com menos marcas injustas (3,7% em vez de 4,2%) |
 | 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | feito · peso próprio para cada troca: 53,5% → 55,9% das trocas achadas com os mesmos alarmes (medida nova, com as regras novas) |
 | 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | medido e recusado: a rede treinada no Colab corrige 269 em vez de 253 de 567 erros, mas mexe em 84 frases certas em vez de 50. A atual continua |
 | 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte. A primeira rede acha 76%, com 0,3% a 0,8% de engano em nativos (1,8% devagar) | **ainda fora do app**. Critério: achar 80% e errar no máximo 3%. Segundo treino, mais longo, na fila. O gabarito foi corrigido em 24/12: em 157 de 3.735 junções “ligadas” a própria voz sintética fazia pausa, de 105 ms em média |
@@ -317,7 +317,17 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 195 | Nas cenas em que a pessoa serve, o modelo trocava de papel: o cliente oferecia mesa, porque na biografia tem um restaurante. E contava conversas que nunca houve (“when we talked last week”) | as instruções separam a cena da biografia e fecham a memória; as dez cenas são jogadas no laboratório, e os papéis se mantêm |
 | 196 | “O que pedirem primeiro acabou” era sorteado também para quem vinha comprar | cada surpresa só para quem combina com ela |
 | 197 | Cenas criadas com a missão em inglês, exemplos com “[Your Name]”, e a avó que dizia “Hello, Grandma!” | trocados por algo certo antes de aparecer |
-| 198 | **Nativos perdem 14% dos TH do fim da palavra (“month”) e 8% dos do meio (“without”)**, contra 1,5% no começo: a média escondia | em prova: um limite para cada lugar da palavra, e nenhum som de nativo com mais de 3% de engano. Régua escrita antes: no máximo 5% nos dois lugares, com outros leitores |
+| 198 | **Nativos perdem 14% dos TH do fim da palavra (“month”) e 8% dos do meio (“without”)**, contra 1,5% no começo: a média escondia | feito · só esses dois lugares ganharam limites próprios; os outros continuam como foram examinados. Em 132 e 123 sons de nativos: fim **1,5%**, meio **3,3%** (régua escrita antes: 5%); no começo 3,4%, igual antes e depois nas mesmas gravações. Custo: no fim da palavra acha 60% dos “monS” e “monT” e só 12% dos “monF” |
+
+### Achados do fim do dia, 24/12/2026
+
+| Nº | O que se viu | Agora |
+|---|---|---|
+| 199 | “**Where** can I buy an umbrella?” recebia “Of course.”, porque “can I” era tomado por pedido (antigo; achado por um teste novo) | pergunta com “where”, “when” ou “how” nunca é pedido |
+| 200 | Quem não sabe dizia sempre “I'm not sure about that one”, e parecia não ter entendido | diz o que não sabe: “When? Hmm, I'd have to check that” |
+| 201 | “I'm hungry. What is there?”: só a segunda frase era lida, e ela sozinha diz pouco | a pergunta é lida também com o que veio antes |
+| 202 | A nuvem baixava todas as bibliotecas a cada envio, até ser recusada, e usava um Java mais velho do que o modelo de linguagem pede | guardadas entre as execuções, com paciência, e o mesmo Java do computador |
+| 203 | O laboratório da fala examinava limites sorteados de novo a cada vez, e não os do app: duas rodadas iguais deram 43% e 39% nas palavrinhas | examina os próprios arquivos do app; limites novos só quando pedidos |
 
 ## Entregas
 
@@ -419,3 +429,27 @@ frases certas a mais. Reconhecer fala em português: três exames, o melhor acho
 hospedada, o que depende do dono.
 
 **Como desfazer.** `git revert` dos commits do lote; o banco é o do lote 3.
+
+### Lote 5 · Cada um continua quem é, e entende o que você perguntou
+
+Commits `eb22b82` em diante. Versão 0.3.0, com a rede de intenção publicada à parte. Juntar, publicar e hospedar foram autorizados pelo dono
+em 24/12/2026.
+
+| Antes | Agora |
+|---|---|
+| Perguntar com outras palavras quase sempre ouvia “não sei” | Metade das perguntas tem resposta, sem o modelo de linguagem |
+| A cena esquecia o que tinha sido escolhido | 27 cenas guardam o prato, o tamanho, o dia, o nome, e não perguntam de novo |
+| Só palavras cumpriam objetivos | Uma rede reconhece o que se quis dizer |
+| O modelo trocava de papel, inventava conversas passadas e escrevia a missão em inglês | Cada um continua quem é, e a cena criada é revista antes de aparecer |
+| As notas ouviam um ouvido só, e “month” de nativo era corrigido em 14% das vezes | Dois ouvidos, e 1,5% |
+| “Eu quero um café” era lido como inglês torto | A pessoa percebe e ajuda a dizer em inglês |
+| 25 achados da segunda revisão e 17 da terceira | Corrigidos, quase todos com um teste que falhava |
+
+**Provas.** Estão em [`evidence/2026-12-24-terceira-rodada.md`](evidence/2026-12-24-terceira-rodada.md): 294 testes do núcleo, 197 das telas, com
+23 situações de ligações inteiras, seis emuladores e quatro exames de laboratório.
+
+**Lacunas.** Nada foi medido num celular de verdade, e ninguém ouviu as vozes. As duas quedas do celular do dono não se repetiram em
+emulador nenhum, então a causa continua sem prova. A escuta das ligações entre palavras segue desligada até a rede passar (147).
+
+**Como desfazer.** Instalar a 0.2.1 por cima não funciona, porque o banco mudou no lote 3: é preciso ter guardado
+uma cópia antes de atualizar (Opções), desinstalar e restaurar. No código, `git revert` da junção; a rede publicada pode ficar, porque nada antigo a usa.
