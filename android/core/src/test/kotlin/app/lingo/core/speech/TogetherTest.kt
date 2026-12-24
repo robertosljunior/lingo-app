@@ -69,6 +69,24 @@ class TogetherTest {
         }
     }
 
+    /** The T of "last week" may be heard or not. */
+    @Test
+    fun aStopMayDisappearBeforeAConsonant() {
+        for ((text, arpa) in listOf(
+            "I saw him last week." to "AY1 S AA1 HH IH1 M L AE1 S W IY1 K", "I saw him last week." to "AY1 S AA1 HH IH1 M L AE1 S T W IY1 K",
+            "The next day was better." to "DH AH0 N EH1 K S D EY1 W AH1 Z B EH1 T ER0", "The next day was better." to "DH AH0 N EH1 K S T D EY1 W AH1 Z B EH1 T ER0",
+        )) assertTrue("$text as $arpa", blamed(judge(text, arpa)).isEmpty())
+    }
+
+    /** "Go out" may slide through a W and "see it" through a Y. Both are fine, and nobody has to make one up. */
+    @Test
+    fun aGlideBetweenVowelsIsNeitherAskedForNorAMistake() {
+        for ((text, arpa) in listOf(
+            "Let's go out tonight." to "L EH1 T S G OW1 W AW1 T T AH0 N AY1 T", "Let's go out tonight." to "L EH1 T S G OW1 AW1 T T AH0 N AY1 T",
+            "I can see it now." to "AY1 K AE1 N S IY1 Y IH1 T N AW1", "I can see it now." to "AY1 K AE1 N S IY1 IH1 T N AW1",
+        )) assertTrue("$text as $arpa", blamed(judge(text, arpa)).isEmpty())
+    }
+
     @Test
     fun twoOfThemInOneSentence() {
         val a = judge("I don't know what you want to eat.", "AY1 D AH0 N OW1 W AH1 CH AH0 W AA1 N AH0 IY1 T")
