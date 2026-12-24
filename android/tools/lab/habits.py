@@ -384,8 +384,9 @@ def values(rows, w, f):
 # real native speakers a quarter of this is seen.
 MAYBE, SURE = float(os.environ.get("MAYBE", .04)), float(os.environ.get("SURE", .01))
 
-# And no single habit may doubt a sound of real natives more often than this, however rare the sound is: whoever trains
-# the TH of "month" says it twenty times in a lesson, and does not care how rare it is in books.
+# And no sound of real natives may be doubted more often than this in any place of a word, however rare it is: whoever trains
+# the TH of "month" says it twenty times in a lesson, and does not care how rare it is in books. All the habits of a sound
+# share it: when each of the three of TH had it for itself, natives lost 7% at the end of words instead of 5% at most.
 OFTEN, OFTEN_SURE = float(os.environ.get("OFTEN", .03)), float(os.environ.get("OFTEN_SURE", .01))
 
 
@@ -420,8 +421,10 @@ def decide(out, folders):
 
     def share(c, budget, most):
         """One price for every false alarm, so that all habits together stay within the budget; and none of them above its own ceiling."""
+        crowd = collections.Counter((k[0].split(">")[0], k[0].split("@")[1], k[1]) for k in c)
+
         def buy(price):
-            pick = {k: int(np.argmax(np.where(often <= most, typical[k[0]] * found - price * alarm, -1e9 - often))) for k, (t, found, alarm, often) in c.items()}
+            pick = {k: int(np.argmax(np.where(often <= most / crowd[k[0].split(">")[0], k[0].split("@")[1], k[1]], typical[k[0]] * found - price * alarm, -1e9 - often))) for k, (t, found, alarm, often) in c.items()}
             return pick, sum(c[k][2][i] for k, i in pick.items())
         lo, hi = 1e-3, 1e6
         for _ in range(50):

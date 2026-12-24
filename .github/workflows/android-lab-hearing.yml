@@ -84,7 +84,7 @@ jobs:
           case $kind in
             natives)
               if [ $STAGE = fit ]; then tar -xf speech/dev.tar; else tar -xf speech/test.tar; fi
-              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" $([ $STAGE = fit ] && echo 2600 || echo 1050) $n 3 ;;
+              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" 2620 $n 3 ;;
             british)
               curl -fsSL --retry 5 "$TTS/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj
               curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
