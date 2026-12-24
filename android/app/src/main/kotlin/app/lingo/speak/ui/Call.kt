@@ -292,8 +292,9 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 Column(Modifier.weight(1f)) {
                     Text(names, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val place = if (group) session.scenario.soundsLike.title else cast.first().city
-                    Text((if (v.phase == CallPhase.RINGING) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(seconds / 60, seconds % 60, place)), style = T.label, color = Color(0xCCFFFFFF))
-                    v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF)) }
+                    Text((if (v.phase == CallPhase.RINGING) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(seconds / 60, seconds % 60, if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The faces of a group begin right below: there is no room for a third line.
+                    if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (noise == Noise.OFF) Color(0x33FFFFFF) else Color.White, tint = if (noise == Noise.OFF) Color.White else Color(0xFF11162A)) { tuning = !tuning }
                 RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }

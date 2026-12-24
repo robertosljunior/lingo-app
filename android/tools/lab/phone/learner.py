@@ -29,6 +29,12 @@ SAID = [
     "Hi everybody! Can you hear me?",
     "I can bring the meat and some cold drinks.",
     "Saturday is better for me. Is six o'clock okay for you?",
+    "What does barbecue mean?",
+    "I don't eat meat, but I like fish.",
+    "My sister can bring some music.",
+    "Can we start a little later?",
+    "How many people are coming?",
+    "I think it will be a lot of fun.",
     "Great idea! See you there. Bye!",
 ]
 
