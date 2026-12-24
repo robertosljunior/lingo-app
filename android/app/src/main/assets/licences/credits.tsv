@@ -1,6 +1,7 @@
 O ouvido que entende as palavras	Parakeet TDT 0.6B v2, da NVIDIA, preparado pelo projeto sherpa-onnx	CC BY 4.0	https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
 O ouvido que escuta os sons	wav2vec2-xls-r-300m-english-phoneme, de mouthfool, convertido para o celular	Apache 2.0	https://huggingface.co/mouthfool/wav2vec2-xls-r-300m-english-phoneme
 O segundo ouvido	Treinado para o Lingo com gravações do LibriSpeech (V. Panayotov, G. Chen, D. Povey, S. Khudanpur)	CC BY 4.0	https://www.openslr.org/12
+Perceber quando você fala português	Treinado para o Lingo com o FLEURS (Google), as reuniões do AMI Meeting Corpus, o LibriSpeech e o speechocean762	CC BY 4.0	https://huggingface.co/datasets/google/fleurs
 Saber quando você terminou de falar	Smart Turn v3.2, da Daily, com uma regra ajustada nas conversas do EdAcc (Universidade de Edimburgo, CC BY-SA 4.0)	BSD 2-Clause	https://huggingface.co/pipecat-ai/smart-turn-v3
 O ouvido das ligações	Treinado para o Lingo com o LibriSpeech e com as marcas de tempo de L. Lugosch e colegas (Montreal Forced Aligner)	CC BY 4.0	https://zenodo.org/records/2619474
 As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101

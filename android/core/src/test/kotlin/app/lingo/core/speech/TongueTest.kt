@@ -1,5 +1,10 @@
 package app.lingo.core.speech
 
+import app.lingo.core.TestData
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +45,19 @@ class TongueTest {
         assertEquals(0, asked)
         // A pause in the middle belongs to what was said.
         assertTrue(t.isPortuguese(heard, 4, sound(.001f, .5f, .001f, .5f), 0f))
+    }
+
+    /** Its limit comes from the seventh exam, with people who were in none before: nine of ten found, at most one in a hundred taken for it by mistake. */
+    @Test
+    fun theNetworkInTheAppIsTheOneThatPassedItsExam() {
+        val written = TestData.asset("tongue.json").readText()
+        Tongue({ 0f }, written)
+        val d = Json.parseToJsonElement(written).jsonObject
+        assertEquals(2.0, d.getValue("least").jsonPrimitive.double, 0.0)
+        val report = d.getValue("report").jsonObject.mapValues { it.value.jsonPrimitive.double }
+        val judged = report.filterKeys { !it.startsWith("fit") }
+        assertTrue("$judged", judged.count { it.key.startsWith("judge") } == 4)
+        for ((who, share) in judged) assertTrue("$who $share", if ("portuguese" in who) share >= 0.9 else share <= 0.01)
     }
 
     @Test(expected = IllegalArgumentException::class)
