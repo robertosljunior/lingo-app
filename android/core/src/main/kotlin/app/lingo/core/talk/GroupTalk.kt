@@ -50,9 +50,8 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
-        Talk.meaning.find(text)?.let { m ->
-            val w = m.groupValues.drop(1).first { it.isNotEmpty() }
-            return Answer(listOf(Cue(asker, "Good question! I'll put \"$w\" in your notes."), Cue(asker, question)))
+        if (Talk.unclear.containsMatchIn(text) || Talk.wordAsked(text)?.let { w -> SpokenText.words(question).any { Gist.stem(it.lowercase()) == Gist.stem(w) } } == true) {
+            return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
         if (echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {

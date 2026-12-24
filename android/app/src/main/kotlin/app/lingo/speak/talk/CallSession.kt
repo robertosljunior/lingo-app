@@ -8,7 +8,9 @@ import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
+import app.lingo.core.scenario.SceneTalk
 import app.lingo.core.scenario.Turn
+import app.lingo.core.scenario.WordNote
 import app.lingo.core.scenario.names
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.GoalTracker
@@ -59,6 +61,8 @@ data class CallView(
     val heard: String = "",
     val goals: List<Boolean> = emptyList(),
     val hints: List<String> = emptyList(),
+    /** The word that was just explained. */
+    val note: WordNote? = null,
     val thinkingOfHints: Boolean = false,
     val turns: Int = 0,
     val sessionId: Long = 0,
@@ -76,11 +80,13 @@ private interface Partner {
     fun silence(times: Int): Flow<Cue>?
     val finished: Boolean
     val slow: Boolean get() = false
+    val note: WordNote? get() = null
     fun close() {}
 }
 
-private class GuidedPartner(private val scenario: Scenario, name: String) : Partner {
-    private val talk = GuidedTalk(scenario, name)
+private class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?) : Partner {
+    private val talk = GuidedTalk(scenario, name, talk = scene)
+    override var note: WordNote? = null
     override var finished = false
     override var slow = false
 
@@ -97,6 +103,7 @@ private class GuidedPartner(private val scenario: Scenario, name: String) : Part
         val r = talk.answer(heard)
         finished = r.ends
         slow = r.slow
+        note = r.note
         SentenceSplitter().let { s -> (s.add(r.text + " ") + listOfNotNull(s.rest())).forEach { emit(Cue(scenario.person, it)) } }
     }
 }
@@ -253,7 +260,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** The microphone changes thirty times a second, so it is kept apart: only its little meter has to follow. */
     val hearing: StateFlow<Hearing> = heardNow.asStateFlow()
 
-    private val goals = GoalTracker(scenario.situation.goals)
+    /** What the scene brings besides its lines; null when the learner invented it. Read in the background, with the models. */
+    private var goals = GoalTracker(scenario.situation.goals)
+    private var scene: SceneTalk? = null
     private val turns = ArrayList<Turn>()
     private val judging = ArrayList<Job>()
     private val later = ArrayList<suspend () -> Unit>()
@@ -368,19 +377,20 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
         )
         ambience.prepare(Stage.SCENE_SOUNDS)
+        scene = withContext(Dispatchers.Default) { engines.knowledge.situations.talk(scenario.situation.id) }?.also { goals = GoalTracker(scenario.situation.goals, it.goals) }
         minded = engines.hasMind && engines.roomForMind()
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (minded) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }
                 .onFailure { BlackBox.note("sem modelo de linguagem, sigo o roteiro", it); minded = false }.getOrNull()
         } else {
             null
-        } ?: GuidedPartner(scenario, who.name)
+        } ?: GuidedPartner(scenario, who.name, scene)
         ready.joinAll()
         if (minded && engines.gasping()) {
             partner?.close()
             engines.mind.free()
             minded = false
-            partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name)
+            partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene)
         }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
     }
@@ -478,9 +488,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private suspend fun reply(text: String, pcm: FloatArray?, p: Partner) {
         stage.mood(Mood.THINKING)
-        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList()) }
+        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList(), note = null) }
         turns += Turn(true, text)
-        goals.hear(text, turns.count { it.byLearner } - 1)
+        goals.hear(text)
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm)
@@ -515,7 +525,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 if (said.isEmpty()) view.update { it.copy(phase = CallPhase.SPEAKING) }
                 // One person's sentences grow into one text; another voice starts a new line.
                 if (said.lastOrNull()?.who == name) said[said.lastIndex] = Caption(name, said.last().text + " " + c.text) else said += Caption(name, c.text)
-                view.update { it.copy(captions = said.takeLast(if (scenario.isGroup) 2 else 1)) }
+                view.update { it.copy(captions = said.takeLast(if (scenario.isGroup) 2 else 1), note = partner?.note) }
             }
         }
         if (said.isNotEmpty()) {

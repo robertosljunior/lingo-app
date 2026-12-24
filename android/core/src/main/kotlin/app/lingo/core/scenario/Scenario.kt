@@ -62,8 +62,32 @@ data class Scenario(
     val soundsLike: Place get() = place ?: Place.of(situation.place, situation.domain)
 }
 
+/** A hard word of a scene, explained as the person on the call would, and in Portuguese for the screen. */
+class WordNote(val word: String, val simple: String, val portuguese: String)
+
+/** Something the other person knows and tells when asked. */
+class Fact(val questions: List<String>, val answer: String)
+
+/** A reaction to an answer that has one of the [words]. */
+class Reaction(words: List<String>, val text: String) {
+    private val pattern = Regex("\\b(${words.joinToString("|") { Regex.escape(it) }})\\b", RegexOption.IGNORE_CASE)
+    fun fits(heard: String): Boolean = pattern.containsMatchIn(heard)
+}
+
+/** What makes the lines of a scene a talk. It stays out of [Situation], which travels with every saved call. */
+class SceneTalk(
+    /** For each goal, ways a learner might reach it. */
+    val goals: List<List<String>>,
+    /** Each line said in an easier way. */
+    val easier: List<String>,
+    val reactions: List<List<Reaction>>, val facts: List<Fact>, val words: List<WordNote>, val surprise: String?,
+)
+
 /** Reads assets/scenarios.txt. */
-class ScenarioBook(val situations: List<Situation>) {
+class ScenarioBook(val situations: List<Situation>, private val talks: Map<String, SceneTalk> = emptyMap()) {
+    /** Null for scenes invented by the learner. */
+    fun talk(id: String): SceneTalk? = talks[id]
+
     private val byId = situations.associateBy { it.id }
 
     operator fun get(id: String): Situation? = byId[id]
@@ -74,6 +98,14 @@ class ScenarioBook(val situations: List<Situation>) {
             var head: List<String>? = null
             val fields = HashMap<String, String>()
             val lines = ArrayList<String>()
+            val talks = HashMap<String, SceneTalk>()
+            val goals = ArrayList<List<String>>()
+            val easier = ArrayList<String>()
+            var reactions = ArrayList<ArrayList<Reaction>>()
+            val facts = ArrayList<Fact>()
+            val notes = ArrayList<WordNote>()
+            var surprise: String? = null
+            fun parts(s: String) = s.split('|').map { it.trim() }
             fun flush() {
                 val h = head ?: return
                 fun list(key: String, by: String) = fields.getValue(key).split(by).map { it.trim() }.filter { it.isNotEmpty() }
@@ -83,8 +115,18 @@ class ScenarioBook(val situations: List<Situation>) {
                     audience = Audience.valueOf(h[6].uppercase()), mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","),
                     lines = lines.toList(),
                 )
+                if (easier.isNotEmpty()) {
+                    require(easier.size == lines.size && goals.size == 3) { "incomplete talk: ${h[1]}" }
+                    talks[out.last().id] = SceneTalk(goals.toList(), easier.toList(), reactions, facts.toList(), notes.toList(), surprise)
+                }
                 fields.clear()
                 lines.clear()
+                goals.clear()
+                easier.clear()
+                reactions = ArrayList()
+                facts.clear()
+                notes.clear()
+                surprise = null
             }
             for (raw in text.lineSequence()) {
                 val l = raw.trim()
@@ -94,12 +136,18 @@ class ScenarioBook(val situations: List<Situation>) {
                         head = l.drop(3).split('|').map { it.trim() }.also { require(it.size == 7) { "bad scenario header: $l" } }
                     }
                     l.isEmpty() || l.startsWith("#") -> Unit
-                    l.startsWith("- ") -> lines += l.drop(2)
+                    l.startsWith("- ") -> { lines += l.drop(2); reactions += ArrayList<Reaction>() }
+                    l.startsWith("~ ") -> easier += l.drop(2)
+                    l.startsWith("? ") -> reactions.last() += l.drop(2).split("=>").let { Reaction(parts(it[0]), it[1].trim()) }
+                    l.startsWith("@ ") -> facts += l.drop(2).split("=>").let { Fact(parts(it[0]), it[1].trim()) }
+                    l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
+                    l.startsWith("* ") -> surprise = l.drop(2)
+                    l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))
                     else -> fields[l.substringBefore(':')] = l.substringAfter(':').trim()
                 }
             }
             flush()
-            return ScenarioBook(out)
+            return ScenarioBook(out, talks)
         }
     }
 }
