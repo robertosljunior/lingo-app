@@ -163,7 +163,7 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
 
         /** These were only understood when "you" kept its whole vowel: "don-chew", not "don-cha". */
         private val WHOLE = "aboutcha arencha doncha getcha goodja gotta letcha madeja meetcha metcha mishya needja toldja whatcher wouldja".split(' ').toSet()
-        val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
+        val word = Regex("""[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*""")
         private val roundEnds = setOf(Phone.UW, Phone.OW, Phone.AW)
         private val frontEnds = setOf(Phone.IY, Phone.EY, Phone.AY, Phone.OY)
         private val blends = setOf(Phone.T, Phone.D, Phone.S, Phone.Z)

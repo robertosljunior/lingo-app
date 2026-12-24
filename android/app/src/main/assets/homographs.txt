@@ -113,7 +113,7 @@ defect | verb | D IH0 F EH1 K T | desertar | He tried to defect.
 digest | verb | D AY0 JH EH1 S T | digerir | I need time to digest the news.
 digest | noun | D AY1 JH EH0 S T | resumo | I read a digest of the news.
 exploit | verb | IH0 K S P L OY1 T | explorar | They exploit their workers.
-exploit | noun | EH1 K S P L OY2 T | façanha | Everybody knows his exploits.
+exploit | noun | EH1 K S P L OY2 T | façanha | Everybody talks about his last exploit.
 torment | noun | T AO1 R M EH2 N T | tormento | The noise was a torment.
 torment | verb | T AO0 R M EH1 N T | atormentar | Don't torment the cat.
 overflow | verb | OW2 V ER0 F L OW1 | transbordar | The bath will overflow.

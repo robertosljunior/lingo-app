@@ -21,17 +21,43 @@ object StrongSyllable {
     /** Null for words of one syllable and when the letters cannot be matched with confidence. */
     fun of(word: String, p: Pronunciation): IntRange? {
         if (p.syllables < 2) return null
-        val starts = p.syllableStarts()
-        val strong = p.sounds.indices.firstOrNull { p.sounds[it].phone.isVowel && p.sounds[it].stress == 1 } ?: return null
-        val from = starts.last { it <= strong }
-        val to = starts.firstOrNull { it > strong } ?: p.sounds.size
-        val first = letters(word.lowercase(), p.sounds.map { it.phone }) ?: return null
-        val low = word.lowercase()
-        // A double consonant is cut in the middle: recom-MEND, HAP-pened.
-        fun cut(i: Int) = if (i + 1 < low.length && low[i] == low[i + 1] && low[i] !in "aeiouy") i + 1 else i
-        val a = if (from == 0) 0 else cut(first[from])
-        val b = if (to == p.sounds.size) word.length else cut(first[to])
+        val strong = p.sounds.filter { it.phone.isVowel }.indexOfFirst { it.stress == 1 }.takeIf { it >= 0 } ?: return null
+        val (a, b) = starts(word, p)?.let { it[strong] to it[strong + 1] } ?: return null
         return if (b > a) a until b else null
+    }
+
+    /** The letters of every syllable, in order and without gaps; null when they cannot be matched with confidence, or one would have no vowel to read. */
+    fun cuts(word: String, p: Pronunciation): List<IntRange>? {
+        val low = word.lowercase()
+        return starts(word, p)?.zipWithNext { a, b -> if (b > a) a until b else return null }?.takeIf { c -> c.all { r -> r.any { low[it] in "aeiouy" } || low.substring(r) in vowelless } }
+    }
+
+    /** Where each syllable begins in the letters, and where the last one ends. */
+    private fun starts(word: String, p: Pronunciation): List<Int>? {
+        val low = word.lowercase()
+        val first = letters(low, p.sounds.map { it.phone }) ?: return null
+        fun cut(i: Int): Int = when {
+            // A double consonant is cut in the middle: recom-MEND, HAP-pened.
+            i + 1 < low.length && low[i] == low[i + 1] && low[i] !in "aeiouy" -> i + 1
+            // No English word begins with these letters, and no syllable is read with them in front: BACK-ward, KITCH-en.
+            low.startsWith("ck", i) && i + 2 < low.length -> i + 2
+            low.startsWith("tch", i) && i + 3 < low.length -> i + 3
+            // COULD-n't, THAT-'ll, OP-ti-mis-m.
+            low.startsWith("n't", i + 1) -> i + 1
+            i + 1 < low.length && low[i + 1] == '\'' && low[i] !in "aeiouy" -> i + 1
+            low.substring(i) in setOf("sm", "sms", "thm", "thms") -> low.indexOf('m', i)
+            else -> i
+        }
+        val at = p.syllableStarts().mapIndexed { k, s -> if (k == 0) 0 else cut(first[s]) }.toIntArray() + word.length
+        // "A" alone looks like any first letter. A short vowel takes the next consonant with it: AN-imal, OTH-er; a long one does not: O-ver.
+        val vowels = p.sounds.filter { it.phone.isVowel }
+        val k = vowels.indexOfFirst { it.stress == 1 }
+        if (k in 0 until at.size - 2 && at[k + 1] == at[k] + 1 && vowels[k].phone in short) {
+            val n = at[k + 1]
+            val more = if (low.length > n + 1 && low.substring(n, n + 2) in setOf("th", "ch", "sh", "ph")) 2 else 1
+            if (low[n] !in "aeiouy" && (n + more until at[k + 2]).any { low[it] in "aeiouy" }) at[k + 1] = n + more
+        }
+        return at.toList()
     }
 
     /** For each sound, the first letter that writes it. */
@@ -49,7 +75,8 @@ object StrongSyllable {
                 if (here + c < cost[a][b]) { cost[a][b] = here + c; step[a][b] = s }
             }
             // One to four letters write one sound: "sh", "igh", "ough".
-            if (j < m) for (k in 1..minOf(4, n - i)) reach(i + k, j + 1, write(w.substring(i, i + k), sounds[j]), k)
+            // "Walked" ends in a T that is written ED; in "bleeding" the E belongs to the vowel.
+            if (j < m) for (k in 1..minOf(4, n - i)) if (i + k == n || w[i] != 'e' || w[i + k - 1] != 'd') reach(i + k, j + 1, write(w.substring(i, i + k), sounds[j]), k)
             // One letter writes two sounds: the X of "expect", the U of "music", the O of "one".
             if (i < n && j + 1 < m && double(w[i], sounds[j], sounds[j + 1])) reach(i + 1, j + 2, 0.2, DOUBLE)
             // Silent letters stay with the sound before them; a sound nobody wrote is rare.
@@ -99,6 +126,8 @@ object StrongSyllable {
         return if (s in spellings.getValue(p)) 0.0 else 9.0
     }
 
+    private val short = setOf(Phone.AE, Phone.EH, Phone.IH, Phone.AH, Phone.AA, Phone.UH)
+    private val vowelless = "n't 'll 'd 's 've m ms".split(' ').toSet()
     private const val DOUBLE = -1
     private const val SILENT = -2
     private const val UNWRITTEN = -3
