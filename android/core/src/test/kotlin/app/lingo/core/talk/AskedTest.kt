@@ -1,6 +1,7 @@
 package app.lingo.core.talk
 
 import app.lingo.core.TestData
+import app.lingo.core.scenario.Fact
 import app.lingo.core.speech.SpokenText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,6 +52,21 @@ class AskedTest {
             assertTrue("a wrong answer is worse than none: $t", t.wrong * 100 <= 2 * t.asked)
             assertTrue("$t", t.odd * 100 <= 14 * (t.fine + t.odd))
         }
+    }
+
+    /** Friends know three to nine things about their scene. Each written way to ask is hidden in turn and asked. */
+    @Test
+    fun soDoFriends() {
+        var right = 0; var wrong = 0; var admitted = 0
+        for (g in TestData.groups.scenes) {
+            val now = g.facts.filter { it.from == 1 }
+            for (f in now) for (q in f.questions) {
+                val said = Answers(now.map { if (it === f) Fact(it.questions - q, it.answer) else it }, TestData.meaning).find(q)
+                if (said == null) admitted++ else if (said == f.answer || same(said, f.answer)) right++ else { wrong++; println("ASKED in ${g.situation.title}: $q -> $said") }
+            }
+        }
+        println("ASKED of friends: $right right, $wrong wrong, $admitted admitted")
+        assertTrue("$right right, $wrong wrong, $admitted admitted", right > admitted / 2 && wrong * 100 <= 4 * (right + wrong + admitted))
     }
 
     /** Little words that learners add or lose change nothing. */
