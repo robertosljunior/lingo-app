@@ -49,6 +49,7 @@ import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
+import app.lingo.speak.speech.Saying
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -85,12 +86,14 @@ class Study(
     private val dao: LingoDao, private val settings: Settings, private val knowledge: Knowledge, private val recordings: File,
     /** Runs everything inside or nothing at all. */
     private val together: suspend (suspend () -> Unit) -> Unit,
+    /** Knows the strong syllables; without it a lesson about them is about longer words of any kind. */
+    private val saying: Saying? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val scenarios by lazy { ScenarioFactory(knowledge.situations) }
     private val groups by lazy { GroupFactory(knowledge.groups) }
-    private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon) }
+    private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon, stress = saying?.stress) }
 
     fun today(): Long = Streak.today(clock(), zone)
 
@@ -356,6 +359,19 @@ class Study(
         dao.insertReviews(fixes + words)
     }
 
+    /**
+     * A word that the learner asked to see again: tomorrow, inside a sentence, as hard words do. It is a wish and no mistake, so it
+     * leaves no evidence. False when there are no sentences to bring it back in.
+     */
+    suspend fun again(p: Profile, word: String): Boolean {
+        val w = word.lowercase().replace('’', '\'')
+        if (knowledge.sentences.using(w).count { (!p.isChild || it.kidSafe) && it.words in 3..10 } < 2) return false
+        dao.insertReviews(listOf(ReviewRow(profileId = p.id, kind = ReviewKind.USE, text = w, due = tomorrow())))
+        return true
+    }
+
+    private fun tomorrow(): Long = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
     // -- lessons ---------------------------------------------------------------------------------
 
     /** Writes lessons for what went wrong more than once and has no lesson waiting yet. */
@@ -416,8 +432,8 @@ class Study(
 
     /** "Essa volta outro dia": and it does, from tomorrow on. */
     private suspend fun bringBack(p: Profile, m: LearningModule, sentences: Set<String>) {
-        val tomorrow = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        dao.insertReviews(sentences.map { ReviewRow(profileId = p.id, kind = ReviewKind.SENTENCE, text = it, skillId = m.skillId, due = tomorrow) })
+        val due = tomorrow()
+        dao.insertReviews(sentences.map { ReviewRow(profileId = p.id, kind = ReviewKind.SENTENCE, text = it, skillId = m.skillId, due = due) })
     }
 
     /** The mark of a lesson done in two sittings weighs both. */

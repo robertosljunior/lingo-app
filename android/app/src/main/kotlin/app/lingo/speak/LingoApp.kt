@@ -18,6 +18,7 @@ import app.lingo.speak.models.ModelCatalog
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import app.lingo.speak.speech.Saying
 import app.lingo.speak.talk.Desk
 import app.lingo.speak.talk.PhoneSenses
 import app.lingo.speak.talk.Senses
@@ -45,7 +46,8 @@ class Kit(val app: Application) {
     val engines = Engines(app, store, knowledge) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
-    val study = Study(dao, settings, knowledge, recordings, together)
+    val saying = Saying(app, knowledge)
+    val study = Study(dao, settings, knowledge, recordings, together, saying)
     val backup = Backup(dao, together)
     val listener: Listener by lazy { Listener(app) }
 

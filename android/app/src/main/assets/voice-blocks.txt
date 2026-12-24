@@ -1,0 +1,5 @@
+# What the voices of the app say wrongly, found by tools/lab/voice_check.py in the sound they really make (V05-20).
+# Such a voice may talk with the learner, but it is not the example for that word: see core/speech/VoiceBlocks.kt. Format:
+# voice | word | why          the voice puts its strong syllable somewhere else than the screen shows, or does not say it
+# voice | word:role | why     only when the word is that: "where do you live" is the verb, "live music" the adjective
+# voice | "sentence" | why    a word of it is missing, or it means something else

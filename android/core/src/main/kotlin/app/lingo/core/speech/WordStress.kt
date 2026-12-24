@@ -81,7 +81,8 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
     fun inSentence(text: String): List<StressReading> {
         val at = ConnectedSpeech.word.findAll(text).toList()
         val words = at.map { it.value }
-        return words.mapIndexed { i, w -> inSentence(words, i) { k -> text.substring(at[k].range.last + 1, at[k + 1].range.first).isNotBlank() } ?: of(w) }
+        // An arc and a bar show how the words are said; only what is written is a pause between two thoughts.
+        return words.mapIndexed { i, w -> inSentence(words, i) { k -> text.substring(at[k].range.last + 1, at[k + 1].range.first).any { !it.isWhitespace() && it != ConnectedSpeech.JOIN && it != ConnectedSpeech.BREATH } } ?: of(w) }
     }
 
     private fun inSentence(words: List<String>, at: Int, pause: (Int) -> Boolean): StressReading? {

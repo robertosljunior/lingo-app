@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.SoundVerdict
+import app.lingo.core.speech.StressTip
 import app.lingo.core.speech.WordResult
 
 /** The one important thing to do on a screen. */
@@ -265,14 +266,19 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
     }
 }
 
-/** What happened inside one word: its sounds, and in plain words what to change. */
+/**
+ * What happened inside one word: its sounds, and in plain words what to change.
+ *
+ * @param tip where its strong syllable belongs, for the eye and the ear. It is no mark: nobody has shown yet that the app hears where a learner puts it
+ * @param onHearIn plays the sentence it belongs to, @param onSlow the same slowly
+ */
 @Composable
-fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> Unit)? = null, onHearMe: (() -> Unit)? = null) {
+fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> Unit)? = null, onHearMe: (() -> Unit)? = null, tip: StressTip? = null, onHearIn: (() -> Unit)? = null, onSlow: (() -> Unit)? = null) {
     val c = L.c
     Panel(modifier) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(word.written, style = T.title)
+                if (tip != null) Syllables(tip) else Text(word.written, style = T.title)
                 Text(
                     buildAnnotatedString {
                         append("/")
@@ -301,9 +307,16 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
                 Text(i.skill.howTo, style = T.body, color = c.soft, modifier = Modifier.padding(top = 3.dp))
             }
         }
-        if (onHear != null || onHearMe != null) {
+        if (tip != null) {
+            Text(tip.where, style = T.body, modifier = Modifier.padding(top = 12.dp))
+            // One thing at a time: what is different in Portuguese waits until the sounds are right.
+            if (issues.isEmpty()) Text(tip.unlike, style = T.body, color = c.soft, modifier = Modifier.padding(top = 3.dp))
+        }
+        if (onHear != null || onHearMe != null || onHearIn != null) {
             Buttons(Modifier.padding(top = 14.dp)) {
                 if (onHear != null) QuietButton("Ouvir o certo", icon = Icons.Sound, onClick = onHear)
+                if (onHearIn != null) QuietButton("Na frase", icon = Icons.Sound, onClick = onHearIn)
+                if (onSlow != null) QuietButton("Mais devagar", onClick = onSlow)
                 if (onHearMe != null) QuietButton("Ouvir minha voz", icon = Icons.Play, onClick = onHearMe)
             }
         }
