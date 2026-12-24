@@ -27,7 +27,18 @@ jobs:
       - uses: actions/setup-java@v4
         # The classes of the language model are made for Java 25, and the calls that are played in the tests load them.
         with: { distribution: temurin, java-version: "25" }
+      # Outside of main nothing is kept unless it is asked for. Every push fetched all the libraries again, until their
+      # repository refused the addresses of the cloud ("429, too many requests").
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      # The Android that the tests of the screens run on, which Robolectric fetches by itself.
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: "robolectric-${{ hashFiles('android/gradle/libs.versions.toml', 'android/app/src/test/resources/robolectric.properties') }}" }
+      # And when it refuses all the same: two minutes of patience for each file, instead of seven seconds.
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
       - name: Domain tests
         run: ./gradlew :core:test --console=plain
       # Runs the real screens and the real database on this machine, no emulator needed.
