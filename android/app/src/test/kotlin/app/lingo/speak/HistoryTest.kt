@@ -22,6 +22,7 @@ import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.Scenario
 import app.lingo.speak.data.Backup
 import app.lingo.speak.data.BadgeRow
 import app.lingo.speak.data.EvidenceRow
@@ -322,5 +323,23 @@ class HistoryTest {
         wait("Melhorou: ${Skills["snd.th"]!!.title}")
         assertTrue(seen("de cada 10 vezes") && seen("I think it is late."))
         assertTrue(seen("Voltou: ${Skills["grm.article"]!!.title}") && seen("I am a teacher") && seen("Treinar agora"))
+    }
+
+    /** 86 and 87. From the report the same scene goes on: with the roles turned around, or with a surprise. */
+    @Test
+    fun theSceneGoesOnFromTheReport() {
+        val cafe = kit.knowledge.situations.situations.first { it.title == "No café" }
+        val id = runBlocking {
+            val id = kit.study.startCall(ana, Scenario(cafe, "olivia", opener = "Hi!"))
+            kit.study.addTurn(id, 0, false, "Hi! What can I get for you?")
+            kit.study.addTurn(id, 1, true, "I would like a coffee, please.")
+            kit.study.finishCall(ana, id, listOf(true, false, false))
+            id
+        }
+        ui.show { ReportScreen(ana, Report(id), rememberNavController()) }
+        wait("Trocar os papéis: Você é o barista")
+        wait("De novo, com uma surpresa")
+        // Between friends there is no counter to stand behind, but there is always something unexpected.
+        assertNull(kit.study.otherSide(ana, Scenario(kit.knowledge.situations.situations.first { it.title == "Colocando o papo em dia" }, "olivia", opener = "Hi!")))
     }
 }

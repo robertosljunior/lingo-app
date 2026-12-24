@@ -55,6 +55,8 @@ data class Scenario(
     val others: List<String> = emptyList(),
     /** Null in calls saved by older versions. */
     val place: Place? = null,
+    /** Played before: this time something unexpected happens, and the old answers are not enough. */
+    val again: Boolean = false,
 ) {
     val person: Person get() = People[personId]
     val cast: List<Person> get() = listOf(person) + others.map(People::get)
@@ -90,13 +92,18 @@ class SceneTalk(
 )
 
 /** Reads assets/scenarios.txt. */
-class ScenarioBook(val situations: List<Situation>, private val talks: Map<String, SceneTalk> = emptyMap()) {
+class ScenarioBook(val situations: List<Situation>, private val talks: Map<String, SceneTalk> = emptyMap(), /** By title, one way. */ private val swaps: Map<String, String> = emptyMap()) {
     /** Null for scenes invented by the learner. */
     fun talk(id: String): SceneTalk? = talks[id]
 
     private val byId = situations.associateBy { it.id }
 
     operator fun get(id: String): Situation? = byId[id]
+
+    private val others: Map<String, Situation> = swaps.flatMap { (id, title) -> situations.first { it.title == title }.let { listOf(id to it, it.id to byId.getValue(id)) } }.toMap()
+
+    /** The same place with the roles turned around: whoever was served now serves. Null when nobody wrote it. */
+    fun otherSide(id: String): Situation? = others[id]
 
     companion object {
         fun parse(text: String): ScenarioBook {
@@ -105,6 +112,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
             val fields = HashMap<String, String>()
             val lines = ArrayList<String>()
             val talks = HashMap<String, SceneTalk>()
+            val swaps = HashMap<String, String>()
             val goals = ArrayList<List<String>>()
             val easier = ArrayList<String>()
             var reactions = ArrayList<ArrayList<Reaction>>()
@@ -121,6 +129,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                     audience = Audience.valueOf(h[6].uppercase()), mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","),
                     lines = lines.toList(),
                 )
+                fields["swap"]?.let { swaps[out.last().id] = it }
                 if (easier.isNotEmpty()) {
                     require(easier.size == lines.size && goals.size == 3) { "incomplete talk: ${h[1]}" }
                     talks[out.last().id] = SceneTalk(goals.toList(), easier.toList(), reactions, facts.toList(), notes.toList(), surprise)
@@ -153,7 +162,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                 }
             }
             flush()
-            return ScenarioBook(out, talks)
+            return ScenarioBook(out, talks, swaps)
         }
     }
 }
@@ -194,13 +203,17 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
             val s = pick(left) { fitness(it, player) / (1 + 4 * (domains[it.domain] ?: 0)) }
             left -= s
             domains.merge(s.domain, 1, Int::plus)
-            cast(s, player.copy(recentPeople = people.toList() + player.recentPeople), null).also { people += it.personId }
+            cast(s, player.copy(recentPeople = people.toList() + player.recentPeople), null, not = people).also { people += it.personId }
         }
     }
 
-    fun cast(s: Situation, player: PlayerContext, person: Person?): Scenario {
+    /** The scene that was just played, with the same person and something unexpected in it. */
+    fun again(s: Scenario, player: PlayerContext): Scenario = s.copy(again = true, twistId = unexpected.filter { player.level >= twist(it)!!.minLevel && it != s.twistId }.random(random), opener = opener(s.situation, s.person))
+
+    /** @param not people who should not be chosen again, as long as there are others */
+    fun cast(s: Situation, player: PlayerContext, person: Person?, not: Set<String> = emptySet()): Scenario {
         // A child can be a friend or a dragon, but not a dentist; and only children get calls from children.
-        val able = people.filter { !it.child || player.isChild && (s.audience == Audience.KID || friendly.containsMatchIn(s.partnerRole)) }
+        val able = people.filter { !it.child || player.isChild && (s.audience == Audience.KID || friendly.containsMatchIn(s.partnerRole)) }.let { all -> all.filter { it.id !in not }.ifEmpty { all } }
         val p = person ?: pick(able) { q ->
             val recent = player.recentPeople.indexOf(q.id)
             val interest = q.interests.count { i -> i.split(' ').any { w -> w.length > 3 && w in (s.place + " " + s.partnerRole + " " + s.words.joinToString(" ")) } }
@@ -256,6 +269,9 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
             Twist("price", "The price has gone up since yesterday and you have to explain it.", "O preço mudou desde ontem.", 3, adultOnly = true),
             Twist("boss", "Your boss is watching you, so you try to be extra correct.", "O chefe da pessoa está olhando.", 3, adultOnly = true),
         )
+
+        /** Those that change what has to be said. */
+        private val unexpected = listOf("surprise", "limited", "rule", "mixup")
 
         fun twist(id: String?): Twist? = twists.firstOrNull { it.id == id }
     }

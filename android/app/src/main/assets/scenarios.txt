@@ -11,6 +11,7 @@
 # @ question | question => what the other person knows, when the learner asks
 # = word | what it means here, in easy English | in Portuguese
 # * something unexpected, now and then, between the third line and the fourth: it may contradict neither
+# swap: the title of the scene that this one turns around, optional
 
 
 ## travel | Check-in no hotel | the front desk of a small hotel | a guest who has just arrived | the receptionist | 2 | all
@@ -3161,3 +3162,412 @@ words: dream, one day, hope, afraid, goal
 = dream | something you want very much | sonho
 = goal | what you want to reach | meta
 * Look, a star is falling! Quick, make a wish. Can you tell me what it was, or is it a secret?
+
+# The other side of the counter: who learns asks the questions here. swap: the scene it turns around.
+
+## food | Você é o barista | a cosy coffee shop | the barista | a customer who is here for the first time | 1 | all
+swap: No café
+mission: Atender um cliente do começo ao fim.
+goals: Greet the customer and ask what they want | Ask about the size or how they like it | Say the price and ask how they want to pay
+1 Hi! What can I get for you? | Good morning! What would you like to drink? | Hello, are you ready to order?
+2 What size would you like? | Do you want it with milk or without? | Would you like sugar in that?
+3 That's five dollars, please. Cash or card? | How would you like to pay? | It's four fifty. Are you paying by card?
+words: order, size, cash, card, change
+- Hi there! It smells wonderful in here. What do you have that is hot and not too strong?
+~ Hello! I want a hot drink. It can't be very strong. What can I have?
+? tea => Tea sounds nice. My grandmother would be proud of me.
+? chocolate => Hot chocolate! I haven't had one since I was a child.
+? latte|cappuccino|milk => Something with milk, then. Perfect.
+- Good, I'll take that one. And I'm a little hungry. What do you have to eat?
+~ I'll have that. I'm hungry too. What food do you have?
+? cake|carrot|lemon => Cake before lunch. Why not? I'm on holiday.
+? sandwich|cheese|ham|toast => A sandwich is just what I need.
+? cookie|cookies|croissant|muffin => Oh, I can never say no to that.
+- That sounds great. Can I sit outside with it, or is it too cold today?
+~ Can I eat and drink outside? Is it cold?
+? yes|sure|course => Lovely. I'll take the table in the sun.
+? inside|cold => Inside is fine. I'll look for a quiet corner.
+- Wait, where did I put my wallet? Ah, here it is. How much is everything?
+~ Here is my money. How much do I have to pay?
+? dollars|pounds|euros|five|six|seven|eight|nine|ten => That's a good price for a good morning.
+- Here you are. If you only had one day in this town, what would you visit?
+~ I have only one day here. What should I see?
+? beach|sea => The beach! I'll have to buy a hat first.
+? museum|church|castle => A little culture. Good idea.
+? market|park|square => I love places where people just sit and talk.
+- Thank you, you've been so kind. I'll be back tomorrow for another one!
+~ Thanks! You were very nice. I'll come again tomorrow.
+@ What can I get for you? | What would you like to drink? | Are you ready to order? => Something hot, please, and not too strong.
+@ What size would you like? | Small, medium or large? | Do you want a big one or a small one? => A medium one, please. I have to walk a lot today.
+@ Do you want it with milk or without? | Would you like sugar in that? | How do you like your coffee? => With a little milk and no sugar, please.
+@ How would you like to pay? | Cash or card? | Are you paying by card? => By card, please, if that's all right.
+@ Would you like anything else? | Do you want something to eat? => Yes, something sweet would be nice.
+@ Is it for here or to go? | Do you want to drink it here? => For here, thank you. My feet hurt.
+@ Are you here on holiday? | Is this your first time here? => Yes, it's my first day in town, and I love it already.
+= order | what somebody asks for in a restaurant | pedido
+= wallet | a small thing for your money and your cards | carteira
+= strong | with a lot of coffee in it | forte
+= change | the money that you get back | troco
+* Oh no, I'm so sorry! My cup is on the floor and there's coffee everywhere. Can you help me, please?
+
+## food | Você é o garçom | a small family restaurant | the waiter | a customer who can't decide | 2 | all
+swap: Pedindo no restaurante
+mission: Ajudar um cliente indeciso a escolher o jantar.
+goals: Ask if they have a booking or how many people there are | Recommend a dish | Ask if everything is all right
+1 Good evening. Do you have a booking? | A table for how many people? | Hello! Did you book a table?
+2 I recommend the fish. It's very fresh today. | You should try the pasta with mushrooms. | The soup is really good tonight.
+3 Is everything all right? | How is your food? | Are you enjoying your meal?
+words: menu, recommend, starter, dessert, bill
+- Good evening! I'm alone tonight, and very hungry. Where can I sit?
+~ Hello! I'm alone and I want to eat. Where is my table?
+? window => By the window! I can watch the people in the street.
+? corner|quiet => A quiet corner. Perfect, I've brought a book.
+? anywhere|any => Anywhere? Then I'll take the one near the kitchen. It smells good there.
+- Thank you. The menu is so long! What is good tonight?
+~ There are many things on the menu. What should I eat?
+? fish => Fish! I haven't had fresh fish for months.
+? pasta => Pasta always makes me happy.
+? soup => Soup first, then. My mother would say the same.
+? chicken|meat|steak|beef => That sounds like a real dinner.
+- Mmm, that sounds good. And what does it come with?
+~ I'd like that. What else is on the plate?
+? rice|potatoes|salad|vegetables => Good. I'll eat everything, even the green things.
+- Perfect, I'll have that. I'm thirsty too. What do you have to drink?
+~ I'll take that dish. What drinks are there?
+? water => Water is fine. I have to work tomorrow.
+? juice|lemonade|orange => Fresh juice! Yes, please.
+? tea|coffee => Maybe after dinner.
+- This is delicious! I still have a little room. What do you have for dessert?
+~ The food is very good. What sweet things do you have?
+? ice|cream|cake|pie|chocolate|fruit => Oh dear. Yes. Bring me that, and a small spoon.
+- I can't eat another thing. It was a wonderful evening. Could I have the bill, please?
+~ I'm full. Thank you! How much do I have to pay?
+@ Do you have a booking? | Did you book a table? => No, I'm sorry. I was just walking by, and it smelled so good.
+@ A table for how many people? | How many people are there? => Just me tonight. My friends are all at home.
+@ Are you ready to order? | What would you like to eat? => Almost. I can't choose between two dishes.
+@ Is everything all right? | How is your food? | Are you enjoying your meal? => It's wonderful, thank you. Please tell the cook.
+@ Is there anything you can't eat? | Do you have any allergies? | Are you allergic to anything? => Only nuts. I can eat everything else.
+@ Would you like still or sparkling water? | Do you want ice in your water? => Still water, please, and no ice.
+@ How would you like to pay? | Are you paying by card? | Cash or card? => By card, please.
+= recommend | say that something is good and worth trying | recomendar
+= dessert | something sweet after the meal | sobremesa
+= bill | the paper that says how much you have to pay | conta
+= still water | water without bubbles | água sem gás
+* Excuse me, I think this is somebody else's dish. There's a whole fish looking at me! Can you check, please?
+
+## travel | Você é o recepcionista | the front desk of a small hotel | the receptionist | a very tired guest who has just arrived | 2 | all
+swap: Check-in no hotel
+mission: Receber um hóspede cansado e resolver tudo para ele.
+goals: Ask for the name or the booking | Explain the breakfast or the Wi-Fi | Offer to help with something
+1 Welcome! Do you have a booking? | What name is the reservation under? | Can I have your name, please?
+2 Breakfast is from seven to ten. | The Wi-Fi is free, and the password is on your key. | You can have breakfast on the first floor.
+3 Can I help you with your bags? | Do you need anything else? | Would you like a map of the city?
+words: booking, key, floor, lift, passport
+- Hello! Finally! My plane was four hours late. Can I still check in?
+~ Hi! My plane was very late. Can I still have my room?
+? yes|sure|course|welcome => You're an angel. I was afraid of sleeping in the street.
+- Thank goodness. I booked three nights. What do you need from me?
+~ I have a room for three nights. What should I give you?
+? passport|card|document => Here it is. Please don't look at the photo.
+? name => Of course. It's on my suitcase too, in very big letters.
+- And is my room quiet? I could sleep for two days.
+~ I'm very tired. Is it quiet in my room?
+? yes|quiet|garden => That's music to my ears. I mean, the opposite of music.
+? street|noise|noisy => Oh. Do you have anything for my ears, then?
+- I don't want to miss breakfast tomorrow. What time is it?
+~ When is breakfast, and where?
+? seven|eight|nine|ten|eleven => I'll put two alarms on my phone.
+- One more thing. I need the internet to call my family. How does it work here?
+~ I need the internet. What do I have to do?
+? password|free|wi-fi|key|card => Easy. Even I can do that.
+- Thank you so much for your patience. Which way is the lift?
+~ Thanks for your help! Where is the lift?
+@ Do you have a booking? | What name is the reservation under? | Can I have your name, please? => Yes, I booked three nights, under my own name.
+@ How was your trip? | Did you have a good flight? => Long! We sat in the plane for four hours before it moved.
+@ Can I help you with your bags? | Do you need help with your luggage? => Yes, please. The big one is full of books.
+@ Do you need anything else? | Can I do anything else for you? => Just a glass of water, please, and a very soft pillow.
+@ Would you like a map of the city? | Do you want to see the city? => Yes, please, but tomorrow. Today I only want to see my bed.
+@ Can I see your passport? | Could you show me your passport? => Here it is. The photo is terrible, I know.
+@ How long are you staying? | How many nights are you staying? => Three nights. I go home on Sunday.
+= pillow | the soft thing under your head in bed | travesseiro
+= lift | the little room that takes you up and down in a building | elevador
+= alarm | a sound that wakes you up | despertador
+= patience | being able to wait without getting angry | paciência
+* I'm sorry, but this key doesn't open my door. It says room twelve, and somebody is singing in there! What shall I do?
+
+## shopping | Você é o vendedor | a small clothes shop | the shop assistant | a customer who needs something for a wedding | 2 | all
+swap: Comprando roupa
+mission: Ajudar um cliente a achar a roupa certa.
+goals: Ask what they are looking for | Ask about the size or the colour | Say how it looks on them
+1 Can I help you? | What are you looking for? | Are you looking for anything special?
+2 What size are you? | What colour do you like? | Do you want a small or a medium?
+3 It looks great on you. | That colour suits you. | You look fantastic in that jacket.
+words: size, try on, fitting room, suit, expensive
+- Hi! My cousin is getting married on Saturday and I have nothing to wear. What can you show me?
+~ Hello! There is a wedding on Saturday. What can I wear?
+? suit|jacket|shirt|dress|trousers|skirt => Yes, that sounds right for a wedding.
+- Nice! But everybody will wear that. Do you have it in another colour?
+~ I like it. What other colours do you have?
+? blue|green => My favourite colour. How did you know?
+? red|yellow|orange|pink => Wow! They'll see me from the moon.
+? black|white|grey => Simple and safe. My mother will be happy.
+- Good. Where can I try it on?
+~ I want to put it on. Where can I go?
+? fitting|room|there|back|left|right => Thanks. Don't go away, I need your opinion.
+- Okay, here I am. Be honest, how do I look?
+~ I have it on now. Is it good on me?
+? great|good|nice|fantastic|beautiful|perfect|amazing|lovely => Really? You're very kind. I almost believe you.
+? big|small|long|short|tight => I knew it. Can I have another size, please?
+- I'll take it! But it costs more than I wanted to pay. Can you do anything about the price?
+~ I want it, but it's expensive. Can it be cheaper?
+? discount|percent|less => You've made my day. Thank you!
+? sorry|can't => I understand. It's worth it for one good photo.
+- All right, I'm happy. And what if it's too small on Saturday? Can I bring it back?
+~ Can I bring it back if it doesn't fit?
+@ Can I help you? | What are you looking for? | Are you looking for anything special? => Yes, please. Something for a wedding. Not boring, but not crazy either.
+@ What size are you? | What size do you wear? | Do you want a small or a medium? => Medium, I think. Large after Christmas.
+@ What colour do you like? | Which colour do you prefer? => Blue or green. Never yellow.
+@ Does it fit? | Is it comfortable? | How does it feel? => It's very comfortable. I could dance all night in it.
+@ How much do you want to spend? | What is your budget? => Not more than eighty pounds, if I can.
+@ Would you like to try it on? | Do you want to try it? => Yes, please. I can never tell before I put it on.
+@ How would you like to pay? | Cash or card? | Are you paying by card? => By card, please.
+= wedding | the party when two people get married | casamento
+= try on | put clothes on to see if they are right for you | experimentar, provar
+= fit | be the right size | servir
+= honest | somebody who tells the truth | sincero
+* Oh no. I pulled a little too hard, and now there's a button on the floor. What do we do now?
+
+## travel | Um turista perdido | a busy street in your town | a local who knows the way | a tourist who is lost | 1 | all
+swap: Pedindo informações na rua
+mission: Explicar o caminho para alguém que está perdido.
+goals: Ask where they want to go or offer help | Explain the way | Say how far it is
+1 Where do you want to go? | Are you lost? | Can I help you?
+2 Go straight on and turn left at the bank. | Take the second street on the right. | Walk to the corner and cross the street.
+3 It's about five minutes on foot. | It's not far, just two blocks. | It's a long way. You should take the bus.
+words: straight on, corner, turn, bridge, far
+- Excuse me! I'm looking for the old market, and my phone has no battery. Which way is it?
+~ Hello! I want to go to the old market. Where is it?
+? left|right|straight|corner => Wait, let me say that again in my head.
+? don't know|not sure => Oh, that's all right. We can look at that map on the wall.
+- All right. And is it far? Can I walk there?
+~ Can I go on foot, or is it too far?
+? bus|taxi|train|underground|metro => Good idea. My feet have walked enough today.
+? yes|walk|foot|near|close|minutes => Great, I like walking.
+- What will I see on the way, so I know that I'm right?
+~ What is there on the way? A church? A bank?
+? church|bank|bridge|park|school|shop|shops => Okay, I'll look for that.
+- You explain it very well! And what should I eat at the market?
+~ I'm hungry. What is good to eat there?
+? fruit|cheese|bread|cake|fish|soup|sandwich => My stomach says yes.
+- And is there anything else near there that I should see?
+~ What other places can I see near the market?
+? beach|river|museum|park|square|castle|church => I'll go there after lunch, then.
+- You're so kind. If you ever come to my city, I'll show you everything!
+~ Thank you! Come and see my city one day.
+@ Where do you want to go? | Where are you going? => To the old market. Everybody says that I have to see it.
+@ Are you lost? | Do you need help? | Can I help you? => Yes! I've walked past this same tree three times.
+@ Are you here on holiday? | Are you a tourist? => Yes, I have a week here, and this is my first day.
+@ Do you like it here? | Do you like our town? => I love it. The people are so friendly.
+@ Do you have a map? | Do you want a map? => I had one, but the wind took it.
+@ Are you travelling alone? | Are you here with your family? => With a friend, but my friend is still sleeping.
+= market | a place with many small shops, often outside | mercado, feira
+= on foot | walking | a pé
+= block | the houses between one street and the next | quarteirão
+= wall | the side of a house or a room | parede, muro
+* Oh! It's starting to rain, and I don't have an umbrella. Where can we wait?
+
+## work | Você é o entrevistador | an office with a long table | the interviewer | a nervous candidate | 4 | adult
+swap: Entrevista de emprego
+mission: Entrevistar alguém e descobrir se serve para a vaga.
+goals: Ask about their experience | Ask about a difficult moment | Explain the job or the next steps
+1 Tell me about your experience. | What did you do in your last job? | How long have you worked in this area?
+2 Tell me about a problem that you solved. | What was the hardest moment in your career? | How do you work under pressure?
+3 You would work with a team of five people. | We will call you next week. | The job starts in March, and you can work from home twice a week.
+words: experience, strength, team, salary, pressure
+- Good morning, and thank you for seeing me. I'm a little nervous, to be honest. Where would you like to start?
+~ Hello. I'm nervous. What do you want to know first?
+? relax|worry|easy|water => That's kind of you. I feel better already.
+- I've worked in sales for six years, and last year I trained two new people. Is that the kind of experience that you need?
+~ I sold things for six years and taught two people. Is that good for this job?
+? yes|exactly|perfect|great => I'm glad to hear that.
+? no|not => I understand. But I learn very fast.
+- To tell the truth, I left my last job because I had stopped learning. What would I learn here?
+~ I wanted to learn new things, so I left. What can I learn in this job?
+- That sounds interesting. And how would you describe a normal day in this team?
+~ What do people do here on a normal day?
+? busy|meetings|fast => I like it when the day goes by quickly.
+- May I ask something difficult? What is the hardest thing about working here?
+~ What is difficult in this job?
+? time|long|pressure|clients|hours => Thank you for being honest with me. Not everybody is.
+- Thank you for your time. When will I hear from you?
+~ Thank you. When will you call me?
+@ What did you do in your last job? | Tell me about your experience. | How long have you worked in this area? => I sold software to small companies for six years, and I trained the new people.
+@ Tell me about a problem that you solved. | How do you work under pressure? | What was the hardest moment in your career? => Once our biggest client wanted to leave. I listened to them for an hour, and they stayed.
+@ What are your strengths? | What are you good at? => I listen well, and I don't give up easily.
+@ What is your weakness? | What are you bad at? => I find it hard to say no. I'm working on it.
+@ Why do you want this job? | Why do you want to work here? => Because your team makes things that people really use.
+@ How much do you want to earn? | What salary do you expect? => A little more than I earn now, if that's possible.
+@ When can you start? | When are you free to start? => In four weeks. I want to leave my old team in good hands.
+= candidate | a person who wants the job | candidato
+= strength | something that you do well | ponto forte
+= pressure | when there is too much to do and little time | pressão
+= train | teach somebody how to do a job | treinar, ensinar
+* I'm so sorry, that's my phone. It's my neighbour, and I think it's about my cat. Would you mind if I answered it for one minute?
+
+## health | Você é o médico | a small doctor's office | the doctor | a patient who worries about everything | 3 | all
+swap: Consulta médica
+mission: Descobrir o que o paciente sente e dar um conselho.
+goals: Ask what is wrong | Ask when it started or how it feels | Give some advice
+1 What's the problem? | How can I help you today? | Where does it hurt?
+2 When did it start? | How long have you felt like this? | Does it hurt a lot?
+3 You should rest and drink a lot of water. | Don't go to work tomorrow. | Try to sleep eight hours every night.
+words: headache, temperature, rest, medicine, worry
+- Good morning, doctor. I read about it on the internet, and I think I have something very rare. What do you think it is?
+~ Hello, doctor. I don't feel well. What do I have?
+? don't know|first|tell => You're right. I should tell you what I feel first.
+? cold|flu => Only that? The internet said something else.
+- I have a headache, and I can't sleep. Is that serious?
+~ My head hurts and I don't sleep well. Is it bad?
+? no|not|don't worry => Oh, good. I've been worrying since Monday.
+? yes|maybe|serious => I knew it! Please tell me what to do.
+- Well, I drink six cups of coffee a day. Could that be the problem?
+~ I drink a lot of coffee. Is that bad for me?
+? yes|less|too much|stop => Six is too many, isn't it?
+- And I look at my phone in bed until two in the morning. Is that bad for me too?
+~ I use my phone in bed very late. Is that a problem?
+? yes|phone|sleep => My sister says the same thing. Every day.
+- All right. So what should I do, doctor?
+~ What do I have to do now?
+? rest|sleep|water|walk|less|stop => I'll try. I'm not promising anything about the coffee.
+- Thank you. I feel better already! Do I have to come back?
+~ Thank you, doctor. Should I see you again?
+@ What's the problem? | How can I help you today? | What is wrong? => My head hurts, and I can't sleep at night.
+@ Where does it hurt? | Does it hurt a lot? => Here, behind my eyes. It's worse in the afternoon.
+@ When did it start? | How long have you felt like this? => About a week ago. It began on a Monday, of course.
+@ Do you have a temperature? | Do you have a fever? => I don't think so. I've checked it nine times.
+@ Are you taking any medicine? | Do you take any medicine? => No, nothing. Only coffee, if that counts.
+@ Do you eat well? | What did you eat today? => Not very well. Today I had a biscuit and an apple.
+@ Do you do any exercise? | Do you do any sport? => I run for the bus every morning. Does that count?
+@ Are you allergic to anything? | Do you have any allergies? => Only to cats. And to Mondays.
+= rare | something that almost nobody has | raro
+= headache | when your head hurts | dor de cabeça
+= rest | stop working and do nothing for a while | descansar
+= worry | think about bad things that could happen | preocupar-se
+* Wait, doctor, your phone is ringing. It might be important. Do you want to answer it first?
+
+## tech | Você é o suporte técnico | a help desk on the phone | the support technician | a customer who doesn't like computers | 3 | all
+swap: Suporte técnico
+mission: Resolver o problema de alguém que não se dá com computadores.
+goals: Ask what happened | Tell them what to do | Check that it works now
+1 What happened? | What do you see on the screen? | When did it stop working?
+2 First, turn it off and wait ten seconds. | Press the button on the back. | Open the settings and click on the second option.
+3 Is it working now? | Can you see the pictures now? | Does it work now?
+words: turn off, turn on, screen, button, password
+- Hello? Is that the help desk? My computer hates me. It doesn't do anything! What should I do first?
+~ Hello! My computer doesn't work. What do I do first?
+? turn|restart|off => Turn it off? Really? Just like that?
+? calm|worry => I am calm! Well, almost.
+- Okay, I'm doing it. Nothing is happening. How long do I have to wait?
+~ I did it. How much time do I have to wait?
+? second|seconds|minute|minutes => All right, I'm counting. One, two, three.
+- Oh, now there's a blue picture with some words. Is that good?
+~ I see something blue with words. Is it okay?
+? yes|good|great|perfect => Hooray! I did that. Me!
+? no|not => Oh dear. What did I do wrong?
+- It wants a password. I don't remember any password! What now?
+~ It asks for a password. I don't know it. What can I do?
+? new|change|reset|email => A new one. This time I'll write it down.
+? birthday|name|dog|cat => You're right, it's the name of my cat! How did you know?
+- It works! I can see my photos again. Can you stay on the line for one more minute?
+~ I see my photos! Can you wait a minute?
+? yes|sure|course => Good. I don't trust this thing yet.
+- You've been so patient with me. I'll tell your boss how good you are!
+~ Thank you! I'll tell your boss that you are very good.
+@ What happened? | When did it stop working? => It was fine yesterday evening. This morning, nothing.
+@ What do you see on the screen? | What does the screen say? => Nothing. It's black, with a little red light in the corner.
+@ Is it working now? | Does it work now? | Can you see the pictures now? => Wait. Yes! Yes, I think it is.
+@ Did you turn it off and on again? | Did you restart it? => No. Is that what people do?
+@ Is it plugged in? | Is the cable connected? => The cable? Oh. I can see two cables here.
+@ What kind of computer do you have? | Is it a laptop? => A grey one. It's old, but it was very expensive.
+@ Are you connected to the internet? | Do you have Wi-Fi at home? => I think so. The little box in the living room has green lights.
+= help desk | the people who help you when a machine doesn't work | suporte técnico
+= plugged in | connected to the electricity | ligado na tomada
+= patient | able to wait without getting angry | paciente
+= on the line | still on the phone | na linha
+* Oh no, the cat has just walked over the keyboard. Now everything is upside down! Can you help me?
+
+## adventure | Professor de magia | a castle in the clouds | the teacher of magic | a new student whose spells always go wrong | 2 | kid
+swap: Escola de magia
+mission: Ensinar um feitiço a um aluno muito atrapalhado.
+goals: Say how to hold the wand | Teach the magic words | Say something kind
+1 Hold the wand like this, with two fingers. | Put the wand in your right hand. | Don't move your arm so fast.
+2 Say "banana moon" three times. | The magic words are "fly, little fly". | Repeat after me: up, up, up!
+3 Well done! You are learning fast. | Don't worry, try again. | That was very good for your first day.
+words: wand, spell, cloud, frog, practise
+- Hello, teacher! It's my first day, and I've already turned my lunch into a frog. What do I do now?
+~ Hi! I made a mistake. My lunch is a frog now. What can I do?
+? frog => He looks happy, at least.
+? again|back|change => Change him back? But he likes it here!
+- Okay. And how do I hold this wand? It's jumping in my hand!
+~ How do I hold the wand?
+? hand|fingers|finger|right|left => Like this? Oh, now it's making blue smoke.
+- And what are the magic words?
+~ What do I have to say?
+- I said them, and now I'm flying! How do I come down?
+~ Help! I'm in the air. How do I go down?
+? slowly|down|wand|jump|words => Down, down. Ouch! I'm on the grass now.
+- That was the best thing ever! Which spell can I learn next?
+~ I loved it! What else can you teach me?
+? fly|cat|dragon|animal|invisible => Yes! My brother won't believe it.
+- Thank you, teacher! Tomorrow I'll bring you a cake. I promise that it won't be a frog.
+~ Thank you! Tomorrow I'll bring a cake for you.
+@ Are you ready? | Do you want to try again? => Yes! But please stand behind that big tree.
+@ What happened? | What did you do? => I said the words too fast, and then the book laughed at me.
+@ Did you practise at home? | Did you do your homework? => Yes, and now our dog can sing.
+@ Where is your wand? | Do you have a wand? => Here! It was my grandmother's, and it smells like soup.
+@ Are you afraid? | Are you scared? => A little. But only of big spiders.
+@ What do you want to learn? | Which spell do you like? => I want to talk to birds. They know everything.
+= wand | the stick that does the magic | varinha
+= spell | magic words that make something happen | feitiço
+= smoke | the grey cloud that comes from a fire | fumaça
+= promise | say that you will really do something | prometer
+* Oops! Now you have rabbit ears, teacher. They look very nice! What do we do?
+
+## adventure | Guarda dos dinossauros | a park full of dinosaurs | the park ranger | a very curious visitor | 1 | kid
+swap: Parque dos dinossauros
+mission: Guiar um visitante curioso sem perder ninguém.
+goals: Welcome the visitor | Tell the visitor a rule | Say something about a dinosaur
+1 Hello! Welcome to the park. | Hi, I'm the ranger. Follow me! | Good morning, and welcome!
+2 Don't feed the dinosaurs. | Stay near me, please. | You can't touch the eggs.
+3 This one eats only leaves. | It's as big as a house. | He is very old and very friendly.
+words: big, teeth, leaves, egg, careful
+- Wow! What is that? It's bigger than my school!
+~ Look! What is that big animal?
+? dinosaur|rex => A real one? I'm not dreaming, am I?
+- It has so many teeth! Does it bite?
+~ Is it dangerous?
+? leaves|friendly|plants => Good. Then I can open my eyes again.
+? yes|dangerous|careful => Can I stand behind you, please?
+- And what does it eat? I have a sandwich here.
+~ What is its food?
+? leaves|plants|grass|fruit => No sandwich for you, then, big friend.
+? meat|fish => Meat? I'm going to walk behind you now.
+- Listen! There's a small noise behind that tree. Can we go and look?
+~ There is a noise there. Can we see what it is?
+? yes|okay|sure|slowly|careful => Slowly, then. I'm holding your hand.
+? no|not|dangerous => All right, I'll stay here with you.
+- It's an egg, and it's moving! What do we do?
+~ The egg is moving! What now?
+? wait|quiet|watch|look => Shh! I can see a little nose.
+- This is the best day of my life! Can I come back tomorrow?
+~ I love this park! Can I come again tomorrow?
+@ Do you like dinosaurs? | What is your favourite dinosaur? => I love them! The ones with the long neck are the best.
+@ Are you afraid? | Are you scared? => Me? No. My legs are just a little cold.
+@ Where are your parents? | Are you here alone? => They're having coffee. They think that dinosaurs are for children.
+@ Do you want to see the eggs? | Do you want to see a baby dinosaur? => Yes! Yes, please! I'll be very quiet.
+@ Are you hungry? | Do you want to eat something? => I have a sandwich. But that big one is looking at it.
+= teeth | the white things in your mouth | dentes
+= leaves | the green things on a tree | folhas
+= bite | close your teeth on something | morder
+= ranger | the person who looks after a park | guarda do parque
+* Oh! The little one has taken my hat, and now it's running away. What do we do?

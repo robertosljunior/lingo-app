@@ -36,6 +36,7 @@ import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
 import app.lingo.core.scenario.Situation
+import app.lingo.core.scenario.fits
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
@@ -102,6 +103,12 @@ class Study(
     suspend fun call(p: Profile, domain: Domain? = null, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.next(player(p), domain, personId?.let(People::get)) }
     suspend fun call(p: Profile, s: Situation, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.cast(s, player(p), personId?.let(People::get)) }
     fun situations(p: Profile): List<Situation> = scenarios.allowed(PlayerContext(p.level, p.isChild))
+
+    /** The scene of [s] with the roles turned around, when there is one for this learner. */
+    fun otherSide(p: Profile, s: Scenario): Situation? = if (s.isGroup) null else knowledge.situations.otherSide(s.situation.id)?.takeIf { it.audience.fits(p.isChild) }
+
+    /** The same scene once more, with something unexpected. Only a scene that knows a surprise can promise one. */
+    suspend fun again(p: Profile, s: Scenario): Scenario? = if (s.isGroup || knowledge.situations.talk(s.situation.id)?.surprise == null) null else withContext(Dispatchers.Default) { scenarios.again(s, player(p)) }
 
     suspend fun groupSuggestions(p: Profile, count: Int): List<Scenario> = withContext(Dispatchers.Default) { groups.suggestions(player(p), count) }
     fun groupScenes(p: Profile): List<GroupScene> = groups.allowed(PlayerContext(p.level, p.isChild))

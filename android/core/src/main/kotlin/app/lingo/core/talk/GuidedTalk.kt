@@ -114,7 +114,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
 
     /** The line being answered; null for the surprise, which is not one of them. */
     private var at: Int? = 0
-    private var surpriseAfter = if (talk?.surprise != null && random.nextFloat() < 0.6f) 3 else -1
+    private var surpriseAfter = if (talk?.surprise != null && (scenario.again || random.nextFloat() < 0.6f)) 3 else -1
     private var unanswered = 0
 
     /** Questions answered since the talk last moved on. */

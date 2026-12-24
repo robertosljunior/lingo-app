@@ -47,6 +47,7 @@ import app.lingo.core.learning.Fairness
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.names
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.LinksHeard
@@ -222,8 +223,32 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         if (notes.levelAfter > 0 && Prompts.cefr(notes.levelAfter) != Prompts.cefr(notes.levelBefore)) {
             Panel(Modifier.padding(top = 14.dp), color = L.c.accentSoft) { Text("Sua estimativa mudou de ${Prompts.cefr(notes.levelBefore)} para ${Prompts.cefr(notes.levelAfter)}.", style = T.strong) }
         }
+        if (scenario != null && !waiting && mine.isNotEmpty()) Onward(p, scenario, nav)
         if (r.fresh) BigButton("Continuar", Modifier.fillMaxWidth().padding(top = 26.dp)) { if (!nav.back()) nav.navigate(Today) }
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+/** Where the same scene can go from here: the other side of the counter, or once more with something nobody expects. */
+@Composable
+private fun Onward(p: Profile, s: Scenario, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val other = remember(s) { kit.study.otherSide(p, s) }
+    val surprise by produceState(false, s) { value = kit.study.again(p, s) != null }
+    if (other == null && !surprise) return
+    Section("A mesma cena, de outro jeito")
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        other?.let { o ->
+            Panel(onClick = { scope.launch { nav.call(kit.study.call(p, o, s.personId)) } }) {
+                Text("Trocar os papéis: ${o.title}", style = T.heading)
+                Text(o.mission, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (surprise) Panel(onClick = { scope.launch { kit.study.again(p, s)?.let(nav::call) } }) {
+            Text("De novo, com uma surpresa", style = T.heading)
+            Text("Mesma pessoa, mesmo lugar, e alguma coisa sai do combinado.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }
 

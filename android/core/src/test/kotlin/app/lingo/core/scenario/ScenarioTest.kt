@@ -3,6 +3,7 @@ package app.lingo.core.scenario
 import app.lingo.core.TestData
 import app.lingo.core.people.Accent
 import app.lingo.core.people.People
+import app.lingo.core.talk.GuidedTalk
 import app.lingo.core.speech.SpokenText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,5 +130,37 @@ class ScenarioTest {
         assertEquals(Domain.CUSTOM, s.domain)
         assertEquals(6, s.lines.size)
         assertEquals(2, s.level)
+    }
+
+    /** Whoever was served can serve, and the other way round; for the same people, or a child would be offered a scene for adults. */
+    @Test
+    fun aSceneCanBeTurnedAround() {
+        val turned = book.situations.filter { book.otherSide(it.id) != null }
+        assertTrue("${turned.size}", turned.size >= 20)
+        for (s in turned) {
+            val o = book.otherSide(s.id)!!
+            assertEquals("${s.id} and back", s, book.otherSide(o.id))
+            assertEquals(s.id, s.audience, o.audience)
+            assertEquals(s.id, s.domain, o.domain)
+        }
+        // Serving means asking.
+        val serving = book.situations.first { it.title == "Você é o barista" }
+        assertEquals("No café", book.otherSide(serving.id)!!.title)
+        assertTrue(book.talk(serving.id)!!.goals.flatten().count { it.endsWith("?") } >= 6)
+    }
+
+    @Test
+    fun onceMoreMeansSomethingElseHappens() {
+        val f = ScenarioFactory(book, Random(2))
+        val player = PlayerContext(2.0, false)
+        for (s in book.situations.filter { it.audience != Audience.KID }.take(40)) {
+            val first = f.cast(s, player, null)
+            val again = f.again(first, player)
+            assertEquals(first.personId, again.personId)
+            assertTrue(again.again && again.twistId != null && again.twistId != first.twistId)
+            val t = GuidedTalk(again, "Ana", Random(3), book.talk(s.id))
+            val said = List(5) { t.answer("I think that one is a good idea for me today").text }
+            assertTrue("${s.id}: $said", said.any { book.talk(s.id)!!.surprise!! in it })
+        }
     }
 }
