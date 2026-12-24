@@ -32,6 +32,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.Json
 
 /** Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use. */
 class Knowledge(private val context: Context) {
@@ -51,7 +55,7 @@ class Knowledge(private val context: Context) {
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     /** Null while the network is not in the app: goals then follow the words alone. */
-    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines()) }.getOrNull() }
+    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines(), Json.parseToJsonElement(text("intent.json")).jsonObject.getValue("sure").jsonPrimitive.float) }.getOrNull() }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 

@@ -15,7 +15,7 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
  * its posteriors, so this class is fully covered by JVM tests.
  */
-class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String) {
+class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null) {
     private val pronouncer = Pronouncer(lexicon)
 
     /** Written into every result, so that marks of different versions are never compared by accident. */
@@ -91,8 +91,9 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
         val x = ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.canonicalPerFrame, timing)
 
+        val touches = linking?.touches(pcm, pitch, sounds, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w)) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
             overall = percent(calibration.spread.overall.at(h.overall.run(x)), s),
@@ -175,7 +176,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
     private fun wordResult(
         w: Int, u: Unit, idx: List<Int>, added: List<SoundResult.ExtraVowel?>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, touch: Touch?,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -216,7 +217,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             written = u.token.written, word = u.word, score = if (u.known) percent(wordScore, strictness) else null,
             sounds = if (u.known) sounds else emptyList(), ipa = u.variants[u.pick].pronunciation.ipa,
             startMs = ((first?.start ?: 0) * frameMs).toInt(), endMs = (((last?.end ?: 0) + 1) * frameMs).toInt(),
-            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start,
+            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start, touch = touch, form = u.variants[u.pick].origin.takeIf { it != Variant.Origin.DICTIONARY },
         )
     }
 

@@ -56,6 +56,10 @@ data class WordResult(
     val pauseBeforeMs: Int = 0,
     /** Where [written] starts in the sentence; "7:30" gives two words with the same place. */
     val at: Int = 0,
+    /** How it met the word before it, by the sound; null for the first word and in results of older versions. */
+    val touch: Touch? = null,
+    /** Which accepted way of saying it was heard, when it was not the one of the dictionary: linked, reduced, weak... */
+    val form: Variant.Origin? = null,
 ) {
     /**
      * The same word on the normal ruler. What the app remembers about a learner always comes from it:

@@ -6,6 +6,9 @@ import java.text.Normalizer
 fun interface Intention {
     fun of(goal: String, said: String): Float
 
+    /** From here on it is likely enough. Measured in the lab for this very network, never guessed. */
+    val sure: Float get() = 0.5f
+
     companion object {
         /** A goal and up to three ways to reach it, written as in the training (tools/lab/intent/train.py). */
         fun shown(goal: String, ways: List<String>): String = if (ways.isEmpty()) goal else goal + ". " + ways.take(3).joinToString(" / ")

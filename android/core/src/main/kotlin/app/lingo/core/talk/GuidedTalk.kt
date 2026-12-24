@@ -313,15 +313,14 @@ class GoalTracker(private val goals: List<String>, examples: List<List<String>> 
             if (best.second >= ENOUGH) {
                 done[best.first] = true
             } else if (intention != null && g.about.isNotEmpty()) {
-                // One sentence does one thing: the likeliest goal, if it is likely at all.
-                goals.indices.filter { !done[it] }.map { it to intention.of(asked[it], s) }.maxByOrNull { it.second }?.takeIf { it.second >= SURE }?.let { done[it.first] = true }
+                // One sentence does one thing: the likeliest goal of all, also when that one was already reached.
+                goals.indices.map { it to intention.of(asked[it], s) }.maxBy { it.second }.takeIf { it.second >= intention.sure }?.let { done[it.first] = true }
             }
         }
     }
 
     private companion object {
         const val ENOUGH = 0.6
-        const val SURE = 0.5f
     }
 }
 

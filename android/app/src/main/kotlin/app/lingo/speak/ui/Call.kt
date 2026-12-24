@@ -241,7 +241,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     val group = session.scenario.isGroup
     val names = cast.names()
     var captions by rememberSaveable { mutableStateOf(p.captions) }
-    var goalsOpen by rememberSaveable { mutableStateOf(!group) }
+    var goalsOpen by rememberSaveable { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var leaving by remember { mutableStateOf(false) }
     var tuning by remember { mutableStateOf(false) }
@@ -308,10 +308,15 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                             session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
                         }
                     }
+                    // One line, so that the face stays free: what to do next. A tap shows the three.
                     if (v.phase != CallPhase.RINGING && !goalsOpen) {
+                        val next = v.goals.indexOf(false)
                         Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (group) Color(0x26FFFFFF) else Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                             v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
-                            Text("${v.goals.count { it }} de ${v.goals.size} objetivos", style = T.small, color = Color.White, modifier = Modifier.padding(start = 4.dp))
+                            Text(
+                                if (next < 0) "Tudo feito!" else session.scenario.situation.goals.getOrElse(next) { "" }, style = T.small, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Objetivos: ${v.goals.count { it }} de ${v.goals.size}. " + if (next < 0) "Tudo feito." else "Agora: ${session.scenario.situation.goals.getOrElse(next) { "" }}" },
+                            )
                         }
                     }
                 }
@@ -503,6 +508,7 @@ private fun Ringing(s: CallSession) {
     Column(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Chamando…", style = T.title, color = Color.White.copy(alpha = a))
         Text(s.scenario.situation.title, style = T.heading, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+        Text(s.scenario.situation.mission, style = T.body, color = Color(0xE6FFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         (s.scenario.cast.takeIf { s.scenario.isGroup }?.tie()?.plus(".") ?: s.scenario.hint())?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
         Text(s.scenario.situation.words.joinToString("  ·  "), style = T.label, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
     }

@@ -138,6 +138,24 @@ class TalkTest {
         for (s in listOf("Can I have the fish?", "I'd like a quiet room.", "Could you help me with my bags")) assertEquals(s, null, Gist.of(s).asks)
     }
 
+    @Test
+    fun aNetworkTicksOnlyTheLikeliestGoalAndOnlyWhenSure() {
+        val net = object : Intention {
+            override val sure = 0.8f
+            override fun of(goal: String, said: String) = when {
+                "zebra" in said && goal.startsWith("Say hello") -> 0.95f
+                "zebra" in said -> 0.9f
+                "giraffe" in said -> 0.79f
+                else -> 0f
+            }
+        }
+        val g = GoalTracker(listOf("Say hello", "Ask the price"), listOf(listOf("Good morning."), listOf("How much is it?")), net)
+        g.hear("Something about a giraffe."); assertEquals(listOf(false, false), g.achieved)
+        g.hear("Something about a zebra."); assertEquals(listOf(true, false), g.achieved)
+        // The same sentence again does the goal that was already reached, not the next best.
+        g.hear("Something about a zebra."); assertEquals(listOf(true, false), g.achieved)
+    }
+
     /** Every example, with itself hidden, against its own goal and those of other scenes. The numbers go to the report. */
     @Test
     fun howOftenGoalsAreFollowed() {
