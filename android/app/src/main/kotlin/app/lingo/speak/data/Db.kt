@@ -209,6 +209,7 @@ interface LingoDao {
     @Query("SELECT * FROM turn WHERE sessionId = :s ORDER BY position") fun turnsFlow(s: Long): Flow<List<TurnRow>>
     @Query("SELECT audio FROM turn WHERE audio IS NOT NULL") suspend fun allRecordings(): List<String>
     @Query("UPDATE turn SET audio = NULL WHERE sessionId IN (SELECT id FROM session WHERE startedAt < :before)") suspend fun forgetRecordings(before: Long)
+    @Query("UPDATE turn SET audio = NULL WHERE sessionId = :s") suspend fun forgetRecordingsOf(s: Long)
 
     @Insert suspend fun insertEvidence(e: List<EvidenceRow>)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill AND outcome < 0.5 AND said IS NOT NULL ORDER BY atMillis DESC LIMIT :n") suspend fun slips(p: Long, skill: String, n: Int): List<EvidenceRow>

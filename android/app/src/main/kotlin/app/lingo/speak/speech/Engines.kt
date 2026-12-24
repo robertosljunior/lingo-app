@@ -142,6 +142,9 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      */
     fun gasping(): Boolean = BlackBox.gasping().also { if (it) BlackBox.note("pouca memória com tudo carregado; ${BlackBox.memory()}") }
 
+    /** The system says that the phone has run out of memory: from here on it closes apps, the largest first. */
+    fun starving(): Boolean = memory().lowMemory.also { if (it) BlackBox.note("o celular ficou sem memória; ${BlackBox.memory()}") }
+
     private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
         val t = System.nanoTime()
         return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }

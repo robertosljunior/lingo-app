@@ -43,11 +43,11 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | a fazer |
-| 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | a fazer |
-| 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | a fazer |
+| 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | feito: cada fala é lida do seu arquivo na hora de avaliar; quem não guarda gravações as tem só até a nota sair |
+| 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | feito: abre ao desligar, com a conversa e os objetivos, e as notas chegam uma a uma |
 | 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | em parte · `e6c2097`, `bd8c891`: a ligação diz se é livre ou guiada e por quê; falta alinhar o que o pacote anuncia com o que o app exige |
-| 15 | Recuo durante a chamada | **Falta.** `onTrimMemory` só age fora da tela | a fazer |
-| 16 | Cancelamento imediato | **Parte.** Desligar e interromper estão tratados; troca de perfil e avaliação em andamento não têm teste | a fazer |
+| 15 | Recuo durante a chamada | **Falta.** `onTrimMemory` só age fora da tela | feito: sem memória em duas vezes seguidas, a pessoa se despede e o relatório diz por quê. Falta ver num celular de verdade |
+| 16 | Cancelamento imediato | **Parte.** Desligar e interromper estão tratados; troca de perfil e avaliação em andamento não têm teste | feito: perfil apagado ou trocado com notas a caminho tem teste, e sair do app no meio da resposta tem ensaio no emulador |
 | 17 | Recursos de áudio e vídeo | **Parte.** Há foco de áudio e pausa; rotas (fone, Bluetooth) não têm teste | a fazer |
 | 18 | Latência percebida | **Parte.** A caixa-preta mede cada motor; falta o caminho inteiro, com mediana e p95 | a fazer |
 | 19 | Modelos e armazenamento | **Parte.** Retoma e confere na chegada; não percebe arquivo instalado estragado nem conserta só um | a fazer |
@@ -57,7 +57,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 21 | Fechar a chamada uma vez | **Defeito.** `close` é transação, mas não verifica se a ligação já foi fechada | a fazer |
+| 21 | Fechar a chamada uma vez | **Defeito.** `close` é transação, mas não verifica se a ligação já foi fechada | feito: pontos, evidências e aulas contam uma vez, por qualquer caminho |
 | 22 | Aulas e revisões atômicas | **Defeito.** `finishLesson`, `reviewed` e `finishReviews` gravam em passos soltos | a fazer |
 | 23 | Retomar a aula pelo passo real | **Falta.** Tudo em memória; `nextStep` nunca é usado e o início gravado é a criação do módulo | a fazer |
 | 24 | Mais de uma ligação interrompida | **Defeito.** `interrupted` apaga as outras, mesmo com falas, e ignora o último minuto | a fazer |

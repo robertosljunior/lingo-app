@@ -230,6 +230,13 @@ def talk(watch, name, turns, wait=420, trials=None):
         if find("Objetivos", "Que conversa", "Ritmo e melodia") is not None:
             shot(f"{name}-report")
             note(name, "has its report", round(time.time() - hung), "s after hanging up")
+            while time.time() < hung + 600 and find("falas avaliadas", "fala avaliada") is not None:
+                if sh(f"pidof {APP}").strip() != pid:
+                    note("THE APP IS GONE while the marks were coming")
+                    return False
+                time.sleep(2)
+            shot(f"{name}-marks")
+            note(name, "has all its marks", round(time.time() - hung), "s after hanging up")
             return True
         if sh(f"pidof {APP}").strip() != pid:
             note("THE APP IS GONE while it wrote the report")

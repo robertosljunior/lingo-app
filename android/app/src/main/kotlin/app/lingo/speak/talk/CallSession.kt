@@ -274,8 +274,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private var scene: SceneTalk? = null
     private val turns = ArrayList<Turn>()
     private val judging = ArrayList<Job>()
-    private val later = ArrayList<suspend () -> Unit>()
     private var partner: Partner? = null
+
+    /** How often in a row the phone was out of memory when it was the learner's turn. */
+    private var starved = 0
 
     /** What the learner is answering. */
     private var question = scenario.opener
@@ -388,6 +390,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         // Awake and without room for the others: it goes back before the voices and the ears come in.
         if (!minded && engines.mind.loaded) engines.mind.free()
         if (minded) view.update { it.copy(manner = Manner.FREE) }
+        if (!engines.roomy(minded)) {
+            // The marks of the last call may still be coming: they go on when this one is over.
+            engines.phones.free()
+            engines.grammar.free()
+        }
         val ready = listOf(
             launch {
                 engines.voices.use { v ->
@@ -454,6 +461,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         var silences = 0
         while (!hangUp && !p.finished) {
             if (away) hold()
+            // Better a goodbye and a report than an app that closes in the middle of a sentence. Once may be chance.
+            starved = if (minded && engines.starving()) starved + 1 else 0
+            if (starved >= 2 && turns.any { it.byLearner }) {
+                view.update { it.copy(problem = NO_MEMORY) }
+                speak(flowOf(Cue(people.first(), "Oh, I'm so sorry, I have to go now! It was lovely talking to you, ${who.name}. Bye!")), slow = false)
+                break
+            }
             if (writing) {
                 read()?.let { text ->
                     silences = 0
@@ -550,10 +564,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             val speech = pcm?.let { runCatching { engines.judge(text, it, who) }.onFailure { e -> BlackBox.note("avaliação da fala", e) }.getOrNull() }
             study.saveJudgement(session, at, speech, grammar)
         }
-        if (!engines.roomy(minded)) {
-            later += ::work
-            return
-        }
+        // A phone without room for everybody judges after the call, from the files: see [Desk].
+        if (!engines.roomy(minded)) return
         judging += scope.launch(Dispatchers.Default) {
             // The answer comes first: the sounds are looked at while the other person is already speaking.
             withTimeoutOrNull(8000) { view.first { it.phase != CallPhase.THINKING } }
@@ -620,23 +632,26 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
             return
         }
-        if (later.isNotEmpty()) {
+        // What is still being judged here is judged by the desk, from the file.
+        judging.forEach { it.cancel() }
+        val id = view.value.sessionId
+        val mind = minded
+        val roomy = engines.roomy(mind)
+        if (mind && spoke >= 3) engines.guard.worked()
+        BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
+        if (!roomy) {
             // This phone cannot hold everybody at once: who spoke and who listened leaves before the judges come in.
             engines.voices.free()
             engines.ears.free()
-            later.forEach { it() }
-            if (minded) {
+        }
+        kit.desk.take(who, id, goals.achieved, ended = view.value.problem) {
+            if (mind && !roomy) {
                 // The language model still has the conversation to read, and the report may want a voice.
                 engines.phones.free()
                 engines.grammar.free()
             }
+            if (mind && spoke >= 2) review(id) else if (mind && !engines.roomy(true)) engines.mind.free()
         }
-        judging.joinAll()
-        val id = view.value.sessionId
-        study.finishCall(dao.profileNow(who.id) ?: who, id, goals.achieved)
-        if (minded && spoke >= 3) engines.guard.worked()
-        BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
-        if (minded && spoke >= 2) review(id) else if (minded && !engines.roomy(true)) engines.mind.free()
         view.update { it.copy(phase = CallPhase.DONE) }
     }
 
@@ -667,5 +682,6 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val fillers = GuidedTalk.fillers
         val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
+        const val NO_MEMORY = "O celular ficou sem memória livre, e a conversa terminou antes que o Android fechasse o app. Fechar outros apps antes de ligar costuma resolver."
     }
 }

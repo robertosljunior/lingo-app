@@ -58,6 +58,8 @@ data class CallNotes(
     val spokenWords: Int = 0, val judgedWords: Int = 0,
     /** How many points the marks may be off. */
     val margin: Int = 0,
+    /** Why the call was over before its time; null when somebody said goodbye. */
+    val ended: String? = null,
 )
 
 /** One review as it should be practised today. */
@@ -129,8 +131,9 @@ class Study(
     )
 
     suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000): Long = withContext(Dispatchers.IO) {
+        // The marks are given from this file, also to those who keep no recordings: for them it is gone right after.
         // Without room for the sound the words are still kept, and the call goes on.
-        val name = pcm?.takeIf { settings.keepRecordings.first() }?.let { "$session-$position.wav" }?.takeIf { n ->
+        val name = pcm?.let { "$session-$position.wav" }?.takeIf { n ->
             val f = File(recordings, n)
             runCatching { Wav.write(f, pcm, rate) }.onFailure { BlackBox.note("gravação não coube", it); f.delete() }.isSuccess
         }
@@ -147,9 +150,14 @@ class Study(
         )
     }
 
-    /** The last call that was cut off after the learner had said something. Older and empty ones are dropped. */
-    suspend fun interrupted(p: Profile): SessionRow? {
-        val old = dao.unfinishedCalls(p.id).filter { it.startedAt < clock() - 60_000 }
+    /** What was reached is known the moment somebody hangs up; the marks come later. */
+    suspend fun hungUp(session: Long, goals: List<Boolean>, ended: String?) = together {
+        dao.session(session)?.takeIf { it.endedAt == 0L }?.let { s -> dao.update(s.copy(notesJson = json.encodeToString(CallNotes.serializer(), CallNotes(goals = goals, ended = ended)))) }
+    }
+
+    /** The last call without a report in which the learner had said something. Older and empty ones are dropped. @param open calls that are being judged now */
+    suspend fun interrupted(p: Profile, open: Set<Long> = emptySet()): SessionRow? {
+        val old = dao.unfinishedCalls(p.id).filter { it.startedAt < clock() - 60_000 && it.id !in open }
         val last = old.firstOrNull { s -> dao.turns(s.id).any { it.byLearner } }
         old.filter { it.id != last?.id }.forEach { dao.deleteSession(it.id) }
         return last
@@ -166,6 +174,7 @@ class Study(
     suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>) = withContext(Dispatchers.Default) {
         // Cut off in the middle, the call stays open and can be rescued without counting anything twice.
         together { close(p, sessionId, goals) }
+        if (!settings.keepRecordings.first()) forgetSound(sessionId)
     }
 
     /** What the language model has to say about a call whose report is already open. */
@@ -178,9 +187,17 @@ class Study(
         }
     }
 
+    /** Whoever does not keep recordings has them only until they were judged. */
+    private suspend fun forgetSound(session: Long) {
+        val files = dao.turns(session).mapNotNull { it.audio }
+        dao.forgetRecordingsOf(session)
+        files.forEach { File(recordings, it).delete() }
+    }
+
     private suspend fun close(p: Profile, sessionId: Long, goals: List<Boolean>) {
         val now = clock()
-        val row = dao.session(sessionId)!!
+        // Once and for all: whoever comes second finds it closed, and counts nothing twice.
+        val row = dao.session(sessionId)?.takeIf { it.endedAt == 0L } ?: return
         val turns = dao.turns(sessionId).filter { it.byLearner }
         val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar(), aloud = it.audioMs > 0) }
         val sum = CallSummary.of(spoken, knowledge.lexicon)
@@ -204,7 +221,7 @@ class Study(
         val badges = award(p)
         val notes = CallNotes(
             newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level,
-            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild),
+            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild), ended = row.notes().ended,
         )
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }

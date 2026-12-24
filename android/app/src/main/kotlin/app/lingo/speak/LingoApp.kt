@@ -17,6 +17,7 @@ import app.lingo.speak.models.ModelCatalog
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import app.lingo.speak.talk.Desk
 import app.lingo.speak.talk.PhoneSenses
 import app.lingo.speak.talk.Senses
 import java.io.File
@@ -50,6 +51,9 @@ class Kit(val app: Application) {
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
+
+    /** Where calls get their marks after hanging up. */
+    val desk = Desk(this)
 
     /** The call the language model is still reading again, 0 when none. */
     val reviewing = MutableStateFlow(0L)

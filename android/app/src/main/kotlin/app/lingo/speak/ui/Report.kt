@@ -60,6 +60,7 @@ import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.message
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -73,10 +74,9 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     val booth = remember { Booth(kit, p) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
     val data by produceState<ReportData?>(null, r.session) {
-        val turns = kit.dao.turns(r.session)
-        var modules: List<LearningModule>? = null
-        // What the language model finds comes in later.
-        kit.dao.watchSession(r.session).filterNotNull().collect { s -> value = ReportData(s, turns, modules ?: s.notes().newModules.mapNotNull { kit.study.module(it) }.also { modules = it }) }
+        // The marks of each sentence, the lessons and what the language model finds come in one after the other.
+        combine(kit.dao.watchSession(r.session).filterNotNull(), kit.dao.turnsFlow(r.session)) { s, turns -> s to turns }
+            .collect { (s, turns) -> value = ReportData(s, turns, s.notes().newModules.mapNotNull { kit.study.module(it) }) }
     }
     val reviewing by kit.reviewing.collectAsState()
     val d = data ?: return
@@ -87,25 +87,31 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     val everybody = scenario?.cast?.names() ?: person.name
     val group = scenario?.isGroup == true
     val mine = d.turns.filter { it.byLearner }
+    // The marks are still coming.
+    val waiting = s.endedAt == 0L
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.back()) nav.navigate(Today) }
-            Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
+            if (!waiting) Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
         }
-        val silent = s.speakingMs == 0L
+        val spoken = if (waiting) mine.sumOf { it.audioMs } else s.speakingMs
+        val silent = spoken == 0L
         // Reports of older versions do not know how much was judged; what they show was decided then.
-        val short = s.overall == null && !silent
+        val short = s.overall == null && !silent && !waiting
         Text(if (!r.fresh) s.title else if (short) "Conversa curtinha" else "Que conversa!", style = T.hero, color = L.c.ink)
-        val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
+        val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(spoken)}"
         Text("${if (r.fresh) s.title + " com " else "Com "}$everybody, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        notes.ended?.let { why -> Panel(Modifier.padding(top = 16.dp), color = L.c.closeSoft) { Text(why, style = T.body, color = L.c.ink) } }
         if (notes.praise.isNotBlank()) {
             Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
         } else if (reviewing == s.id) {
             Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text("Relendo a conversa para achar jeitos mais naturais de dizer o que você disse. Eles aparecem aqui embaixo.", style = T.body, color = L.c.ink) }
         }
 
-        if (short) {
+        if (waiting) {
+            Arriving(mine, Modifier.padding(top = 20.dp))
+        } else if (short) {
             TooShort(notes.judgedWords, Modifier.padding(top = 20.dp))
         } else {
             val parts = @Composable {
@@ -194,6 +200,19 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
 
 fun duration(ms: Long): String = (ms / 1000).let { if (it < 60) "$it s" else "${it / 60} min ${it % 60} s" }
 
+/** The talk is here at once; what the ears make of it comes sentence by sentence. */
+@Composable
+private fun Arriving(mine: List<TurnRow>, modifier: Modifier = Modifier) {
+    val done = mine.count { it.judged }
+    Panel(modifier, color = L.c.accentSoft) {
+        Text("Ouvindo de novo o que você disse", style = T.heading)
+        Meter(done / mine.size.coerceAtLeast(1).toFloat(), Modifier.padding(vertical = 10.dp))
+        Text("$done de ${mine.size} ${if (mine.size == 1) "fala avaliada" else "falas avaliadas"}. As notas aparecem aqui sozinhas; enquanto isso, a conversa já está aí embaixo.", style = T.body, color = L.c.soft)
+    }
+}
+
+private val TurnRow.judged: Boolean get() = grammarJson != null || assessmentJson != null
+
 /** Marks from a handful of words change with luck more than with the learner, so there are none; there is how much is missing. */
 @Composable
 private fun TooShort(judged: Int, modifier: Modifier = Modifier) {
@@ -259,8 +278,8 @@ fun ModuleCard(m: LearningModule, onClick: () -> Unit) {
 @Composable
 private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit) {
     var open by remember(t.id) { mutableStateOf<Int?>(null) }
-    val speech = remember(t.id) { t.speech() }
-    val grammar = remember(t.id) { t.grammar() }
+    val speech = remember(t.assessmentJson) { t.speech() }
+    val grammar = remember(t.grammarJson) { t.grammar() }
     Panel {
         if (before != null) Text(before, style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
         when (speech) {
