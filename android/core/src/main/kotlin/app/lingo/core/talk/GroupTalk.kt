@@ -34,7 +34,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
 
     /** The learner said goodbye, and not in the first minute by mistake. */
-    fun leaving(heard: String): Boolean = SpokenText.words(heard).size <= 7 && at >= 3 && Talk.bye.containsMatchIn(heard.lowercase())
+    fun leaving(heard: String): Boolean = at >= 3 && Talk.leaving(heard)
 
     /** The learner is lost or wants to hear it again: the scene waits for them. */
     fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
@@ -52,7 +52,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         val word = Talk.wordAsked(text)
-        scene.words.firstOrNull { word != null && Talk.sameWord(it.word, word.word) }?.let { n ->
+        scene.words.firstOrNull { word != null && Talk.explains(it.word, word) }?.let { n ->
             // Friends help: whoever did not ask explains, and the question comes back.
             val helper = cast.filter { it != asker }.random(random)
             return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), Cue(asker, question)), slow = true, note = n)

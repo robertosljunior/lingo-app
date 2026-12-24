@@ -128,7 +128,7 @@ words: turn left, straight on, corner, traffic lights, far
 @ What can I see there? | What is there to do in the square? => There's a big clock, an old church and a man who sings every afternoon.
 @ Is there a bathroom near here? | Where is the toilet? => Yes, in the library, on the first floor. It's clean and free.
 @ How long does it take? | Is it far? => Ten minutes on foot. Five if you run.
-@ Can you tell me the way to the old town? | How do I get there? => Go straight on and turn left at the bank. It's next to the big church.
+@ Can you tell me the way to the old town? | How do I get there? | Where is the square? => Go straight on and turn left at the bank. It's next to the big church.
 @ So I go straight on and then turn left? | Left at the bank, and it's next to the church, right? => Exactly! You've got it.
 @ How many minutes is it on foot? | How long is the walk? => About ten minutes. Five if you run.
 = straight on | in a line, without turning left or right | sempre em frente
@@ -1178,7 +1178,7 @@ words: antique, handmade, deal, bargain, how about
 ? no|one|only => Only one. You're a hard one, my friend.
 - All right, all right. Shake hands? Tell me how you'll take it home.
 ~ Okay, it's yours! How will you take it home?
-@ How old is it? | When was it made? => About a hundred years. It still works better than my phone.
+@ How old is it? | When was it made? | How old is this lamp? => About a hundred years. It still works better than my phone.
 @ Where is it from? | Where did you find it? => From an old house by the sea. The lady told me that it used to play every Sunday.
 @ Does it work? | Is it broken? => Of course it works! Well, on most days.
 @ How much is it? | What is the price? => Fifty pounds. But we're only starting to talk, aren't we?
@@ -2069,7 +2069,7 @@ words: account, fee, savings, transfer, ID
 ~ Do you pay with your card or with your phone?
 @ How much is the fee? | Do I pay every month? => Three pounds a month. If your salary comes here, you pay nothing.
 @ How long does it take? | When will I get my card? => The account is open today. The card arrives in five days.
-@ Can I use it in Brazil? | Can I send money abroad? => Yes, you can. Each transfer costs two pounds, and it takes one day.
+@ Can I use it in Brazil? | Can I send money abroad? | How much do I pay to send money abroad? => Yes, you can. Each transfer costs two pounds, and it takes one day.
 @ Is there an app? | Can I do it on my phone? => Yes, there's an app. You can do nearly everything there.
 @ What documents do I need? | Do I need my passport? => Your passport and a letter with your address, like a bill.
 @ Where do I sign? | Do I have to sign something? => Here, and here. And one more time here. We love paper.
@@ -2318,7 +2318,7 @@ words: celebrate, costume, fireworks, midnight, family
 ? february|march|carnival => For Carnival? I need to practise my dancing first.
 ? june|july|winter => In your winter! It's warmer than our summer, isn't it?
 @ What are you celebrating? | What is this party about? => The end of the winter. We burn an old hat, and the bad luck goes with it.
-@ How old is this tradition? | When did it start? => More than two hundred years. My great-grandmother danced on this very stone.
+@ How old is this tradition? | When did it start? | How old is this party? => More than two hundred years. My great-grandmother danced on this very stone.
 @ What are people eating? | What should I try? => The hot pies! And the apple drink. Be careful, it's hot.
 @ Can I dance too? | Can I join? => You have to! It's easy: two steps to the left, and one big shout.
 @ When does it finish? | How long is the party? => At midnight, with fireworks. Then the soup.
@@ -2766,7 +2766,7 @@ words: clue, footprint, suspect, crumbs, because
 @ What did you see? | Did you see somebody? => I saw a shadow at midnight. It was very small, and it said "yum".
 @ Where were the cookies? | Where is the box? => On the top shelf! So the thief can climb. Or fly!
 @ How many cookies were there? | How many are gone? => Twelve cookies. Now there are zero, and one very sad detective.
-@ Who was in the house? | Who are they? => The cat, the baby, the postman, and me. But I didn't do it! I like cake.
+@ Who was in the house? | Who are they? | Who was in the kitchen? => The cat, the baby, the postman, and me. But I didn't do it! I like cake.
 @ Can I see the kitchen? | Where is the kitchen? => This way, detective. Don't step on the crumbs!
 @ Where were you last night? | What were you doing last night? => Me? In bed, detective! You can ask my pillow.
 = clue | something that helps you find the answer | pista

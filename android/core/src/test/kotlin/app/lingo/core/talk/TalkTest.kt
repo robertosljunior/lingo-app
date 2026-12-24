@@ -107,7 +107,7 @@ class TalkTest {
             val t = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id))
             if ((0 until k).any { t.answer(chat[it % chat.size]).ends }) continue
             asked++
-            if (admits.containsMatchIn(t.answer(w).text)) refused++
+            t.answer(w).text.let { if (admits.containsMatchIn(it)) { refused++; if (k < 2) println("ANSWERS not answered [${s.id}] $w -> $it") } }
         }
         println("ANSWERS $refused of $asked goals said aloud were not answered")
         assertTrue("$refused of $asked", asked > 900 && refused * 100 <= asked)

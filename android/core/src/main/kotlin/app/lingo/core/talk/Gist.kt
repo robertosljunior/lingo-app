@@ -7,23 +7,43 @@ import app.lingo.core.speech.SpokenText
  * about the weather, and never sure of more than that. "What does it cost?" and "How much is it?" have
  * no word in common, so the commonest ways to ask the same thing count as one word.
  */
-class Gist private constructor(val about: Set<String>, /** Null for a request, which can be said both ways: "Could I have…?", "I'd like…". */ val asks: Boolean?, val denies: Boolean) {
+class Gist private constructor(
+    val about: Set<String>,
+    /** Null for a request, which can be said both ways: "Could I have…?", "I'd like…". */
+    val asks: Boolean?,
+    val denies: Boolean,
+    /** What would answer it: a moment, a place, a person, a reason…; null for yes or no, and for what is not a question. */
+    private val wants: Want?,
+) {
+    private enum class Want { MOMENT, PLACE, PERSON, REASON, TIME, PRICE, AGE, DISTANCE, NUMBER, THING }
 
     /** How much of what [example] is about is here, 0..1; 0 when one asks and the other tells, or one denies what the other says. */
     fun like(example: Gist): Double {
-        if (example.about.isEmpty() || about.isEmpty() || denies != example.denies) return 0.0
+        if (example.about.isEmpty() || about.isEmpty()) return 0.0
         if (asks != null && example.asks != null && asks != example.asks) return 0.0
+        // "Don't you have a pool?" asks what "do you have a pool?" does.
+        if (denies != example.denies && asks != true) return 0.0
         val shared = about.count { it in example.about }
+        val same = wants == example.wants
+        // "When was it made?" must never be answered with who made it.
+        val clash = !same && (wants != null && example.wants != null || (wants ?: example.wants) !in setOf(Want.MOMENT, Want.PLACE, Want.THING))
+        // "How long have you worked here?" and "how long will it take?" ask alike about different things.
+        val onlyTheWay = shared == 1 && about.size + example.about.size > 2 && about.first { it in example.about } in measures
         // One word of many in common is a coincidence; the only word there is, is not.
-        return when {
+        val much = when {
             shared == 0 -> 0.0
+            onlyTheWay -> 0.4
             shared > 1 -> shared / minOf(example.about.size, about.size).toDouble()
-            example.about.size == 1 -> if (about.size == 1) 1.0 else if (about.size == 2) 0.6 else 0.4
-            else -> if (about.size == 1) 0.5 else 0.4
+            // "What do they eat?" and "will it eat us?" share their only word: the way of asking decides between them.
+            example.about.size == 1 -> if (about.size == 1) (if (same) 1.0 else 0.8) else if (about.size == 2) 0.6 else 0.4
+            else -> if (about.size == 1 && same) 0.5 else 0.4
         }
+        return if (clash) minOf(much, 0.4) else much
     }
 
     companion object {
+        private val measures = setOf("#long", "#age", "#far")
+
         /** Each sentence on its own: "Yes, for two nights. Is breakfast included?" does two things. */
         fun sentences(text: String): List<String> = text.split(ends).map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -32,7 +52,8 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
             val asks = if (knowing.containsMatchIn(s)) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || question.containsMatchIn(s.trim())
             val denies = denial.containsMatchIn(s)
             for ((pattern, idea) in same) s = pattern.replace(s, " $idea ")
-            return Gist(s.trim().split(whitespace).filter { it.length > 1 && it !in empty }.map(::stem).toSet(), asks, denies)
+            val wants = if (asks == false) null else wanted.firstOrNull { it.first.containsMatchIn(s) }?.second
+            return Gist(s.trim().split(whitespace).filter { it.length > 1 && it !in empty }.map(::stem).toSet(), asks, denies, wants)
         }
 
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }
@@ -55,7 +76,7 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
                 "(is|are|was|were|would|will|should|can|could) \\w+|(have|has|isn't|aren't|don't|doesn't|didn't|can't|won't) ($PEOPLE)\\b)",
         )
         private val knowing = Regex("\\b(tell me|(want|like|need) to know|(can|could|may) i (know|ask))\\b")
-        private val request = Regex("\\b((can|could|may) (i|we|you)|(i'd|i would|we'd) like|i (want|need)|give me)\\b")
+        private val request = Regex("\\b((can|could|may) (i|we|you|somebody|someone|anybody)|(i'd|i would|we'd) like|i (want|need)|give me)\\b")
         private val denial = Regex("\\b(not|no|never|nothing|without|\\w+n't)\\b")
         private val same = listOf(
             "how much time|how long|how many (?:minutes|hours|days)" to "#long",
@@ -66,10 +87,16 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
             "reservation|reserved|booking|booked|book a" to "#booking", "photo|photos|picture|pictures" to "#photo",
         ).map { Regex("(?<= )(?:${it.first})(?= )") to it.second }
 
+        /** Read after [same] has put its marks, the most telling first. */
+        private val wanted = listOf(
+            "#long" to Want.TIME, "#price" to Want.PRICE, "#age" to Want.AGE, "#far" to Want.DISTANCE, "how many" to Want.NUMBER,
+            "when|what time|(?:what|which) day" to Want.MOMENT, "where" to Want.PLACE, "who|who's|whose" to Want.PERSON, "why" to Want.REASON, "what|what's|which|how" to Want.THING,
+        ).map { Regex("(?<= )(?:${it.first})(?= )") to it.second }
+
         /** Words that say nothing about the subject. */
         private val empty = ("the a an and or but so to of in on at for with from by as is are was were be been am do does did have has had can could will would should shall may might must " +
             "i you he she it we they me him her us them my your his our their this that these those there here what where when why how who which not no yes very really just please thank thanks okay " +
-            "i'm you're he's she's it's we're they're i've i'd i'll don't doesn't didn't can't won't isn't aren't wasn't let's that's there's what's want need like know think tell say get go some any much many " +
+            "i'm you're he's she's it's we're they're i've i'd i'll don't doesn't didn't can't won't isn't aren't wasn't let's that's there's what's want need like know think tell say get go going gonna take come make made put let now some any much many " +
             "lot too also well oh hello hi hey sorry excuse if then than about something someone somebody ask explain describe give").split(' ').toSet()
     }
 }
