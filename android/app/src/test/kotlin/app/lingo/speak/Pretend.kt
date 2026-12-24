@@ -23,6 +23,7 @@ import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
+import app.lingo.core.speech.Touch
 import app.lingo.core.speech.WordResult
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.audio.Hearing
@@ -44,6 +45,8 @@ class Said(
     /** Set when nobody can judge it. */
     val why: NotAssessedReason? = null,
     val grammar: GrammarResult? = null,
+    /** Words that did not touch the one before them; null when the app cannot tell about any. */
+    val alone: Set<String>? = null,
 )
 
 /** Ears, voices and a microphone made of answers prepared by a test. */
@@ -65,14 +68,14 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
 
     override suspend fun transcribe(pcm: FloatArray) = now!!.heard
     override suspend fun check(sentence: String) = now!!.grammar ?: GrammarResult(sentence, sentence, emptyList())
-    override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut) }.also { judged++ }
+    override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut, n.alone) }.also { judged++ }
     override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
         spoken += text
         return Sound(FloatArray(0), 24_000)
     }
 }
 
-fun assessed(kit: Kit, text: String, marks: Int = 90, cut: Set<String> = emptySet()): SpeechAssessment.Assessed {
+fun assessed(kit: Kit, text: String, marks: Int = 90, cut: Set<String> = emptySet(), alone: Set<String>? = null): SpeechAssessment.Assessed {
     var from = 0
     val words = SpokenText.tokens(text).flatMap { t -> t.words.map { t to it } }.map { (t, w) ->
         val sounds = kit.knowledge.lexicon.find(w)?.pronunciations?.first()?.sounds.orEmpty()
@@ -81,7 +84,7 @@ fun assessed(kit: Kit, text: String, marks: Int = 90, cut: Set<String> = emptySe
         WordResult(
             t.written, w, if (w in cut) 40 else marks,
             sounds.mapIndexed { i, s -> (w in cut && i == sounds.lastIndex).let { gone -> SoundResult(s.phone, s.symbol, s.stress, if (gone) 15 else 95, if (gone) SoundVerdict.MISSING else SoundVerdict.GOOD, gone, startMs = at + 60 * i, endMs = at + 60 * i + 50) } },
-            "", at, from, at = t.start,
+            "", at, from, at = t.start, touch = alone?.let { if (at == 0) null else if (w.lowercase() in it) Touch.APART else Touch.JOINED },
         )
     }
     return SpeechAssessment.Assessed(text, Strictness.NORMAL, words, SentenceScores(marks, marks, marks, marks), FluencyResult(4.0, 120, 0, 0, 0.0, FluencyResult.Pace.NATURAL), null, 1.0, "pretend")
@@ -113,7 +116,7 @@ suspend fun pretendCall(who: Profile, situation: String, person: String, vararg 
     turns.forEachIndexed { i, (question, said) ->
         kit.study.addTurn(id, 2 * i, false, question)
         kit.study.addTurn(id, 2 * i + 1, true, said.heard, FloatArray(16_000))
-        kit.study.saveJudgement(id, 2 * i + 1, said.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, said.heard, said.marks, said.cut), said.grammar ?: GrammarResult(said.heard, said.heard, emptyList()))
+        kit.study.saveJudgement(id, 2 * i + 1, said.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, said.heard, said.marks, said.cut, said.alone), said.grammar ?: GrammarResult(said.heard, said.heard, emptyList()))
     }
     kit.study.finishCall(who, id, s.situation.goals.map { false })
     return id

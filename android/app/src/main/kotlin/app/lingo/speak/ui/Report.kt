@@ -46,6 +46,7 @@ import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.names
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.data.Profile
@@ -133,6 +134,18 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             else if (notes.margin > 0) Text("Uma ligação deste tamanho pode errar uns ${notes.margin} pontos para mais ou para menos. O que vale é a soma de várias.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         }
         if (s.wordsPerMinute != null) Pace(mine)
+        val connected = kit.knowledge.connected
+        val links = remember(d.turns) { mine.mapNotNull { it.speech() as? SpeechAssessment.Assessed }.map { LinksHeard.of(connected, it) } }
+        val decided = links.sumOf { it.decided }
+        if (!waiting && decided >= 4) {
+            val joined = links.sumOf { it.joined }
+            Panel(Modifier.padding(top = 12.dp), pad = 16.dp) {
+                Text("Palavras juntas: $joined de $decided", style = T.label)
+                Meter(joined / decided.toFloat(), Modifier.padding(vertical = 8.dp), if (joined >= decided * 0.75) L.c.good else L.c.close, 8.dp)
+                val open = links.flatMap { it.apart }.firstOrNull()
+                Text(if (open == null) "Você fala em blocos, como quem nasceu lá." else "“${open.first}” e “${open.second}” saíram separadas. ${open.link.hint}", style = T.body, color = L.c.soft)
+            }
+        }
 
         val goals = scenario?.situation?.goals.orEmpty()
         if (goals.isNotEmpty()) {
@@ -295,7 +308,8 @@ private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, 
         if (before != null) Text(before, style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
         when (speech) {
             is SpeechAssessment.Assessed -> {
-                SpokenLine(speech.words, speech.text, selected = open) { open = if (open == it) null else it }
+                val connected = LocalKit.current.knowledge.connected
+                SpokenLine(speech.words, speech.text, selected = open, links = remember(speech) { LinksHeard.of(connected, speech).byWord }) { open = if (open == it) null else it }
                 open?.let { i ->
                     val w = speech.words[i]
                     WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)

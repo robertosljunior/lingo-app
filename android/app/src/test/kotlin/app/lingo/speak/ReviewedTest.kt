@@ -80,6 +80,55 @@ class ReviewedTest {
         ui.waitUntil(20_000) { runBlocking { kit.dao.module(m.id)!!.doneAt > 0 } }
     }
 
+    /** What the sound says about the words that could touch: on the sentence, in one tip, and in the next step. */
+    @Test
+    fun wordsThatStandAloneAreJoined() {
+        val ana = runBlocking { newProfile("Dora") }
+        val text = "Could you pick it up at eight?"
+        kit.senses = PretendSenses(kit, Said(text, 92, alone = setOf("it", "up")), Said("you pick it up", 95, alone = emptySet()), Said(text, 95, alone = emptySet()))
+        val m = LearningModule("mel.link-1", "mel.link", "Ligar as palavras", "teste", emptyList(), listOf(Step(StepKind.LINKED, text, spoken = kit.knowledge.connected.of(text).marked, sentenceId = 12)), 2, 1)
+        runBlocking { kit.dao.upsert(ModuleRow(m.id, ana.id, m.skillId, Json.encodeToString(LearningModule.serializer(), m), 1)) }
+        fun say(next: String) {
+            ui.waitForIdle()
+            ui.onNodeWithContentDescription("Falar").performClick()
+            wait(next)
+        }
+        ui.show { LessonScreen(ana, m.id, rememberNavController()) }
+        wait("Agora emendando")
+        say("“pick” e “it” saíram separadas")
+        ui.shot("ligacoes-separadas")
+        assertTrue(ui.onAllNodes(androidx.compose.ui.test.hasContentDescription("separou")).fetchSemanticsNodes().size >= 2)
+        ui.onNodeWithText("Seguir").performClick()
+        wait("Primeiro só este pedaço")
+        wait("Só este pedaço")
+        say("ligações saíram juntas")
+        ui.onNodeWithText("Seguir").performClick()
+        wait("Agora emendando")
+        say("ligações saíram juntas")
+        ui.shot("ligacoes-juntas")
+        ui.onNodeWithText("Seguir").performClick()
+        ui.waitUntil(20_000) { runBlocking { kit.dao.module(m.id)!!.doneAt > 0 } }
+        val e = runBlocking { kit.dao.allEvidence(ana.id) }.filter { it.skillId == "mel.link" }
+        assertTrue("first apart, then together: ${e.map { it.outcome }}", e.first().outcome < 0.7 && e.last().outcome == 1.0)
+    }
+
+    @Test
+    fun theReportCountsTheWordsThatTouched() {
+        val ana = runBlocking { newProfile("Eva") }
+        val id = runBlocking {
+            pretendCall(
+                ana, "culture-clube-do-livro", "isla",
+                "What's it about?" to Said("It is about a man on an island", 85, alone = setOf("is", "about", "on", "an", "island")), "And then?" to Said("He looks at a map and eats an apple", 85, alone = emptySet()),
+            )
+        }
+        ui.show { app.lingo.speak.ui.ReportScreen(ana, app.lingo.speak.ui.Report(id, fresh = true), rememberNavController()) }
+        wait("Palavras juntas:")
+        ui.shot("relatorio-ligacoes")
+        val e = runBlocking { kit.dao.allEvidence(ana.id) }.filter { it.skillId == "mel.link" }
+        assertEquals("one sentence in a row, one in a breath", 2, e.size)
+        assertEquals("It is about a man on an island", e.single { it.outcome < 0.5 }.said)
+    }
+
     /** The screen that asks goes away together with the profile, and used to take the rest of the work with it. */
     @Test
     fun theOnlyProfileIsDeletedToTheEnd() {

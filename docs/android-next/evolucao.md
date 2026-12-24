@@ -87,12 +87,12 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 41 | “Falar em blocos” | **Falta** | a fazer |
-| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | a fazer |
-| 43 | Ouvir antes de ler | **Falta** | a fazer |
-| 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | a fazer |
+| 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `caab51b`: “Ouvir” fala como no dia a dia (“didja”), “Devagar” diz cada palavra; nas ligações, a partir do B1. Um laboratório confere se o reconhecedor entende a forma curta tão bem quanto a longa. **Falta gente ouvir** |
+| 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
+| 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | a fazer |
-| 46 | Uma dica de cada vez | **Falta** | a fazer |
+| 46 | Uma dica de cada vez | **Falta** | em parte · nas ligações: só o primeiro par separado, e o próximo passo treina aquele pedaço |
 | 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | a fazer |
 | 48 | Ênfase que muda a mensagem | **Falta** | a fazer |
 | 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | a fazer |

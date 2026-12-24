@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.Phone.*
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
@@ -144,6 +145,16 @@ object EvidenceMaker {
     }
 
     private val optional = setOf("mel.question", "mel.statement")
+
+    /**
+     * Whether words that could touch did. One place says little, so a sentence needs two that the sound could decide.
+     *
+     * @param model the sentence is right as it was said, and may come back in a lesson with its words joined
+     */
+    fun fromLinks(h: LinksHeard, text: String, setting: Setting, now: Long, model: Boolean = false): List<Evidence> {
+        if (h.decided < 2) return emptyList()
+        return listOf(Evidence("mel.link", h.joined / h.decided.toDouble(), 0.2 + 0.1 * minOf(h.decided, 4), setting, now, text.takeIf { model }, sentence = text))
+    }
 
     /**
      * Evidence from one call or lesson, ready to be kept. The same slip in the same word, over and over,

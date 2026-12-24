@@ -7,6 +7,8 @@ import app.lingo.core.learning.KeyWord
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.Person
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
@@ -55,6 +57,9 @@ class Take(
     val key: KeyWord.Verdict? = null, val instead: String? = null,
 ) {
     val assessed get() = speech as? SpeechAssessment.Assessed
+
+    /** Whether the words that could touch did, as far as the sound could tell. */
+    fun links(connected: ConnectedSpeech): LinksHeard? = assessed?.let { LinksHeard.of(connected, it) }
 
     /** The learner said which word it was, when the app could not tell. That settles the words, not the sounds. */
     fun confirmed(said: Boolean) = Take(pcm, heard, speech, grammar, matched, missing, if (said) KeyWord.Verdict.SAID else KeyWord.Verdict.MISSED, instead)
@@ -187,7 +192,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
         val at = System.currentTimeMillis()
-        return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty()
+        return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty() +
+            t.links(kit.knowledge.connected)?.let { EvidenceMaker.fromLinks(it, t.assessed!!.text, setting, at) }.orEmpty()
     }
 
     fun close() {

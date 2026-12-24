@@ -69,6 +69,8 @@ data class Step(
     val everyday: String? = null,
     val slow: Boolean = false,
     val sentenceId: Int? = null,
+    /** Heard before it is read: letters pull the tongue back into Portuguese. */
+    val earFirst: Boolean = false,
 )
 
 @Serializable
@@ -108,7 +110,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private class Shape(val id: String, vararg val beats: Beat)
 
     fun create(r: Request): LearningModule {
-        val shape = shapes.getValue(r.skill.area).filter { it.id != r.previousShape && (it.id != "conserto" || fixes(r).isNotEmpty()) }.random(random)
+        val shape = (if (r.skill.id == LINK) linkShapes else shapes.getValue(r.skill.area)).filter { it.id != r.previousShape && (it.id != "conserto" || fixes(r).isNotEmpty()) }.random(random)
         return LearningModule(
             id = "${r.skill.id}-${r.now}", skillId = r.skill.id, title = r.skill.title, reason = reason(r), examples = r.examples.take(3), steps = steps(r, shape),
             level = r.level.toInt().coerceIn(1, 5), createdMillis = r.now, shape = shape.id,
@@ -130,6 +132,8 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun steps(r: Request, shape: Shape): List<Step> {
         val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { fits(r.skill, it) })
         val fixes = ArrayDeque(fixes(r).take(3))
+        // Sentences the learner said right, only word by word: nothing is worth joining more.
+        val own = ArrayDeque(if (r.skill.id == LINK) r.examples.map { it.said }.distinct().filter { speech.of(it).links.size >= 2 && it.count { c -> c == ' ' } in 3..12 }.take(2) else emptyList())
         val pairPool = ArrayDeque(r.skill.contrast?.let { pairs[it] }.orEmpty().filter { !r.isChild || it.first.length <= 7 }.take(26).shuffled(random))
         val asked = ArrayDeque(questions(r.skill.id).shuffled(random))
         val out = ArrayList<Step>()
@@ -153,7 +157,10 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                     options.random(random).let { Step(StepKind.LISTEN_PICK, it, options = options, answer = it, focus = target) }
                 } ?: sentence()
                 Beat.SENTENCE -> sentence()
-                Beat.LINKED -> {
+                Beat.LINKED -> own.removeFirstOrNull()?.let { t ->
+                    val f = speech.of(t)
+                    Step(StepKind.LINKED, t, spoken = f.marked, everyday = f.everyday, hint = "Você disse esta frase palavra por palavra. Agora de uma vez só.")
+                } ?: run {
                     // Usually the sentence just practised, now the way it really sounds.
                     val again = last?.takeIf { random.nextFloat() < 0.6f && speech.of(it.english).links.size >= 2 }
                     (again ?: take { speech.of(it.english).links.size >= 2 })?.let { s ->
@@ -161,7 +168,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                         say(s, StepKind.LINKED).copy(spoken = f.marked, everyday = f.everyday, hint = f.links.firstOrNull { it.kind == LinkKind.REDUCTION }?.hint ?: f.links.first().hint)
                     } ?: sentence()
                 }
-                Beat.SHADOW -> take()?.let { say(it, StepKind.SHADOW).copy(spoken = speech.of(it.english).marked) }
+                Beat.SHADOW -> take()?.let { say(it, StepKind.SHADOW).copy(spoken = speech.of(it.english).marked, earFirst = r.level >= 2 && random.nextFloat() < 0.4f) }
                 Beat.FIX -> fixes.removeFirstOrNull()?.let { Step(StepKind.FIX_SENTENCE, it.better!!, answer = it.said, hint = r.skill.problem) } ?: sentence()
                 Beat.GAP -> pool.firstNotNullOfOrNull { s -> gap(r.skill.id, s)?.let { s to it } }?.let { (s, g) -> pool.remove(s); g } ?: sentence()
                 Beat.RECALL -> take { it.words <= if (r.level < 2.5) 6 else 10 }?.let { say(it, StepKind.RECALL).copy(hint = "Comece com “${it.english.substringBefore(' ')}…”") } ?: sentence()
@@ -195,6 +202,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             SkillArea.GRAMMAR -> skill.tag?.let { it in s.tags && gapPatterns[skill.id]?.containsMatchIn(s.english) != false } ?: structures[skill.id]?.containsMatchIn(s.english) ?: (s.words in 5..9)
             SkillArea.MELODY -> when (skill.id) {
                 "mel.question" -> "question_be" in s.tags && !wh.containsMatchIn(s.english) || "request" in s.tags && s.english.endsWith("?")
+                LINK -> s.words in 4..9 && speech.of(s.english).links.size >= 3
                 "mel.statement" -> s.english.endsWith(".") && s.words in 5..10
                 "mel.slow", "mel.pauses" -> s.words >= 8
                 "mel.expressive" -> s.english.endsWith("!") || "comparative" in s.tags || s.words in 6..11 && "negative" in s.tags
@@ -233,6 +241,13 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                 Shape("conversa", Beat.ANSWER, Beat.LEARN, Beat.SHADOW, Beat.LINKED, Beat.SHADOW, Beat.ANSWER),
                 Shape("frase", Beat.LEARN, Beat.SENTENCE, Beat.LINKED, Beat.SHADOW, Beat.SENTENCE, Beat.ANSWER),
             ),
+        )
+
+        private const val LINK = "mel.link"
+        private val linkShapes = listOf(
+            Shape("ligar", Beat.LEARN, Beat.LINKED, Beat.LINKED, Beat.SHADOW, Beat.LINKED, Beat.RECALL, Beat.ANSWER),
+            Shape("ouvir e ligar", Beat.SHADOW, Beat.LEARN, Beat.LINKED, Beat.SHADOW, Beat.LINKED, Beat.ANSWER),
+            Shape("falar e ligar", Beat.ANSWER, Beat.LEARN, Beat.LINKED, Beat.LINKED, Beat.SHADOW, Beat.ANSWER),
         )
 
         /** Things people really say about a single word, so even listening happens in a sentence. */

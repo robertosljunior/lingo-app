@@ -220,6 +220,8 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     var confirmed by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var shown by remember { mutableStateOf(!s.earFirst) }
+    val read = shown || take != null
     val setting = if (s.kind == StepKind.WORDS || s.kind == StepKind.CHUNK) Setting.DRILL else if (s.kind == StepKind.ANSWER) Setting.CONVERSATION else Setting.READING
 
     // At normal speed the voice says what is written under the sentence, "didja see it?"; slowly it says every word.
@@ -312,12 +314,18 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     Text(s.hint.orEmpty(), style = T.body, color = L.c.soft)
                     CallTeaser(teacher)
                 }
+                StepKind.SHADOW if (!read) -> {
+                    Text("Ouça sem ler. O que ela disse?", style = T.speech, color = L.c.ink)
+                    QuietButton("Mostrar a frase", Modifier.padding(top = 12.dp)) { shown = true }
+                }
                 else -> {
                     if (s.kind == StepKind.WORDS) Text(highlighted(s.words.joinToString("   "), emptyList(), kit.knowledge.lexicon), style = T.speech, color = L.c.ink) else Sentence(kit, s, p.id)
                     s.translation?.takeIf { s.kind != StepKind.CHUNK }?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                                         s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
+            // The first and the last try next to each other: hearing the difference teaches more than a number.
+            if (takes.size >= 2 && s.kind != StepKind.ANSWER) Compare(takes.first(), takes.last(), kit.knowledge.connected, Modifier.padding(top = 14.dp)) { t -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm) } }
             if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
                 Buttons(Modifier.padding(top = 14.dp)) {
                     if (s.kind != StepKind.RECALL && s.kind != StepKind.GAP || take != null) {
@@ -341,7 +349,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = takes.lastOrNull()
-                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }), evidence())
             })
         }
     }
@@ -447,6 +455,22 @@ internal fun Linked(links: LinksHeard, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(if (links.apart.isEmpty()) (if (links.joined == 1) "Ligação feita: uma palavra entrou na outra." else "As ${links.joined} ligações saíram juntas.") else "Ligações: ${links.joined} de ${links.decided} juntas.", style = T.label, color = L.c.ink)
         links.apart.firstOrNull()?.let { l -> Text("“${l.first}” e “${l.second}” saíram separadas. ${l.link.hint}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp)) }
+    }
+}
+
+/** What changed between the first try and the last one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Compare(first: Take, last: Take, connected: ConnectedSpeech, modifier: Modifier = Modifier, onHear: (Take) -> Unit) {
+    val (a, b) = remember(first, last) { first.links(connected) to last.links(connected) }
+    Column(modifier) {
+        val links = if (a != null && b != null && a.decided >= 2 && b.decided >= 2 && b.joined != a.joined) " Palavras juntas: ${a.joined} de ${a.decided} na primeira, ${b.joined} de ${b.decided} agora." else ""
+        val marks = if (first.score != null && last.score != null) "Primeira vez ${first.score}, agora ${last.score}." else ""
+        if ((marks + links).isNotBlank()) Text((marks + links).trim(), style = T.label, color = L.c.soft)
+        Buttons(Modifier.padding(top = 8.dp)) {
+            QuietButton("Minha primeira", icon = Icons.Play) { onHear(first) }
+            QuietButton("Minha última", icon = Icons.Play) { onHear(last) }
+        }
     }
 }
 

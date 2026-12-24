@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -199,13 +200,6 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
             if (i > 0 && words[i - 1].at == w.at && w.at > 0) return@forEachIndexed
             val after = (w.at + w.written.length).let { e -> if (e in 1 until text.length) text.substring(e).takeWhile { !it.isWhitespace() && !it.isLetterOrDigit() } else "" }
             val c = L.c
-            // An arc where the two words could touch: green when they did, orange when they came out apart.
-            links[i]?.let { t ->
-                Text(
-                    ConnectedSpeech.JOIN.toString(), style = T.speech, fontWeight = FontWeight.Bold, color = if (t == Touch.JOINED) c.good else c.close,
-                    modifier = Modifier.padding(vertical = 5.dp).semantics { contentDescription = if (t == Touch.JOINED) "juntou" else "separou" },
-                )
-            }
             val troubled = w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }
             val s = w.score
             val color = when {
@@ -218,34 +212,44 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
                 i == selected -> c.accentSoft
                 else -> Color.Transparent
             }
-            Text(
-                w.written + after, style = T.speech, color = color,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
-                    .semantics { contentDescription = w.written + ", " + if (s == null) "não avaliada" else "$s de 100" }
-                    .padding(horizontal = 4.dp, vertical = 5.dp)
-                    .drawBehind {
-                        val y = size.height - 1.dp.toPx()
-                        val line = 2.2f.dp.toPx()
-                        when {
-                            s == null -> drawLine(color, Offset(0f, y), Offset(size.width, y), line * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 7f)))
-                            s < 60 -> {
-                                val step = 4.dp.toPx()
-                                val wave = Path().apply {
-                                    moveTo(0f, y)
-                                    var x = 0f
-                                    var up = true
-                                    while (x < size.width) {
-                                        quadraticTo(x + step / 2, y + if (up) -step * 0.7f else step * 0.7f, x + step, y)
-                                        x += step
-                                        up = !up
+            // The mark stays with the word before it, also at the end of a line: an arc where the next word was reached in one breath, a bar where it stood alone.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    w.written + after, style = T.speech, color = color,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
+                        .semantics { contentDescription = w.written + ", " + if (s == null) "não avaliada" else "$s de 100" }
+                        .padding(horizontal = 4.dp, vertical = 5.dp)
+                        .drawBehind {
+                            val y = size.height - 1.dp.toPx()
+                            val line = 2.2f.dp.toPx()
+                            when {
+                                s == null -> drawLine(color, Offset(0f, y), Offset(size.width, y), line * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 7f)))
+                                s < 60 -> {
+                                    val step = 4.dp.toPx()
+                                    val wave = Path().apply {
+                                        moveTo(0f, y)
+                                        var x = 0f
+                                        var up = true
+                                        while (x < size.width) {
+                                            quadraticTo(x + step / 2, y + if (up) -step * 0.7f else step * 0.7f, x + step, y)
+                                            x += step
+                                            up = !up
+                                        }
                                     }
+                                    drawPath(wave, color, style = Stroke(line))
                                 }
-                                drawPath(wave, color, style = Stroke(line))
+                                troubled || s < 80 -> drawLine(color, Offset(0f, y), Offset(size.width, y), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
                             }
-                            troubled || s < 80 -> drawLine(color, Offset(0f, y), Offset(size.width, y), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
-                        }
-                    },
-            )
+                        },
+                )
+                links[i + 1]?.let { t ->
+                    val joined = t == Touch.JOINED
+                    Text(
+                        if (joined) ConnectedSpeech.JOIN.toString() else "|", style = T.speech, fontWeight = FontWeight.Bold, color = if (joined) c.good else c.close, textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(min = 14.dp).semantics { contentDescription = if (joined) "juntou" else "separou" },
+                    )
+                }
+            }
         }
     }
 }

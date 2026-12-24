@@ -15,6 +15,8 @@ data class StepResult(
     val skipped: Boolean = false,
     /** For a sentence with a gap: whether the word that solves it was said. How it sounded is [score], another matter. */
     val key: KeyWord.Verdict? = null,
+    /** Pairs of words that could touch and came out apart, as far as the sound could tell: "pick" and "it". */
+    val apart: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -95,6 +97,16 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
             }
             return
         }
+        // The sounds may be perfect and the words still stand in a row: here it is about what is between them.
+        val open = r.apart.firstOrNull()
+        if (open != null && s.kind == StepKind.LINKED && score >= CLOSE && n < MAX_TRIES && room()) {
+            wins = 0
+            val piece = between(s.text, open)
+            add(s)
+            if (piece != null) add(Step(StepKind.CHUNK, piece, spoken = speech.of(piece).marked))
+            remark = "“${open.first}” e “${open.second}” saíram separadas. " + if (piece == null) "Mais uma vez, sem parar no meio." else "Primeiro só este pedaço."
+            return
+        }
         if (score >= GOOD) {
             wins++
             struggles = 0
@@ -154,6 +166,17 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
                 remark = pick("“$weak” escapou. Uma vez sozinha, depois na frase.", "Olha só o “$weak”:", "Quase tudo certo. Faltou o “$weak”.")
             }
         }
+    }
+
+    /** The two words that did not touch with one neighbour on each side, cut out of the sentence; null when that is the whole sentence. */
+    private fun between(text: String, pair: Pair<String, String>): String? {
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val i = (0 until at.size - 1).firstOrNull { at[it].value.equals(pair.first, true) && at[it + 1].value.equals(pair.second, true) } ?: return null
+        val (a, b) = maxOf(0, i - 1) to minOf(at.lastIndex, i + 2)
+        // Punctuation is a pause: the piece does not reach over it.
+        val from = if (a < i && text.substring(at[a].range.last + 1, at[i].range.first).isNotBlank()) i else a
+        val to = if (b > i + 1 && text.substring(at[i + 1].range.last + 1, at[b].range.first).isNotBlank()) i + 1 else b
+        return if (to - from >= at.size - 1) null else text.substring(at[from].range.first, at[to].range.last + 1)
     }
 
     /** Too hard today: shorten what comes next instead of insisting. */

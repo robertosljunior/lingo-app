@@ -142,6 +142,7 @@ object Skills {
         melody("statement", "Final que desce", "A frase termina no ar, como se faltasse algo.", "Deixe a voz cair na última palavra importante. É o ponto final falado.", "clear statements", 0.7),
         melody("expressive", "Voz com vida", "A voz fica reta e soa desinteressada.", "Escolha uma palavra por frase para brilhar: mais alta e mais comprida. O resto, mais rápido.", "stories with emotion", 1.0),
         melody("slow", "Mais solto", "Muito devagar, palavra por palavra.", "Fale em blocos: “I'd like to / book a table / for two”. Cada bloco sai de uma vez.", "longer answers without stopping", 1.0),
+        melody("link", "Ligar as palavras", "Cada palavra sai sozinha, como numa lista de compras.", "Deixe o fim de uma palavra entrar na outra: “pick it up” é uma palavra só, “pi-ki-tup”.", "saying words in one breath", 1.3, 1),
         melody("fast", "Mais calma", "Rápido demais: os sons se atropelam.", "Pare nas vírgulas e estique as palavras importantes.", "calm explanations", 0.8),
         melody("pauses", "Menos travadas", "Pausas longas no meio da frase.", "Pausa boa é entre ideias. Para ganhar tempo, use “well”, “let me think” ou “you know”.", "answers with several parts", 1.1),
     )

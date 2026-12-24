@@ -35,6 +35,7 @@ import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
 import app.lingo.core.scenario.Situation
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
@@ -231,7 +232,8 @@ class Study(
         val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar(), aloud = it.audioMs > 0) }
         val sum = CallSummary.of(spoken, knowledge.lexicon)
         val evidence = spoken.flatMap { t -> EvidenceMaker.fromSpeech(t.speech ?: return@flatMap emptyList(), Setting.CONVERSATION, now) } +
-            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() }
+            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() } +
+            spoken.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() }
         learn(p, sessionId, EvidenceMaker.settle(evidence))
 
         val level = sum.level?.let { LevelEstimator.update(p.level, it, p.levelSamples) } ?: p.level
