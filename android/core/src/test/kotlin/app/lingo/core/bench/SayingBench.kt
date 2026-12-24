@@ -14,6 +14,7 @@ import app.lingo.core.speech.StressTip
 import app.lingo.core.talk.Names
 import app.lingo.core.voice.Timbre
 import app.lingo.core.voice.WordList
+import app.lingo.core.voice.inEngland
 import java.io.File
 
 /**
@@ -96,7 +97,7 @@ object SayingBench {
         val rows = ArrayList<String>()
         fun add(kind: String, text: String, at: Int, role: String, said: Pronunciation?, others: List<Pronunciation>, strong: Int) {
             val not = others.firstOrNull() ?: said?.takeIf { strong >= 0 }?.moved()
-            val marks = listOf(true, false).flatMap { b -> listOf(said, not).map { p -> p?.takeIf { not != null }?.let { Names.symbols(it, b) }.orEmpty() } }
+            val marks = listOf(true, false).flatMap { b -> listOf(said, not).map { p -> p?.takeIf { not != null }?.let { Names.symbols(if (b) it.inEngland() else it, b) }.orEmpty() } }
             rows += (listOf("%s-%03d".format(kind, rows.count { it.startsWith(kind) } + 1), kind, text, at, role, said?.arpabet().orEmpty(), others.joinToString(";") { it.arpabet() }, strong) + marks + written.map { it.write(text) }).joinToString("\t")
         }
         fun at(text: String, word: String) = ConnectedSpeech.word.findAll(text).indexOfFirst { it.value.lowercase().replace('’', '\'') == word }

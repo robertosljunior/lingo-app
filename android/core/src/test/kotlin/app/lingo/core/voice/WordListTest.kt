@@ -41,6 +41,18 @@ class WordListTest {
         assertEquals("Can you, please?", list.write("Can you, please?"))
     }
 
+    /** Heard by tools/lab/voice_check.py: "ðˈɛ" for "there" was hardly understood, and "ˈɛkspˈɔːɹt" had two strong syllables. */
+    @Test
+    fun aNameIsWrittenLikeTheWordsOfItsVoice() {
+        val england = WordList(homographs, british = true)
+        fun marks(l: WordList, name: String, british: Boolean) = Names.symbols(l.names.getValue(name), british).replace(" ", "")
+        for ((name, marks) in listOf("therexqz" to "ðˈeə", "tearxqa" to "tˈiə", "tearxqb" to "tˈeə", "recordxqb" to "ɹɪkˈɔːd", "contestxqa" to "kˈɒntɛst", "fromxqz" to "fɹˈɒm", "arexqz" to "ˈɑː", "exportxqa" to "ˈɛkspˌɔːt"))
+            assertEquals(name, marks, marks(england, name, true))
+        for ((name, marks) in listOf("therexqz" to "ðˈɛɹ", "tearxqa" to "tˈɪɹ", "recordxqb" to "ɹɪkˈɔːɹd", "contestxqa" to "kˈɑːntɛst", "fromxqz" to "fɹˈʌm", "exportxqa" to "ˈɛkspˌɔːɹt"))
+            assertEquals(name, marks, marks(list, name, false))
+        for ((l, british) in listOf(england to true, list to false)) for ((name, p) in l.names) assertEquals("$name has one strong syllable", 1, Names.symbols(p, british).count { it == 'ˈ' })
+    }
+
     /** A name that a voice does not have in its list would be skipped in silence. */
     @Test
     fun everyNameIsInTheListAndNobodyElseHasIt() {

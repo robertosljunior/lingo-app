@@ -132,8 +132,9 @@ object Names {
         val strong = s.stress > 0
         // The end of "Anna" and "gonna", as the British voices learned it.
         if (british && i == p.sounds.lastIndex && s.phone == Phone.AH && !strong && i > 0 && !p.sounds[i - 1].phone.isVowel) return@joinToString "ɐ"
-        // The dictionary keeps "caught" and the "s" of "measure" in the symbol only: they are marked like their neighbours.
-        val v = if (s.symbol == "ɔː" || s.symbol == "ʒ") s.symbol else when (s.phone) {
+        // The dictionary keeps "caught" and the "s" of "measure" in the symbol only: they are marked like their neighbours. The others
+        // are the vowels of England, see WordList.
+        val v = if (s.symbol in kept) s.symbol else when (s.phone) {
             Phone.AA -> "ɑː"
             Phone.AE -> if (british) "a" else "\u00e6"
             Phone.AH -> if (strong) "ʌ" else "ə"
@@ -160,6 +161,9 @@ object Names {
             Phone.Y -> "j"
             else -> s.phone.name.lowercase()
         }
-        if (strong) "ˈ$v" else v
+        // "EXport" has a second accent that is weaker. Two alike would leave nobody sure which syllable is the strong one.
+        if (s.stress == 1) "ˈ$v" else if (strong) "ˌ$v" else v
     }.toList().joinToString(" ")
+
+    private val kept = setOf("ɔː", "ʒ", "ɒ", "iə", "eə")
 }
