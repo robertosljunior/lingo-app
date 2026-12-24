@@ -9,7 +9,8 @@ over the moments with a voice, and how much each one moves there, know the langu
 network on top of them is enough, and costs the phone nothing. Another witness is how sure the recogniser was of its words.
 What decides are pieces of one to four seconds, the length of an answer on a call:
   Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the train part sets the numbers, the others judge
-  English      FLEURS en_us, LibriSpeech, and learners (speechocean762): fit and check with other people
+  English      FLEURS en_us, LibriSpeech, learners (speechocean762), and meetings of people of many countries (AMI, CC BY 4.0):
+               fit and check with other people
   the hard one English spoken by Brazilians (Speech Accent Archive, CC BY-NC-SA 4.0): only ever judged, never fitted
 Taking somebody's accent for Portuguese would hurt more than missing a sentence, so the limit is set by the English side: of
 a thousand English pieces by people the numbers were not made from, five may be taken for Portuguese. The bar for the app are
@@ -18,8 +19,12 @@ other people altogether: at most ten in a thousand, and nine of ten Portuguese p
 Five exams showed that shorter answers hold too little: of those under two seconds a quarter was missed, of the longer ones a
 tenth or less. So the app has no opinion below LEAST seconds of speech, and the limit is made without them. As the check
 people had been looked at five times by then, the verdict belongs to others who were in no exam before, with the same bar:
-FLEURS pt_br dev, LibriSpeech dev-other, 24 more Brazilians, and conversations in English between people of many countries
+FLEURS pt_br dev, LibriSpeech dev-other, 22 more Brazilians, and conversations in English between people of many countries
 (EdAcc, Edinburgh, CC BY-SA 4.0, only judged).
+
+The sixth exam (24 December 2026): 95% of the Portuguese found, no Brazilian and no reader taken for it, but 1.4% of the pieces
+from conversations. Nobody who only ever heard people reading knows how talk sounds, so the meetings joined those who teach,
+and other conversations of EdAcc judge.
 """
 from __future__ import annotations
 
@@ -67,13 +72,15 @@ def recordings(what, paths):
             continue
         if p.endswith(".parquet"):
             import pyarrow.parquet as pq
-            for batch in pq.ParquetFile(p).iter_batches(64, columns=["speaker", "text", "audio"]):
+            table = pq.ParquetFile(p)
+            who = "speaker" if "speaker" in table.schema_arrow.names else "speaker_id"
+            for batch in table.iter_batches(64, columns=[who, "text", "audio"]):
                 for r in batch.to_pylist():
                     # A word of another language in the middle of the English is marked, and nobody asks about it here.
                     if "foreign" in r["text"].lower() or len(re.sub("<[^>]*>", " ", r["text"]).split()) < 4:
                         continue
                     x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")
-                    yield r["speaker"], r["speaker"], ready(x, rate)
+                    yield r[who], r[who], ready(x, rate)
             continue
         with tarfile.open(p) as t:
             for m in t:

@@ -18,6 +18,7 @@ concurrency:
 env:
   FLEURS: https://huggingface.co/datasets/google/fleurs/resolve/main/data
   EDACC: https://huggingface.co/datasets/edinburghcstr/edacc/resolve/main/data
+  AMI: https://huggingface.co/datasets/edinburghcstr/ami/resolve/main/ihm
   LAB: android/tools/lab
 
 jobs:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [fit-portuguese, check-portuguese, fit-english, check-english, fit-readers, check-readers, fit-learners, check-learners, check-brazilians, judge-portuguese, judge-readers, judge-talkers, judge-brazilians]
+        part: [fit-portuguese, check-portuguese, fit-english, check-english, fit-readers, check-readers, fit-learners, check-learners, fit-talkers, check-talkers, check-brazilians, judge-portuguese, judge-readers, judge-talkers, judge-brazilians]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,9 +45,12 @@ jobs:
             judge-portuguese) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/dev.tar.gz"; FROM=a.tar.gz ;;
             judge-readers) get 12/dev-other.tar.gz a.tar.gz; FROM=a.tar.gz ;;
             judge-talkers)
-              for f in test-00001-of-00010-856b016d9d438ff3 test-00004-of-00010-806407c9bc68112a test-00006-of-00010-cc4648d0f66f65a4 test-00009-of-00010-648ce5002d124496; do
+              for f in test-00002-of-00010-2b021baedb4deb8a test-00003-of-00010-4de275e704375a02 test-00005-of-00010-9c97c4c4c8d01f82 test-00008-of-00010-d1aa19b51ad423da; do
                 curl -fsSL --retry 5 -o $f.parquet "$EDACC/$f.parquet"; FROM="$FROM $f.parquet"
               done ;;
+            *talkers)
+              if [ $S = fit ]; then L="train-00000-of-00042 train-00008-of-00042 train-00016-of-00042 train-00024-of-00042 train-00032-of-00042 train-00040-of-00042"; else L="test-00000-of-00004 test-00001-of-00004 test-00002-of-00004 test-00003-of-00004"; fi
+              for f in $L; do curl -fsSL --retry 5 -o $f.parquet "$AMI/$f.parquet"; FROM="$FROM $f.parquet"; done ;;
             judge-brazilians) python $LAB/tongue.py brazilians some; FROM=some ;;
             *portuguese)
               if [ $S = fit ]; then F=train; fi
