@@ -202,6 +202,7 @@ private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, onClo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, teacher: Person, booth: Booth, onNext: (StepResult, List<Evidence>) -> Unit, onCall: () -> Unit) {
+    val kit = LocalKit.current
     val scope = rememberCoroutineScope()
     val ready = settled(s)
     var left by remember { mutableStateOf(false) }
@@ -221,10 +222,13 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     var job by remember { mutableStateOf<Job?>(null) }
     val setting = if (s.kind == StepKind.WORDS || s.kind == StepKind.CHUNK) Setting.DRILL else if (s.kind == StepKind.ANSWER) Setting.CONVERSATION else Setting.READING
 
+    // At normal speed the voice says what is written under the sentence, "didja see it?"; slowly it says every word.
+    val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
     fun say(text: String = s.text, slow: Boolean = s.slow) {
         job?.cancel()
         booth.hush()
-        job = scope.launch { booth.say(teacher, text, slow) }
+        val natural = melted && !slow && s.kind != StepKind.LISTEN_PICK && s.kind != StepKind.WORDS
+        job = scope.launch { booth.say(teacher, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, slow) }
     }
     fun listen() {
         if (booth.state.value == Booth.State.LISTENING) return booth.done() // what is, not what the screen still shows
@@ -246,7 +250,6 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         return EvidenceMaker.occasion(takes.map { booth.evidence(it, setting) }.filter { it.isNotEmpty() }) + EvidenceMaker.occasion(keys.filter { it.isNotEmpty() })
     }
     // Whoever understands well in silence trains the ear where people really talk.
-    val kit = LocalKit.current
     val place = remember { if (s.kind == StepKind.LISTEN_PICK && p.level >= 2.5) listOf(Place.CAFE, Place.STREET, Place.STATION, Place.RESTAURANT, Place.PARK, Place.AIRPORT, Place.SUPERMARKET).random() else null }
     val chosen by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
     val noise = chosen ?: Noise.forLevel(p.level, p.isChild)

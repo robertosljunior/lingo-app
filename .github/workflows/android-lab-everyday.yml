@@ -1,0 +1,55 @@
+# Is "didja" understood as well as "did you" when the voices of the app say it? See tools/lab/everyday.py.
+name: Android lab · everyday
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/everyday.py", "android/core/src/main/kotlin/app/lingo/core/speech/ConnectedSpeech.kt", "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt", ".github/workflows/android-lab-everyday.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-everyday-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POCKET: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
+
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The sentences and the words, exactly as the app writes them
+        working-directory: android
+        run: ./gradlew :core:test --tests '*MeltedTest*' --console=plain -q
+      - run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          if [ ${{ matrix.part }} = 0 ]; then curl -fsSL --retry 5 "$POCKET" | tar -xj; fi
+          python android/tools/lab/everyday.py android/app/src/main/assets/models.json android/core/build/everyday "said/${{ matrix.part }}.json" ${{ matrix.part }} 5 $(ls -d sherpa-onnx-pocket* 2>/dev/null || true)
+      - uses: actions/upload-artifact@v4
+        with: { name: "said-${{ matrix.part }}", path: said, retention-days: 14 }
+
+  report:
+    needs: say
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "said-*", path: said, merge-multiple: true }
+      - run: pip install -q numpy && python android/tools/lab/everyday.py report said | tee everyday.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: everyday, path: everyday.txt }

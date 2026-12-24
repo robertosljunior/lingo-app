@@ -104,8 +104,12 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
         val ending: Boolean get() = closed && begun.get() == sent.get() && now?.let { it.complete && it.parts.spent } == true
     }
 
-    /** Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts. */
-    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) = coroutineScope {
+    /**
+     * Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts.
+     *
+     * @param natural the voices melt what people melt, "whatcha wanna do?", while the captions show every word
+     */
+    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, natural: Boolean = false, onLine: (Cue) -> Unit) = coroutineScope {
         val takes = Channel<Take>(Channel.UNLIMITED)
         val maker = launch {
             val written = Channel<Cue>(Channel.UNLIMITED)
@@ -117,7 +121,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
                 val t = Take(c)
                 takes.send(t)
                 val who = c.who
-                if (who != null && c.text.isNotEmpty()) engines.speak(who, c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                if (who != null && c.text.isNotEmpty()) engines.speak(who, if (natural) engines.knowledge.connected.of(c.text).voiced ?: c.text else c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
                 t.complete = true
                 t.parts.close()
                 if (cut()) break

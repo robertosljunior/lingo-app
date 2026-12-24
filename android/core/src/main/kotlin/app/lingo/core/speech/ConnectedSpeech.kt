@@ -19,9 +19,10 @@ data class Link(val after: Int, val kind: LinkKind, val hint: String, val sounds
  * A sentence as it is spoken rather than written.
  * [marked] shows where words stick together ("pick‿it‿up"); [everyday] is the relaxed form when
  * there is one ("I wanna go"), which is heard all the time but not written in a formal text; [sounding]
- * also writes what melts together ("Didja see it?").
+ * also writes what melts together ("Didja see it?"); [voiced] is what a voice is given to say it like that, with only
+ * the words that [ConnectedSpeech.melted] tells it how to say.
  */
-class SpokenForm(val words: List<String>, /** Where each word is in the text. */ val at: List<IntRange>, val links: List<Link>, val marked: String, val everyday: String?, val sounding: String?)
+class SpokenForm(val words: List<String>, /** Where each word is in the text. */ val at: List<IntRange>, val links: List<Link>, val marked: String, val everyday: String?, val sounding: String?, val voiced: String?)
 
 /**
  * Finds where English words run into each other. People do not say one word at a time, so lessons
@@ -50,7 +51,31 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         }
         val ranges = at.map { it.range }
         val short = links.filter { it.kind == LinkKind.REDUCTION && it.sounds != null }
-        return SpokenForm(words, ranges, links, marked, rewrite(text, ranges, short), rewrite(text, ranges, links.filter { it.sounds != null }))
+        val sayable = links.filter { it.sounds != null && (it.kind == LinkKind.REDUCTION || it.sounds in melted) }
+        return SpokenForm(words, ranges, links, marked, rewrite(text, ranges, short), rewrite(text, ranges, links.filter { it.sounds != null }), rewrite(text, ranges, sayable))
+    }
+
+    /**
+     * "Didja", "gotcha", "wouldjer": made-up words and how they sound, for voices that read a word list. Only after words
+     * so common that everybody melts them; for the others a voice says both words, which is right too.
+     */
+    val melted: Map<String, Pronunciation> by lazy {
+        val out = HashMap<String, Pronunciation>()
+        for (a in beforeYou) {
+            val x = lexicon.find(a)?.pronunciations?.first()?.sounds ?: continue
+            for ((b, tail) in tails) {
+                val word = blend(0, a, b, x.last().phone).sounds ?: continue
+                val meets = when (x.last().phone) {
+                    Phone.D -> "JH"
+                    Phone.T -> "CH"
+                    Phone.S -> "SH"
+                    else -> continue
+                }
+                // "Don't you" is "dontcha": the T is inside the CH already.
+                out[word] = Pronunciation(x.dropLast(1) + Lexicon.pronunciation("$meets $tail").sounds)
+            }
+        }
+        out
     }
 
     private fun link(i: Int, w: List<String>): Link? {
@@ -121,6 +146,9 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         private val roundEnds = setOf(Phone.UW, Phone.OW, Phone.AW)
         private val frontEnds = setOf(Phone.IY, Phone.EY, Phone.AY, Phone.OY)
         private val blends = setOf(Phone.T, Phone.D, Phone.S, Phone.Z)
+        private val beforeYou = ("did would could should had need want told found and hold send find bad good mind behind made said what that get got let put meet met last just must best can't don't won't aren't " +
+            "didn't doesn't isn't wasn't wouldn't couldn't shouldn't haven't hasn't about without at miss this yes guess bless").split(' ')
+        private val tails = mapOf("you" to "AH0", "your" to "ER0", "you're" to "ER0", "yourself" to "ER0 S EH1 L F")
 
         internal fun plain(w: String) = w.lowercase().replace('’', '\'')
     }

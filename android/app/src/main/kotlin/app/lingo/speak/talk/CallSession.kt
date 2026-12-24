@@ -276,6 +276,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val judging = ArrayList<Job>()
     private var partner: Partner? = null
 
+    /** From B1 on people talk as people do; asked to say it again they say every word. */
+    @Volatile private var everyday = false
+
     /** How often in a row the phone was out of memory when it was the learner's turn. */
     private var starved = 0
 
@@ -386,6 +389,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         kit.calling.value = session
         val facts = study.known(who, people)
         learner = learner.copy(memories = facts, practise = scenario.focusSkillIds.mapNotNull { Skills[it]?.english })
+        everyday = who.level >= EVERYDAY_FROM && kit.settings.melted(who.id).first()
         val began = System.currentTimeMillis()
         minded = engines.hasMind && engines.roomForMind()
         val roomy = minded
@@ -590,7 +594,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             if (away) hold()
             if (hangUp) break
             tapped = false
-            stage.perform(next, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }) { c ->
+            stage.perform(next, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
                 synchronized(said) {
                     val i = synchronized(made) { made.indexOfFirst { it === c } }
@@ -684,6 +688,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val fillers = GuidedTalk.fillers
         val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
+        const val EVERYDAY_FROM = 2.5
         const val NO_MEMORY = "O celular ficou sem memória livre, e a conversa terminou antes que o Android fechasse o app. Fechar outros apps antes de ligar costuma resolver."
     }
 }
