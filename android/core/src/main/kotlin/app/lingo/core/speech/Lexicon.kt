@@ -79,7 +79,7 @@ class Lexicon private constructor(private val data: ByteArray, private val lines
     val size: Int get() = lines.size
 
     fun find(word: String): Entry? {
-        val key = word.lowercase().replace('’', '\'')
+        val key = Stress.plain(word)
         if (key.isEmpty()) return null
         val k = key.encodeToByteArray()
         var lo = 0
