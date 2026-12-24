@@ -66,8 +66,6 @@ data class Step(
     val chips: List<String> = emptyList(),
     /** [text] with the marks of connected speech, e.g. "pick‿it‿up". */
     val spoken: String? = null,
-    /** Relaxed form heard every day, e.g. "I wanna go". */
-    val everyday: String? = null,
     val slow: Boolean = false,
     val sentenceId: Int? = null,
     /** Heard before it is read: letters pull the tongue back into Portuguese. */
@@ -167,13 +165,13 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                 } ?: sentence()
                 Beat.LINKED -> own.removeFirstOrNull()?.let { t ->
                     val f = speech.of(t)
-                    Step(StepKind.LINKED, t, spoken = f.marked, everyday = f.everyday, hint = "Você disse esta frase palavra por palavra. Agora de uma vez só.")
+                    Step(StepKind.LINKED, t, spoken = f.marked, hint = "Você disse esta frase palavra por palavra. Agora de uma vez só.")
                 } ?: run {
                     // Usually the sentence just practised, now the way it really sounds.
                     val again = last?.takeIf { random.nextFloat() < 0.6f && speech.of(it.english).links.size >= 2 }
                     (again ?: take { speech.of(it.english).links.size >= 2 })?.let { s ->
                         val f = speech.of(s.english)
-                        say(s, StepKind.LINKED).copy(spoken = f.marked, everyday = f.everyday, hint = f.links.firstOrNull { it.kind == LinkKind.REDUCTION }?.hint ?: f.links.first().hint)
+                        say(s, StepKind.LINKED).copy(spoken = f.marked, hint = f.links.firstOrNull { it.kind == LinkKind.REDUCTION }?.hint ?: f.links.first().hint)
                     } ?: sentence()
                 }
                 Beat.SHADOW -> take()?.let { say(it, StepKind.SHADOW).copy(spoken = speech.of(it.english).marked, earFirst = r.level >= 2 && random.nextFloat() < 0.4f) }

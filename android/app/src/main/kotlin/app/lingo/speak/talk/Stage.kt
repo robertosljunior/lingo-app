@@ -10,6 +10,7 @@ import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.speech.Engines
+import app.lingo.speak.speech.Voices
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -121,7 +122,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
                 val t = Take(c)
                 takes.send(t)
                 val who = c.who
-                if (who != null && c.text.isNotEmpty()) engines.speak(who, if (natural) engines.knowledge.connected.of(c.text).voiced ?: c.text else c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                if (who != null && c.text.isNotEmpty()) engines.speak(who, if (natural && Voices.melts(who)) engines.knowledge.connected.of(c.text).voiced ?: c.text else c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
                 t.complete = true
                 t.parts.close()
                 if (cut()) break

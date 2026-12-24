@@ -121,7 +121,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
             if (s.kind == StepKind.SAY_SENTENCE && ahead.firstOrNull()?.kind != StepKind.LINKED && room() && random.nextFloat() < 0.35f) {
                 val f = speech.of(s.text)
                 if (f.links.size >= 2) {
-                    add(s.copy(kind = StepKind.LINKED, spoken = f.marked, everyday = f.everyday, hint = f.links.first().hint))
+                    add(s.copy(kind = StepKind.LINKED, spoken = f.marked, hint = f.links.first().hint))
                     remark = pick("Agora no ritmo de quem fala todo dia.", "Mesma frase, só que emendada, como na rua.", "Bom! Agora solta mais, sem parar entre as palavras.")
                 }
             }

@@ -16,12 +16,21 @@ class MeltedTest {
     fun theVoiceIsToldHowToSayIt() {
         assertEquals("D IH JH AH", sounds("didja"))
         assertEquals("W UH JH ER", sounds("wouldjer"))
-        assertEquals("D OW N CH AH", sounds("doncha"))
+        assertEquals("this one was only understood with its whole vowel", "D OW N CH UW", sounds("doncha"))
         assertEquals("G AA CH AH", sounds("gotcha"))
         assertEquals("D IH JH UW", speech.melted(full = true).getValue("didja").sounds.joinToString(" ") { it.phone.name })
         // Weak words stay weak, the others keep their strength.
         assertEquals("d ɪ d ʒ ɐ", Names.symbols(speech.melted.getValue("didja"), british = true))
-        assertEquals("d ˈ o ʊ n t ʃ ə", Names.symbols(speech.melted.getValue("doncha"), british = false))
+        assertEquals("d ˈ o ʊ n t ʃ ə", Names.symbols(speech.melted(full = false).getValue("doncha"), british = false))
+    }
+
+    /** What passed tools/lab/everyday.py is said; what did not is said word by word, and not written under the sentence either. */
+    @Test
+    fun onlyWhatIsUnderstoodIsMelted() {
+        assertEquals("Didja see it? I dunno.", speech.of("Did you see it? I don't know.").voiced)
+        assertEquals("Doncha wanna go?", speech.of("Don't you want to go?").voiced)
+        assertEquals("I'm going to call, but I hafta eat.", speech.of("I'm going to call, but I have to eat.").voiced)
+        for (t in listOf("She has to go.", "Let me see.", "What you said is right.", "It is late.")) assertEquals(t, null, speech.of(t).voiced)
     }
 
     /** Whatever is given to a voice is either a word of the dictionary or on the list. */

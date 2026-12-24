@@ -51,7 +51,7 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         }
         val ranges = at.map { it.range }
         val short = links.filter { it.kind == LinkKind.REDUCTION && it.sounds != null }
-        val sayable = links.filter { it.sounds in PROVEN }
+        val sayable = links.filter { it.sounds in SHORT || it.sounds in WHOLE }
         return SpokenForm(words, ranges, links, marked, rewrite(text, ranges, short), rewrite(text, ranges, links.filter { it.sounds != null }), rewrite(text, ranges, sayable))
     }
 
@@ -59,7 +59,7 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
      * "Didja", "gotcha", "wouldjer": made-up words and how they sound, for voices that read a word list. Only after words
      * so common that everybody melts them; for the others a voice says both words, which is right too.
      */
-    val melted: Map<String, Pronunciation> by lazy { melted(full = false) }
+    val melted: Map<String, Pronunciation> by lazy { melted(full = false) + melted(full = true).filterKeys { it in WHOLE } }
 
     /** @param full "didju", with the whole vowel of "you", instead of "didja" */
     internal fun melted(full: Boolean): Map<String, Pronunciation> {
@@ -149,10 +149,13 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         const val JOIN = '‿'
 
         /**
-         * What the voices may melt: only what the ears of the app understood as well as the two words, with every voice
-         * (tools/lab/everyday.py). The others are shown on the screen and said word by word.
+         * What the voices may melt: only what the ears of the app understood as well as the two words, with fifteen voices
+         * (tools/lab/everyday.py). The others are said word by word, and nothing else is written under a sentence.
          */
-        private val PROVEN = emptySet<String>()
+        private val SHORT = "didja dunno hafta lotta wanna".split(' ').toSet()
+
+        /** These were only understood when "you" kept its whole vowel: "don-chew", not "don-cha". */
+        private val WHOLE = "aboutcha aboutcher arencha couldja doncha getcha getcher goodja gotta letcha madeja meetcha metcha mishya needja toldja whatcher wouldja".split(' ').toSet()
         val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
         private val roundEnds = setOf(Phone.UW, Phone.OW, Phone.AW)
         private val frontEnds = setOf(Phone.IY, Phone.EY, Phone.AY, Phone.OY)

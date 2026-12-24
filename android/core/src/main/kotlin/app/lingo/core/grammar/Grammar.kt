@@ -30,6 +30,8 @@ data class GrammarResult(val original: String, val corrected: String, val issues
 }
 
 class GrammarChecker(private val corrector: SentenceCorrector?) {
+    /** How sure the corrector has to be; see [Correction.boldness]. The bench tries others. */
+    internal var bold = BOLD
 
     suspend fun check(sentence: String): GrammarResult {
         val clean = SpokenGrammar.clean(sentence)
@@ -37,8 +39,8 @@ class GrammarChecker(private val corrector: SentenceCorrector?) {
         val (patched, found) = BrazilianHabits.apply(clean)
         val answer = corrector?.let { runCatching { it.correct(PlainLetters.of(patched)) }.getOrNull() }
         // Who made one mistake probably made another, so a second change needs less proof.
-        val bold = answer != null && answer.boldness >= if (found.isEmpty()) BOLD else BOLD / 3
-        val fixed = if (bold) PlainLetters.undo(SpokenGrammar.glue(answer.text), patched).takeIf { plausible(patched, it) }?.let(BrazilianHabits::finish) else patched
+        val sureEnough = answer != null && answer.boldness >= if (found.isEmpty()) bold else bold / 3
+        val fixed = if (sureEnough) PlainLetters.undo(SpokenGrammar.glue(answer.text), patched).takeIf { plausible(patched, it) }?.let(BrazilianHabits::finish) else patched
         val sure = GrammarDiff.withoutGuesses(patched, fixed ?: patched)
         val issues = GrammarDiff.issues(clean, sure, found)
         return GrammarResult(clean, if (issues.isEmpty()) clean else SpokenGrammar.tidy(sure), issues, complete = answer != null && fixed != null)
@@ -54,7 +56,7 @@ class GrammarChecker(private val corrector: SentenceCorrector?) {
     }
 
     private companion object {
-        /** See [Correction.boldness]; measured with core/…/bench/GrammarBench.kt. */
+        /** Belongs to the network that is in models.json; measured with core/…/bench/GrammarBench.kt. */
         const val BOLD = 3f
     }
 }

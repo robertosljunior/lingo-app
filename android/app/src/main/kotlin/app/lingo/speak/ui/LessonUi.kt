@@ -90,6 +90,7 @@ import app.lingo.core.speech.SpokenText
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewTask
+import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.Take
 import app.lingo.speak.talk.message
@@ -129,7 +130,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     val booth = remember { Booth(kit, p) }
     val flow = remember { LessonFlow(m, kit.knowledge.connected, from = from) }
     val began = remember { System.currentTimeMillis() }
-    val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
+    val teacher = remember { teacherOf(p) }
     val evidence = remember { ArrayList<Evidence>() }
     val scores = remember { ArrayList<Int>() }
     var step by remember { mutableStateOf(flow.current) }
@@ -381,13 +382,16 @@ private fun title(k: StepKind, m: LearningModule): String = when (k) {
     StepKind.MINI_CALL -> "Use de verdade"
 }
 
+/** Whoever teaches says what is written under the sentence. */
+private fun teacherOf(p: Profile): Person = People.cast.filter { (p.isChild || !it.child) && Voices.melts(it) }.random()
+
 /** A sentence as it is said: the strong syllable of each word stands out, arcs show which words stick together, and, if wanted, what melts is written below. */
 @Composable
 internal fun Sentence(kit: Kit, s: Step, profile: Long) {
     val melted by remember(profile) { kit.settings.melted(profile) }.collectAsStateWithLifecycle(true)
     val f = remember(s.text) { kit.knowledge.connected.of(s.text) }
     Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
-    val sounds = if (melted) f.sounding else s.everyday
+    val sounds = f.voiced.takeIf { melted }
     if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
 }
 
@@ -538,7 +542,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
-    val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
+    val teacher = remember { teacherOf(p) }
     val tasks by produceState<List<ReviewTask>?>(null) { value = kit.study.reviews(p) }
     val sitting = remember { kit.scope.async(start = CoroutineStart.LAZY) { kit.study.beginReviews(p) } }
     var i by remember { mutableIntStateOf(0) }
