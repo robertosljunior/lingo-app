@@ -70,6 +70,8 @@ data class Step(
     val sentenceId: Int? = null,
     /** Heard before it is read: letters pull the tongue back into Portuguese. */
     val earFirst: Boolean = false,
+    /** How much of [text] is hidden until it is said, see [Veil]. */
+    val veil: Int = 0,
 )
 
 @Serializable

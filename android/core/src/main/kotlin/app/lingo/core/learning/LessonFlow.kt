@@ -32,6 +32,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private var struggles = 0
     private val used = HashSet<String>()
     private var added = 0
+    private var climbed = false
     private var finished = 0
     private val practised = LinkedHashSet<Int>()
 
@@ -87,6 +88,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     }
 
     private fun sentence(s: Step, r: StepResult) {
+        if (s.veil > 0) return remembered(s, r)
         val n = tries.merge(s.text, 1, Int::plus)!!
         val score = r.score
         if (score == null) {
@@ -123,8 +125,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
                 if (f.links.size >= 2) {
                     add(s.copy(kind = StepKind.LINKED, spoken = f.marked, hint = f.links.first().hint))
                     remark = pick("Agora no ritmo de quem fala todo dia.", "Mesma frase, só que emendada, como na rua.", "Bom! Agora solta mais, sem parar entre as palavras.")
+                    return
                 }
             }
+            if (climbs(s)) veil(s, 1, pick("Essa já é sua. Agora com menos para ler.", "Saiu bem! Escondi umas palavras."))
             return
         }
         wins = 0
@@ -165,6 +169,29 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
                 add(Step(StepKind.WORDS, weak, focus = s.focus, words = listOf(weak)))
                 remark = pick("“$weak” escapou. Uma vez sozinha, depois na frase.", "Olha só o “$weak”:", "Quase tudo certo. Faltou o “$weak”.")
             }
+        }
+    }
+
+    /** A sentence worth keeping: right the first time, long enough to need memory, short enough to fit in it. One in a lesson is plenty. */
+    private fun climbs(s: Step) = !climbed && s.kind in setOf(StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW) && tries[s.text] == 1 && s.text.count { it == ' ' } in 3..10 && room() && random.nextFloat() < 0.4f
+
+    private fun veil(s: Step, veil: Int, why: String?) {
+        if (veil == 1) {
+            climbed = true
+            // Deeper into one sentence instead of on to another: the lesson does not get longer.
+            ahead.indexOfLast { it.kind == StepKind.SAY_SENTENCE && it.veil == 0 && it.sentenceId != null }.takeIf { it >= 0 }?.let(ahead::removeAt)
+        }
+        add(s.copy(kind = StepKind.SAY_SENTENCE, veil = veil, slow = false, earFirst = false, hint = null))
+        remark = why
+    }
+
+    /** Said with part of it hidden. Forgetting is no mistake: the whole sentence is there again after the try, and the lesson goes on. */
+    private fun remembered(s: Step, r: StepResult) {
+        val score = r.score
+        when {
+            score != null && score >= CLOSE && s.veil < Veil.MOST && room() -> veil(s, s.veil + 1, pick("Agora de cabeça: só o começo está aí.", "Quase sem ler. Você consegue."))
+            score != null && score >= CLOSE -> remark = pick("De cabeça! Essa frase agora é sua.", "Sem ler. É assim que ela sai numa conversa.")
+            else -> remark = pick("Essa volta outro dia, na revisão.", null)
         }
     }
 
@@ -212,7 +239,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
 /** Cuts sentences where people breathe, so a piece still sounds like something somebody would say. */
 object Chunks {
     private val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
-    private val leaning = ("a an the my your his her our their its to of in on at for with from by about and but or so if that this is are was were be been am do does did have has had can could will would " +
+    internal val leaning = ("a an the my your his her our their its to of in on at for with from by about and but or so if that this is are was were be been am do does did have has had can could will would " +
         "should must may might i you he she we they it not very really too as than").split(' ').toSet()
     private val opening = "and but or so because if when while that who which where in on at for with from to about before after than until".split(' ').toSet()
 

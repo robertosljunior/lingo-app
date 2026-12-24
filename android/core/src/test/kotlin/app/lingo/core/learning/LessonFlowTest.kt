@@ -204,4 +204,29 @@ class LessonFlowTest {
         assertFalse(said("think", "about", "I").any { it.startsWith("S") || it.startsWith("T ") })
         assertFalse(said("tea", "is", "the").any { it.startsWith("CH") })
     }
+
+    @Test
+    fun aSentenceDisappearsLittleByLittle() {
+        val s = "I have to work tomorrow, but I can come on Sunday."
+        assertEquals(s, Veil.of(s, 0))
+        val less = Veil.of(s, 1)
+        assertTrue(less, less.count { it == Veil.GAP } in 4..20 && less.startsWith("I have to") && less.length == s.length)
+        assertEquals("I ____ ___ ____ ________, ___ ___ ___ ____ ___ ______.", Veil.of(s, 2).replace(" _ ", " ___ "))
+    }
+
+    /** What went well comes back with less to read, one rung at a time; what was forgotten is not drilled. */
+    @Test
+    fun whatGoesWellIsSaidWithoutReading() {
+        var climbs = 0
+        for (seed in 0 until 60) {
+            val (steps, _) = play(lesson(Skills["snd.r"]!!, seed), seed) { _, _ -> 93 }
+            val veiled = steps.filter { it.veil > 0 }
+            assertTrue("$seed", veiled.count { it.veil == 1 } <= 1)
+            steps.zipWithNext { a, b -> if (b.veil > 0) assertTrue("$seed: ${a.veil} ${b.veil}", a.text == b.text && b.veil == a.veil + 1) }
+            climbs += veiled.count { it.veil == Veil.MOST }
+            val (hard, _) = play(lesson(Skills["snd.r"]!!, seed), seed) { st, _ -> if (st.veil > 0) 40 else 93 }
+            assertTrue(hard.none { it.veil == Veil.MOST })
+        }
+        assertTrue("$climbs", climbs in 15..58)
+    }
 }

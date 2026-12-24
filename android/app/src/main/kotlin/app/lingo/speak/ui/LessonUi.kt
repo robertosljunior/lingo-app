@@ -58,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +82,7 @@ import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
 import app.lingo.core.learning.StepResult
+import app.lingo.core.learning.Veil
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Noise
@@ -266,7 +269,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (remark != null) Text(remark, style = T.label, color = L.c.accent, modifier = Modifier.padding(top = 10.dp))
-            Text(title(s.kind, m), style = T.title, color = L.c.ink, modifier = Modifier.padding(top = 10.dp, bottom = 14.dp))
+            Text(if (s.veil >= Veil.MOST) "Agora de cabeça" else if (s.veil > 0) "Com menos texto" else title(s.kind, m), style = T.title, color = L.c.ink, modifier = Modifier.padding(top = 10.dp, bottom = 14.dp))
             when (s.kind) {
                 StepKind.LEARN -> {
                     Text(m.skill.problem, style = T.body, color = L.c.soft)
@@ -315,6 +318,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     Text(s.hint.orEmpty(), style = T.body, color = L.c.soft)
                     CallTeaser(teacher)
                 }
+                StepKind.SAY_SENTENCE if (s.veil > 0 && take == null) -> {
+                    val left = remember(s) { Veil.of(s.text, s.veil) }
+                    Text(left, style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = "Frase com palavras escondidas: " + left.replace(Regex("${Veil.GAP}+"), "…") })
+                    s.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                }
                 StepKind.SHADOW if (!read) -> {
                     Text("Ouça sem ler. O que ela disse?", style = T.speech, color = L.c.ink)
                     QuietButton("Mostrar a frase", Modifier.padding(top = 12.dp)) { shown = true }
@@ -322,7 +330,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                 else -> {
                     if (s.kind == StepKind.WORDS) Text(highlighted(s.words.joinToString("   "), emptyList(), kit.knowledge.lexicon), style = T.speech, color = L.c.ink) else Sentence(kit, s, p.id)
                     s.translation?.takeIf { s.kind != StepKind.CHUNK }?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
-                                        s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+                    s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
             // The first and the last try next to each other: hearing the difference teaches more than a number.
