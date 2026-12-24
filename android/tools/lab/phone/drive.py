@@ -122,8 +122,12 @@ def put_models(catalog, mind):
             sh(f"run-as {APP} mkdir -p {os.path.dirname(there)}")
             with open(here, "rb") as i:
                 subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > {there}'"], stdin=i, timeout=1200, check=True)
-            size = sh(f"run-as {APP} stat -c %s {there}").strip()
-            if size != str(f["bytes"]):
+            for _ in range(120):  # the last bytes arrive after the command has returned
+                size = sh(f"run-as {APP} stat -c %s {there}").strip()
+                if size == str(f["bytes"]):
+                    break
+                time.sleep(1)
+            else:
                 note("wrong size", f["path"], size, f["bytes"])
         note("in place:", p["id"])
 
@@ -182,11 +186,11 @@ def talk(watch, name, turns, wait=420):
     shot(f"{name}-end")
     tap("Desligar", wait=60)
     watch.stage = name + ", report"
-    end = time.time() + 600
-    while time.time() < end:
+    hung = time.time()
+    while time.time() < hung + 600:
         if find("Objetivos", "Que conversa", "Ritmo e melodia") is not None:
             shot(f"{name}-report")
-            note(name, "has its report")
+            note(name, "has its report", round(time.time() - hung), "s after hanging up")
             return True
         if sh(f"pidof {APP}").strip() != pid:
             note("THE APP IS GONE while it wrote the report")
@@ -226,7 +230,14 @@ def main():
     tap("com tropeços")
     tap("Continuar")
     tap("Pronto")
-    tap("Começar", wait=90)
+    # With every model in place there may be nothing left to begin.
+    for _ in range(40):
+        if find("Praticar") is not None:
+            break
+        n = find("Começar")
+        if n is not None:
+            sh("input tap %d %d" % middle(n))
+        time.sleep(3)
     time.sleep(6)
     shot("home")
 
@@ -256,6 +267,19 @@ def main():
         scroll()
     tap("Atender")
     ok.append(talk(watch, "second", 5))
+    if mind:
+        # The language model reads the conversation once more; what it finds joins the open report.
+        began = time.time()
+        while time.time() < began + 400 and find("Relendo a conversa") is not None:
+            time.sleep(4)
+        note("nothing more to read after", round(time.time() - began), "s")
+        shot("second-review")
+        for _ in range(9):
+            if find("Do jeito de quem nasceu") is not None:
+                note("better ways to say it have come in")
+                break
+            scroll()
+        shot("second-better")
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())

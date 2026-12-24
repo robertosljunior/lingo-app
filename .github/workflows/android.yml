@@ -47,3 +47,8 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: reports, path: "android/*/build/reports", if-no-files-found: ignore }
+      # Asked for by hand when a version is about to be published. It has to be signed again with the key
+      # of the owner's computer, otherwise phones refuse it as an update.
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with: { name: apk, path: android/app/build/outputs/apk/release/app-arm64-v8a-release.apk, retention-days: 3 }
