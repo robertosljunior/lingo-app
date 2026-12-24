@@ -22,8 +22,9 @@ data class StepResult(
  * not drilled, a word is isolated only when the learner trips on it, and then it goes straight back
  * into its sentence. Nothing is repeated more than twice; what is still hard comes back another day.
  */
-class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, private val random: Random = Random.Default) {
-    private val ahead = ArrayDeque(module.steps)
+class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, private val random: Random = Random.Default, /** The planned step to begin with, for a lesson that was left in the middle. */ from: Int = 0) {
+    private val plan = module.steps
+    private val ahead = ArrayDeque(plan.drop(from.coerceIn(0, plan.lastIndex.coerceAtLeast(0))))
     private val tries = HashMap<String, Int>()
     private var wins = 0
     private var struggles = 0
@@ -42,7 +43,11 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     var remark: String? = null
         private set
 
-    val progress: Float get() = if (current == null) 1f else finished / (finished + ahead.size + 1f)
+    val progress: Float get() = if (current == null) 1f else (begun + finished) / (begun + finished + ahead.size + 1f)
+    private val begun = plan.size - ahead.size - (if (current == null) 0 else 1)
+
+    /** The planned step where somebody who leaves now goes on another day. What was added on the way is not planned again. */
+    val next: Int get() = plan.size - (listOfNotNull(current) + ahead).count { s -> plan.any { it === s } }
 
     fun next(r: StepResult): Step? {
         val s = current ?: return null

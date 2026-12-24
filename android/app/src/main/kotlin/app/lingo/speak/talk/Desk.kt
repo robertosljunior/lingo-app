@@ -69,6 +69,7 @@ class Desk(private val kit: Kit) {
             kit.study.saveJudgement(id, t.position, speech, grammar)
         }
         kit.study.finishCall(kit.dao.profileNow(p.id) ?: return, id, goals ?: tracker.achieved)
+        attempt("revisões antigas") { kit.study.mendOldFixes(p) { t -> attempt("gramática") { kit.senses.check(t) } } }
         BlackBox.note("notas prontas: ${turns.size} falas em ${System.currentTimeMillis() - began} ms, ${BlackBox.memory()}")
     }
 

@@ -93,7 +93,9 @@ import app.lingo.speak.data.ReviewTask
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.Take
 import app.lingo.speak.talk.message
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** Runs [content] once the microphone may be used. */
@@ -116,16 +118,17 @@ private fun WithMic(onLeave: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 fun LessonScreen(p: Profile, id: String, nav: NavHostController) {
     val kit = LocalKit.current
-    val m by produceState<LearningModule?>(null, id) { value = kit.study.module(id) }
-    m?.let { WithMic({ nav.back() }) { Running(p, it, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
+    val m by produceState<Pair<LearningModule, Int>?>(null, id) { value = kit.study.lessonAt(id) }
+    m?.let { (lesson, from) -> WithMic({ nav.back() }) { Running(p, lesson, from, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
 }
 
 @Composable
-private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
+private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostController) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
-    val flow = remember { LessonFlow(m, kit.knowledge.connected) }
+    val flow = remember { LessonFlow(m, kit.knowledge.connected, from = from) }
+    val began = remember { System.currentTimeMillis() }
     val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
     val evidence = remember { ArrayList<Evidence>() }
     val scores = remember { ArrayList<Int>() }
@@ -133,7 +136,16 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
     var count by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     var calling by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { onDispose { booth.close() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            booth.close()
+            // Left in the middle: what was done is kept, and the lesson goes on from here another day.
+            if (step != null && !calling && count > 0) {
+                val at = flow.next
+                kit.scope.launch { kit.study.leaveLesson(p, m, at, evidence, scores, booth.spokenMs, flow.sentencesSaid) }
+            }
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
     LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
 
@@ -145,7 +157,10 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
         r.score?.takeIf { r.key == null || r.key == KeyWord.Verdict.SAID }?.let { scores += it }
         step = flow.next(r)
         count++
-        if (step == null) scope.launch { points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid) }
+        if (step == null) scope.launch {
+            // Whoever closes the screen at this moment has still finished the lesson.
+            points = kit.scope.async { kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began) }.await()
+        }
     }
     BackHandler { nav.back() }
 
@@ -165,7 +180,7 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
                     calling = true
                     scope.launch {
                         val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid)
+                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began)
                         nav.navigate(ringing(call)) { popUpTo<Lesson> { inclusive = true } }
                     }
                 }
@@ -494,6 +509,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
     val booth = remember { Booth(kit, p) }
     val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
     val tasks by produceState<List<ReviewTask>?>(null) { value = kit.study.reviews(p) }
+    val sitting = remember { kit.scope.async(start = CoroutineStart.LAZY) { kit.study.beginReviews(p) } }
     var i by remember { mutableIntStateOf(0) }
     var counted by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
@@ -509,7 +525,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
         when {
             list == null -> Unit
             i >= list.size -> {
-                LaunchedEffect(Unit) { points = if (counted == 0) 0 else kit.study.finishReviews(p, counted, booth.spokenMs) }
+                LaunchedEffect(Unit) { points = if (counted == 0) 0 else kit.study.finishReviews(p, sitting.await(), counted, booth.spokenMs) }
                 Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                     val left = list.size - counted
                     Text(if (list.isEmpty()) "Nada para hoje" else if (left == 0) "Tudo em dia" else "Por hoje é isso", style = T.hero, color = L.c.ink, textAlign = TextAlign.Center)
@@ -546,7 +562,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                         left = true
                         val mark = x?.score
                         // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
-                        kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech)
+                        kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech, if (mark == null) null else sitting.await())
                         if (mark != null) counted++
                         i++
                     }

@@ -21,7 +21,17 @@ class Settings(private val context: Context) {
 
     val currentProfile: Flow<Long> = read(PROFILE, 0L)
     val theme: Flow<ThemeChoice> = context.store.data.map { p -> ThemeChoice.entries.firstOrNull { it.name == p[THEME] } ?: ThemeChoice.SYSTEM }.distinctUntilChanged()
-    val keepRecordings: Flow<Boolean> = read(KEEP_AUDIO, true)
+    /** Whether the recordings of a learner stay after they were judged. Before anybody was asked, the choice of older versions, made for everybody, holds. */
+    fun keepRecordings(profile: Long): Flow<Boolean> = context.store.data.map { it[keepKey(profile)]?.let { v -> v == "on" } ?: it[KEEP_AUDIO] ?: true }.distinctUntilChanged()
+
+    /** This learner has said whether recordings stay. */
+    fun askedToKeep(profile: Long): Flow<Boolean> = context.store.data.map { it[keepKey(profile)] != null }.distinctUntilChanged()
+    suspend fun setKeepRecordings(profile: Long, on: Boolean) = write(keepKey(profile), if (on) "on" else "off")
+    private fun keepKey(profile: Long) = stringPreferencesKey("keep-$profile")
+
+    /** Reviews made by the versions that corrected only half of a sentence were read again, once for each learner. */
+    suspend fun oldFixesRead(profile: Long): Boolean = context.store.data.first()[stringPreferencesKey("fixes-$profile")] != null
+    suspend fun setOldFixesRead(profile: Long) = write(stringPreferencesKey("fixes-$profile"), "read")
     /** Large downloads wait for Wi-Fi unless the owner says otherwise. */
     val mobileData: Flow<Boolean> = read(MOBILE_DATA, false)
     /** Which conversation model is used: "full", "light" or "none". */
@@ -38,7 +48,6 @@ class Settings(private val context: Context) {
 
     suspend fun setCurrentProfile(id: Long) = write(PROFILE, id)
     suspend fun setTheme(t: ThemeChoice) = write(THEME, t.name)
-    suspend fun setKeepRecordings(v: Boolean) = write(KEEP_AUDIO, v)
     suspend fun setMobileData(v: Boolean) = write(MOBILE_DATA, v)
     suspend fun setMind(v: String) = write(MIND, v)
     suspend fun currentProfileNow(): Long = currentProfile.first()

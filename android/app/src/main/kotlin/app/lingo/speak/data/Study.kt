@@ -25,6 +25,7 @@ import app.lingo.core.learning.SpokenTurn
 import app.lingo.core.learning.Streak
 import app.lingo.core.learning.Xp
 import app.lingo.core.people.People
+import app.lingo.core.people.Person
 import app.lingo.core.scenario.Domain
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.GroupFactory
@@ -131,6 +132,8 @@ class Study(
     )
 
     suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000): Long = withContext(Dispatchers.IO) {
+        // The same turn twice would count twice.
+        if (dao.turnsAt(session, position) > 0) return@withContext 0L
         // The marks are given from this file, also to those who keep no recordings: for them it is gone right after.
         // Without room for the sound the words are still kept, and the call goes on.
         val name = pcm?.let { "$session-$position.wav" }?.takeIf { n ->
@@ -155,12 +158,38 @@ class Study(
         dao.session(session)?.takeIf { it.endedAt == 0L }?.let { s -> dao.update(s.copy(notesJson = json.encodeToString(CallNotes.serializer(), CallNotes(goals = goals, ended = ended)))) }
     }
 
-    /** The last call without a report in which the learner had said something. Older and empty ones are dropped. @param open calls that are being judged now */
-    suspend fun interrupted(p: Profile, open: Set<Long> = emptySet()): SessionRow? {
-        val old = dao.unfinishedCalls(p.id).filter { it.startedAt < clock() - 60_000 && it.id !in open }
-        val last = old.firstOrNull { s -> dao.turns(s.id).any { it.byLearner } }
-        old.filter { it.id != last?.id }.forEach { dao.deleteSession(it.id) }
-        return last
+    /** Calls without a report in which the learner had said something, the last one first. Empty ones are dropped. @param open calls that go on, or are being judged now */
+    suspend fun interrupted(p: Profile, open: Set<Long> = emptySet()): List<SessionRow> {
+        val (spoken, empty) = dao.unfinishedCalls(p.id).filter { it.id !in open }.partition { s -> dao.turns(s.id).any { it.byLearner } }
+        empty.forEach { dao.deleteSession(it.id) }
+        return spoken
+    }
+
+    /** What the people of this call know about the learner: what was said to one of them. */
+    suspend fun known(p: Profile, people: List<Person>, count: Int = 5): List<String> {
+        val ids = people.map { it.id }.toSet()
+        return dao.allFacts(p.id).sortedByDescending { it.atMillis }.filter { f -> f.heardBy.any { it in ids } }.map { it.text }.distinct().take(count)
+    }
+
+    /** From now on nothing stays, and what is there goes. */
+    suspend fun forgetVoice(p: Profile) = withContext(Dispatchers.IO) {
+        val files = dao.recordingsOf(p.id)
+        dao.forgetAllRecordingsOf(p.id)
+        files.forEach { File(recordings, it).delete() }
+    }
+
+    /**
+     * Reviews made by 0.2.1 may hold a sentence that was corrected only in part, and would be practised as right. The
+     * versions after it do not make them. They are read again when the corrector is awake anyway, once.
+     */
+    suspend fun mendOldFixes(p: Profile, check: suspend (String) -> GrammarResult?) {
+        if (settings.oldFixesRead(p.id)) return
+        for (r in dao.allReviews(p.id).filter { it.kind == ReviewKind.FIX }) {
+            val better = check(r.text)?.model ?: continue
+            // The same sentence may be there already.
+            runCatching { dao.update(r.copy(text = better)) }.onFailure { dao.deleteReview(r.id) }
+        }
+        settings.setOldFixesRead(p.id)
     }
 
     /** Recordings leave the phone by themselves after a month; what was learned from them stays. */
@@ -174,14 +203,14 @@ class Study(
     suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>) = withContext(Dispatchers.Default) {
         // Cut off in the middle, the call stays open and can be rescued without counting anything twice.
         together { close(p, sessionId, goals) }
-        if (!settings.keepRecordings.first()) forgetSound(sessionId)
+        if (!settings.keepRecordings(p.id).first()) forgetSound(sessionId)
     }
 
     /** What the language model has to say about a call whose report is already open. */
     suspend fun addReview(p: Profile, sessionId: Long, review: Prompts.CallReview) = withContext(Dispatchers.Default) {
         together {
             dao.session(sessionId)?.let { row ->
-                review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = row.personId.orEmpty(), text = it.trim().trimEnd('.'), atMillis = clock()) }) }
+                review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = (row.scenario()?.cast?.map { c -> c.id } ?: listOfNotNull(row.personId)).joinToString(FactRow.AND), text = it.trim().trimEnd('.'), atMillis = clock()) }) }
                 dao.update(row.copy(notesJson = json.encodeToString(CallNotes.serializer(), row.notes().copy(praise = review.praise, better = review.betterWays))))
             }
         }
@@ -270,16 +299,52 @@ class Study(
     suspend fun module(id: String): LearningModule? = dao.module(id)?.let(::decode)
     fun decode(r: ModuleRow): LearningModule = json.decodeFromString(LearningModule.serializer(), r.json)
 
-    /** @param said the sentences of the bank that were really said; the others are still new */
-    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>): Int {
-        val now = clock()
-        learn(p, null, EvidenceMaker.settle(evidence))
-        dao.insertSeen(said.map { SeenRow(p.id, it) })
-        dao.module(m.id)?.let { dao.upsert(it.copy(doneAt = now, score = scores.takeIf { s -> s.isNotEmpty() }?.average()?.toInt())) }
-        val xp = Xp.forLesson(m.steps.size, if (scores.isEmpty()) 0 else scores.average().toInt())
-        dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
-        dao.insert(SessionRow(profileId = p.id, kind = SessionKind.LESSON, title = m.title, moduleId = m.id, strictness = p.strictness, startedAt = m.createdMillis, endedAt = now, speakingMs = speakingMs, turns = scores.size, overall = scores.takeIf { it.isNotEmpty() }?.average()?.toInt(), xp = xp))
-        award(p)
+    /** A lesson and the step where it goes on; a lesson that was finished begins again. */
+    suspend fun lessonAt(id: String): Pair<LearningModule, Int>? = dao.module(id)?.let { decode(it) to if (it.doneAt > 0) 0 else it.nextStep }
+
+    /** Left in the middle: what was practised counts at once, and the lesson goes on from [next] another day. */
+    suspend fun leaveLesson(p: Profile, m: LearningModule, next: Int, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>) = together {
+        val row = dao.module(m.id)?.takeIf { it.doneAt == 0L }
+        if (row != null) {
+            learn(p, null, EvidenceMaker.settle(evidence))
+            dao.insertSeen(said.map { SeenRow(p.id, it) })
+            dao.upsert(row.copy(nextStep = next, score = average(row, scores)))
+            if (speakingMs > 0) dao.addToDay(p.id, today(), 0, speakingMs, 0, 0)
+        }
+    }
+
+    /** The mark of a lesson done in two sittings weighs both. */
+    private fun average(row: ModuleRow?, scores: List<Int>): Int? {
+        val before = if (row != null && row.doneAt == 0L && row.score != null) row.nextStep else 0
+        val n = before + scores.size
+        return if (n == 0) null else (before * (row?.score ?: 0) + scores.sum()) / n
+    }
+
+    /**
+     * Everything a finished lesson leaves behind, or nothing of it.
+     *
+     * @param said the sentences of the bank that were really said; the others are still new
+     * @param began when this sitting began; the same sitting is never counted twice
+     */
+    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, began: Long): Int {
+        var xp = 0
+        together {
+            val done = dao.lessonRun(p.id, m.id, began)
+            if (done != null) {
+                xp = done.xp
+                return@together
+            }
+            val now = clock()
+            val row = dao.module(m.id)
+            val mark = average(row, scores)
+            xp = Xp.forLesson(m.steps.size, mark ?: 0)
+            val session = dao.insert(SessionRow(profileId = p.id, kind = SessionKind.LESSON, title = m.title, moduleId = m.id, strictness = p.strictness, startedAt = began, endedAt = now, speakingMs = speakingMs, turns = scores.size, overall = mark, xp = xp))
+            learn(p, session, EvidenceMaker.settle(evidence))
+            dao.insertSeen(said.map { SeenRow(p.id, it) })
+            row?.let { dao.upsert(it.copy(doneAt = now, score = mark, nextStep = 0)) }
+            dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
+            award(p)
+        }
         return xp
     }
 
@@ -295,22 +360,32 @@ class Study(
     }
 
     /** Only a mark says whether something was remembered. Without one the sentence stays exactly as it was, and in the queue. */
-    suspend fun reviewed(p: Profile, t: ReviewTask, attempt: Attempt, speech: SpeechAssessment?) {
-        val score = (attempt as? Attempt.Scored)?.score ?: return
+    suspend fun reviewed(p: Profile, t: ReviewTask, attempt: Attempt, speech: SpeechAssessment?, sitting: Long? = null) = together {
+        val score = (attempt as? Attempt.Scored)?.score ?: return@together
         val now = clock()
         val r = t.row
         val m = Memory(r.stability, r.difficulty, r.last, r.due, r.reviews, r.lapses).after(attempt, now)
         dao.update(r.copy(stability = m.stability, difficulty = m.difficulty, last = m.lastMillis, due = m.dueMillis, reviews = m.reviews, lapses = m.lapses))
         t.sentenceId?.let { dao.insertSeen(listOf(SeenRow(p.id, it))) }
         val fix = r.skillId?.takeIf { r.kind == ReviewKind.FIX }?.let { listOf(Evidence(it, if (score >= 70) 1.0 else 0.3, 0.4, Setting.READING, now)) }.orEmpty()
-        learn(p, null, EvidenceMaker.fromSpeech(speech ?: return, Setting.READING, now) + fix)
+        learn(p, sitting, speech?.let { EvidenceMaker.fromSpeech(it, Setting.READING, now) }.orEmpty() + fix)
     }
 
-    suspend fun finishReviews(p: Profile, count: Int, speakingMs: Long): Int {
+    /** What is learned in a sitting of reviews belongs to it; one that nobody finished leaves no trace in the history. */
+    suspend fun beginReviews(p: Profile): Long {
+        dao.dropUnfinishedReviews(p.id)
+        return dao.insert(SessionRow(profileId = p.id, kind = SessionKind.REVIEW, title = "Revisão", strictness = p.strictness, startedAt = clock()))
+    }
+
+    suspend fun finishReviews(p: Profile, sitting: Long, count: Int, speakingMs: Long): Int {
         val xp = Xp.forReview(count)
-        dao.addToDay(p.id, today(), xp, speakingMs, 0, 0)
-        dao.insert(SessionRow(profileId = p.id, kind = SessionKind.REVIEW, title = "Revisão", strictness = p.strictness, startedAt = clock(), endedAt = clock(), speakingMs = speakingMs, turns = count, xp = xp))
-        award(p)
+        together {
+            // Once: the screen may be drawn again.
+            val row = dao.session(sitting)?.takeIf { it.endedAt == 0L } ?: return@together
+            dao.addToDay(p.id, today(), xp, speakingMs, 0, 0)
+            dao.update(row.copy(endedAt = clock(), speakingMs = speakingMs, turns = count, xp = xp))
+            award(p)
+        }
         return xp
     }
 

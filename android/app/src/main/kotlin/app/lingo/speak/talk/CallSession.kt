@@ -325,6 +325,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 withContext(NonCancellable) {
                     stage.hush()
                     partner?.close()
+                    kit.calling.compareAndSet(view.value.sessionId, 0L)
                     // Another call may have begun while this one was ending: the place, the sound and the models are its own now.
                     if (engines.release(this@CallSession)) {
                         ambience.stop()
@@ -382,7 +383,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun ring() = coroutineScope {
         val session = study.startCall(who, scenario)
         view.update { it.copy(sessionId = session) }
-        val facts = dao.facts(who.id, 5).map { it.text }
+        kit.calling.value = session
+        val facts = study.known(who, people)
         learner = learner.copy(memories = facts, practise = scenario.focusSkillIds.mapNotNull { Skills[it]?.english })
         val began = System.currentTimeMillis()
         minded = engines.hasMind && engines.roomForMind()

@@ -14,7 +14,6 @@ import app.lingo.speak.ui.Report
 import app.lingo.speak.ui.ReportScreen
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -81,7 +80,7 @@ class DeskTest {
         assertTrue(seen("moon") && seen("he never gave up") && seen("3 falas suas em 18 s"))
         assertEquals(2, ui.onAllNodes(hasContentDescription("feito")).fetchSemanticsNodes().size)
         assertTrue("no marks yet", !seen("Pronúncia") && !seen("pontos"))
-        assertEquals("nobody offers to rescue a call that is being judged", null, runBlocking { kit.study.interrupted(ana, kit.desk.open.value) })
+        assertTrue("nobody offers to rescue a call that is being judged", runBlocking { kit.study.interrupted(ana, kit.desk.open.value) }.isEmpty())
         ui.shot("relatorio-chegando")
 
         judges.go.complete(Unit)
@@ -149,18 +148,13 @@ class DeskTest {
 
     @Test
     fun whoKeepsNoRecordingsIsJudgedAllTheSame() = runBlocking {
-        kit.settings.setKeepRecordings(false)
-        try {
-            kit.senses = Judges()
-            val id = hungUp()
-            assertEquals("needed until they are judged", 3, files(id).size)
-            kit.desk.take(ana, id, listOf(false, false, false)).join()
-            assertTrue(kit.dao.session(id)!!.overall != null)
-            assertEquals(emptyList<File>(), files(id))
-            assertTrue(kit.dao.turns(id).all { it.audio == null })
-        } finally {
-            kit.settings.setKeepRecordings(true)
-            assertTrue(kit.settings.keepRecordings.first())
-        }
+        kit.settings.setKeepRecordings(ana.id, false)
+        kit.senses = Judges()
+        val id = hungUp()
+        assertEquals("needed until they are judged", 3, files(id).size)
+        kit.desk.take(ana, id, listOf(false, false, false)).join()
+        assertTrue(kit.dao.session(id)!!.overall != null)
+        assertEquals(emptyList<File>(), files(id))
+        assertTrue(kit.dao.turns(id).all { it.audio == null })
     }
 }

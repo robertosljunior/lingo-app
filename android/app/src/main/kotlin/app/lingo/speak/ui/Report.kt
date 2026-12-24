@@ -180,6 +180,17 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                 }
             }
         }
+        val asked by remember(p.id) { kit.settings.askedToKeep(p.id) }.collectAsState(true)
+        if (!asked && !waiting && mine.any { it.audio != null }) {
+            Panel(Modifier.padding(top = 18.dp)) {
+                Text("Guardar as suas gravações?", style = T.heading)
+                Text("Com elas dá para ouvir as suas falas aqui e perceber o quanto mudou. Ficam 30 dias, só neste celular. Dá para trocar de ideia nas Opções.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                Buttons {
+                    QuietButton("Guardar") { kit.scope.launch { kit.keepVoice(p, true) } }
+                    QuietButton("Não guardar") { kit.scope.launch { kit.keepVoice(p, false) } }
+                }
+            }
+        }
         val local = (scenario?.cast ?: listOf(person)).flatMap { it.localWords }.let { if (group) it.shuffled(Random(s.id)).take(4) else it }
         if (local.isNotEmpty()) {
             Section(if (group) "Expressões deles" else "Palavras de ${person.city}")
@@ -263,14 +274,14 @@ private fun Pace(turns: List<TurnRow>) {
 }
 
 @Composable
-fun ModuleCard(m: LearningModule, onClick: () -> Unit) {
+fun ModuleCard(m: LearningModule, begun: Boolean = false, onClick: () -> Unit) {
     Panel(onClick = onClick, color = L.c.accentSoft) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(m.title, style = T.heading)
-                Text(m.reason, style = T.body, color = L.c.soft)
+                Text(if (begun) "Continua de onde você parou." else m.reason, style = T.body, color = L.c.soft)
             }
-            Icon(Icons.Play, "começar", Modifier.size(28.dp), L.c.accent)
+            Icon(Icons.Play, if (begun) "continuar" else "começar", Modifier.size(28.dp), L.c.accent)
         }
     }
 }

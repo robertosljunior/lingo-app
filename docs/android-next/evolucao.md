@@ -58,15 +58,15 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 21 | Fechar a chamada uma vez | **Defeito.** `close` é transação, mas não verifica se a ligação já foi fechada | feito: pontos, evidências e aulas contam uma vez, por qualquer caminho |
-| 22 | Aulas e revisões atômicas | **Defeito.** `finishLesson`, `reviewed` e `finishReviews` gravam em passos soltos | a fazer |
-| 23 | Retomar a aula pelo passo real | **Falta.** Tudo em memória; `nextStep` nunca é usado e o início gravado é a criação do módulo | a fazer |
-| 24 | Mais de uma ligação interrompida | **Defeito.** `interrupted` apaga as outras, mesmo com falas, e ignora o último minuto | a fazer |
-| 25 | Identidade de sessão, turno e tentativa | **Falta.** Nada impede turno repetido; aulas e revisões gravam evidência sem sessão | a fazer |
-| 26 | Restaurar sem misturar perfis | **Defeito.** Os códigos dentro dos JSON (aula, cena, relatório) continuam apontando para o original | a fazer |
-| 27 | Cópia íntegra | **Defeito.** Grava sem transação e pode deixar perfil pela metade; leva falas de ligações que não leva | a fazer |
-| 28 | Privacidade por perfil | **Defeito.** `keepRecordings` é uma só para todos e começa ligada | a fazer |
-| 29 | Memória dos personagens | **Defeito.** Todos sabem de tudo; a tela mostra só 12 fatos | a fazer |
-| 30 | Registro sem conteúdo pessoal | **Parte.** Escrito com esse cuidado, mas sem teste que prove | a fazer |
+| 22 | Aulas e revisões atômicas | **Defeito.** `finishLesson`, `reviewed` e `finishReviews` gravam em passos soltos | feito: tudo ou nada, e a mesma sessão conta uma vez; testado com o banco falhando no último passo |
+| 23 | Retomar a aula pelo passo real | **Falta.** Tudo em memória; `nextStep` nunca é usado e o início gravado é a criação do módulo | feito: sair no meio guarda o que foi praticado, e a aula continua dali (“Continua de onde você parou”) |
+| 24 | Mais de uma ligação interrompida | **Defeito.** `interrupted` apaga as outras, mesmo com falas, e ignora o último minuto | feito: todas as que tiveram fala ganham relatório |
+| 25 | Identidade de sessão, turno e tentativa | **Falta.** Nada impede turno repetido; aulas e revisões gravam evidência sem sessão | feito, sem mudar o formato do banco |
+| 26 | Restaurar sem misturar perfis | **Defeito.** Os códigos dentro dos JSON (aula, cena, relatório) continuam apontando para o original | feito: aula, cena, ligação e relatório da cópia ganham nomes próprios |
+| 27 | Cópia íntegra | **Defeito.** Grava sem transação e pode deixar perfil pela metade; leva falas de ligações que não leva | feito: cópia e restauração inteiras ou nenhuma |
+| 28 | Privacidade por perfil | **Defeito.** `keepRecordings` é uma só para todos e começa ligada | feito: cada um decide, o primeiro relatório pergunta, e desligar apaga o que já existe |
+| 29 | Memória dos personagens | **Defeito.** Todos sabem de tudo; a tela mostra só 12 fatos | feito: cada pessoa lembra do que ouviu, a tela diz quem sabe o quê e mostra tudo |
+| 30 | Registro sem conteúdo pessoal | **Parte.** Escrito com esse cuidado, mas sem teste que prove | feito: um teste põe nome e frases únicas e procura por eles no registro, inclusive quando algo falha |
 
 ## D · Fala conectada no áudio (P1)
 
@@ -226,7 +226,7 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 139 | Com letra muito grande, os objetivos empurravam o botão de desligar para fora da tela | feito · `79987d0`. Ensaio novo no emulador |
 | 140 | Apagar o único perfil deixava o app em branco e podia deixar gravações para trás (antigo) | feito · `79987d0` |
 | 141 | Miudezas: surpresa prometida que nunca vinha, ninguém interrompia ninguém nos grupos, sem espaço no celular a ligação caía, inglês torto em nove falas, duas falas impróprias para criança | feito · `79987d0` |
-| 142 | Revisões de frases criadas pela 0.2.1 podem ter sido corrigidas só em parte | a fazer, junto com o banco novo (21 a 29). As aulas já não usam essas correções |
+| 142 | Revisões de frases criadas pela 0.2.1 podem ter sido corrigidas só em parte | feito: são relidas uma vez pelo corretor, quando ele já está acordado, e as aulas não usam as antigas |
 
 ### Estudo dos modelos de 24/12/2026
 

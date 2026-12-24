@@ -103,7 +103,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
         }
         if (open.isNotEmpty()) {
             Section("Feitas para você")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.go(Lesson(m.id)) } } }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m, begun = r.nextStep > 0) { nav.go(Lesson(m.id)) } } }
         }
         Section("Tudo que dá para treinar")
         Buttons { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
@@ -263,7 +263,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val profiles by remember { kit.dao.profiles() }.collectAsStateWithLifecycle(emptyList())
     val states by kit.store.state.collectAsStateWithLifecycle()
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
-    val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
+    val keep by remember(p.id) { kit.settings.keepRecordings(p.id) }.collectAsStateWithLifecycle(true)
     val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
     val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
@@ -311,14 +311,16 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
             Toggle("Mostrar sons que se misturam", "Embaixo da frase, como ela soa: “did you” vira “didja”.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
-            Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam 30 dias, só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
+            Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
 
         if (facts.isNotEmpty()) {
             Section("O que lembram de você")
-            Panel { facts.take(12).forEach { x -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(x.text, style = T.body, modifier = Modifier.weight(1f)); RoundButton(Icons.Close, "Esquecer", size = 48.dp, color = L.c.surface, tint = L.c.soft) { scope.launch { kit.dao.deleteFact(x.id) } } } } }
+            var all by remember { mutableStateOf(false) }
+            Panel { facts.take(if (all) facts.size else 12).forEach { x -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(x.text, style = T.body); Text(x.heardBy.mapNotNull { id -> People.cast.firstOrNull { it.id == id }?.name }.joinToString(", ") { it }, style = T.small, color = L.c.soft) }; RoundButton(Icons.Close, "Esquecer", size = 48.dp, color = L.c.surface, tint = L.c.soft) { scope.launch { kit.dao.deleteFact(x.id) } } } } }
+            if (facts.size > 12 && !all) QuietButton("Ver todas (${facts.size})", Modifier.padding(top = 10.dp)) { all = true }
         }
 
         Section("Partes do Lingo")
@@ -330,12 +332,12 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
         val context = LocalContext.current
         val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
             if (uri != null) scope.launch {
-                note = runCatching { withContext(Dispatchers.IO) { val b = Backup(kit.dao).save(p); context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }.fold({ "Cópia de ${p.name} guardada." }, { "Não consegui guardar nesse lugar." })
+                note = runCatching { withContext(Dispatchers.IO) { val b = kit.backup.save(p); context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }.fold({ "Cópia de ${p.name} guardada." }, { "Não consegui guardar nesse lugar." })
             }
         }
         val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) scope.launch {
-                note = runCatching { withContext(Dispatchers.IO) { Backup(kit.dao).restore(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }) } }
+                note = runCatching { withContext(Dispatchers.IO) { kit.backup.restore(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }) } }
                     .fold({ id -> kit.settings.setCurrentProfile(id); "Perfil restaurado." }, { "Esse arquivo não é uma cópia do Lingo." })
             }
         }

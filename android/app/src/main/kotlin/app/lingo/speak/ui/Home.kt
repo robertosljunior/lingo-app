@@ -90,7 +90,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
     val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
     var turn by remember { mutableIntStateOf(0) }
     val plan by produceState<List<PlanItem>>(emptyList(), p.id, p.level, days.size, turn) { value = kit.study.plan(p) }
-    val interrupted by produceState<SessionRow?>(null, p.id) { value = kit.study.interrupted(p, kit.desk.open.value) }
+    val interrupted by produceState<List<SessionRow>>(emptyList(), p.id) { value = kit.study.interrupted(p, kit.desk.open.value + kit.calling.value) }
     val today = kit.study.today()
     val streak = Streak.current(days.filter { it.xp > 0 }.map { it.epochDay }, today)
     val spoken = days.firstOrNull { it.epochDay == today }?.speakingMs ?: 0
@@ -134,12 +134,12 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.go(Models) }
             }
         }
-        interrupted?.let { s ->
+        interrupted.firstOrNull()?.let { s ->
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
-                Text("A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório", style = T.strong, color = L.c.ink)
+                Text(if (interrupted.size == 1) "A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório" else "${interrupted.size} ligações ficaram sem relatório", style = T.strong, color = L.c.ink)
                 Text("O que você falou está salvo.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                BigButton("Ver o relatório", Modifier.fillMaxWidth()) {
-                    kit.desk.take(p, s.id)
+                BigButton(if (interrupted.size == 1) "Ver o relatório" else "Preparar os relatórios", Modifier.fillMaxWidth()) {
+                    interrupted.forEach { kit.desk.take(p, it.id) }
                     nav.go(Report(s.id, true))
                 }
             }
