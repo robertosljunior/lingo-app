@@ -509,9 +509,15 @@ def main():
     # From here on there is no internet: everything has to happen on the phone.
     # An emulator has a keyboard of its own and hides the one on the screen, which on a phone covers half of it.
     sh("settings put secure show_ime_with_hard_keyboard 1")
-    sh("cmd connectivity airplane-mode enable")
-    offline = sh("settings get global airplane_mode_on").strip() == "1" and "bytes from" not in sh("ping -c 1 -W 2 8.8.8.8")
-    note("airplane mode, nothing reaches the internet:", offline)
+    # Some emulators need to be told more than once.
+    for _ in range(8):
+        sh("cmd connectivity airplane-mode enable; svc wifi disable; svc data disable")
+        time.sleep(2)
+        plane, silent = sh("settings get global airplane_mode_on").strip(), "bytes from" not in sh("ping -c 2 -W 2 8.8.8.8")
+        offline = silent and not sh("dumpsys connectivity | grep 'Active default network: [0-9]'").strip()
+        if offline:
+            break
+    note("airplane mode", plane, "- nothing reaches the internet:", offline)
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
     watch = Watch()
