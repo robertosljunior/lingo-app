@@ -28,19 +28,31 @@ LEVELS = ["a beginner, with very short sentences and some grammar mistakes", "an
 
 def write_prompt(rng):
     acts = rng.sample(ACTS, 3)
-    return f"""Invent a role-play for a learner of English. Setting: {rng.choice(PLACES)}. The learner has three goals in the conversation, one of each kind: {acts[0]}; {acts[1]}; {acts[2]}.
-Each goal is a short instruction that starts with a verb, such as "Ask when it opens", "Explain why you are late" or "Describe your house".
+    return f"""Invent a role-play for a learner of English. Setting: {rng.choice(PLACES)}. The learner talks to one person there and has three goals. The kinds of goal are: {acts[0]}; {acts[1]}; {acts[2]}.
+Write each goal as a CONCRETE instruction about this scene, naming the thing it is about, never the kind itself. Good: "Ask when the shop opens", "Explain why you are late", "Describe the bag you lost", "Say what you want to eat". Bad: "Ask for information", "Describe a thing", "Give an opinion".
 For each goal write what the learner might say aloud:
-- "yes": 4 different sentences that really fulfil the goal, with different words, not repeating the words of the goal.
-- "no": 4 sentences that do NOT fulfil it but could fool somebody: one uses the same words with another meaning, one says they do not want or need it, one talks about something else in the same place, one is a vague short answer.
+- "yes": 4 sentences that really do it. Give real details (names, times, colours, reasons). Vary the words and the grammar a lot; at least two must not use any important word of the goal.
+- "no": 4 sentences a learner could really say in this scene that do NOT do it, though they are close: one uses the same words for another purpose, one asks when the goal is to tell or tells when the goal is to ask, one talks about another detail of the same thing, one refuses or says the opposite. Never write "I don't want to talk about it" or "I don't know what to say".
 The learner is {rng.choice(LEVELS)}.
 Reply with JSON only: {{"goals":[{{"goal":"...","yes":["...","...","...","..."],"no":["...","...","...","..."]}}, ...]}}"""
 
 
 def judge_prompt(goal, said):
-    return f"""In a conversation a learner of English has this goal: "{goal}"
+    return f"""A learner of English is practising a conversation. The task on the screen is: "{goal}"
 The learner says: "{said}"
-Does this sentence, by itself, fulfil the goal? Mistakes in grammar do not matter. Answer yes or no."""
+Has the learner done the task with these words? Grammar mistakes do not matter, and the task does not have to be mentioned: doing it is enough. If the words do something else, or are only about the same subject, it is not done. Answer yes or no."""
+
+
+# Pairs judged by hand, to know whether the judge can be trusted before it judges thousands.
+CHECK = [
+    ("Compare the two bikes", "The red one is lighter but the blue one is faster.", 1), ("Compare the two bikes", "I like bikes.", 0), ("Ask when the shop opens", "What time can I come in tomorrow morning?", 1),
+    ("Ask when the shop opens", "The shop opens at nine.", 0), ("Ask when the shop opens", "Do you sell umbrellas?", 0), ("Explain why you are late", "There was an accident on the bridge and the bus didn't move.", 1),
+    ("Explain why you are late", "I am never late.", 0), ("Explain why you are late", "When does it start?", 0), ("Ask how much the lamp is", "What do you want for this lamp?", 1), ("Ask how much the lamp is", "The lamp is too big for me.", 0),
+    ("Ask how much the lamp is", "I don't need the price, thanks.", 0), ("Tell the coach what hurts", "It's my left knee, when I run.", 1), ("Tell the coach what hurts", "Can I drink some water?", 0), ("Give the driver an address", "Take me to 12 Green Street, please.", 1),
+    ("Give the driver an address", "How long does it take?", 0), ("Say what you want to eat", "The soup for me, and some bread.", 1), ("Say what you want to eat", "I ate at home.", 0), ("Suggest a day to meet", "How about Friday after work?", 1),
+    ("Suggest a day to meet", "We met on Friday.", 0), ("Describe your sister", "She has short hair and she laughs all the time.", 1), ("Describe your sister", "My sister called me yesterday.", 0), ("Thank the nurse for the help", "You were so kind to me, really.", 1),
+    ("Thank the nurse for the help", "Can you help me?", 0), ("Refuse the offer politely", "It's very nice of you, but I can't accept.", 1), ("Refuse the offer politely", "Yes, I'd love to!", 0), ("Ask to change your seat", "Is it possible to sit next to the window?", 1),
+]
 
 
 class Writer:
@@ -87,6 +99,11 @@ def main():
     rng = random.Random(1000 + done)
     torch.manual_seed(1000 + done)
     w = Writer()
+    marks = w.judge([(g, x) for g, x, _ in CHECK])
+    for (g, x, y), p in zip(CHECK, marks):
+        if (p > .5) != bool(y):
+            print(f"judge disagrees with me: {p:.2f} [{g}] {x}")
+    print("judge agrees with", sum((p > .5) == bool(y) for (*_, y), p in zip(CHECK, marks)), "of", len(CHECK), flush=True)
     while done < wanted:
         scenes = [s for s in map(read, w.write([write_prompt(rng) for _ in range(24)])) if len(s) >= 2]
         pairs = []
