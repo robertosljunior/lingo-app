@@ -28,10 +28,14 @@ object Repair {
     /** "Wait a little" and "wait for me" are orders; "wait, no" and "wait, I want two" think again. */
     private val waiting = turn("wait(?= *[,.!;:]| +(?:no|actually|sorry|i)\\b)|")
     private val plain = turn("")
+    private val first = Regex("^(?:(?:oh|well|okay|yes|please|hey|shh)[,!.]? )*wait\\b", RegexOption.IGNORE_CASE)
 
-    /** [heard] without what was taken back. @param waits whether waiting is what one may answer here: then "wait" takes nothing back */
-    fun last(heard: String, waits: Boolean = false): String =
-        (if (waits) plain else waiting).findAll(heard).lastOrNull()?.let { heard.substring(it.range.last + 1) }?.takeIf { SpokenText.words(it).isNotEmpty() } ?: heard
+    /** "Wait, be careful": the word may be the whole answer. In "no, wait, the chicken" it never is. */
+    fun beginsWithWait(heard: String): Boolean = first.containsMatchIn(heard.trim())
+
+    /** [heard] without what was taken back. @param keepsWaiting "wait" takes nothing back */
+    fun last(heard: String, keepsWaiting: Boolean = false): String =
+        (if (keepsWaiting) plain else waiting).findAll(heard).lastOrNull()?.let { heard.substring(it.range.last + 1) }?.takeIf { SpokenText.words(it).isNotEmpty() } ?: heard
 }
 
 /**
@@ -41,7 +45,12 @@ object Repair {
 class Trigger(words: List<String>) {
     private val pattern = Regex("(?<![\\w'])(?:${words.joinToString("|") { Regex.escape(it.lowercase()) }})(?![\\w'])")
     private val hearsNo = words.any(Denial::isNo)
-    private val waits = words.any { it.equals("wait", true) }
+    private val written = words.associateBy { it.lowercase() }
 
-    fun fits(heard: String): Boolean = Denial.clauses(Repair.last(heard, waits)).any { c -> pattern.containsMatchIn(c) && (hearsNo || !Denial.of(c)) }
+    /** @param waiting asked when nothing else fits: "wait" at the beginning is an answer then, and takes nothing back */
+    fun fits(heard: String, waiting: Boolean = false): Boolean = (!waiting || Repair.beginsWithWait(heard)) && find(heard, waiting) != null
+
+    /** The word that was said, as it stands in the list: "Friday", not "friday". */
+    fun find(heard: String, waiting: Boolean = false): String? =
+        Denial.clauses(Repair.last(heard, waiting)).firstNotNullOfOrNull { c -> pattern.find(c)?.takeIf { hearsNo || !Denial.of(c) } }?.let { written.getValue(it.value) }
 }

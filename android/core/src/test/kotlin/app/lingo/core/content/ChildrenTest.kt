@@ -1,6 +1,7 @@
 package app.lingo.core.content
 
 import app.lingo.core.TestData
+import app.lingo.core.remindedLines
 import app.lingo.core.learning.ModuleFactory
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.Audience
@@ -20,7 +21,7 @@ class ChildrenTest {
     private fun heard(): Map<String, List<String>> {
         val alone = book.situations.filter { it.audience != Audience.ADULT }.associate { s ->
             val t = book.talk(s.id)
-            s.title to s.lines + t?.easier.orEmpty() + listOfNotNull(t?.surprise) + t?.reactions.orEmpty().flatten().map { it.text } + t?.facts.orEmpty().map { it.answer }
+            s.title to s.lines + t?.easier.orEmpty() + listOfNotNull(t?.surprise) + t?.reactions.orEmpty().flatten().map { it.text } + t?.remindedLines().orEmpty().map { it.second } + t?.facts.orEmpty().map { it.answer }
         }
         val together = groups.scenes.filter { it.situation.audience != Audience.ADULT }.associate { g -> g.situation.title to g.beats.flatMap { b -> b.lines.map { it.text } + b.echoes.map { it.line.text } } + g.facts.map { it.answer } }
         return alone + together

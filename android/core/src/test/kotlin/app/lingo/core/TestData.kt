@@ -1,5 +1,6 @@
 package app.lingo.core
 
+import app.lingo.core.scenario.SceneTalk
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import app.lingo.core.content.MinimalPairs
@@ -82,5 +83,14 @@ object TestData {
             val c = l.split('\t')
             Pair(c[0], c[1], c.getOrNull(2)?.split('|').orEmpty())
         }
+    }
+}
+
+/** Every line that a scene says with something in mind, with each thing it may have in mind, by the number of the line. */
+fun SceneTalk.remindedLines(): List<Pair<Int, String>> = reminded.flatMapIndexed { i, ways ->
+    ways.flatMap { w ->
+        val values = w.names.associateWith { n -> if (n == "name") listOf("Ana") else reactions.take(i).flatten().filter { n in it.names }.flatMap { it.values }.distinct() }
+        // One after another, and not every one with every other: they are read by a person.
+        List(values.values.maxOfOrNull { it.size } ?: 0) { k -> i + 1 to Regex("\\{([A-Za-z]+)\\}").replace(w.text) { m -> values[m.groupValues[1].lowercase()].orEmpty().let { if (it.isEmpty()) m.value else it[k % it.size] } } }
     }
 }

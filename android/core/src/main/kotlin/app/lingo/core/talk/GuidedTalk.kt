@@ -151,6 +151,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     private val usedReactions = HashSet<String>()
     private val facts = Answers(talk?.facts.orEmpty())
 
+    /** What the learner chose or told, by the name that the scene has for it: the dish is "soup". */
+    private val mind = HashMap<String, String>()
+
     /** Share of the scene already played, 0..1. */
     val progress: Float get() = next / (lines.size + 1f)
 
@@ -163,7 +166,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         val parts = Gist.sentences(heard)
         // Word for word a question of the scene: no general rule may take it for something else. A monster asked who it is says so.
         val expected = parts.firstNotNullOfOrNull { facts.expected(it, next) }
-        val woken = at?.let { i -> talk?.reactions?.getOrNull(i)?.firstOrNull { it.fits(heard) } }
+        val woken = at?.let { i -> talk?.reactions?.getOrNull(i) }.orEmpty().filter { it.text.isNotEmpty() }.let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
         if (expected == null) {
             explain(text)?.let { return it }
             when {
@@ -178,6 +181,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
             waited = at
             return Reply(woken.text)
         }
+        remember(parts.filter { Gist.of(it).asks != true }, words)
         val reaction = woken?.takeIf { !it.waits }?.text
         var known: String? = null
         var lead: String? = null
@@ -215,7 +219,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         }
         asides = 0
         val first = known ?: reaction ?: lead
-        if (next == surpriseAfter) {
+        // "A large coffee, please": nobody asks for the size of it then.
+        while (next < lines.size && talk?.reactions?.getOrNull(next).orEmpty().filter { it.early }.let { e -> e.isNotEmpty() && e.all { r -> r.names.all(mind::containsKey) } }) next++
+        if (surpriseAfter in 1..next) {
             surpriseAfter = -1
             at = null
             last = talk!!.surprise!!
@@ -223,11 +229,48 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         }
         if (next >= lines.size) return finish(first)
         at = next
-        val line = lines[next++]
+        val line = reminded(next++)
         last = line
         first?.let { return Reply("$it " + withoutGreeting(line)) }
         return Reply(if (startsWithReaction.containsMatchIn(line)) line else react(heard, words) + " " + line)
     }
+
+    /** Keeps in mind what this answer says, for the lines that come later. What the surprise asks for again is forgotten first. */
+    private fun remember(told: List<String>, words: List<String>) {
+        val all = talk?.reactions.orEmpty()
+        val i = at
+        val here = if (i != null) all.getOrNull(i).orEmpty() else all.flatten().filter { talk?.asksAgain in it.names }.also { talk?.asksAgain?.let(mind::remove) }
+        // The last word counts: "the fish, no, the soup" is a soup.
+        for (r in here + (if (i == null) emptyList() else all.drop(i + 1).flatten().filter { it.early })) for (n in r.names) told.asReversed().firstNotNullOfOrNull(r::told)?.let { mind[n] = it }
+        if (saysTheName(words)) mind["name"] = learnerName
+    }
+
+    /** "My name is Anna", when it is Ana: the ears never saw how it is written. */
+    private fun saysTheName(words: List<String>): Boolean {
+        val name = SpokenText.words(learnerName).joinToString(" ") { it.lowercase() }
+        val text = words.joinToString(" ")
+        if (name.isEmpty()) return false
+        if (Regex("(?<![\\w'])${Regex.escape(name)}(?![\\w'])").containsMatchIn(text)) return true
+        val said = introduction.find(text)?.groupValues?.get(1) ?: words.singleOrNull() ?: return false
+        return name.length >= 3 && said.first() == name.first() && distance(said, name) <= if (name.length <= 4) 1 else 2
+    }
+
+    private fun distance(a: String, b: String): Int {
+        var row = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val new = IntArray(b.length + 1)
+            new[0] = i
+            for (j in 1..b.length) new[j] = minOf(row[j] + 1, new[j - 1] + 1, row[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            row = new
+        }
+        return row[b.length]
+    }
+
+    /** Line [i], with what is known already in its place. */
+    private fun reminded(i: Int): String = talk?.reminded?.getOrNull(i)?.firstOrNull { r -> r.names.all(mind::containsKey) }?.let { hole.replace(it.text) { m -> filled(m.groupValues[1]) } } ?: lines[i]
+
+    /** {dish} is "soup" and {Dish} is "Soup". */
+    private fun filled(name: String): String = mind.getValue(name.lowercase()).let { v -> if (name[0].isUpperCase()) v.replaceFirstChar(Char::uppercase) else v }
 
     /** Answers, and comes back to what was being asked; not every time, because nobody repeats the same question three times in a row. */
     private fun aside(answer: String): Reply {
@@ -302,6 +345,10 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     }
 
     companion object {
+        // Android wants the closing brace escaped too, unlike Java.
+        private val hole = Regex("\\{([A-Za-z]+)\\}")
+        private val introduction = Regex("\\b(?:my name is|my name's|i am|i'm|call me|it is|it's|this is) (\\w+)")
+
         /** What people say while they think; also hides the time the models need. */
         val fillers = listOf("Mm-hm.", "Okay, right.", "Hmm, I see.")
 

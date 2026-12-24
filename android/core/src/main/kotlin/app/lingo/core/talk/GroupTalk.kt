@@ -53,7 +53,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
-        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(heard) }
+        val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
         val expected = parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {

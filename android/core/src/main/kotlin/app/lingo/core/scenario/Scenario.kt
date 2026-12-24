@@ -84,17 +84,40 @@ class Fact(val questions: List<String>, val answer: String, val from: Int = 1) {
     }
 }
 
-/** A reaction to an answer that has one of the [words]. One that [waits] leaves the question open: "I need a minute" is no answer yet. */
-class Reaction(words: List<String>, written: String) {
+/**
+ * A reaction to an answer that has one of the [words]. One that [waits] leaves the question open: "I need a minute" is no answer yet.
+ *
+ * @param names what the scene keeps in mind of it, such as "dish"; then the text may be empty
+ * @param value how it is said later, when not by the very word: "the garden room" for "quiet"
+ * @param early may also be told before anybody asks, and is not asked then
+ */
+class Reaction(val words: List<String>, written: String, val names: List<String> = emptyList(), private val value: String? = null, val early: Boolean = false) {
     private val trigger = Trigger(words)
     val waits: Boolean = written.startsWith(WAIT)
     val text: String = written.removePrefix(WAIT)
-    fun fits(heard: String): Boolean = trigger.fits(heard)
+    fun fits(heard: String, waiting: Boolean = false): Boolean = trigger.fits(heard, waiting)
 
-    private companion object {
-        const val WAIT = "(wait) "
+    /** What is kept in mind of [heard]; null when it has none of the words. */
+    fun told(heard: String): String? = trigger.find(heard)?.let { value ?: it }
+
+    /** Everything that may be kept in mind here. */
+    val values: List<String> get() = value?.let(::listOf) ?: words
+
+    companion object {
+        private const val WAIT = "(wait) "
+        private val form = Regex("""\?(?:([a-z]+(?:,[a-z]+)*)(\+)?(?:\(([^)]*)\))?)? ([^=]+?)(?: => (.*))?""")
+
+        /** "? word|word => text", "?dish soup|fish => text", "?room(the garden room) garden|quiet => text", "?size+ small|large". */
+        fun parse(line: String): Reaction {
+            val (names, early, value, words, text) = requireNotNull(form.matchEntire(line)) { "bad reaction: $line" }.destructured
+            require(names.isNotEmpty() || text.isNotEmpty()) { "a reaction that says nothing and keeps nothing: $line" }
+            return Reaction(words.split('|').map { it.trim() }, text.trim(), names.split(',').filter { it.isNotEmpty() }, value.ifEmpty { null }, early.isNotEmpty())
+        }
     }
 }
+
+/** A line said in another way when the scene has all of [names] in mind: "So, how is the {dish}?" */
+class Reminded(val names: List<String>, val text: String)
 
 /** What makes the lines of a scene a talk. It stays out of [Situation], which travels with every saved call. */
 class SceneTalk(
@@ -103,6 +126,10 @@ class SceneTalk(
     /** Each line said in an easier way. */
     val easier: List<String>,
     val reactions: List<List<Reaction>>, val facts: List<Fact>, val words: List<WordNote>, val surprise: String?,
+    /** For each line, what it becomes when something is known already; the first that fits is taken. */
+    val reminded: List<List<Reminded>> = emptyList(),
+    /** What the surprise makes uncertain and asks for again: there is no more of the fish. */
+    val asksAgain: String? = null,
 )
 
 /** Reads assets/scenarios.txt. */
@@ -133,6 +160,8 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
             val facts = ArrayList<Fact>()
             val notes = ArrayList<WordNote>()
             var surprise: String? = null
+            var asksAgain: String? = null
+            var reminded = ArrayList<ArrayList<Reminded>>()
             fun parts(s: String) = s.split('|').map { it.trim() }
             fun flush() {
                 val h = head ?: return
@@ -146,7 +175,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                 fields["swap"]?.let { swaps[out.last().id] = it }
                 if (easier.isNotEmpty()) {
                     require(easier.size == lines.size && goals.size == 3) { "incomplete talk: ${h[1]}" }
-                    talks[out.last().id] = SceneTalk(goals.toList(), easier.toList(), reactions, facts.toList(), notes.toList(), surprise)
+                    talks[out.last().id] = SceneTalk(goals.toList(), easier.toList(), reactions, facts.toList(), notes.toList(), surprise, reminded, asksAgain)
                 }
                 fields.clear()
                 lines.clear()
@@ -156,6 +185,8 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                 facts.clear()
                 notes.clear()
                 surprise = null
+                asksAgain = null
+                reminded = ArrayList()
             }
             for (raw in text.lineSequence()) {
                 val l = raw.trim()
@@ -165,12 +196,13 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                         head = l.drop(3).split('|').map { it.trim() }.also { require(it.size == 7) { "bad scenario header: $l" } }
                     }
                     l.isEmpty() || l.startsWith("#") -> Unit
-                    l.startsWith("- ") -> { lines += l.drop(2); reactions += ArrayList<Reaction>() }
+                    l.startsWith("- ") -> { lines += l.drop(2); reactions += ArrayList<Reaction>(); reminded += ArrayList<Reminded>() }
+                    l.length > 1 && l[0] == '-' && l[1].isLetter() -> reminded.last() += Reminded(l.substring(1).substringBefore(' ').split(','), l.substringAfter(' ').trim())
                     l.startsWith("~ ") -> easier += l.drop(2)
-                    l.startsWith("? ") -> reactions.last() += l.drop(2).split("=>").let { Reaction(parts(it[0]), it[1].trim()) }
+                    l.startsWith("?") -> reactions.last() += Reaction.parse(l)
                     Fact.fits(l) -> facts += Fact.parse(l)
                     l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
-                    l.startsWith("* ") -> surprise = l.drop(2)
+                    l.startsWith("*") -> { surprise = l.substringAfter(' ').trim(); asksAgain = l.substring(1).substringBefore(' ').ifEmpty { null } }
                     l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))
                     else -> fields[l.substringBefore(':')] = l.substringAfter(':').trim()
                 }

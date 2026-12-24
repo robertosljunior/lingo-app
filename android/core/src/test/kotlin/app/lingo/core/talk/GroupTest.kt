@@ -1,6 +1,7 @@
 package app.lingo.core.talk
 
 import app.lingo.core.TestData
+import app.lingo.core.remindedLines
 import app.lingo.core.content.Decency
 import app.lingo.core.people.People
 import app.lingo.core.scenario.ScriptLine
@@ -101,7 +102,7 @@ class GroupTest {
     /** Everything the people of the scenes may say besides their lines, and whether children play them. */
     private fun spokenInScenes(): List<Pair<Boolean, String>> = TestData.book.situations.flatMap { s ->
         val t = TestData.book.talk(s.id)!!
-        (t.easier + t.reactions.flatten().map { it.text } + t.facts.map { it.answer } + t.words.flatMap { listOf(it.word, it.simple) } + t.surprise!!).map { (s.audience != Audience.ADULT) to it }
+        (t.easier + t.reactions.flatten().map { it.text } + t.remindedLines().map { it.second } + t.facts.map { it.answer } + t.words.flatMap { listOf(it.word, it.simple) } + t.surprise!!).map { (s.audience != Audience.ADULT) to it }
     } + book.scenes.flatMap { g -> (g.words.flatMap { listOf(it.word, it.simple) } + g.facts.map { ScriptLine.parse(it.answer).text.replace("{who}", "my mother") }).map { (g.situation.audience != Audience.ADULT) to it } }
 
     @Test

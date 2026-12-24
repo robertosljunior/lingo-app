@@ -8,11 +8,16 @@
 # ~ the line above, said in an easier way
 # ? word|word => a reaction, when the answer to that line has one of these words and does not deny them. A list about
 #   saying no (no, not, never) hears a no. With (wait) in front of it, the person waits and the question stays open.
+# ?dish soup|fish => a reaction, and the scene keeps in mind that the dish is "soup". Without "=> …" it only keeps it.
+#   ?room(the garden room) garden|quiet    how it is said later, when not by the very word
+#   ?size+ small|large    may also be told before anybody asks, and then the line is left out
+# -dish So, how is the {dish}?   what the line above becomes when the dish is known. {name} is the learner, once they said it.
 # @ question | question => what the other person knows, when the learner asks
 # @4 question => the same from the fourth line on, where things have changed; before that the plain one counts
 # {me} in an answer is the name of whoever plays the other person
 # = word | what it means here, in easy English | in Portuguese
 # * something unexpected, now and then, between the third line and the fourth: it may contradict neither
+#   *dish there is no more of that. What would you like instead?    forgets the dish and hears which one it is now
 # swap: the title of the scene that this one turns around, optional
 
 
@@ -28,6 +33,7 @@ words: booking, key card, floor, breakfast, quiet
 ? no|not|don't => No problem, we still have a few rooms.
 - Lovely. How many nights are you staying?
 ~ How many nights: one, two or three?
+?nights two|three|four|five|six
 ? one night|just one|only one => Just one night? That's short, but you'll sleep well.
 ? week|seven|ten => A whole week! You'll know every cat in this street.
 - And what brings you to the city?
@@ -35,13 +41,15 @@ words: booking, key card, floor, breakfast, quiet
 ? work|meeting|business|conference => Work, I see. Then you need a good desk and a strong coffee.
 ? holiday|vacation|fun|visit|tourist|tourism => A holiday! The old town is ten minutes on foot.
 - I have a room near the lift or one with a view of the garden. Which one would you like?
+-nights For {nights} nights I have a room near the lift, or one with a view of the garden. Which one would you like?
 ~ Room one is near the lift. From room two you can see the garden. Which one do you want?
-? garden|second|quiet|two => The garden room is my favourite. You only hear birds.
-? lift|first|near => Good, then you won't have to walk far with your bags.
+?room(the garden room) garden|second|quiet|two => The garden room is my favourite. You only hear birds.
+?room(the room near the lift) lift|first|near => Good, then you won't have to walk far with your bags.
 - Breakfast is from seven to ten. Is there anything you can't eat?
 ~ Is there any food that is bad for you?
 ? milk|nuts|gluten|meat|fish|egg|eggs|cheese|seafood => Thank you for telling me. I'll write it down for the kitchen.
 - Here's your key card. Is there anything else I can help you with?
+-room Here's your key card for {room}. Is there anything else I can help you with?
 ~ Do you need anything else from me?
 @ Is there Wi-Fi? | What is the password? => Yes, it's free. The password is on your key card.
 @ How much is it? | What is the price for one night? => It's ninety pounds a night, and breakfast is included.
@@ -75,12 +83,13 @@ words: suitcase, flight number, tag, deliver, describe
 - Can you describe the bag for me? Colour, size, anything special about it?
 ~ What does your bag look like? What colour is it?
 ? black => Black. Half of the bags in the world are black. We need one more detail.
-? red|yellow|green|pink|orange => A bright colour! That helps a lot.
+?colour red|yellow|green|pink|orange|purple => A bright colour! That helps a lot.
 - Is there anything inside that you need today?
 ~ Do you need something from the bag today, like medicine?
 ? medicine|pills|medication => Medicine is important. I'll mark your bag as urgent.
 ? clothes|toothbrush|charger => We can give you a small bag with a toothbrush and a T-shirt.
 - We usually find bags within a day. Where should we deliver it?
+-colour We usually find bags within a day, and {colour} ones are easy to see. Where should we deliver it?
 ~ Which hotel are you staying at? We can send the bag there.
 - Good. We'll send you a message when it leaves the airport. What time is best for the driver?
 ~ When can the driver come? In the morning, or in the evening?
@@ -227,7 +236,7 @@ words: window seat, land, trip, visit, nervous
 - Hello! Looks like we're neighbours for the next few hours. Where are you heading?
 ~ Where are you going today?
 ? home => Going home is always the best flight.
-? london|lisbon|paris|york|brazil => Oh, I've always wanted to spend more time there.
+?city London|Lisbon|Paris|New York|Rome|Madrid|Dublin|Toronto|Miami|Orlando|Tokyo|Rio|São Paulo|Sao Paulo|Brazil => Oh, I've always wanted to spend more time there.
 - Oh, nice. Is it for work or for fun?
 ~ Is it a holiday, or are you working?
 ? work => Work. At least somebody else pays for the ticket.
@@ -244,6 +253,7 @@ words: window seat, land, trip, visit, nervous
 - If you could go anywhere in the world tomorrow, where would you go?
 ~ You can go to any place tomorrow. Which place do you choose?
 - It was lovely talking to you. What's the first thing you'll do when we land?
+-city It was lovely talking to you. What's the first thing you'll do in {city}?
 ~ What will you do first when we arrive?
 @ Where are you going? | And you, where are you heading? => I'm going to visit my sister. She has a new baby, and I'm bringing far too many toys.
 @ Do you fly a lot? | Is this your first time on a plane? => Three or four times a year. I still check where the exits are.
@@ -274,8 +284,8 @@ words: cancelled, delay, platform, connection, refund
 ? now|hour|noon|soon => That's soon. Let's be quick, then.
 - There's a coach in twenty minutes, or a train in an hour. Which one is better for you?
 ~ You can take a bus in twenty minutes or a train in one hour. Which one do you want?
-? bus|coach|first|twenty => The coach, then. It leaves from the front of the station.
-? train|second|hour => The train is slower to come, but it has a toilet and coffee.
+?way(the coach) bus|coach|first|twenty => The coach, then. It leaves from the front of the station.
+?way(the train) train|second|hour => The train is slower to come, but it has a toilet and coffee.
 - Do you have much luggage with you?
 ~ Do you have many bags?
 ? no|one|small => Good, then you can walk fast.
@@ -283,6 +293,7 @@ words: cancelled, delay, platform, connection, refund
 - You can ask for a refund online. Would you like me to explain how?
 ~ You can get your money back on our website. Do you want to know how?
 - Is somebody waiting for you there?
+-way So you're taking {way}. Is somebody waiting for you there?
 ~ Is a person waiting for you there?
 ? yes|friend|mother|wife|husband|family => Send a message now, before the phones get busy.
 @ Why was it cancelled? | What happened to the train? => There's a tree on the line. A very big one, they say.
@@ -300,7 +311,7 @@ words: cancelled, delay, platform, connection, refund
 = refund | your money back | reembolso
 = luggage | your bags when you travel | bagagem
 = delay | when something happens later than planned | atraso
-* Hang on. They're saying now that the coach is already full. Would you share a taxi with two other people?
+*way Hang on. They're saying now that the coach is already full. Would you share a taxi with two other people?
 
 ## travel | Planejando uma viagem dos sonhos | a video call with a friend | someone planning a holiday | a friend who loves travelling | 2 | all
 mission: Montar juntos o roteiro de uma viagem.
@@ -311,9 +322,10 @@ goals: Say where you want to go | Agree on what to do there | Decide what to tak
 words: beach, mountains, pack, budget, itinerary
 - Okay, I'm so excited. Beach, mountains or a big city?
 ~ Where do you want to go: to the beach, to the mountains or to a city?
-? beach|sea => The beach! I can smell the sunscreen already.
-? mountain|mountains|snow => Mountains! I need better shoes, then.
-? city|paris|london|york|tokyo|japan|italy => A big trip! I'm looking at the photos right now.
+?trip(the beach) beach|sea => The beach! I can smell the sunscreen already.
+?trip(the mountains) mountain|mountains|snow => Mountains! I need better shoes, then.
+?trip Paris|London|New York|Tokyo|Japan|Italy => A big trip!
+? city|cities => A big trip! I'm looking at the photos right now.
 - Good choice! What would you like to do on the first day?
 ~ What do you want to do on day one?
 ? sleep|rest => Resting first. You're a wise person.
@@ -328,6 +340,7 @@ words: beach, mountains, pack, budget, itinerary
 ? yes|sure|love => Good. You go first, and I'll watch your face.
 ? no|not|never => Ha! Then I'll put some biscuits in my bag for you.
 - So, what's our plan? Tell me everything from the beginning.
+-trip So, we're going to {trip}! What's our plan? Tell me everything from the beginning.
 ~ Tell me the plan: where, how many days, and what do we do?
 @ How much money do we need? | Is it expensive? => If we eat like locals and sleep in small places, it's not so bad.
 @ When can you go? | Which month is best? => I'm free in May. It's not too hot, and there are fewer people.
@@ -355,12 +368,14 @@ words: menu, starter, main course, still water, bill
 - Of course. Are you ready to order, or do you need a minute?
 ~ Do you know what you want to eat, or do you need more time?
 ? minute|time|not yet|wait => (wait) Take your time. The kitchen isn't going anywhere.
-? chicken|fish|meat|pasta|soup|pizza|salad => That's what I eat on my break.
+?dish+ chicken|fish|meat|pasta|soup|pizza|salad => That's what I eat on my break.
 - Great choice. Would you like rice or potatoes with that?
+-dish Great choice. Would you like rice or potatoes with your {dish}?
 ~ With rice, or with potatoes?
 ? rice => Rice it is.
 ? potato|potatoes|chips|fries => Potatoes. They come from a farm near here.
 - How is everything?
+-dish So, how is the {dish}?
 ~ Is the food good?
 ? good|great|delicious|nice|excellent => The chef will be happy. He never shows it, but he will be.
 ? cold|salty|bad|not => Oh, I'm sorry. I'll take it back to the kitchen for you.
@@ -384,7 +399,7 @@ words: menu, starter, main course, still water, bill
 = homemade | made here, not bought in a shop | feito na casa
 = still water | water without gas | água sem gás
 = tempt | make you want something | tentar, dar vontade
-* I'm so sorry, I've just talked to the kitchen, and there's no more of that today. What would you like instead?
+*dish I'm so sorry, I've just talked to the kitchen, and there's no more of that today. What would you like instead?
 
 ## food | Prato errado | a restaurant on a busy night | a customer who got the wrong dish | the manager | 3 | adult
 mission: Reclamar com educação e resolver o problema.
@@ -397,9 +412,11 @@ words: order, instead, undercooked, replace, apologise
 ~ Hello, I'm the manager. What is wrong with your food?
 - Oh, I'm very sorry about that. What did you order?
 ~ I'm sorry. What did you want to eat?
-? fish|salmon => The fish. I know exactly which table got it.
+?dish fish|salmon => The fish. I know exactly which table got it.
+?dish chicken|pasta|soup|steak|meat|salad|pizza|lasagna|risotto
 ? without|allergic|allergy => An allergy is serious. Please don't eat any of that one.
 - I can ask the kitchen to make it right away, or bring you something else. What would you prefer?
+-dish I can ask the kitchen to make the {dish} right away, or bring you something else. What would you prefer?
 ~ I can bring the right dish, or a different one. Which is better for you?
 ? right|same|correct|first => Straight away. You'll be the first in line.
 ? another|different|else => Of course. Choose anything you like from the menu.
@@ -421,7 +438,7 @@ words: order, instead, undercooked, replace, apologise
 = apologise | say sorry | pedir desculpas
 = instead | in the place of the other one | em vez disso
 = prefer | like more | preferir
-* Oh dear. The waiter says that we have no more of that dish tonight. Would you let me choose something special for you?
+*dish Oh dear. The waiter says that we have no more of that dish tonight. Would you let me choose something special for you?
 
 ## food | Ensinando uma receita | a kitchen, on a video call | the cook who knows the recipe | a friend who wants to learn it | 3 | all
 mission: Ensinar um prato brasileiro passo a passo.
@@ -432,8 +449,11 @@ goals: Say what ingredients are needed | Explain the steps in order | Warn about
 words: chop, stir, boil, a pinch of, until golden
 - I've got my apron on! What are we cooking today?
 ~ What dish will you teach me?
-? beans|feijoada|rice => A real Brazilian dish! I'm so excited.
-? cake|brigadeiro|sweet|dessert => Something sweet? You already know me too well.
+?dish beans|rice => A real Brazilian dish! I'm so excited.
+? feijoada|moqueca|farofa|tapioca|acarajé => A real Brazilian dish! I'm so excited.
+?dish cake => Something sweet? You already know me too well.
+? brigadeiro|pudim|sweet|dessert => Something sweet? You already know me too well.
+?dish chicken|fish|soup|pasta|pancakes|bread
 - Sounds delicious. What do I need to buy?
 ~ What do we need for it?
 ? cheese|chocolate => I like it already.
@@ -450,6 +470,7 @@ words: chop, stir, boil, a pinch of, until golden
 ? salt => Salt! Yes. I put a lot. I mean, a lot.
 ? burn|burned|burnt|hot => That explains the smoke.
 - It smells amazing. When do people eat this in Brazil?
+-dish It smells amazing. When do people eat {dish} in Brazil?
 ~ It smells so good! When do Brazilians eat this?
 ? sunday|weekend|family => A dish for the family. That's the best kind.
 ? party|birthday|parties => Then I'll make it for my birthday.
@@ -474,14 +495,16 @@ goals: Order a drink and something to eat | Say how you like it | Say if it is t
 words: small, large, with milk, to go, cake
 - Hi! What can I get for you?
 ~ What do you want to drink?
-? coffee|cappuccino|latte|espresso => Good choice. I've just ground the coffee.
-? tea => Tea! I like you already.
-? chocolate => Hot chocolate, on a day like this? Perfect.
+?drink coffee|cappuccino|latte|espresso => Good choice. I've just ground the coffee.
+?drink tea => Tea! I like you already.
+?drink(hot chocolate) chocolate => Hot chocolate, on a day like this? Perfect.
 - Sure. Small, medium or large?
 ~ Do you want a small cup, a medium one or a large one?
-? large|big => Long day, I see.
-? small => Small and strong. Got it.
+?size+ large|big => Long day, I see.
+?size+ small => Small and strong. Got it.
+?size+ medium
 - Would you like something to eat with that? The carrot cake is really good.
+-drink Would you like something to eat with your {drink}? The carrot cake is really good.
 ~ Do you want to eat something too? We have carrot cake.
 ? yes|sure|cake|carrot => You won't be sorry. I had two pieces this morning.
 ? no|thanks|nothing => No problem. It will still be here tomorrow. Maybe.
@@ -492,6 +515,9 @@ words: small, large, with milk, to go, cake
 - What name should I write on the cup?
 ~ What is your name? I'll write it on the cup.
 - Here you go! Have you got any plans for today?
+-size,drink,name One {size} {drink} for {name}, here you go! Have you got any plans for today?
+-size,drink One {size} {drink}, here you go! Have you got any plans for today?
+-drink Here's your {drink}! Have you got any plans for today?
 ~ Here is your coffee. What are you going to do today?
 ? work => Work! Then you really need this coffee.
 ? nothing|rest|sleep => Nothing at all? That's my favourite plan.
@@ -506,7 +532,7 @@ words: small, large, with milk, to go, cake
 = medium | not small and not large | médio
 = to go | to take with you | para viagem
 = plans | things you want to do later | planos
-* Oh, sorry! The machine has just stopped. It needs five minutes. Will you wait, or would you like a cold drink?
+*drink Oh, sorry! The machine has just stopped. It needs five minutes. Will you wait, or would you like a cold drink?
 
 ## food | Piquenique no parque | a sunny park | someone organising a picnic | a friend helping you | 1 | kid
 mission: Decidir o que levar para o piquenique.
@@ -517,9 +543,10 @@ goals: Say what food you like | Choose three things to bring | Pick a game to pl
 words: sandwich, juice, blanket, ants, share
 - Yay, a picnic! What food should we bring?
 ~ What food do you like for a picnic?
-? cake|cookies|chocolate|ice => Sweet things first! Good plan.
-? sandwich|sandwiches|bread|cheese => Sandwiches! I can help you make them.
-? pizza => Pizza in the park? You're a genius.
+?food cake|cookies|chocolate => Sweet things first! Good plan.
+?food(ice cream) ice => Sweet things first! Good plan.
+?food(sandwiches) sandwich|sandwiches|bread|cheese => Sandwiches! I can help you make them.
+?food pizza => Pizza in the park? You're a genius.
 - Yum! And what should we drink?
 ~ Do we take juice, milk or water?
 ? juice|orange|apple => Juice! And a cup for the bees.
@@ -527,6 +554,7 @@ words: sandwich, juice, blanket, ants, share
 ~ Is there some food you say "yuck" to?
 ? broccoli|onion|onions|vegetables|tomato|fish => Ha! Me too. Don't tell anybody.
 - Oh no, there are ants on the blanket! What should we do?
+-food Oh no, there are ants on the {food}! What should we do?
 ~ Little ants want our food! What do we do?
 ? run|go|move|away => Quick, take the cake! Run!
 ? share|give|food|bread => You're so kind. They're having a party now.
@@ -556,6 +584,7 @@ words: team, desk, meeting, lunch break, responsible for
 - Hey, you must be the new one! Welcome. What's your name?
 ~ Hello! Are you the new person? What is your name?
 - Nice to meet you. So what will you be working on?
+-name Nice to meet you, {name}. So what will you be working on?
 ~ What is your job going to be here?
 ? data|computer|computers|software|developer|engineer => Great, we've been waiting for somebody like you. The computers don't like me.
 ? sales|customers|marketing => Then you'll talk a lot. Good, this office is too quiet.
@@ -730,9 +759,12 @@ words: apologise, look into it, right away, compensation, understand
 ? understand|sorry|right => All right. At least you're listening.
 - So what are you going to do about it?
 ~ So, what is your plan?
-? tomorrow|today|friday => Finally, a real date.
+?day tomorrow|today => Finally, a real date.
+?day(on Friday) friday => Finally, a real date.
+?day(on Monday) monday => Finally, a real date.
 ? money|refund|back => My money back? Hmm. I'd rather have clean clothes, to be honest.
 - And how do I know it will really happen this time?
+-day And how do I know that it will really be here {day}?
 ~ How can I be sure that it will come?
 ? promise|call|email|message => And if it doesn't? Never mind. Send me that in writing, please.
 - All right. Can you confirm everything for me once more?
@@ -802,8 +834,10 @@ words: reschedule, available, slot, suit, confirm
 ? can't|cannot|sorry|cancel|move|change => Oh, I see. Thank you for calling before and not after.
 - I see, these things happen. When would work for you?
 ~ No problem. Which day is good for you?
-? monday|tuesday|wednesday|thursday|friday|week => Let me look at my calendar.
+?day+ Monday|Tuesday|Wednesday|Thursday|Friday => Let me look at my calendar.
+? week|day => Let me look at my calendar.
 - Hmm, I'm travelling on that day. Do you have another option?
+-day Hmm, I'm travelling on {day}. Do you have another option?
 ~ I'm not here that day. Can you give me another day?
 - Would it be better to meet online or in person?
 ~ Do you want to meet on the computer or face to face?
@@ -873,14 +907,19 @@ goals: Describe how you feel | Say when it started | Ask what you should do
 words: headache, fever, sore throat, since, medicine
 - Good morning. Please take a seat. What seems to be the problem?
 ~ Hello. Sit down, please. What is wrong?
-? head|headache => Headaches are horrible. Do you drink enough water?
-? throat|cough => Let me have a look. Say "ah", please.
-? stomach|belly => Your stomach. I'll be gentle, I promise.
+?pain(your head) head|headache => Headaches are horrible. Do you drink enough water?
+?pain(your throat) throat|cough => Let me have a look. Say "ah", please.
+?pain(your stomach) stomach|belly => Your stomach. I'll be gentle, I promise.
+?pain(your back) back
+?pain(your leg) leg|knee|foot
+?pain(your arm) arm|hand|shoulder
+?pain(your ear) ear|ears
 - I'm sorry to hear that. When did it start?
 ~ I'm sorry. What day did it start?
 ? week|month|long => That's quite a long time. I'm glad you came.
 ? today|yesterday|night => So it's new. Good, we can stop it early.
 - Does it hurt when you move or when you eat?
+-pain Does {pain} hurt more when you move or when you eat?
 ~ When does it hurt: when you walk, when you eat?
 - Are you taking any medicine at the moment?
 ~ Do you take any medicine now?
@@ -927,9 +966,10 @@ words: cough, tablets, allergic, twice a day, side effects
 ? yes|allergic|aspirin|penicillin => Good that you told me. This one is safe for you.
 - These should help. Do you prefer tablets or syrup?
 ~ This will help you. Do you want pills or something to drink?
-? syrup|drink => The syrup tastes of cherry. Well, a sad cherry.
+?syrup syrup|drink => The syrup tastes of cherry. Well, a sad cherry.
 ? tablets|pills => Tablets. Small ones, don't worry.
 - Take one in the morning and one at night. Can you repeat that for me?
+-syrup Take one spoon in the morning and one at night. Can you repeat that for me?
 ~ One in the morning and one at night. Can you say it back to me?
 - If you don't feel better in three days, see a doctor. Anything else?
 ~ If it's not better in three days, go to the doctor. Do you need another thing?
@@ -1082,21 +1122,24 @@ words: size, try on, fitting room, too small, cheaper
 ~ Hello! What do you want to buy?
 ? look|looking|looking around|just => Of course, take your time. I'm right here.
 ? party|wedding => A party! We need something that shines a little.
-? coat|jacket|sweater => Good timing. The cold is coming.
+?piece coat|jacket|sweater => Good timing. The cold is coming.
+?piece shirt|dress|skirt|T-shirt|suit|hat
 - Nice. What size do you wear?
 ~ What is your size: small, medium or large?
 ? don't know|not sure => No problem. I think a medium will fit you.
 - We have it in blue, black and green. Which colour do you like?
 ~ Blue, black or green: which colour?
-? black => Black goes with everything. Even with coffee.
-? blue => Blue will look lovely on you.
-? green => Green! Not many people are that brave.
+?colour+ black => Black goes with everything. Even with coffee.
+?colour+ blue => Blue will look lovely on you.
+?colour+ green => Green! Not many people are that brave.
 - The fitting rooms are over there. How does it fit?
+-colour Here it is in {colour}, and the fitting rooms are over there. How does it fit?
 ~ You can try it over there. Is it too big or too small?
 ? big|large|long => Too big? I'll bring you a smaller one.
 ? small|tight|short => Too small? One minute, I'll get the next size.
 ? perfect|good|great|well => I knew it! I have a good eye.
 - It looks great on you! Would you like to see anything else?
+-piece That {piece} looks great on you! Would you like to see anything else?
 ~ You look great! Do you want to see more?
 - Would you like a bag for that?
 ~ Do you want a bag?
@@ -1208,10 +1251,12 @@ goals: Ask where things are | Ask about a product | Thank the person
 words: aisle, shelf, fresh, on sale, basket
 - Hello! Can I help you find something?
 ~ Hello! What are you looking for?
-? milk|cheese|yogurt|butter => Dairy, then. Everybody comes for that and leaves with chocolate.
-? bread => The bread has just come out of the oven. Can you smell it?
-? rice|beans|pasta => I know where that is with my eyes closed.
+?food milk|cheese|yogurt|butter => Dairy, then. Everybody comes for that and leaves with chocolate.
+?bread bread => The bread has just come out of the oven. Can you smell it?
+?food rice|beans|pasta => I know where that is with my eyes closed.
 - That's in aisle four, next to the bread. What else is on your list?
+-bread It's right here, next to the milk. What else is on your list?
+-food You'll find the {food} in aisle four, next to the bread. What else is on your list?
 ~ It's in aisle four. What else do you need?
 ? nothing|all|that's => That was a short list!
 ? chocolate|cookies|sweets|cake => Now we're talking.
@@ -1254,9 +1299,11 @@ words: present, robot, puzzle, birthday, wrap
 ? robot|car|doll|ball|game => Good eyes! That one is very popular.
 - A present! Who is it for?
 ~ It's a present! Who will get it?
-? friend => A friend! Lucky friend.
-? brother|sister => How kind of you. Do you share your toys too?
+?who+ friend => A friend! Lucky friend.
+?who+ brother|sister => How kind of you. Do you share your toys too?
+?who+ cousin|mum|dad|classmate|grandmother|grandfather
 - What does your friend like to play with?
+-who What does your {who} like to play with?
 ~ What does your friend play with?
 ? ball|football|soccer => Somebody who runs a lot. I know just the thing.
 ? dinosaur|dinosaurs|cars|car => Oh, we have a whole wall of those!
@@ -1294,7 +1341,7 @@ words: rent, bills, furnished, deposit, move in
 - Are you looking for yourself or for a family?
 ~ Is it only for you, or for a family?
 ? alone|me|myself => Just you. Then there's room for books and plants.
-? family|wife|husband|children|kids|son => A family! There's a park two minutes away.
+?family family|wife|husband|children|kids|son|daughter => A family! There's a park two minutes away.
 - The rent is nine hundred a month. Does that work for you?
 ~ It's nine hundred a month. Is that all right for you?
 ? expensive|much|high => I understand. It does include the water, at least.
@@ -1303,10 +1350,12 @@ words: rent, bills, furnished, deposit, move in
 ~ What is your job?
 - Do you have any pets?
 ~ Do you have a dog or a cat?
-? dog => A dog. Hmm. Is it a dog that sings at night?
-? cat => A cat is fine. The last one lived here longer than the people did.
+?pet dog => A dog. Hmm. Is it a dog that sings at night?
+?pet cat => A cat is fine. The last one lived here longer than the people did.
 ? no => No pets. The plants on the balcony will be happy.
 - When would you like to move in?
+-family When would you and your family like to move in?
+-pet When would you and the {pet} like to move in?
 ~ When do you want to come and live here?
 @ Are the bills included? | Do I pay for water and electricity? => Water is included. Electricity and internet are about eighty more.
 @ Is it quiet? | Are the neighbours noisy? => Very quiet. There's a piano teacher upstairs, but she's good.
@@ -1491,6 +1540,7 @@ words: classroom, favourite, break, lunch, teacher
 - Hi! Are you new here? What's your name?
 ~ Hello! Are you new? What is your name?
 - Cool! How old are you?
+-name Cool, {name}! How old are you?
 ~ How old are you?
 ? nine|ten|eleven|eight|twelve => Me too! Well, almost.
 - What do you like to do after school?
@@ -1733,7 +1783,7 @@ words: party, bring, start, invite, address
 ? party => Did you say party?
 - A party? I love parties! When is it?
 ~ A party! What day and what time?
-? saturday|friday|sunday => I'm free that day! And if not, I'll be free.
+?day+ Saturday|Friday|Sunday => I'm free that day! And if not, I'll be free.
 ? tomorrow|today|tonight => So soon? What do I wear?
 - Where is it going to be?
 ~ Where is the party?
@@ -1748,6 +1798,7 @@ words: party, bring, start, invite, address
 ? nothing => Nothing? I can't come with empty hands.
 ? cake|food|drinks|juice|ice|music => I can do that. I'm writing it down.
 - What if it rains?
+-day What if it rains on {day}?
 ~ And if it rains, what do we do?
 ? inside|house|home => Dancing in the kitchen! That's always the best part.
 @ Can you come? | Are you free? => Of course I can! I was only waiting for you to ask.
@@ -2143,8 +2194,9 @@ words: parcel, fragile, stamp, abroad, weigh
 ? stamp|stamps => Stamps! We have new ones with birds on them.
 - Where is it going?
 ~ To which country?
-? brazil => Brazil! Lucky parcel. It's cold here.
-? portugal|lisbon|italy|france => Not far, then. It'll be there in no time.
+?place Brazil => Brazil! Lucky parcel. It's cold here.
+?place Portugal|Lisbon|Italy|France => Not far, then. It'll be there in no time.
+?place Japan|Canada|London|New York|Paris
 - What's inside? I have to ask.
 ~ What is in the box? It's a rule, I need to know.
 ? book|books|clothes|shirt => No problem with that.
@@ -2155,6 +2207,7 @@ words: parcel, fragile, stamp, abroad, weigh
 ? yes|glass|careful => I'll put a red sticker on it. "Be nice to me."
 ? no => Good. The machine is not always gentle.
 - It takes three days by air or three weeks by sea. Which one do you want?
+-place It takes three days to get to {place} by air, or three weeks by sea. Which one do you want?
 ~ Three days by plane, or three weeks by ship. Which one?
 ? plane|air|three days|fast|quick => By air. It'll fly better than most of us.
 ? sea|ship|weeks|cheap => By sea. A little holiday for your parcel.
@@ -2182,16 +2235,21 @@ goals: Say where and when you lost it | Describe it | Say what is inside
 words: backpack, seat, zip, inside, belong
 - Good afternoon. What have you lost?
 ~ Hello. What did you lose?
-? backpack|bag => Backpacks! We have a mountain of them.
-? phone|wallet|keys => Oh no. That's the worst thing to lose.
+?thing backpack|bag => Backpacks! We have a mountain of them.
+?thing,phone phone => Oh no. That's the worst thing to lose.
+?thing wallet => Oh no. That's the worst thing to lose.
+? keys => Oh no. That's the worst thing to lose.
+?thing umbrella|jacket|hat|coat|book
 - I'm sorry to hear that. Where did you have it last?
 ~ I'm sorry. Where was it, the last time you saw it?
 ? bus|train|seat => On the seat, right? They always stay on the seat.
 - What does it look like?
+-thing What does your {thing} look like?
 ~ What does it look like? Colour, size?
 ? black => Black. Of course. Everybody buys black ones.
 ? red|yellow|green|pink|orange => A nice colour! That makes it easier.
 - We have three like that! What's inside yours?
+-phone We have three like that! Which picture is on the screen of yours?
 ~ Three bags look like that! What is inside your bag?
 ? laptop|computer|money|wallet|passport => Something important, then. Let me look carefully.
 ? sandwich|lunch|food|banana => Food? From yesterday? I hope that it isn't the one that smells.
@@ -2210,7 +2268,7 @@ words: backpack, seat, zip, inside, belong
 = zip | the metal line that opens and closes a bag | zíper
 = belong | when something is yours | pertencer
 = clerk | a person who works in an office | atendente
-* Hmm. Another person came this morning and said the same bag was theirs. Can you tell me something that only you know about it?
+* Hmm. Another person came this morning and was looking for one just like it. Can you tell me something that only you know about yours?
 
 ## culture | Guia por um dia | your own city | a local showing a visitor around | a curious tourist | 3 | all
 mission: Mostrar o melhor da sua cidade.
@@ -2908,10 +2966,11 @@ goals: Offer something to eat | Say what is not on the menu | Keep the monster h
 words: soup, spicy, hungry, dessert, menu
 - Hello, small human. I'm very hungry. What do you have today?
 ~ Hello, little human. I'm hungry! What food do you have?
-? soup => Soup! Is there an eye in it? I like the eyes.
-? pizza => Pizza! With frogs, please.
-? sandwich|bread => A small sandwich? I have a big mouth! Look! Aaaah!
+?dish soup => Soup! Is there an eye in it? I like the eyes.
+?dish pizza => Pizza! With frogs, please.
+?dish(sandwich) sandwich|bread => A small sandwich? I have a big mouth! Look! Aaaah!
 - Hmm. Is it slimy? I like slimy food.
+-dish Hmm. Is the {dish} slimy? I like slimy food.
 ~ Is it slimy? I like slimy food!
 ? yes|very => Yes! My stomach is singing!
 ? no|not => Not slimy? Hmm. I'm a little sad now.
@@ -3177,9 +3236,10 @@ goals: Greet the customer and ask what they want | Ask about the size or how the
 words: order, size, cash, card, change
 - Hi there! It smells wonderful in here. What do you have that is hot and not too strong?
 ~ Hello! I want a hot drink. It can't be very strong. What can I have?
-? tea => Tea sounds nice. My grandmother would be proud of me.
-? chocolate => Hot chocolate! I haven't had one since I was a child.
-? latte|cappuccino|milk => Something with milk, then. Perfect.
+?drink tea => Tea sounds nice. My grandmother would be proud of me.
+?drink(hot chocolate) chocolate => Hot chocolate! I haven't had one since I was a child.
+?drink latte|cappuccino => Something with milk, then. Perfect.
+? milk => Something with milk, then. Perfect.
 - Good, I'll take that one. And I'm a little hungry. What do you have to eat?
 ~ I'll have that. I'm hungry too. What food do you have?
 ? cake|carrot|lemon => Cake before lunch. Why not? I'm on holiday.
@@ -3198,6 +3258,7 @@ words: order, size, cash, card, change
 ? museum|church|castle => A little culture. Good idea.
 ? market|park|square => I love places where people just sit and talk.
 - Thank you, you've been so kind. I'll be back tomorrow for another one!
+-drink Thank you, you've been so kind. I'll be back tomorrow for another {drink}!
 ~ Thanks! You were very nice. I'll come again tomorrow.
 @ What can I get for you? | What would you like to drink? | Are you ready to order? => Something hot, please, and not too strong.
 @ What size would you like? | Small, medium or large? | Do you want a big one or a small one? => A medium one, please. I have to walk a lot today.
@@ -3228,19 +3289,22 @@ words: menu, recommend, starter, dessert, bill
 ? anywhere|any => Anywhere? Then I'll take the one near the kitchen. It smells good there.
 - Thank you. The menu is so long! What is good tonight?
 ~ There are many things on the menu. What should I eat?
-? fish => Fish! I haven't had fresh fish for months.
-? pasta => Pasta always makes me happy.
-? soup => Soup first, then. My mother would say the same.
-? chicken|meat|steak|beef => That sounds like a real dinner.
+?dish fish => Fish! I haven't had fresh fish for months.
+?dish pasta => Pasta always makes me happy.
+?dish soup => Soup first, then. My mother would say the same.
+?dish chicken|meat|steak|beef => That sounds like a real dinner.
+?dish pizza|salad|risotto|lasagna
 - Mmm, that sounds good. And what does it come with?
 ~ I'd like that. What else is on the plate?
 ? rice|potatoes|salad|vegetables => Good. I'll eat everything, even the green things.
 - Good, now I know what I want to eat. And I'm thirsty too. What do you have to drink?
+-dish Good, the {dish} for me, then. And I'm thirsty too. What do you have to drink?
 ~ I know what I want to eat now. What drinks are there?
 ? water => Water is fine. I have to work tomorrow.
 ? juice|lemonade|orange => Fresh juice! Yes, please.
 ? tea|coffee => Maybe after dinner.
 - This is delicious! I still have a little room. What do you have for dessert?
+-dish The {dish} is delicious! I still have a little room. What do you have for dessert?
 ~ The food is very good. What sweet things do you have?
 ? ice|cream|cake|pie|chocolate|fruit => Oh dear. Yes. Bring me that, and a small spoon.
 - I can't eat another thing. It was a wonderful evening. Could I have the bill, please?
@@ -3312,17 +3376,20 @@ goals: Ask what they are looking for | Ask about the size or the colour | Say ho
 words: size, try on, fitting room, suit, expensive
 - Hi! My cousin is getting married on Saturday and I have nothing to wear. What can you show me?
 ~ Hello! There is a wedding on Saturday. What can I wear?
-? suit|jacket|shirt|dress|trousers|skirt => Yes, that sounds right for a wedding.
+?piece suit|jacket|shirt|dress|skirt|hat => Yes, that sounds right for a wedding.
+? trousers => Yes, that sounds right for a wedding.
 - Nice! But everybody will wear that. Do you have it in another colour?
 ~ I like it. What other colours do you have?
-? blue|green => My favourite colour. How did you know?
-? red|yellow|orange|pink => Wow! They'll see me from the moon.
+?colour blue|green => My favourite colour. How did you know?
+?colour red|yellow|orange|pink => Wow! They'll see me from the moon.
 ? white => White, like the bride? Then I'll take the first one.
-? black|grey|brown => Simple and safe. My mother will be happy.
+?colour black|grey|brown => Simple and safe. My mother will be happy.
 - Good. Where can I try it on?
+-colour I'll take the {colour} one with me. Where can I try it on?
 ~ I want to put it on. Where can I go?
 ? fitting|room|there|back|left|right => Thanks. Don't go away, I need your opinion.
 - Okay, here I am. Be honest, how do I look?
+-piece Okay, here I am. Be honest, how do I look in this {piece}?
 ~ I have it on now. Is it good on me?
 ? great|good|nice|fantastic|beautiful|perfect|amazing|lovely => Really? You're very kind. I almost believe you.
 ? big|small|long|short|tight => I knew it. Can I have another size, please?
