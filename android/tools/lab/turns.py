@@ -2,6 +2,7 @@
 
 usage: python turns.py hear <models.json of the app> <what> <folder> <smart-turn.onnx> <out.json>
        python turns.py decide <folder with the json files> <out.json>
+       python turns.py golden <wav of 16 kHz> <out.json>
   what: dev or test (the EdAcc conversations), learners (speechocean762), brazilians (Speech Accent Archive)
 
 Until now the app only counts silence, and gives beginners more of it. Three witnesses can tell more after half a second:
@@ -155,8 +156,10 @@ def edacc(root, part):
                     continue
             # The turn began after the last thing the other person said.
             began = max([q[1] for q in segs if q[2] != s[2] and q[1] < t0] + [0.0])
-            first = min(q[0] for q in segs if q[2] == s[2] and q[1] > began and q[0] < t0)
-            began = max(began, first - .3, t0 - 20)
+            mine = [q[0] for q in segs if q[2] == s[2] and q[1] > began and q[0] < t0]
+            if not mine:
+                continue
+            began = max(began, min(mine) - .3, t0 - 20)
             if t0 - began < .5:
                 continue
             yield s[2], learned.get(s[2], False), kind, x[int(began * SR):int((t0 + ASK / 1000) * SR)], round((t1 - t0) * 1000)
@@ -365,6 +368,15 @@ def decide(folder, out):
     json.dump({"version": 1, "weights": [round(float(v), 5) for v in weights["both"]], "words": [round(float(v), 5) for v in weights["words"]], "low": rule[0], "high": rule[1], "quick": rule[2], "slow": rule[3], "report": report}, open(out, "w"), indent=1)
 
 
+def golden(wav, out):
+    """What the picture of the app is compared with, in TurnPictureTest."""
+    import soundfile as sf
+    x, rate = sf.read(wav, dtype="float32")
+    assert rate == SR
+    m = picture(x)
+    json.dump({"every": 25, "rows": [[round(float(v), 4) for v in m[:, t]] for t in range(0, 800, 25)]}, open(out, "w"))
+
+
 if __name__ == "__main__":
     v = sys.argv
-    hear(*v[2:7]) if v[1] == "hear" else decide(*v[2:4])
+    {"hear": lambda: hear(*v[2:7]), "decide": lambda: decide(*v[2:4]), "golden": lambda: golden(*v[2:4])}[v[1]]()
