@@ -3,6 +3,7 @@ package app.lingo.core.talk
 import app.lingo.core.TestData
 import app.lingo.core.content.Decency
 import app.lingo.core.people.People
+import app.lingo.core.scenario.ScriptLine
 import app.lingo.core.scenario.Audience
 import app.lingo.core.scenario.Bustle
 import app.lingo.core.scenario.GroupFactory
@@ -101,7 +102,7 @@ class GroupTest {
     private fun spokenInScenes(): List<Pair<Boolean, String>> = TestData.book.situations.flatMap { s ->
         val t = TestData.book.talk(s.id)!!
         (t.easier + t.reactions.flatten().map { it.text } + t.facts.map { it.answer } + t.words.flatMap { listOf(it.word, it.simple) } + t.surprise!!).map { (s.audience != Audience.ADULT) to it }
-    } + book.scenes.flatMap { g -> g.words.flatMap { listOf(it.word, it.simple) }.map { (g.situation.audience != Audience.ADULT) to it } }
+    } + book.scenes.flatMap { g -> (g.words.flatMap { listOf(it.word, it.simple) } + g.facts.map { ScriptLine.parse(it.answer).text.replace("{who}", "my mother") }).map { (g.situation.audience != Audience.ADULT) to it } }
 
     @Test
     fun everythingAddedToTheScenesFitsWhoPlaysThem() {
@@ -119,6 +120,21 @@ class GroupTest {
             val a = t.answer(listOf("What time does the museum close on Mondays?", "Why is the sky green over there?", "Where did your cousin buy that?").random(r)).cues.joinToString(" ") { it.text }
             assertFalse("${g.situation.id}: $a", Regex("I think so, yes|I'd say yes|Probably").containsMatchIn(a))
         }
+    }
+
+    /** Asked what the scene tells the learner to ask, somebody there knows. */
+    @Test
+    fun friendsAnswerAboutTheScene() {
+        var asked = 0
+        for (g in book.scenes) for (f in g.facts) for (q in f.questions) {
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(2))
+            t.open()
+            val said = t.answer(q).cues.joinToString(" ") { it.text }
+            val answer = ScriptLine.parse(f.answer).text.substringAfterLast('}').trim(' ', '.', ',')
+            assertTrue("${g.situation.id}: $q -> $said", answer in said)
+            asked++
+        }
+        assertTrue("$asked", asked > 70)
     }
 
     @Test

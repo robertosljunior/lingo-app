@@ -96,6 +96,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** Everything was said and the learner was asked if there is anything else. */
     private var closing = false
     private val usedReactions = HashSet<String>()
+    private val facts = Answers(talk?.facts.orEmpty())
 
     /** Share of the scene already played, 0..1. */
     val progress: Float get() = next / (lines.size + 1f)
@@ -108,7 +109,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         if (Talk.leaving(heard) && next >= 3) return finish()
         val parts = Gist.sentences(heard)
         // Word for word a question of the scene: no general rule may take it for something else. A monster asked who it is says so.
-        val expected = parts.firstNotNullOfOrNull { s -> plain(s).let { p -> facts.firstOrNull { f -> f.ways.any { it.first == p } } } }?.answer
+        val expected = parts.firstNotNullOfOrNull(facts::expected)
         if (expected == null) {
             explain(text)?.let { return it }
             when {
@@ -123,9 +124,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         var lead: String? = null
         val asking = parts.filter { s -> s.endsWith("?") || Gist.of(s).asks != false }.ifEmpty { if (expected != null) parts else emptyList() }
         if (asking.isNotEmpty()) {
-            known = expected ?: personal(text) ?: asking.firstNotNullOfOrNull(::fact)
+            known = expected ?: personal(text) ?: asking.firstNotNullOfOrNull(facts::find)
             // A wish or an idea moves the talk forward by itself. A question only comes back to what was being asked when nobody had answered that yet.
-            val wish = asking.all { Gist.of(it).asks == null || Talk.offer.containsMatchIn(plain(it)) || Talk.proposal.containsMatchIn(plain(it)) }
+            val wish = asking.all { Gist.of(it).asks == null || Talk.offer.containsMatchIn(Answers.plain(it)) || Talk.proposal.containsMatchIn(Answers.plain(it)) }
             val goesOn = wish || answeredToo(parts) || offersHelp.containsMatchIn(last) || wantsQuestions.containsMatchIn(last)
             when {
                 known != null -> if (!goesOn || next >= lines.size) return aside(known)
@@ -191,11 +192,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** Besides asking, did they answer us? "Yes" answers a yes or no question; a greeting answers nothing. */
     private fun answeredToo(parts: List<String>): Boolean = parts.any { s ->
         val g = Gist.of(s)
-        val p = plain(s)
+        val p = Answers.plain(s)
         g.asks == false && !s.endsWith("?") && !Talk.greeting.matches(p) && (g.about.isNotEmpty() || Talk.yesNo.containsMatchIn(last) && Talk.yesOrNo.containsMatchIn(p))
     }
-
-    private fun plain(s: String): String = SpokenText.words(s).joinToString(" ") { it.lowercase() }
 
     /** "What do you mean by spoiling?" gets an explanation, and then the question again, without the hard word. */
     private fun explain(text: String): Reply? {
@@ -206,23 +205,6 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         // Only a word of ours can be explained by saying the same thing without it.
         val ours = about.sure && SpokenText.words(last).any { Talk.sameWord(it, about.word) }
         return if (ours) Reply("Let me say it without that word. " + easier(), slow = true) else null
-    }
-
-    /** What the other person knows, with every way to ask it already read. */
-    private class Known(val answer: String, val ways: List<Pair<String, Gist>>)
-
-    private val facts: List<Known> by lazy { talk?.facts.orEmpty().map { f -> Known(f.answer, f.questions.map { plain(it) to Gist.of(it) }) } }
-
-    private fun fact(sentence: String): String? {
-        val g = Gist.of(sentence)
-        val p = plain(sentence)
-        return facts.map { f -> f to f.ways.maxOf { (q, gist) -> if (g.about.isEmpty()) alike(p, q) else g.like(gist) } }.maxByOrNull { it.second }?.takeIf { it.second >= 0.5 }?.first?.answer
-    }
-
-    /** "What should I do?" has no word that says what it is about: there the whole sentence has to be nearly the same. */
-    private fun alike(a: String, b: String): Double {
-        val (x, y) = a.split(' ').toSet() to b.split(' ').toSet()
-        return (x intersect y).size.toDouble() / (x union y).size * 0.7
     }
 
     /** Simple questions about the partner have real answers. */

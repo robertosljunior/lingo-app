@@ -23,6 +23,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }
     private val used = HashSet<String>()
+    private val facts = Answers(scene.facts)
     private var at = 0
     private var pushes = 0
     private var question = ""
@@ -60,12 +61,15 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         if (Talk.unclear.containsMatchIn(text) || word != null && word.sure && SpokenText.words(question).any { Talk.sameWord(it, word.word) }) {
             return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
+        // A question about the scene has its answer; other words may still wake a line written for this moment.
+        val parts = Gist.sentences(heard)
+        val fact = (parts.firstNotNullOfOrNull(facts::expected) ?: parts.filter { it.endsWith("?") || Gist.of(it).asks == true }.firstNotNullOfOrNull(facts::find))?.let(ScriptLine::parse)
         val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
-        if (echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {
+        if (fact == null && echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {
             pushes++
             return Answer(say(more))
         }
-        val reaction = if (echo != null) perform(echo.line) else say(
+        val reaction = if (fact != null) perform(fact) else if (echo != null) perform(echo.line) else say(
             when {
                 Talk.andYou.containsMatchIn(text) -> aboutUs
                 Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted

@@ -2,6 +2,7 @@
 # ## domain | title (pt) | place id | who the learner is | level 1-5 | kid or adult or all | who can play it: a+b, c+d+e
 # mission, goals, words: as in scenarios.txt
 # 1 2 3 and = word   as in scenarios.txt
+# @ question | question => B: what one of them answers
 # x: one / two / three     something that changes every time, used as {x}
 # A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
 # [laugh] laughs   ! sound, played by the game or the place
@@ -178,6 +179,10 @@ words: secret, suspicious, clue, guess, pretend
 = spy | a person who looks for secrets | espião
 = thirsty | when you need to drink water | com sede
 = vote | choose one person, everybody together | votar
+@ Do you wear a uniform there? | Do people wear special clothes? => B: Some people do. Not me. I like my hat.
+@ How often do you go to this place? | When were you there? => B: Once a month? Twice? Why is everybody writing this down?
+@ Can you eat in there? | Is there food? => A: You can, but people look at you.
+@ Are you the spy? | Is it you? => B: Me? No! That's what a spy would say. But no!
 A: Right, the rules. We all have a card with the same place on it. But one of us is the spy, and the spy's card is empty.
 B: So the spy has to pretend.
 C~ I'm not the spy, by the way.
@@ -225,14 +230,18 @@ goals: Ask yes or no questions | Make a guess | Describe an animal without sayin
 words: wild, heavy, feathers, dangerous, guess
 = guess | say what you think it is, without knowing | adivinhar
 = most like you | the one that is nearly the same as you | mais parecido com você
-animal: a penguin / an owl / a hippo / an octopus / a camel
+animal: a penguin / an octopus / a seal / a dolphin
 A: I'm thinking of an animal. You two can ask me questions, but I only say yes or no.
 B~ Is it a dog?
 A: No! {B}, you always say dog.
 B: One day it will be a dog, and I will win.
 A: {name}, your turn. Ask me something about it.
-? big|large|small|little|tall => A: Hmm... yes. That's a good question.
-? fly|wing|swim|water => A: Good one! I would say yes. Well, a little bit.
+? water|swim|sea|ocean => A: Yes! A lot of water.
+? fly|sky => A: No. That would be something!
+? big|bigger|large|tall|horse|elephant => A: No, not that big.
+? small|smaller|little|tiny => A: Not really. It wouldn't fit in your pocket.
+? dangerous|bite|scary => A: No. It's a very good neighbour.
+? eat|eats|food|fish => A: Fish! Every day, if it can.
 --
 B: Does it live in a house with people?
 A: I really hope not!
@@ -370,6 +379,9 @@ words: broke, happened, fell, truth, promise
 = judge | the person who decides what is right | juiz
 = upside down | when the top is at the bottom | de cabeça para baixo
 = noise | a sound you don't like | barulho
+@ Who broke the vase? | Was it you? => B: Not me! I would never do that. I love vases. Big ones. Blue ones.
+@ Was the window open? | Was the door open? => B: The window? Yes. No. What colour is the window?
+@ Which book were you reading, and where? | What were you reading? => B: A very good one. With... pages.
 animal: the cat / the wind / a very small bird / the neighbour's dog
 ! glass
 A: Good, {name} is here. We need a judge. Somebody broke my favourite vase.
@@ -528,6 +540,8 @@ words: tap, screen, send, button, camera
 = thumb | the short, fat finger | polegar
 = stamp | the small paper you put on a letter | selo
 = makes no sense | nobody can understand it | não faz sentido
+@ Did it work? | Can you see the picture now? => B: I think so! There's a picture, and it isn't my thumb.
+@ What is on your screen? | What can you see? => B: Little pictures, and a clock. It's later than I thought!
 A: {name}, thank goodness. {B} wants to send a photo, and I've explained it four times.
 B: You explained it very fast, love.
 A~ I didn't!
@@ -574,6 +588,9 @@ words: pack, suitcase, need, heavy, leave
 = frying pan | what you use to cook eggs | frigideira
 = pair | two things that go together | par
 = elegant | beautiful and with style | elegante
+@ When are you coming back? | How long is the trip? => A: In three days. Three! Not three weeks.
+@ How are you going there? | Are you going by plane? => B: By plane, at six in the morning. Nobody asked me.
+@ What will you do on the first day? | What are your plans? => B: Eat. Then sleep. Then eat again.
 place: a beach in Portugal / the mountains / New York / a small island
 A: We leave in one hour, and the suitcase doesn't close.
 B~ I'm sitting on it! It still doesn't close!
@@ -671,6 +688,9 @@ words: experience, strength, challenge, team, opportunity
 = went wrong | did not happen as you wanted | deu errado
 = résumé | the paper about your work and studies | currículo
 = no pressure | relax, it's not so serious | sem pressão
+@ What does a normal day look like here? | What would I do every day? => A: Two short meetings, and a lot of quiet work.
+@ How big is the team? | Who would I work with? => B: Nine people and one plant. The plant is the calm one.
+@ Why did the last person leave this job? | Why is the job open? => A: She leads another team now. We still have lunch with her.
 A: Thank you for joining us, {name}. I'm {A}, and this is {B}.
 B: Hello! Don't be nervous. {A} looks serious, but it's only the face.
 A~ It is a professional face.
@@ -712,6 +732,10 @@ words: wall, colour, cosy, modern, budget
 = both | the two things together | os dois
 = regulars | people who come here every day | clientes de sempre
 = spend | use money to buy things | gastar
+@ What do you want people to feel here? | What feeling do you want? => B: That they're at home. With better coffee.
+@ Which style do you like, sir? | What style do you want? => A: Modern. Clean. Like a museum with cake.
+@ And you, what is most important for you? | What matters most to you? => B: That my friends still find their table.
+@ What is the budget? | How much can you spend? => A: Enough for paint. Not enough for a new roof.
 colour: green / dark blue / yellow / orange
 A: So, {name}, this is the place. We want it to look new for the summer.
 B: But not too new.
@@ -761,6 +785,9 @@ words: desk, password, lunch, break, colleague
 = smell fear | know that you are afraid | sentir o cheiro do medo
 = warned | told about a danger before it happens | avisado
 = nothing fancy | something simple | nada chique
+@ How does the coffee machine work? | How do I make coffee? => B: Press the green button twice. Then say thank you. It helps.
+@ How can I print something? | How does the printer work? => A: Slowly. And only when you don't look at it.
+@ What time is the dinner? | When is dinner? => B: At seven. I start singing at nine.
 ! typing
 A: Welcome, {name}! This is your desk, that's the kitchen, and that's {B}.
 B~ Hi! I'm more important than the kitchen.
@@ -807,6 +834,9 @@ words: present, expensive, useful, wrap, receipt
 = receipt | the paper that shows what you paid | nota, recibo
 = returns | takes it back to the shop | devolve
 = just in case | because we may need it later | por via das dúvidas
+@ Who are you buying it for? | Who is it for? => B: For {who}. A good person, who deserves better than us.
+@ Is it for a man or a woman? | Is it a woman? => A: A woman, and she has very good taste.
+@ How old is she? | How old is the person? => B: Old enough to laugh at a duck.
 who: my mother / our teacher / a neighbour / our boss
 A: {name}, look at us on the camera. We're in the shop, and we need help.
 B: We need a present for {who}, and we have ten minutes!
@@ -948,6 +978,9 @@ words: delayed, gate, boarding, cancelled, luggage
 = gate | the door where you get on the plane | portão
 = cancel | say that it will not happen | cancelar
 = land | when the plane comes down | pousar
+@ Why is the flight late? | What is happening? => B: Bad weather, they say. I can see the sun from here.
+@ What did they say? | What did you hear? => A: Something about the gate. Or the cake. I'm not sure.
+@ Is our plane here yet? | Where is our plane? => A: Not yet. That one is going to Iceland. We're not.
 A: {name}, over here! Did you hear? The flight is delayed.
 B: Again! First one hour, now three!
 A~ Three hours is nothing. I once waited eleven.
@@ -1239,6 +1272,10 @@ words: new, play, game, friend, lunch
 = hide and seek | one looks for the others, who are in secret places | esconde-esconde
 = bell | the sound that says the break is over | sinal, campainha
 = hat | what you wear on your head | chapéu, boné
+@ What are your names? | What is your name? => A: I'm {A}, and this is {B}. We're in your class!
+@ Do you like football? | What do you like to play? => B: I love it! But I'm always in goal, because I'm slow.
+@ Where is the bathroom? | Where is the toilet? => A: Next to the library. The door is green.
+@ Is the teacher nice? | How is the teacher? => B: She's nice. She laughs at my drawings.
 ! ball
 A: Hi! You're new, right? What's your name?
 B~ I'm {B}! This is {A}!
@@ -1331,6 +1368,9 @@ words: truth, lie, believe, actually, trick
 = lie | something that is not true | mentira
 = pigeons | the grey birds you see in every city | pombos
 = terrible at it | very, very bad at doing it | péssimo nisso
+@ When did that happen? | When was it? => A: Two years ago, on a holiday. I still have the photo.
+@ Who was with you? | Were you alone? => A: My cousin. He'll say the same thing. I hope.
+@ How did you learn to play? | Can you play the piano? => B: Who says that I can play? Nice try!
 A: Do you know this game? I say three things about me, and one is a lie.
 B: {A} is terrible at it.
 A~ I am not!
@@ -1423,6 +1463,9 @@ words: embarrassing, promise, actually, remember, secret
 = complain | say that you don't like something | reclamar
 = battery | what gives power to a phone | bateria
 = mistake | something you did wrong | erro
+@ And then what happened? | What happened next? => A: Then it got worse. It always gets worse with {B}.
+@ How did it end? | What is the end of the story? => A: With a police officer laughing. And a very cold ice cream.
+@ What did she say? | What did you say? => B: I said sorry. In three languages.
 story: got locked in a museum / sang at the wrong wedding / got on the wrong bus and ended up at the sea / waved at a stranger for five minutes
 A: {name}, has {B} ever told you about the time {she B} {story}?
 B: Don't. Don't you dare.
@@ -1472,6 +1515,9 @@ words: rent, rubbish, quiet, share, turn
 = lock | close it so that nobody can open it | trancar
 = freezer | the very cold part for ice | congelador
 = sock | what you wear inside your shoe | meia
+@ Can I have friends here at night? | Can my friends come? => B: Yes, if they bring cheese. And leave before midnight.
+@ Who cleans the kitchen? | Who cleans the house? => A: We take turns. This week it's {B}. Last week it was {B} too.
+@ What time do I have to be quiet? | When do you sleep? => A: After eleven. {B} wakes up if a fish moves.
 ! doorbell
 A: You're here! Come in! That's your room, and that's the bathroom.
 B~ The door of the bathroom doesn't lock. So we sing.
