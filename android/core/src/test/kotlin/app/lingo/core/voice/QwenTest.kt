@@ -16,7 +16,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -297,6 +300,21 @@ class QwenTest {
         assertEquals("counted once", 1, paper.falls)
         next.forgive()
         assertFalse(QwenGuard(paper).resting)
+    }
+
+    /** The pack that the options will offer has every file that is opened, from one fixed revision, and nothing that could copy a voice. */
+    @Test
+    fun thePackIsWhole() {
+        val pack = Json.parseToJsonElement(listOf("../tools/lab/data", "android/tools/lab/data").map { File(it, "qwen-pack.json") }.first { it.exists() }.readText()).jsonObject
+        val files = pack.getValue("files").jsonArray.map { it.jsonObject }
+        val paths = files.map { it.getValue("path").jsonPrimitive.content.removePrefix("qwen/") }
+        assertEquals((QwenNet.files() + listOf("config.json", "tokenizer/merges.txt", "text_embeddings.q8", "codec_embeddings.bin")).sorted(), paths.sorted())
+        for (f in files) {
+            assertTrue("/resolve/[0-9a-f]{40}/".toRegex() in f.getValue("url").jsonPrimitive.content)
+            assertEquals(64, f.getValue("sha256").jsonPrimitive.content.length)
+        }
+        assertFalse("never by itself", pack.getValue("required").jsonPrimitive.boolean)
+        assertTrue(paths.none { "encoder" in it })
     }
 
     @Serializable

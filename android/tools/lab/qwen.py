@@ -186,7 +186,7 @@ def golden(folder, voices, weights, out):
             rows, later, _ = p.prompt(line, v)
             codes = p.greedy(line, v, 60)
             x = p.say(codes)
-            cases.append({"voice": name, "light": light, "text": line, "rows": rows.shape[1], "sum": round(float(np.abs(rows).sum()), 2), "later": len(later), "codes": codes, "loudness": [round(float(np.sqrt((q ** 2).mean())), 4) for q in x.reshape(-1, 1920)]})
+            cases.append({"voice": name, "light": light, "text": line, "rows": rows.shape[1], "sum": round(float(np.abs(rows.astype(np.float64)).sum()), 5), "later": len(later), "codes": codes, "loudness": [round(float(np.sqrt((q ** 2).mean())), 4) for q in x.reshape(-1, 1920)]})
             print(name, "light" if light else "whole", line, len(codes), "moments", flush=True)
     json.dump(cases, open(out, "w"))
 

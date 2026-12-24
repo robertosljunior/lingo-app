@@ -128,19 +128,25 @@ jobs:
           python android/tools/lab/qwen.py fetch pack int4 int8
           lscpu | grep -E "Model name|^CPU\(s\)"; free -g | head -2
       - name: Two programmes, the same codes
+        shell: bash
         run: |
           python android/tools/lab/qwen.py golden pack pack/voices int4 pack/golden.json
-          java -cp "bench/*" org.junit.runner.JUnitCore app.lingo.core.voice.QwenTest | grep -v "^	at "
+          java -cp "bench/*" org.junit.runner.JUnitCore app.lingo.core.voice.QwenTest | grep -v "^	at " | tee "same-$ON.txt"
       - name: How fast, and how much memory
         run: |
           run() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench "$@"; }
           echo "ON $ON: $(lscpu | grep 'Model name' | sed 's/.*: *//'), $(nproc) cores" | tee "speed-$ON.txt"
-          for w in int4 int8; do for n in 1 2 4; do run speed pack pack/voices "$LINES" $w $n usual "$w, $n threads" | tee -a "speed-$ON.txt"; done; done
-          run speed pack pack/voices "$LINES" int4 4 lean "int4, 4 threads, little memory" | tee -a "speed-$ON.txt"
-          run load pack int4 2 400 & load=$!
-          sleep 20
-          run speed pack pack/voices "$LINES" int4 2 usual "int4, 2 threads, a language model beside it" | tee -a "speed-$ON.txt"
-          kill $load || true
+          say() { run speed pack pack/voices "$LINES" $1 $2 usual "$3" | tee -a "speed-$ON.txt"; }
+          say int4 4 "int4, 4 threads"
+          # The other server is only here to speak the lines; what it does in a second says little about a phone.
+          if [ $ON = arm ]; then
+            for n in 1 2 3; do say int4 $n "int4, $n threads"; done
+            for n in 2 4; do say int8 $n "int8, $n threads"; done
+            run load pack int4 2 400 & load=$!
+            sleep 20
+            say int4 2 "int4, 2 threads, a language model beside it"
+            kill $load || true
+          fi
       - uses: actions/upload-artifact@v4
         with: { name: "speed-${{ matrix.on }}", path: "speed-*.txt", retention-days: 60 }
       - name: The frozen lines, with everybody's voice

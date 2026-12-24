@@ -5,7 +5,10 @@ import ai.onnxruntime.OrtSession
 import app.lingo.core.voice.Fit
 import app.lingo.core.voice.Qwen
 import app.lingo.core.voice.QwenNet
+import app.lingo.core.voice.QwenNets
+import app.lingo.core.voice.QwenRows
 import app.lingo.core.voice.QwenShape
+import app.lingo.core.voice.QwenText
 import app.lingo.core.voice.QwenVoice
 import app.lingo.core.voice.Trial
 import java.io.File
@@ -46,6 +49,16 @@ object QwenBench {
         b.put("data".toByteArray()).putInt(pcm.size * 2)
         for (v in pcm) b.putShort((v.coerceIn(-1f, 1f) * 32767).toInt().toShort())
         to.writeBytes(b.array())
+    }
+
+    /** Where the time goes: into deciding what comes next, or into making sound of it. */
+    private class Timed(private val nets: QwenNets) : QwenNets by nets {
+        var thinking = 0L
+        var sounding = 0L
+        private inline fun <T> clock(add: (Long) -> Unit, work: () -> T): T = System.nanoTime().let { t -> work().also { add(System.nanoTime() - t) } }
+        override fun begin(rows: FloatArray) = clock({ thinking += it }) { nets.begin(rows) }
+        override fun moment(first: Int, word: FloatArray, chance: FloatArray, warmth: Float, among: Int): IntArray = clock({ thinking += it }) { nets.moment(first, word, chance, warmth, among) }
+        override fun sound(codes: IntArray): FloatArray = clock({ sounding += it }) { nets.sound(codes) }
     }
 
     private class Made(val pcm: FloatArray, val firstMs: Long, val wholeMs: Long)
@@ -105,21 +118,28 @@ object QwenBench {
             "speed" -> {
                 val (threads, lean) = a[5].toInt() to (a[6] == "lean")
                 val began = System.nanoTime()
-                Qwen.open(env, File(a[1]), { null }, weights = a[4], options = options(threads, lean)).use { q ->
+                val home = File(a[1])
+                val shape = QwenShape.parse(File(home, "config.json").readText())
+                val nets = Timed(QwenNet.open(env, home, shape, a[4], options(threads, lean)))
+                Qwen(nets, File(home, "tokenizer/merges.txt").useLines { QwenText.parse(it) }, QwenRows.open(home, shape), shape, { null }).use { q ->
                     val open = (System.nanoTime() - began) / 1_000_000
                     val opened = memory().second
                     val v = voice(a[2], "grace", true)
                     val some = lines(a[3]).filterIndexed { i, _ -> i % 5 == 0 }
                     val cold = q.time("Good morning.", v, 1)
+                    nets.thinking = 0
+                    nets.sounding = 0
                     val warm = some.mapIndexed { i, l -> q.time(l[3], v, i + 2L) }
+                    val seconds = warm.sumOf { it.pcm.size / 24_000.0 }
+                    val (thinking, sounding) = nets.thinking / 1e9 / seconds to nets.sounding / 1e9 / seconds
                     val whole = q.time(some[0][3], voice(a[2], "grace", false), 2)
                     val firsts = warm.map { it.firstMs }
                     val ratios = warm.map { it.wholeMs / 1000.0 / (it.pcm.size / 24_000.0) }
                     val fit = Trial.judge(warm.map { Trial(it.firstMs, it.wholeMs, it.pcm.size / 24_000f) })
                     val (most, now) = memory()
                     println(
-                        "%-46s opened in %5d ms, cold first sound %5d ms | warm first %5d ms, 95%% %5d | work for a second of sound %.2f, 95%% %.2f | whole voice first %5d ms | memory opened %4d MB, at most %4d, after %4d | %s".format(
-                            Locale.ROOT, a[7], open, open + cold.firstMs, firsts.at(.5), firsts.at(.95), ratios.at(.5), ratios.at(.95), whole.firstMs, opened, most, now, if (fit == Fit.CALLS) "keeps up with a call here" else "too slow for a call here",
+                        "%-46s opened in %5d ms, cold first sound %5d ms | warm first %5d ms, 95%% %5d | work for a second of sound %.2f, 95%% %.2f (codes %.2f, sound %.2f) | whole voice first %5d ms | memory opened %4d MB, at most %4d, after %4d | %s".format(
+                            Locale.ROOT, a[7], open, open + cold.firstMs, firsts.at(.5), firsts.at(.95), ratios.at(.5), ratios.at(.95), thinking, sounding, whole.firstMs, opened, most, now, if (fit == Fit.CALLS) "keeps up with a call here" else "too slow for a call here",
                         ),
                     )
                 }
