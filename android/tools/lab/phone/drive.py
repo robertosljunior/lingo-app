@@ -305,22 +305,44 @@ def own_scene(wish, people=None):
     return False
 
 
+def hand_over(recordings, files, name):
+    """Puts recordings where the app looks for what the microphone hears; what was left of the calls before goes away."""
+    sh(f"run-as {APP} sh -c 'rm -f files/mic/*.wav files/mic/headphones'")
+    for k, f in enumerate(files):
+        with open(os.path.join(recordings, f), "rb") as i:
+            subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{name}-{k}.wav'"], stdin=i, timeout=60, check=True)
+
+
+def written_group(watch, recordings):
+    """A group from a written scene: with large letters the words still need their place under the faces."""
+    hand_over(recordings, sorted(os.listdir(recordings))[13:17], "group")
+    tap("Conversar")
+    for _ in range(5):
+        head = next((n for n in nodes() if n.get("text") == "Em grupo"), None)
+        cards = [] if head is None else [n for n in nodes() if re.search(r"\w e [A-Z]", n.get("text") or "") and middle(n)[1] > middle(head)[1]]
+        if cards:
+            sh("input tap %d %d" % middle(cards[0]))
+            return talk(watch, "group", 4)
+        scroll()
+    note("no group was found")
+    return False
+
+
 def speak_up(watch, recordings):
     """
     With headphones, for which a file stands here, the learner may talk over the others: they have to stop, and what was said
     has to arrive whole, although the first half second of it was heard while somebody else was still talking.
     """
     watch.stage = "speaking up"
-    sh(f"run-as {APP} sh -c 'rm -f files/mic/*.wav; touch files/mic/headphones'")
-    long = []
+    lengths = {}
     for f in sorted(os.listdir(recordings)):
         with wave.open(os.path.join(recordings, f)) as w:
-            seconds = w.getnframes() / w.getframerate()
-        # Longer than the greeting, so that they really meet.
-        if seconds > 1.8 and len(long) < 3:
-            with open(os.path.join(recordings, f), "rb") as i:
-                subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/up-{len(long)}.wav'"], stdin=i, timeout=60, check=True)
-            long.append(seconds)
+            lengths[f] = w.getnframes() / w.getframerate()
+    # Long enough to be somebody who wants to say something.
+    files = [f for f, s in lengths.items() if s > 1.8][:3]
+    hand_over(recordings, files, "up")
+    long = [lengths[f] for f in files]
+    sh(f"run-as {APP} touch files/mic/headphones")
     tap("Hoje")
     if not tap("Perfil e opções", "Opções", wait=15):
         return {"speaking up was tried": False}
@@ -431,6 +453,9 @@ def main():
         if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
             ok.append(talk(watch, "group", 4))
     else:
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        ok.append(written_group(watch, recordings))
         tap("Fechar") or sh("input keyevent BACK")
         time.sleep(3)
         trials.update(speak_up(watch, recordings))

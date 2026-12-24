@@ -288,7 +288,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky))) {
         val captionHeight = maxHeight * 0.2f
-        val stageHeight = maxHeight * (if (cast.size > 2) 0.47f else 0.43f)
+        val stageHeight = with(LocalDensity.current) { tableHeight(maxHeight, cast.size, (T.speech.lineHeight * GROUP_LETTERS).toDp(), T.small.lineHeight.toDp(), T.label.lineHeight.toDp()) }
         if (group) {
             Table(session, p, camera, Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 70.dp).fillMaxWidth().height(stageHeight))
         } else {
@@ -319,7 +319,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                         Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (group) Color(0x26FFFFFF) else Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                             v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
                             Text(
-                                if (next < 0) "Tudo feito!" else session.scenario.situation.goals.getOrElse(next) { "" }, style = T.small, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                if (next < 0) "Tudo feito!" else session.scenario.situation.goals.getOrElse(next) { "" }, style = T.small, color = Color.White, maxLines = if (group) 1 else 2, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Objetivos: ${v.goals.count { it }} de ${v.goals.size}. " + if (next < 0) "Tudo feito." else "Agora: ${session.scenario.situation.goals.getOrElse(next) { "" }}" },
                             )
                         }
@@ -405,6 +405,20 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
 
 /** Share of the screen that belongs to the face of a call with one person. */
 private const val FACE = 0.6f
+
+/** In a group the captions are a little smaller: several people have to fit. */
+private const val GROUP_LETTERS = 0.88f
+
+/** Everything on the screen of a group that is neither a face nor a letter: bars of the phone, buttons and the gaps between them. */
+private val AROUND = 374.dp
+
+/**
+ * How high the faces of a group may be. The words come first, four lines of them whatever the size of the letters: on the emulator
+ * the faces had taken so much that the sentence to be answered was cut in half.
+ *
+ * @param line height of a line of the captions; @param small and @param label of the texts around them
+ */
+internal fun tableHeight(screen: Dp, people: Int, line: Dp, small: Dp, label: Dp): Dp = (screen - AROUND - line * 4 - small * 2 - label).coerceIn(screen * 0.24f, screen * if (people > 2) 0.47f else 0.43f)
 
 /** The colour between the faces of a group, the same that [AvatarRenderer] paints. */
 private val Room = Color(AvatarRenderer.BEHIND[0], AvatarRenderer.BEHIND[1], AvatarRenderer.BEHIND[2])
@@ -524,7 +538,7 @@ private fun Line(c: Caption, people: List<Person>?, modifier: Modifier, onWord: 
             append("  ")
             append(text)
         },
-        style = T.speech.copy(fontSize = T.speech.fontSize * 0.88f, lineHeight = T.speech.lineHeight * 0.88f), color = Color.White, modifier = modifier,
+        style = T.speech.copy(fontSize = T.speech.fontSize * GROUP_LETTERS, lineHeight = T.speech.lineHeight * GROUP_LETTERS), color = Color.White, modifier = modifier,
     )
 }
 
@@ -579,10 +593,10 @@ private fun TalkBar(phase: CallPhase, hearing: StateFlow<Hearing>, name: String,
         else -> "Pausado. Toque para voltar."
     }
     Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(24.dp)).background(if (listening) Color(0x3317B26A) else Color(0x26FFFFFF)).clickable(role = Role.Button, onClick = onTap).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(24.dp)).background(if (listening) Color(0x3317B26A) else Color(0x26FFFFFF)).clickable(role = Role.Button, onClick = onTap).padding(horizontal = 14.dp, vertical = if (several) 10.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(38.dp)) {
+        Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(if (several) 22.dp else 38.dp)) {
             val n = 23
             val step = size.width / n
             val at = wave?.value ?: 0f
