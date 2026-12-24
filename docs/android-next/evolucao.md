@@ -42,7 +42,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | em parte · os emuladores fazem cena própria, ligação e grupo com e sem o modelo; a versão nova instalada por cima da 0.2.1 entrou no laboratório (`update.py`). As quedas do celular do dono dependem do registro dele |
+| 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | em parte · os emuladores fazem cena própria, ligação e grupo com e sem o modelo, sem nenhuma queda; a versão nova instalada por cima da 0.2.1 mantém a pessoa, as falas, as evidências e as notas (execução 51573700560). As quedas do celular do dono dependem do registro dele |
 | 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | feito: cada fala é lida do seu arquivo na hora de avaliar; quem não guarda gravações as tem só até a nota sair |
 | 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | feito: abre ao desligar, com a conversa e os objetivos, e as notas chegam uma a uma |
 | 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | feito: o pacote e o app pedem a mesma coisa (6 GB), e a ligação diz se é livre ou guiada e por quê |
@@ -123,7 +123,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
 | 65 | Conversa longa | **Parte.** Só com o modelo | em parte · a conversa livre guarda tudo o que foi dito e se despede antes de a memória do modelo encher; quem pediu 20 minutos ou mais por dia conversa até 25 falas em vez de 14. Falta provar 25 falas com o modelo de verdade |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | em parte · quem você chama pelo nome responde primeiro; papéis e desacordos estão nas 33 cenas em grupo |
-| 67 | Interrupção natural | **Parte.** Por toque | a fazer |
+| 67 | Interrupção natural | **Parte.** Por toque | em parte · com um toque, em qualquer ligação. Falando, só com fone de ouvido e como experiência desligada (Opções, “Interromper falando”): quem começa a falar é ouvido desde a primeira palavra, e uma tosse não para ninguém. Provado com testes; falta um celular de verdade |
 | 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | feito: “Preciso de mais tempo para pensar” na ligação e em Opções (espera 1,6 vez mais); quem é cortado duas vezes ganha tempo sem pedir; depois de 24 s o próximo respiro encerra, em vez de cortar uma palavra. Falta ouvir pela voz se a pessoa terminou (148) |
 | 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | feito: uma sugestão só aparece se houver uma fala sua por trás, e cita a fala como ela foi |
 | 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | feito: a cena inventada aparece antes da ligação, com papéis, lugar, objetivos e dificuldade; sem o modelo, o pedido em português encontra as cenas escritas mais parecidas |
@@ -251,6 +251,8 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 154 | Numa cena de nível 1, “Mais fácil” e “Assim” apareciam marcados ao mesmo tempo (visto numa foto de teste) | feito |
 | 155 | O leitor de tela dizia “84 de 100” em cada palavra mesmo para quem desligou os números | feito, achado pelo próprio teste do item 54 |
 | 156 | O modelo podia “lembrar” coisas que a pessoa nunca disse | feito: só fica o que tem palavras dela |
+| 157 | A legenda da ligação estava em azul escuro, sublinhada, sobre fundo quase preto (visto no emulador; entrou com o item 114) | feito: branca de novo, com um teste que olha a cor das letras |
+| 158 | Em grupo, os rostos e o objetivo deixavam uma linha e meia para o que era dito (visto no emulador) | feito: quatro linhas cabem com qualquer tamanho de letra, e os rostos ficam com o resto |
 
 ## Entregas
 
