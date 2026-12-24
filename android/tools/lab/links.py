@@ -3,7 +3,7 @@
 usage: python links.py read <phone model> <lexicon.bin> <librispeech dir> <alignments dir> <out.npz> <shard> <shards>
        python links.py blocks <phone model> <lexicon.bin> <voice folder> <british words> <sentences.bin> <out.npz> <fit|check> <shard> <shards>
        python links.py learners <phone model> <lexicon.bin> <speechocean762 dir> <out.npz> <shard> <shards>
-       NET=<links.onnx> python links.py golden <out.json>
+       NET=<links.onnx> python links.py golden <out.json>      (several networks, with commas between them, may sit the exam together)
        python links.py decide <out.json> <folder with fit-*.npz and check-*.npz>
 
 "Pick it up" said by somebody fluent is one stretch of sound; said in blocks, each word begins again. The transcript
@@ -100,12 +100,14 @@ class Network:
         return dict(zip(k, z))
 
 
-NET = Network(os.environ["NET"]) if os.environ.get("NET") else None
+# Several candidates may sit the same exam at once: "one.onnx,two.onnx". The part that sets the limits also chooses among them.
+NETS = [Network(p) for p in os.environ.get("NET", "").split(",") if p]
+NET = NETS[0] if NETS else None
 
 
 def boundaries(x, phones, at, spans):
     """One row of NAMES for each pair of neighbouring words, and what the network says; None where a sound was not found."""
-    heard = NET(x, phones, at, spans) if NET else {}
+    heard = [n(x, phones, at, spans) for n in NETS]
     e, v = envelope(x), voice(x)
     level, floor = np.percentile(e, 90), np.percentile(e, 5)
     floor = min(floor, level - 20)
@@ -136,7 +138,7 @@ def boundaries(x, phones, at, spans):
              "a_stop": A in STOPS, "b_stop": B in STOPS, "a_buzz": A in BUZZ, "b_buzz": B in BUZZ, "a_vowel": A in H.VOWELS, "b_vowel": B in H.VOWELS, "voiced": A in VOICED and B in VOICED, "same": A == B}
         f["quiet_a"], f["quiet_b"] = f["quiet"] * f["a_stop"], f["quiet"] * f["b_stop"]
         f["dist_a"], f["dist_b"] = f["dist"] * f["a_stop"], f["dist"] * f["b_stop"]
-        out.append([float(f[n]) for n in NAMES] + ([float(heard[k])] if NET else []))
+        out.append([float(f[n]) for n in NAMES] + [float(h[k]) for h in heard])
     return out
 
 
@@ -178,6 +180,8 @@ def golden(out):
 # The kinds of boundary where the app may promise a link.
 CAN = ("consonant-vowel", "stop-vowel", "vowel-vowel", "same")
 PACES = [70, 80, 90, 100, 110, 120, 135, 160]
+# In each of the four parts. With 220 the limit for slow speech hung on the nine strangest of 470 boundaries.
+SENTENCES = 700
 SLOW = 110  # ms a sound, pauses included
 
 
@@ -273,7 +277,7 @@ def blocks(model, lexpath, folder, words, bank, out, part, shard, shards):
     done = 0
     for s in sents:
         w = re.findall(r"[a-z]+(?:'[a-z]+)?", s.lower())
-        if done >= 220:
+        if done >= SENTENCES:
             break
         if "," in s or not 3 <= len(w) <= 9 or any(q not in lex or q not in say for q in w):
             continue
@@ -384,62 +388,84 @@ def decide(out, folder):
         y.append(apart[keep].astype(float))
         w.append(g[keep] / g.sum())
     X, y, w = np.concatenate(X), np.concatenate(y), np.concatenate(w)
-    net = X.shape[1] > len(NAMES)
-    if net:
-        # The network has learned elsewhere: here only its limits are set.
-        sure = lambda x: x[:, -1].astype(np.float64)  # noqa: E731
+    nets = X.shape[1] - len(NAMES)
+    if nets:
+        # The networks have learned elsewhere: here only their limits are set.
+        opinions = [lambda x, j=j: x[:, len(NAMES) + j].astype(np.float64) for j in range(nets)]
     else:
         b = fit(X.astype(np.float64), y, w / w.mean())
-        sure = lambda x: x @ b[:-1] + b[-1]  # noqa: E731
+        opinions = [lambda x: x @ b[:-1] + b[-1]]
     # "Apart" is what the learner is told to work on. Of a hundred words that natives join it may be wrong about three, in
     # each kind of link by itself, and also in slow speech; new readers always do a little worse, so here it is set at one.
+    # Slow and quick speech have limits of their own: with a single one, a slow voice with its long closed sounds decided
+    # for everybody, and in quick speech nothing was gained by it.
     x, t, k, *_ = of("fit", "natives")
-    z, pace = sure(x), x[:, PACE] * 100
     x2, t2, k2, *_ = of("fit", "voices")
-    z2, pace2 = sure(x2), x2[:, PACE] * 100
+    slow, slow2 = x[:, PACE] * 100 >= SLOW, x2[:, PACE] * 100 >= SLOW
     ok = (t < 15) & np.isin(k, CAN)
-    apart = max([float(np.quantile(z[ok & (k == q)], .99)) for q in CAN] + [float(np.quantile(z[ok & (pace >= SLOW)], .98)), float(np.quantile(z2[(t2 == 0) & (pace2 >= SLOW)], .98))])
-    # "Joined" is praise: of a hundred words said in blocks, it may be given to five.
-    joined = float(min(np.quantile(z2[t2 >= 35], .04), np.quantile(z[t >= 110], .04), apart))
-    print("limits: joined under", round(joined, 2), ", apart over", round(apart, 2))
+
+    def limits(sure):
+        z, z2 = sure(x), sure(x2)
+        apart, joined = [], []
+        for late in (False, True):
+            m, m2 = slow == late, slow2 == late
+            apart.append(max([float(np.quantile(z[ok & m & (k == q)], .99)) for q in CAN if (ok & m & (k == q)).sum() > 200] + [float(np.quantile(z[ok & m], .98 if late else .99)), float(np.quantile(z2[(t2 == 0) & m2], .98))]))
+            # "Joined" is praise: of a hundred words said in blocks, it may be given to five.
+            joined.append(float(min(np.quantile(z2[(t2 >= 35) & m2], .04), np.quantile(z[(t >= 110) & m], .04), apart[-1])))
+        found = [float(np.mean(z2[(t2 == 80) & (slow2 == late)] > apart[late])) for late in (False, True)]
+        return apart, joined, found
+
+    options = [limits(f) for f in opinions]
+    for j, (a, j2, f) in enumerate(options):
+        print(f"candidate {j + 1}: apart over {a[0]:.2f}, slow {a[1]:.2f}; joined under {j2[0]:.2f}, slow {j2[1]:.2f}; gaps of 80 ms found where the limits are set: quick {f[0]:.1%}, slow {f[1]:.1%}")
+    # Chosen by the part that sets the limits, never by the exam.
+    best = int(np.argmax([min(f) for *_, f in options]))
+    sure, (apart, joined, _) = opinions[best], options[best]
+    print("candidate", best + 1, "goes to the exam")
+
+    def said(x):
+        late = (x[:, PACE] * 100 >= SLOW).astype(int)
+        z = sure(x)
+        return np.where(z > np.array(apart)[late], 1, np.where(z < np.array(joined)[late], -1, 0))
 
     def table(title, z, groups):
         print(title)
         for name, m in groups:
             if m.sum():
-                print(f"  {name:34s} {m.sum():6d}   joined {np.mean(z[m] < joined):6.1%}   unsure {np.mean((z[m] >= joined) & (z[m] <= apart)):6.1%}   apart {np.mean(z[m] > apart):6.1%}")
+                print(f"  {name:34s} {m.sum():6d}   joined {np.mean(z[m] < 0):6.1%}   unsure {np.mean(z[m] == 0):6.1%}   apart {np.mean(z[m] > 0):6.1%}")
     report = {}
     for part in ("fit", "check"):
         got = of(part, "natives")
         if got:
             x, t, k, *_ = got
-            z = sure(x)
+            z = said(x)
             table(f"natives reading, {part}", z, [("no silence between the words", t < 15), ("15 to 60 ms", (t >= 15) & (t < 60)), ("60 to 110 ms", (t >= 60) & (t < 110)), ("110 to 200 ms", (t >= 110) & (t < 200)), ("more than 200 ms", t >= 200)]
                   + [(f"no silence, {q}", (t < 15) & (k == q)) for q in sorted(set(k))])
             pace, ok = x[:, PACE] * 100, (t < 15) & np.isin(k, CAN)
-            report[f"natives {part}: false apart"] = {q: round(float(np.mean(z[(t < 15) & (k == q)] > apart)), 4) for q in CAN} | {
-                f"{a} to {c} ms a sound": round(float(np.mean(z[ok & (pace >= a) & (pace < c)] > apart)), 4) for a, c in ((0, 85), (85, SLOW), (SLOW, 999))}
+            report[f"natives {part}: false apart"] = {q: round(float(np.mean(z[(t < 15) & (k == q)] > 0)), 4) for q in CAN} | {
+                f"{a} to {c} ms a sound": round(float(np.mean(z[ok & (pace >= a) & (pace < c)] > 0)), 4) for a, c in ((0, 85), (85, SLOW), (SLOW, 999))}
         got = of(part, "voices")
         if got:
             x, t, k, *_ = got
-            z = sure(x)
+            z = said(x)
             table(f"voices, {part}", z, [("in one breath", t == 0), ("pausing by themselves", t == -2), ("word by word, no silence", t == -1)] + [(f"word by word, {g} ms", t == g) for g in (40, 80, 120, 200, 300)]
                   + [(f"{q}", (k == q) & ((t == 0) | (t >= 40))) for q in sorted(set(k))])
             pace = x[:, PACE] * 100
-            report[f"voices {part}: slow but joined, called apart"] = round(float(np.mean(z[(t == 0) & (pace >= SLOW)] > apart)), 4)
-            report[f"voices {part}: blocks of 80 ms found"] = {"quick": round(float(np.mean(z[(t == 80) & (pace < SLOW)] > apart)), 4), "slow": round(float(np.mean(z[(t == 80) & (pace >= SLOW)] > apart)), 4)}
-            report[f"voices {part}: blocks called joined"] = round(float(np.mean(z[t >= 40] < joined)), 4)
+            report[f"voices {part}: slow but joined, called apart"] = round(float(np.mean(z[(t == 0) & (pace >= SLOW)] > 0)), 4)
+            report[f"voices {part}: quick but joined, called apart"] = round(float(np.mean(z[(t == 0) & (pace < SLOW)] > 0)), 4)
+            report[f"voices {part}: blocks of 80 ms found"] = {"quick": round(float(np.mean(z[(t == 80) & (pace < SLOW)] > 0)), 4), "slow": round(float(np.mean(z[(t == 80) & (pace >= SLOW)] > 0)), 4)}
+            report[f"voices {part}: blocks called joined"] = round(float(np.mean(z[t >= 40] < 0)), 4)
     got = of("check", "learners")
     if got:
         x, t, k, who, _ = got
-        z = sure(x)
+        z = said(x)
         for group in ("adult", "child"):
             us = sorted({q for q in who if q.startswith(group)})
             share, mark = [], []
             for u in us:
                 m = who == u
                 if m.sum() >= 4:
-                    share.append(np.mean(z[m] > apart))
+                    share.append(np.mean(z[m] > 0))
                     mark.append(t[m][0])
             share, mark = np.array(share), np.array(mark)
             print(f"learners, {group}: {len(share)} sentences, words apart {share.mean():.1%}; correlation with the teachers' fluency {np.corrcoef(share, mark)[0, 1]:.2f}")
@@ -448,17 +474,17 @@ def decide(out, folder):
                 if m.sum() > 10:
                     print(f"    fluency {a} to {c - 1}: apart {share[m].mean():.1%} ({m.sum()} sentences)")
             pace, mine = x[:, PACE] * 100, np.char.startswith(who.astype(str), group)
-            print("    by pace and fluency:", ", ".join(f"{a}-{c} ms, {f}: {np.mean(z[m] > apart):.0%} of {m.sum()}" for a, c in ((0, 85), (85, SLOW), (SLOW, 150), (150, 999)) for f, lo, hi in (("under 7", 0, 7), ("7 and 8", 7, 9), ("9 and 10", 9, 11))
+            print("    by pace and fluency:", ", ".join(f"{a}-{c} ms, {f}: {np.mean(z[m] > 0):.0%} of {m.sum()}" for a, c in ((0, 85), (85, SLOW), (SLOW, 150), (150, 999)) for f, lo, hi in (("under 7", 0, 7), ("7 and 8", 7, 9), ("9 and 10", 9, 11))
                                                                for m in [mine & (pace >= a) & (pace < c) & (t >= lo) & (t < hi)] if m.sum() > 30))
-    good = max(report["natives check: false apart"].values()) <= .03 and report["voices check: slow but joined, called apart"] <= .03 and min(report["voices check: blocks of 80 ms found"].values()) >= .8 and report["voices check: blocks called joined"] <= .05
+    good = max(report["natives check: false apart"].values()) <= .03 and report["voices check: slow but joined, called apart"] <= .03 and report["voices check: quick but joined, called apart"] <= .03 and min(report["voices check: blocks of 80 ms found"].values()) >= .8 and report["voices check: blocks called joined"] <= .05
     print("report", json.dumps(report))
     print("GOOD ENOUGH for the app" if good else "NOT good enough for the app")
-    limits = {"joined": round(joined, 4), "apart": round(apart, 4), "report": report}
-    if net:
-        json.dump({"version": 2, **limits}, open(out, "w"), indent=1)
+    found = {"slow": SLOW, "joined": [round(v, 4) for v in joined], "apart": [round(v, 4) for v in apart], "report": report}
+    if nets:
+        json.dump({"version": 3, "candidate": best + 1, **found}, open(out, "w"), indent=1)
         return
     print("weights", {n: round(float(v), 3) for n, v in zip(NAMES + ["bias"], b)})
-    json.dump({"version": 1, "names": NAMES, "weights": [round(float(v), 5) for v in b[:-1]], "bias": round(float(b[-1]), 5), **limits}, open(out, "w"), indent=1)
+    json.dump({"version": 1, "names": NAMES, "weights": [round(float(v), 5) for v in b[:-1]], "bias": round(float(b[-1]), 5), **found}, open(out, "w"), indent=1)
 
 
 if __name__ == "__main__":
