@@ -226,6 +226,7 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 139 | Com letra muito grande, os objetivos empurravam o botão de desligar para fora da tela | feito · `79987d0`. Ensaio novo no emulador |
 | 140 | Apagar o único perfil deixava o app em branco e podia deixar gravações para trás (antigo) | feito · `79987d0` |
 | 141 | Miudezas: surpresa prometida que nunca vinha, ninguém interrompia ninguém nos grupos, sem espaço no celular a ligação caía, inglês torto em nove falas, duas falas impróprias para criança | feito · `79987d0` |
+| 150 | Abrir o app pelo instalador, sair e voltar pelo ícone criava uma segunda cópia da tela, com a ligação escondida atrás (achado pelo ensaio no emulador; antigo) | feito: há uma cópia só, por qualquer caminho |
 | 142 | Revisões de frases criadas pela 0.2.1 podem ter sido corrigidas só em parte | feito: são relidas uma vez pelo corretor, quando ele já está acordado, e as aulas não usam as antigas |
 
 ### Estudo dos modelos de 24/12/2026

@@ -166,6 +166,9 @@ def step_away(name):
     sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
     time.sleep(3)
     shot(f"{name}-away")
+    # It was opened without the launcher and comes back through it, as after "Open" in the installer: that must not be a second app.
+    screens = len(re.findall(r"^\s*\* Hist\s+#", sh(f"dumpsys activity activities | grep -A400 {APP} | grep 'Hist .*{APP}'"), re.M))
+    note(name, "windows of the app after coming back:", screens)
     if not tap("Toque para voltar", wait=20):
         return False
     for _ in range(40):
