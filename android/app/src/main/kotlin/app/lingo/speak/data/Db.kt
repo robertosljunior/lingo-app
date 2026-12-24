@@ -234,6 +234,7 @@ interface LingoDao {
     @Query("SELECT * FROM evidence WHERE sessionId = :s") suspend fun evidenceOf(s: Long): List<EvidenceRow>
     @Query("SELECT * FROM evidence WHERE profileId = :p AND atMillis >= :since") suspend fun evidenceSince(p: Long, since: Long): List<EvidenceRow>
     @Query("SELECT t.* FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.startedAt >= :since AND t.byLearner = 1") suspend fun turnsSince(p: Long, since: Long): List<TurnRow>
+    @Query("SELECT t.* FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.endedAt > 0 AND t.byLearner = 1 AND t.assessmentJson IS NOT NULL ORDER BY s.startedAt DESC, t.position DESC LIMIT :n") suspend fun lastJudged(p: Long, n: Int): List<TurnRow>
     @Query("DELETE FROM evidence WHERE sessionId = :s") suspend fun deleteEvidenceOf(s: Long)
     @Query("DELETE FROM skill WHERE profileId = :p") suspend fun deleteSkills(p: Long)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill ORDER BY atMillis DESC LIMIT 60") fun evidence(p: Long, skill: String): Flow<List<EvidenceRow>>

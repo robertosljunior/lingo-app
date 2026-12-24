@@ -40,6 +40,7 @@ import app.lingo.core.scenario.Situation
 import app.lingo.core.scenario.fits
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.ShipAndSheep
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
@@ -347,7 +348,18 @@ class Study(
         if (open.size >= 6) return emptyList()
         val waiting = open.map { it.skillId }.toSet()
         // How a voice moves is harder to measure than a sound or a word, so it needs more proof.
-        return needs(p).filter { it.state.slips >= (if (it.skill.area == SkillArea.MELODY) 5 else 2) && it.skill.id !in waiting }.take(limit).map { lesson(p, it.skill, it.state.slips) }
+        val again = needs(p).filter { it.state.slips >= (if (it.skill.area == SkillArea.MELODY) 5 else 2) && it.skill.id !in waiting }
+        // Two vowels that come out as one show in all the words together, even when no single word was blamed for it.
+        val mixed = Skills["snd.ih_iy"]!!.takeIf { it.id !in waiting && again.none { n -> n.skill === it } && restedFrom(p, it) && shipAndSheep(p).verdict == ShipAndSheep.Verdict.ALIKE }
+        return (again.map { it.skill to it.state.slips }.toMutableList().apply { mixed?.let { add(minOf(1, size), it to 0) } }).take(limit).map { (skill, slips) -> lesson(p, skill, slips) }
+    }
+
+    /** A habit does not change overnight: a lesson that was done gets some days to show. */
+    private suspend fun restedFrom(p: Profile, s: Skill): Boolean = dao.allModules(p.id).none { it.skillId == s.id && it.doneAt > clock() - 4 * 86_400_000L }
+
+    /** Whether the learner has one "i" or two, asked of all the words of the last calls together. */
+    suspend fun shipAndSheep(p: Profile): ShipAndSheep = withContext(Dispatchers.Default) {
+        ShipAndSheep.of(dao.lastJudged(p.id, 200).mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
     }
 
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
@@ -356,7 +368,8 @@ class Study(
         val whole = settings.wholeSince(now)
         val own = dao.slips(p.id, skill.id, 6).map { e -> OwnExample(e.said!!, e.better?.takeIf { e.atMillis >= whole }, e.sentence) }
         val previous = dao.allModules(p.id).filter { it.skillId == skill.id }.maxByOrNull { it.createdAt }?.let { decode(it).shape }
-        val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous))
+        val mixed = "Nas suas ligações, os dois “i” do inglês ainda saem parecidos.".takeIf { skill.id == "snd.ih_iy" && shipAndSheep(p).verdict == ShipAndSheep.Verdict.ALIKE }
+        val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous, mixed))
         dao.upsert(ModuleRow(m.id, p.id, skill.id, json.encodeToString(LearningModule.serializer(), m), now))
         m
     }

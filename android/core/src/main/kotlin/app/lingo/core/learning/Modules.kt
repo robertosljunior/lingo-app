@@ -103,6 +103,8 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         val skill: Skill, val level: Double, val isChild: Boolean, val now: Long,
         /** Newest first: what this learner said that led here. */
         val examples: List<OwnExample> = emptyList(), val slips: Int = 0, val seenSentences: Set<Int> = emptySet(), val previousShape: String? = null,
+        /** Why this lesson exists, when it was not for the slips; in Portuguese. */
+        val reason: String? = null,
     )
 
     /** A word alone is not on the list: only [LessonFlow] isolates one, after the learner tripped on it. */
@@ -113,7 +115,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     fun create(r: Request): LearningModule {
         val shape = (if (r.skill.id == LINK) linkShapes else shapes.getValue(r.skill.area)).filter { it.id != r.previousShape && (it.id != "conserto" || fixes(r).isNotEmpty()) }.random(random)
         return LearningModule(
-            id = "${r.skill.id}-${r.now}", skillId = r.skill.id, title = r.skill.title, reason = reason(r), examples = r.examples.take(3), steps = steps(r, shape),
+            id = "${r.skill.id}-${r.now}", skillId = r.skill.id, title = r.skill.title, reason = r.reason ?: reason(r), examples = r.examples.take(3), steps = steps(r, shape),
             level = r.level.toInt().coerceIn(1, 5), createdMillis = r.now, shape = shape.id,
         )
     }

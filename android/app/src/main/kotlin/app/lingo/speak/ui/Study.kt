@@ -63,6 +63,7 @@ import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.names
 import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.ShipAndSheep
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.data.Backup
 import app.lingo.speak.data.CaptionMode
@@ -163,6 +164,7 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
                 Section("Como está")
                 Panel { all.forEachIndexed { i, (name, share) -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(name, (share!! * 100).toInt()) } } }
             }
+            if (id == SHIP) produceState<ShipAndSheep?>(null, id) { value = kit.study.shipAndSheep(p) }.value?.let { TwoVowels(it, Modifier.padding(top = 16.dp)) }
             val mine = evidence.filter { it.outcome < 0.5 && it.said != null }.distinctBy { it.said }.take(8)
             if (mine.isNotEmpty()) {
                 Section("Onde apareceu")
@@ -179,6 +181,8 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
         }
     }
 }
+
+private const val SHIP = "snd.ih_iy"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -228,6 +232,9 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
         }
         val week by produceState<Study.Week?>(null, sessions.size, rows) { value = kit.study.week(p) }
         week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> scope.launch { nav.go(Lesson(kit.study.lesson(p, a.skill, a.slips).id)) } } }
+
+        val vowels by produceState<ShipAndSheep?>(null, sessions.size) { value = kit.study.shipAndSheep(p) }
+        vowels?.let { v -> TwoVowels(v, Modifier.padding(top = 10.dp)) { scope.launch { nav.go(Lesson(kit.study.lesson(p, Skills[SHIP]!!).id)) } } }
 
         Section("O que já sei de você")
         Panel { SkillArea.entries.forEachIndexed { i, a -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(a.title, model.area(a)?.let { (it * 100).toInt() }) } } }

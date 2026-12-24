@@ -93,7 +93,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
         val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w)) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
             overall = percent(calibration.spread.overall.at(h.overall.run(x)), s),
@@ -176,7 +176,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
     private fun wordResult(
         w: Int, u: Unit, idx: List<Int>, added: List<SoundResult.ExtraVowel?>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, touch: Touch?,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, touch: Touch?, opinions: Array<FloatArray>?,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -207,6 +207,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
                 // Only the advanced ruler calls it an accent, and nothing else was heard there.
                 normal = if (onlyHere && verdict == SoundVerdict.ACCENTED && slip == null) SoundVerdict.GOOD else null,
+                lean = opinions?.let { ShipAndSheep.lean(u.word, u.sounds, i - idx.first(), it[i]) }?.let { (it * 100).roundToInt() / 100f },
             )
         }
         val first = idx.map { spans[it] }.firstOrNull { !it.isEmpty }

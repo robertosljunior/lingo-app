@@ -34,6 +34,8 @@ data class SoundResult(
     val endMs: Int,
     /** What the normal ruler says, when the advanced one says something harder. */
     val normal: SoundVerdict? = null,
+    /** For the vowels of "ship" and "sheep": above 0 it sounded more like the second. It says something only together with others, see [ShipAndSheep]. */
+    val lean: Float? = null,
 ) {
     @Serializable
     enum class ExtraVowel { BEFORE, AFTER }
