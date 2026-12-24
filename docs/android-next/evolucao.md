@@ -45,13 +45,13 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | a fazer |
 | 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | feito: cada fala é lida do seu arquivo na hora de avaliar; quem não guarda gravações as tem só até a nota sair |
 | 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | feito: abre ao desligar, com a conversa e os objetivos, e as notas chegam uma a uma |
-| 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | em parte · `e6c2097`, `bd8c891`: a ligação diz se é livre ou guiada e por quê; falta alinhar o que o pacote anuncia com o que o app exige |
+| 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | feito: o pacote e o app pedem a mesma coisa (6 GB), e a ligação diz se é livre ou guiada e por quê |
 | 15 | Recuo durante a chamada | **Falta.** `onTrimMemory` só age fora da tela | feito: sem memória em duas vezes seguidas, a pessoa se despede e o relatório diz por quê. Falta ver num celular de verdade |
 | 16 | Cancelamento imediato | **Parte.** Desligar e interromper estão tratados; troca de perfil e avaliação em andamento não têm teste | feito: perfil apagado ou trocado com notas a caminho tem teste, e sair do app no meio da resposta tem ensaio no emulador |
-| 17 | Recursos de áudio e vídeo | **Parte.** Há foco de áudio e pausa; rotas (fone, Bluetooth) não têm teste | a fazer |
-| 18 | Latência percebida | **Parte.** A caixa-preta mede cada motor; falta o caminho inteiro, com mediana e p95 | a fazer |
-| 19 | Modelos e armazenamento | **Parte.** Retoma e confere na chegada; não percebe arquivo instalado estragado nem conserta só um | a fazer |
-| 20 | Diagnóstico acionável | **Parte.** Registra motivo, memória e etapa; falta versão dos modelos, fila, câmera e o que fazer | a fazer |
+| 17 | Recursos de áudio e vídeo | **Parte.** Há foco de áudio e pausa; rotas (fone, Bluetooth) não têm teste | em parte · tirar o fone pausa a ligação, e o microfone que para é reaberto duas vezes antes de desistir; rotas de Bluetooth só dá para provar num aparelho |
+| 18 | Latência percebida | **Parte.** A caixa-preta mede cada motor; falta o caminho inteiro, com mediana e p95 | em parte · as palavras são procuradas durante o silêncio, então a resposta não espera por elas; o registro mostra a mediana e os 95% da espera, da última palavra ao primeiro som. Falta medir num celular |
+| 19 | Modelos e armazenamento | **Parte.** Retoma e confere na chegada; não percebe arquivo instalado estragado nem conserta só um | feito: o que não abre, ou derrubou o app ao abrir, é conferido byte a byte; só o arquivo estragado é apagado e baixado de novo. Há também “Conferir os arquivos” |
+| 20 | Diagnóstico acionável | **Parte.** Registra motivo, memória e etapa; falta versão dos modelos, fila, câmera e o que fazer | feito: cada tipo de queda diz o que fazer, e o registro leva a versão dos modelos, as notas pendentes e o estado da conversa livre |
 
 ## C · Histórico e perfis (P0)
 
@@ -88,10 +88,10 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
-| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | em parte · pronto no app, **desligado**: “Ouvir” falaria como no dia a dia (“didja”) e “Devagar” diria cada palavra. No primeiro exame as formas curtas se perderam três vezes mais que as longas (8,8% contra 2,9% das palavras), então nenhuma é usada até provar que é entendida (`everyday.py`) |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, 1.950 leituras por 15 vozes: 23 formas (“didja”, “doncha”, “wanna”…) são entendidas tão bem quanto as palavras separadas, e só elas são ditas e escritas. “Gonna”, “lemme” e “hasta” não passaram e são ditas por extenso |
 | 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
-| 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | a fazer |
+| 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | em parte · uma frase que sai bem volta com parte das palavras escondida e depois só com o começo; “falar junto” depende de fone e de um aparelho real |
 | 46 | Uma dica de cada vez | **Falta** | em parte · nas ligações: só o primeiro par separado, e o próximo passo treina aquele pedaço |
 | 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | a fazer |
 | 48 | Ênfase que muda a mensagem | **Falta** | a fazer |
@@ -119,14 +119,14 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 |---|---|---|---|
 | 61 | Estado da situação | **Falta** | em parte · `bd8c891`: sabe quando a pessoa respondeu e perguntou junto, e não repete o que já foi respondido; não guarda o que foi combinado |
 | 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
-| 63 | Pedir esclarecimento | **Falta** | feito · `105a247`: explica a palavra, refaz a pergunta em inglês mais fácil e admite quando não sabe |
+| 63 | Pedir esclarecimento | **Falta** | feito · `105a247` e agora também “Thirteen or thirty?”: na dúvida entre dois números parecidos a pessoa pergunta, e a resposta corrige a frase antes de a conversa seguir |
 | 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
 | 65 | Conversa longa | **Parte.** Só com o modelo | a fazer |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | em parte · quem você chama pelo nome responde primeiro |
 | 67 | Interrupção natural | **Parte.** Por toque | a fazer |
-| 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | a fazer |
+| 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | feito: “Preciso de mais tempo para pensar” na ligação e em Opções (espera 1,6 vez mais); quem é cortado duas vezes ganha tempo sem pedir; depois de 24 s o próximo respiro encerra, em vez de cortar uma palavra. Falta ouvir pela voz se a pessoa terminou (148) |
 | 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | feito: uma sugestão só aparece se houver uma fala sua por trás, e cita a fala como ela foi |
-| 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | a fazer |
+| 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | feito: a cena inventada aparece antes da ligação, com papéis, lugar, objetivos e dificuldade; sem o modelo, o pedido em português encontra as cenas escritas mais parecidas |
 
 ## H · Aulas a partir das minhas dificuldades (P1)
 
@@ -135,7 +135,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | a fazer |
 | 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | feito: guarda a frase, já corrigida, e a aula de som começa por ela (“Esta frase é sua. Capriche em “beach””) |
 | 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | feito · `ee96031` |
-| 74 | Receptivo e produção | **Parte.** Só muda o peso | a fazer |
+| 74 | Receptivo e produção | **Parte.** Só muda o peso | feito: acertar de ouvido não conta como saber falar; a página de cada habilidade mostra as duas coisas |
 | 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | em parte · `ee96031`: acerto espontâneo conta para o que já foi errado |
 | 76 | Por que esta aula | **Parte.** Diz quantas vezes | feito: diz quantas vezes e em quais palavras |
 | 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
@@ -148,29 +148,29 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 81 | Ligação rápida | **Parte.** A ligação está na primeira tela; não diz se é livre ou guiada | feito |
-| 82 | Escuta realista | **Parte.** Há quatro níveis de barulho | a fazer |
+| 82 | Escuta realista | **Parte.** Há quatro níveis de barulho | em parte · o que é repetido vem sem o barulho do lugar; falta variar uma coisa por vez e guardar qual ajuda resolveu |
 | 83 | Legendas em camadas | **Parte.** Liga e desliga | feito: na hora, depois de ouvir ou sem legenda |
-| 84 | Conversa de trabalho | **Falta** | a fazer |
-| 85 | Missões para criança | **Parte.** Cenas em grupo de blocos, kart e torre | a fazer |
-| 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | em parte · `105a247`: uma surpresa por cena individual |
-| 87 | Troca de papéis | **Falta** | a fazer |
-| 88 | Voz e rosto | **Parte.** Ninguém ouviu e aprovou | a fazer |
-| 89 | Acessibilidade | **Defeito.** Letra grande quebra botões | em parte · `ee96031`: 10 telas em 4 tamanhos de letra; falta leitor de tela |
-| 90 | Relatório semanal | **Falta** | a fazer |
+| 84 | Conversa de trabalho | **Falta** | feito: “O relatório parou no tempo”, com um gestor e uma pessoa que discorda do prazo; o resultado diz se o impacto, o responsável e a próxima notícia foram comunicados |
+| 85 | Missões para criança | **Parte.** Cenas em grupo de blocos, kart e torre | feito: blocos, kart, torre e agora “Caça ao tesouro”: dizer onde procurar, pedir uma peça e conferir se o amigo entendeu |
+| 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | feito: no fim do relatório, “De novo, com uma surpresa”, também sem o modelo de linguagem |
+| 87 | Troca de papéis | **Falta** | feito: dez cenas viradas do avesso (barista, garçom, recepcionista, vendedor, guia, entrevistador, médico, suporte, professor de magia, guarda dos dinossauros), oferecidas no relatório |
+| 88 | Voz e rosto | **Parte.** Ninguém ouviu e aprovou | em parte · há um modo com o rosto parado, que economiza bateria; a avaliação das vozes e dos rostos precisa de gente |
+| 89 | Acessibilidade | **Defeito.** Letra grande quebra botões | feito · 12 telas em que todo botão tem nome falado e tamanho para o dedo, por teste; as marcas de ligação são descritas; rosto parado para quem desliga animações |
+| 90 | Relatório semanal | **Falta** | feito: o que melhorou, o que voltou em mais de um dia, com a frase da pessoa e uma aula a um toque, e a melhor frase da semana |
 
 ## J · Como provar que ficou melhor
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 91 | Regressão do primeiro lote | **Falta** | em parte · `ee96031`, `105a247`: testes dos itens feitos |
+| 91 | Regressão do primeiro lote | **Falta** | feito · cada defeito dos primeiros lotes tem um teste que o reproduz (`ReviewTest`, `FirstLotTest`, `ReviewedTest`, `HistoryTest`) |
 | 92 | Fronteiras rotuladas | **Falta** | feito · `2cbc675`: 55 mil fronteiras de leitores nativos e 13 mil de vozes, em blocos e ligadas, em todos os ritmos |
 | 93 | Critério AND-07 | **Não passa** como foi escrito (precisão 25% contra professores) | a fazer |
 | 94 | Validação da fala conectada | **Falta** | em parte · `2cbc675`: laboratório automático, com a nota de fluência dos professores como prova independente |
-| 95 | Variedade real | **Parte.** 223 textos em 240 atividades montadas; sem jornada com histórico | a fazer |
+| 95 | Variedade real | **Parte.** 223 textos em 240 atividades montadas; sem jornada com histórico | feito · 20 dias, 240 interações, com histórico no banco: 97% (adulto) e 96% (criança) nunca vistas antes daquele dia, 14 repetições planejadas em cada. O teste antigo dos 240 textos continua à parte |
 | 96 | Aparelhos e orçamento | **Falta** celular físico | depende de aparelho |
 | 97 | Uso offline | **Parte.** Funciona, sem teste | a fazer |
 | 98 | Experiência infantil | **Parte** | a fazer |
-| 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | em parte · `ee96031`: telas testadas a cada envio; falta o banco |
+| 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | feito · telas, banco e migração da versão 1 para a 2 testados a cada envio, com lint e APK |
 | 100 | Relatório por lote | **Falta** | em andamento: um relatório por lote, abaixo |
 
 ## Descobertas (a partir do 101)
@@ -235,10 +235,10 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 |---|---|---|---|
 | 143 | Prova com **brasileiros de verdade**: 58 pessoas no Speech Accent Archive, 33 com transcrição feita à mão (CC BY-NC-SA, só para prova) | Z final vira S em 48% das vezes, DH vira D em 42%, “ship” vira “sheep” em 34%, TH vira T, F ou S em 28%, “bad” vira “bed” em 5% | feito · `c5f5a78`: exame permanente. Ouvido atual: 0,77 em média (0,5 é chute, 1 é perfeito); melhor em “they/day” (0,85) e Z final (0,82), pior em “ship/sheep” (0,65) |
 | 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | a fazer, depois do ouvido novo |
-| 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | a fazer, depois do ouvido novo |
-| 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | a fazer: treino em preparação |
+| 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | feito · peso próprio para cada troca: 53,5% → 55,9% das trocas achadas com os mesmos alarmes (medida nova, com as regras novas) |
+| 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | medido e recusado: a rede treinada no Colab corrige 269 em vez de 253 de 567 erros, mas mexe em 84 frases certas em vez de 50. A atual continua |
 | 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte. A primeira rede acha 76%, com 0,3% a 0,8% de engano em nativos (1,8% devagar) | **ainda fora do app**. Critério: achar 80% e errar no máximo 3%. Segundo treino, mais longo, na fila. O gabarito foi corrigido em 24/12: em 157 de 3.735 junções “ligadas” a própria voz sintética fazia pausa, de 105 ms em média |
-| 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tinha essa regra | em parte · `e465e9e`: conselho e aula prontos; o limite do alarme sai do laboratório de som |
+| 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tinha essa regra | feito · acha 75% dos “znow” com 1,2 alarme em mil palavras; na próxima medida, com o ouvido novo, de novo |
 | 148 | Saber quando a pessoa terminou de falar pelo jeito da voz, não só pelo silêncio | não medido | a fazer |
 
 ## Entregas
@@ -293,3 +293,51 @@ celular o modelo roda na placa de vídeo, onde ninguém mediu. O limite antigo v
 Nada foi ouvido num celular de verdade.
 
 **Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.
+
+### Lote 3 · Nada se perde, nada é inventado
+
+Commits `2cbc675` a `1199970`, no ramo `android-next/evolution`. Não está na `main` e nada foi publicado.
+
+| Antes | Agora |
+|---|---|
+| 26 achados de uma revisão independente do código | Os 26 corrigidos, cada um com o seu teste |
+| O relatório abria entre 9 e 71 segundos depois de desligar | Abre em 2 a 9 segundos; as notas chegam frase a frase |
+| Reabrir o app por outro caminho criava uma segunda cópia e escondia a ligação | Uma cópia só |
+| Quem saía da ligação perdia a resposta que estava a caminho | Ouve a resposta ao voltar; quem saiu falando é escutado de novo |
+| Texto mal entendido virava erro de quem falou | “Não foi isso que eu disse” corrige a frase, as notas e o que foi aprendido |
+| Aula abandonada recomeçava do zero | Continua de onde parou |
+| Erro de som sem contexto | A aula de som começa pela frase da pessoa |
+
+**Provas.** Testes a cada envio (execução 51541282592). Emuladores de 6 e 8 GB, com e sem o modelo de linguagem e com letra 1,35
+(execução 51544194311): sete ligações, nenhuma queda, 790 MB no máximo só do app, e as duas saídas no meio da ligação funcionam.
+
+**Banco de dados.** Passou à versão 2 (certeza e texto ouvido em cada fala, frase em cada evidência), com migração testada a partir
+de um banco da 0.2.1. **Como desfazer:** voltar os commits exige desinstalar ou restaurar uma cópia feita antes, porque a versão antiga
+não lê o banco novo.
+
+### Lote 4 · Frases inteiras, no ritmo de quem fala
+
+Commits `ecb4821` em diante. Não está na `main` e nada foi publicado.
+
+| Antes | Agora |
+|---|---|
+| O reconhecimento começava quando o silêncio acabava | Começa meio segundo depois da última palavra; se nada vem depois, a resposta não espera |
+| 24 segundos de fala eram cortados no meio de uma palavra | O próximo respiro encerra |
+| Ninguém esperava mais por quem precisa | “Preciso de mais tempo para pensar”, e quem é cortado duas vezes ganha tempo sozinho |
+| “Didja” na tela, “did you” na voz | A tela mostra o que a voz diz: 23 formas que passaram no exame |
+| Quem aprende só respondia | Dez cenas em que a pessoa serve, entrevista ou ensina, e precisa perguntar |
+| A mesma cena era a mesma cena | De novo com uma surpresa, também sem o modelo |
+| Revisão com a frase na tela | Primeiro o português; a frase só depois, ou a pedido |
+| Sem resumo da semana | O que melhorou, o que voltou, a melhor frase |
+| Um modelo estragado derrubava o app toda vez | É achado, apagado e só ele é baixado de novo |
+
+**Provas.** Testes do núcleo e 110 das telas e do banco. Exame da fala do dia a dia (execução 51539183425). Limites dos sons medidos de
+novo (execução 51544194492). Vinte dias simulados: 97% e 96% do que aparece é novo naquele dia.
+
+**Medido e recusado.** Corretor de gramática treinado no Colab com entrevistas de alunos: corrige 16 erros a mais em 567, e mexe em 34
+frases certas a mais. Reconhecer fala em português: três exames, o melhor achou 85% com 0,4% de engano, e o mínimo é 90%.
+
+**Lacunas.** Nada foi medido num celular de verdade, e ninguém ouviu as vozes. Os objetivos seguem severos até a rede de intenção ser
+hospedada, o que depende do dono.
+
+**Como desfazer.** `git revert` dos commits do lote; o banco é o do lote 3.
