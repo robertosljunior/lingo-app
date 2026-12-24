@@ -88,7 +88,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
-| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, dois exames com 15 vozes: 21 formas são entendidas tão bem quanto as duas palavras, e só elas são faladas e escritas; três que passaram no primeiro exame (“lotta”, “aboutcher”, “getcher”) não passaram nos dois juntos e saíram |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, dois exames com 15 vozes: 20 formas são entendidas tão bem quanto as duas palavras, e só elas são faladas e escritas; três que passaram no primeiro exame (“lotta”, “aboutcher”, “getcher”) não passaram nos dois juntos e saíram |
 | 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | em parte · uma frase que sai bem volta com parte das palavras escondida e depois só com o começo; “falar junto” depende de fone e de um aparelho real |
@@ -402,7 +402,7 @@ Commits `ecb4821` em diante. Não está na `main` e nada foi publicado.
 | O reconhecimento começava quando o silêncio acabava | Começa meio segundo depois da última palavra; se nada vem depois, a resposta não espera |
 | 24 segundos de fala eram cortados no meio de uma palavra | O próximo respiro encerra |
 | Ninguém esperava mais por quem precisa | “Preciso de mais tempo para pensar”, e quem é cortado duas vezes ganha tempo sozinho |
-| “Didja” na tela, “did you” na voz | A tela mostra o que a voz diz: 23 formas que passaram no exame |
+| “Didja” na tela, “did you” na voz | A tela mostra o que a voz diz: as formas que passaram no exame (20 depois do segundo) |
 | Quem aprende só respondia | Dez cenas em que a pessoa serve, entrevista ou ensina, e precisa perguntar |
 | A mesma cena era a mesma cena | De novo com uma surpresa, também sem o modelo |
 | Revisão com a frase na tela | Primeiro o português; a frase só depois, ou a pedido |
