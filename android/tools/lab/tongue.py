@@ -4,14 +4,15 @@ usage: python tongue.py hear <models.json of the app> <out.npz> <what> <folder o
        python tongue.py decide <out.json> <folder with fit-*.npz and check-*.npz>
 
 The first half of the recogniser turns every 80 ms of sound into 1024 numbers before any word is written. Their average
-over a sentence knows the language, although nobody taught it: one straight cut through it is enough, 1024 weights in the
-app and no new network. A second witness is how sure the recogniser was of its English words: of Portuguese it hardly ever is.
+over a sentence, and how much each one moves, know the language, although nobody taught it: one straight cut through them is
+enough, 2048 weights in the app and no new network. Another witness is how sure the recogniser was of its English words.
 What decides are pieces of one to four seconds, the length of an answer on a call:
-  Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the dev part sets the numbers, the test part judges
+  Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the train part sets the numbers, the test part judges
   English      FLEURS en_us, LibriSpeech, and learners (speechocean762): fit and check with other people
   the hard one English spoken by Brazilians (Speech Accent Archive, CC BY-NC-SA 4.0): only ever judged, never fitted
-Taking somebody's accent for Portuguese would hurt more than missing a sentence, so the limit is set by the English side:
-of a thousand English pieces of the fit, one may be taken for Portuguese.
+Taking somebody's accent for Portuguese would hurt more than missing a sentence, so the limit is set by the English side: of
+a thousand English pieces by people the numbers were not made from, five may be taken for Portuguese. The bar for the app are
+other people altogether: at most ten in a thousand, and nine of ten Portuguese pieces found.
 """
 from __future__ import annotations
 
@@ -101,11 +102,16 @@ def hear(catalog, out, what, *paths):
 
 
 def decide(out, folder):
+    who = {}
+
     def of(part):
         got = {}
         for f in sorted(glob.glob(os.path.join(folder, "**", f"{part}-*.npz"), recursive=True)):
             z = np.load(f, allow_pickle=False)
-            got[os.path.basename(f)[len(part) + 1:-4]] = z["x"], z["long"]
+            name = os.path.basename(f)[len(part) + 1:-4]
+            got[name] = z["x"], z["long"]
+            if part == "fit":
+                who[name] = [str(p) for p in z["who"]]
         return got
     fit, check = of("fit"), of("check")
     X = np.concatenate([x for x, _ in fit.values()]).astype(np.float64)
@@ -113,17 +119,28 @@ def decide(out, folder):
     w = np.concatenate([np.full(len(x), (.5 if k.startswith("portuguese") else .5 / (len(fit) - 1)) / len(x)) for k, (x, _) in fit.items()])
     mu, sd = np.average(X, 0, w), np.sqrt(np.average((X - np.average(X, 0, w)) ** 2, 0, w)) + 1e-6
     Z = np.c_[(X - mu) / sd, np.ones(len(X))]
-    W, b = w / w.mean(), np.zeros(Z.shape[1])
-    fine = np.ones(len(b)) * 30.0
-    fine[-1], fine[-2] = 1e-3, 1.0
-    for _ in range(25):
-        p = 1 / (1 + np.exp(-np.clip(Z @ b, -30, 30)))
-        g = Z.T @ (W * (y - p)) - fine * b
-        b += np.linalg.solve((Z * (W * (p * (1 - p) + 1e-6))[:, None]).T @ Z + np.diag(fine), g)
+    W = w / w.mean()
+
+    def cut(rows):
+        b = np.zeros(Z.shape[1])
+        fine = np.ones(len(b)) * 100.0
+        fine[-1], fine[-2] = 1e-3, 1.0
+        A, u, v = Z[rows], W[rows], y[rows]
+        for _ in range(12):
+            p = 1 / (1 + np.exp(-np.clip(A @ b, -30, 30)))
+            b += np.linalg.solve((A * (u * (p * (1 - p) + 1e-6))[:, None]).T @ A + np.diag(fine), A.T @ (u * (v - p)) - fine * b)
+        return b
+    # The limit is chosen on people that the cut was not made from: on its own examples every cut looks better than it is.
+    fold = np.concatenate([[sum(map(ord, p)) % 4 for p in who[k]] for k in fit])
+    apart = np.zeros(len(y))
+    for f in range(4):
+        apart[fold == f] = Z[fold == f] @ cut(fold != f)
+    part = np.concatenate([[k] * len(x) for k, (x, _) in fit.items()])
+    limit = max(0.0, max(float(np.quantile(apart[part == k], .995)) for k in fit if not k.startswith("portuguese")))
+    print("people the cut was not made from: Portuguese found", f"{(apart[y > 0] > limit).mean():.1%}")
+    b = cut(np.ones(len(y), bool))
     weights, bias = b[:-1] / sd, b[-1] - (b[:-1] * mu / sd).sum()
     sure = lambda x: x.astype(np.float64) @ weights + bias  # noqa: E731
-    limit = max(float(np.quantile(sure(x), .999)) for k, (x, _) in fit.items() if not k.startswith("portuguese"))
-    limit = max(limit, 0.0)
     print("limit", round(limit, 2), "certainty of the words weighs", round(float(b[-2]), 2))
     report = {}
     for title, part in (("fit", fit), ("check", check)):

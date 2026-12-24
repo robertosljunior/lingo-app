@@ -41,7 +41,9 @@ jobs:
           get() { for m in https://openslr.trmal.net https://us.openslr.org https://www.openslr.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/$1" -o "$2" && return 0; done; return 1; }
           S=${PART%%-*}; if [ $S = fit ]; then F=dev; else F=test; fi
           case $PART in
-            *portuguese) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/$F.tar.gz"; FROM=a.tar.gz ;;
+            *portuguese)
+              if [ $S = fit ]; then F=train; fi
+              curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/$F.tar.gz"; FROM=a.tar.gz ;;
             *english) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/en_us/audio/$F.tar.gz"; FROM=a.tar.gz ;;
             *readers) get 12/$F-clean.tar.gz a.tar.gz; FROM=a.tar.gz ;;
             *learners)

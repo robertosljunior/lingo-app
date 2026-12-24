@@ -18,11 +18,11 @@ import eval_ears as E  # noqa: E402
 
 
 def hear(self, x, seen=None):
-    """Like Ears.__call__, but each word comes with how sure the network was. [seen] takes what the first half wrote, on average."""
+    """Like Ears.__call__, but each word comes with how sure the network was. [seen] takes what the first half wrote: the average of each number, and how much it moves."""
     m = self.front(x)
     out, _ = self.enc.run(None, {"audio_signal": m.T[None].astype(np.float32), "length": np.array([len(m)], np.int64)})
     if seen is not None:
-        seen.append(out[0].mean(1))
+        seen.append(np.r_[out[0].mean(1), out[0].std(1)])
     blank = len(self.tokens) - 1
 
     def step(y, a, b):

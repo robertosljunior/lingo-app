@@ -242,7 +242,7 @@ class Ears(net: Networks, tokens: File, threads: Int, private val tongue: Tongue
                 for (i in 0 until width) now[i] = heard[i * moments + at]
                 floats(now, 1, width, 1).use { e -> judge.run(mapOf("encoder_outputs" to e, "decoder_outputs" to soFar[0] as OnnxTensor)).use { it.floats() } }
             }
-            val portuguese = tongue?.isPortuguese(FloatArray(width) { i -> (0 until moments).sumOf { heard[i * moments + it].toDouble() }.div(moments).toFloat() }, read.certainty)
+            val portuguese = tongue?.isPortuguese(heard, moments, read.certainty)
             return Heard(read.text, read.sure, portuguese == true)
         } finally {
             last?.close()
