@@ -229,6 +229,8 @@ def train(dev, out, minutes, files):
     print("parameters", sum(p.numel() for p in ear.parameters()), flush=True)
     slow = torch.optim.swa_utils.AveragedModel(ear, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(.999), use_buffers=True)
     opt = torch.optim.AdamW(ear.parameters(), lr=3e-3, weight_decay=2e-2)
+    # In 16 bits the smallest corrections would become zero: they are made larger on the way back, and small again before they are used.
+    scaler = torch.amp.GradScaler("cuda")
     size, t0, step, total = 1024, time.time(), 0, 0.0
     index = {frozenset((G.PIDX[p], G.PIDX[q])) for p, q in PAIRS}
     rival = torch.full((len(G.PHONES), len(G.PHONES)), 0.0, device="cuda")
@@ -263,9 +265,11 @@ def train(dev, out, minutes, files):
         other = lp.gather(1, y[:, None]) - lp
         loss = loss + .5 * (torch.nn.functional.softplus(-other) * rival[y]).sum(1).mean()
         opt.zero_grad()
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(ear.parameters(), 2.0)
-        opt.step()
+        scaler.step(opt)
+        scaler.update()
         slow.update_parameters(ear)
         total += loss.item() if step % 20 == 0 else 0
         step += 1
