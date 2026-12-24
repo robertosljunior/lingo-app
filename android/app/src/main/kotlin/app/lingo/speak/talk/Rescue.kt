@@ -15,7 +15,7 @@ import java.io.File
  */
 suspend fun Kit.rescue(p: Profile, s: SessionRow) {
     val scenario = s.scenarioJson?.let { runCatching { Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), it) }.getOrNull() }
-    val goals = GoalTracker(scenario?.situation?.goals.orEmpty(), scenario?.let { engines.knowledge.waysToReachGoals(it.situation.id) }.orEmpty())
+    val goals = GoalTracker(scenario?.situation?.goals.orEmpty(), scenario?.let { engines.knowledge.waysToReachGoals(it.situation.id) }.orEmpty(), engines.knowledge.intention)
     dao.turns(s.id).filter { it.byLearner }.forEach { t ->
         goals.hear(t.text)
         if (t.grammarJson == null || t.assessmentJson == null && t.audio != null) {

@@ -11,6 +11,8 @@ import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.PhonePosteriors
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SecondEar
+import app.lingo.core.talk.Intention
+import app.lingo.core.talk.WordPieces
 import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
 import app.lingo.core.speech.Transducer
@@ -125,6 +127,28 @@ class PhoneModel(net: Networks, threads: Int) : Closeable {
             intArrayOf(0, 10, 16, 40, 41),
         )
     }
+}
+
+/** Reads a goal and a sentence and says how surely one does the other. Taught by tools/lab/intent. */
+class IntentionNet(model: ByteArray, words: List<String>) : Intention, Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val pieces = WordPieces(words)
+    private val session = OrtSession.SessionOptions().use { o ->
+        o.setIntraOpNumThreads(2)
+        env.createSession(model, o)
+    }
+
+    override fun of(goal: String, said: String): Float {
+        val p = pieces.pair(goal, said)
+        val shape = longArrayOf(1, p.ids.size.toLong())
+        return OnnxTensor.createTensor(env, LongBuffer.wrap(p.ids), shape).use { ids ->
+            OnnxTensor.createTensor(env, LongBuffer.wrap(p.types), shape).use { types ->
+                session.run(mapOf("ids" to ids, "types" to types)).use { (it[0] as OnnxTensor).floatBuffer.get(0) }
+            }
+        }
+    }
+
+    override fun close() = session.close()
 }
 
 /** Hears one sound at a time and never guesses the word; small enough to live inside the app. */

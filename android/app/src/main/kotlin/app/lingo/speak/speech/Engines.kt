@@ -50,6 +50,8 @@ class Knowledge(private val context: Context) {
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
+    /** Null while the network is not in the app: goals then follow the words alone. */
+    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines()) }.getOrNull() }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 

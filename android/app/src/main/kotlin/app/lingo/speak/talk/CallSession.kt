@@ -389,7 +389,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         ambience.prepare(Stage.SCENE_SOUNDS)
         withContext(Dispatchers.Default) {
             scene = engines.knowledge.situations.talk(scenario.situation.id)
-            goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id))
+            goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id), engines.knowledge.intention)
         }
         minded = engines.hasMind && engines.roomForMind()
         val wanted = engines.hasMind
@@ -514,7 +514,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         stage.mood(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList(), note = null) }
         turns += Turn(true, text)
-        goals.hear(text)
+        withContext(Dispatchers.Default) { goals.hear(text) }
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm)
