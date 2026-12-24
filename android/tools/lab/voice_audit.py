@@ -136,7 +136,8 @@ def say(who, packs, british, american, out):
         words = british if words == "british" else american
         small, full = (os.path.join(packs, f"vits-piper-{name}{q}") for q in ("-int8", ""))
         voice = json.load(open(glob.glob(os.path.join(small, "*.onnx.json"))[0], encoding="utf8"))
-        read = Reader(voice["espeak"]["voice"])
+        # Dorothy's voice learned from eSpeak's plain "en", which is its British English under another name.
+        read = Reader({"en": "en-gb"}.get(voice["espeak"]["voice"], voice["espeak"]["voice"]))
         whole = {r["id"]: read(sentences(r["text"])) for r in rows}
         line = {r["id"]: read([r["text"]]) for r in rows}
         json.dump({r["id"]: ["".join(map(chr, p)) for p in whole[r["id"]]] for r in rows}, open(os.path.join(out, "marks.json"), "w"), ensure_ascii=False, indent=0)
