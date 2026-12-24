@@ -19,6 +19,9 @@ range that 90% of other groups of people like these would give. "same people" ta
 "natives" those of the control group: that second number is about false alarms. "found" is the share of the slips with more
 evidence than 95% (or 99%) of the natives' right sounds. Half voiced sounds and doubtful ones count as neither.
 
+One word says little about a vowel, so in the end each person is asked as a whole: of all the times they said "sheep" words and
+"ship" words, how often did the first sound more like "sheep" than the second? This is what the app keeps (Contrast.kt).
+
 Recordings and transcriptions: Speech Accent Archive, Steven Weinberger, George Mason University, https://osf.io/yh23d,
 CC BY-NC-SA 4.0, so NOT FOR COMMERCIAL USE. For this exam only: never train with these people.
 """
@@ -314,6 +317,7 @@ def main():
     asked = [[(n, *s[1:3]) for n, s in enumerate(SLIPS) if s[1] == p and s[3](w, k, size, nx)] for p, w, k, size, nx in MEANT]
     rows = collections.defaultdict(lambda: ([], []))  # (ear, way, question, native) -> evidence of the right ones, of the slips
     agree = collections.defaultdict(list)
+    inside = collections.defaultdict(list)  # (ear, way, pair) -> person, is it the first of the pair, evidence, what the phoneticians heard
     for me, who in enumerate(people):
         with open(os.path.join(a.folder, who + ".txt"), encoding="utf8") as f:
             said = read(f.read())
@@ -341,6 +345,7 @@ def main():
             sure = [i for i in range(len(MEANT)) if at[i] and place[i] is not None and said[place[i]][0] == MEANT[i][0]]
             agree[way].append(np.mean([PHONES[int(heard[sum(at[i]) // 2].argmax())] == MEANT[i][0] for i in sure]))
             jobs = []  # (question, 1 or 0, sound for, sound against, position)
+            both = []  # (pair, is it the first, first, second, position, what was heard)
             for i, (p, w, k, _, _) in enumerate(MEANT):
                 if not at[i]:
                     continue
@@ -349,14 +354,57 @@ def main():
                     mine = in_one if p == one else in_two if p == two else ()
                     if (mine is None or w in mine) and verdict((0, p, [two if p == one else one], 0), i, said, place) == 0:
                         jobs.append((len(SLIPS) + n, int(p == one), [one], two, i))
-            middles = {i: int((at[i][0] + at[i][1] + 1) / 2 * 320) for i in sorted({j[4] for j in jobs})}
+                    if mine is not None and w in mine:
+                        both.append((n, p == one, one, two, i, verdict((0, p, [two if p == one else one], 0), i, said, place)))
+            middles = {i: int((at[i][0] + at[i][1] + 1) / 2 * 320) for i in sorted({j[4] for j in jobs + both})}
             for e, ear in enumerate(ears):
                 got = dict(zip(middles, np.exp(ear.hear(x, list(middles.values()))) + FLOOR))
                 for n, v, for_, against, i in jobs:
                     rows[e, way, n, bool(home[me])][v].append((me, math.log(max(got[i][PIDX[q]] for q in for_) / got[i][PIDX[against]])))
+                for n, first, one, two, i, truth in both:
+                    inside[e, way, n].append((me, first, math.log(got[i][PIDX[one]] / got[i][PIDX[two]]), truth))
         if (me + 1) % 10 == 0 or me + 1 == len(people):
             print(f"{me + 1} of {len(people)} people heard", flush=True)
     report(a.ears, ears, people, home, rows, agree)
+    apart(a.ears, ears, home, inside)
+
+
+# Where the app begins to say "they still sound alike", for the first two pairs. Chosen on 24 December 2026 with other natives
+# (LibriSpeech, 85 and 28 readings: the lowest were 0.91 and 0.73) and before these people were asked.
+ALIKE = (.88, .75)
+
+
+def apart(paths, ears, home, inside):
+    """Does a person keep two vowels apart? Asked of all the times they said them, right or wrong, and not of one word."""
+    def order(v):
+        v = np.array(v, float)
+        return np.array([(v < x).sum() + ((v == x).sum() - 1) / 2 for x in v])
+
+    print("\nall the times one person said two vowels: how often does the first sound more like the first than the second does? (1 kept apart, 0.5 the same)")
+    for (e, way, n), said in sorted(inside.items()):
+        people = {}
+        for me, first, v, truth in said:
+            people.setdefault(me, ([], [], []))[int(not first)].append(v)
+            if truth is not None:
+                people[me][2].append(truth)
+        far, mixed = {}, {}
+        for me, (one, two, truth) in people.items():
+            if len(one) >= 2 and len(two) >= 2 and truth:
+                far[me] = np.mean([(a > b) + .5 * (a == b) for a in one for b in two])
+                mixed[me] = np.mean(truth)
+        at_home, away = (np.array([far[m] for m in far if home[m] == g]) for g in (True, False))
+        if len(at_home) < 5 or len(away) < 5:
+            continue
+        low = ALIKE[n] if n < len(ALIKE) else np.quantile(at_home, .05)
+        print(f"{paths[e]}, places from the {way}: {PAIRS[n][0]}")
+        for title, v in (("natives", at_home), ("Brazilians", away)):
+            print(f"  {title:10s} {len(v):2d} people: lowest {v.min():.2f}, 5% {np.quantile(v, .05):.2f}, 25% {np.quantile(v, .25):.2f}, median {np.median(v):.2f}; under {low:.2f}: {np.mean(v < low):4.0%}")
+        his = [m for m in far if not home[m]]
+        print(f"  Brazilians, order by this and by how often the phoneticians heard one for the other: {-np.corrcoef(order([far[m] for m in his]), order([mixed[m] for m in his]))[0, 1]:.2f}")
+        for title, test in (("never", lambda v: v == 0), ("less than a quarter", lambda v: 0 < v < .25), ("a quarter or more", lambda v: v >= .25)):
+            v = np.array([far[m] for m in his if test(mixed[m])])
+            if len(v):
+                print(f"    mixed {title:20s} {len(v):2d} people: median {np.median(v):.2f}, under {low:.2f}: {np.mean(v < low):4.0%}")
 
 
 def report(paths, ears, people, home, rows, agree):
