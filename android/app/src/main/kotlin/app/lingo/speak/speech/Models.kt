@@ -135,12 +135,12 @@ class PhoneModel(net: Networks, threads: Int) : Closeable {
 }
 
 /** Reads a goal and a sentence and says how surely one does the other. Taught by tools/lab/intent. */
-class IntentionNet(model: ByteArray, words: List<String>, override val sure: Float) : Intention, Closeable {
+class IntentionNet(model: File, words: List<String>, override val sure: Float) : Intention, Closeable {
     private val env = OrtEnvironment.getEnvironment()
     private val pieces = WordPieces(words)
     private val session = OrtSession.SessionOptions().use { o ->
         o.setIntraOpNumThreads(2)
-        env.createSession(model, o)
+        env.createSession(model.path, o)
     }
 
     override fun of(goal: String, said: String): Float {

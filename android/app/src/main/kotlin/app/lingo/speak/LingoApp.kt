@@ -41,7 +41,7 @@ class Kit(val app: Application) {
     private val db = LingoDb.open(app)
     val dao: LingoDao = db.dao()
     val store = ModelStore(app, ModelCatalog.read(app))
-    val knowledge = Knowledge(app)
+    val knowledge = Knowledge(app, store::file)
     val engines = Engines(app, store, knowledge) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }

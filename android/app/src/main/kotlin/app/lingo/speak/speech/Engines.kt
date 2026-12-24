@@ -31,6 +31,7 @@ import app.lingo.speak.talk.Mind
 import app.lingo.speak.talk.MindGuard
 import app.lingo.speak.talk.mindFile
 import java.io.Closeable
+import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,8 +44,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.Json
 
-/** Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use. */
-class Knowledge(private val context: Context) {
+/**
+ * Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use.
+ *
+ * @param stored where a file of the models is, once it was downloaded
+ */
+class Knowledge(private val context: Context, private val stored: (String) -> File = { File(context.filesDir, "nowhere/$it") }) {
     private fun open(name: String) = context.assets.open(name)
     private fun text(name: String) = open(name).bufferedReader().use { it.readText() }
 
@@ -69,8 +74,16 @@ class Knowledge(private val context: Context) {
 
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
-    /** Null while the network is not in the app: goals then follow the words alone. */
-    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines(), Json.parseToJsonElement(text("intent.json")).jsonObject.getValue("sure").jsonPrimitive.float) }.getOrNull() }
+    @Volatile private var meaning: IntentionNet? = null
+
+    /** Null until its network has come, after the app itself and only if somebody put it in models.json: goals then follow the words alone. */
+    val intention: IntentionNet?
+        get() = meaning ?: synchronized(this) {
+            meaning ?: stored("grammar/intent.onnx").takeIf { it.isFile }?.let { f ->
+                runCatching { IntentionNet(f, text("intent-words.txt").trimEnd().lines(), Json.parseToJsonElement(text("intent.json")).jsonObject.getValue("sure").jsonPrimitive.float) }
+                    .onFailure { BlackBox.note("rede de intenção", it) }.getOrNull()
+            }?.also { meaning = it }
+        }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 
