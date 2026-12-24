@@ -25,7 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+        # The classes of the language model are made for Java 25, and the calls that are played in the tests load them.
+        with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
       - name: Domain tests
         run: ./gradlew :core:test --console=plain
