@@ -491,7 +491,8 @@ private fun Compare(first: Take, last: Take, connected: ConnectedSpeech, modifie
     val (a, b) = remember(first, last) { first.links(connected) to last.links(connected) }
     Column(modifier) {
         val links = if (a != null && b != null && a.decided >= 2 && b.decided >= 2 && b.joined != a.joined) " Palavras juntas: ${a.joined} de ${a.decided} na primeira, ${b.joined} de ${b.decided} agora." else ""
-        val marks = if (first.score != null && last.score != null) "Primeira vez ${first.score}, agora ${last.score}." else ""
+        val (was, now) = first.score?.let { mark(it) } to last.score?.let { mark(it) }
+        val marks = if (was != null && now != null && was != now) "Primeira vez $was, agora $now." else ""
         if ((marks + links).isNotBlank()) Text((marks + links).trim(), style = T.label, color = L.c.soft)
         Buttons(Modifier.padding(top = 8.dp)) {
             QuietButton("Minha primeira", icon = Icons.Play) { onHear(first) }
@@ -513,10 +514,10 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Good sounds do not make up for the wrong form: a big green number would say that they do.
                 if (t.key == null || t.key == KeyWord.Verdict.SAID) {
-                    Text("${t.score}", style = T.number, color = scoreColor(t.score))
-                    Text(verdict(t.score!!), style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                    if (LocalNumbers.current) Text("${t.score}", style = T.number, color = scoreColor(t.score), modifier = Modifier.padding(end = 12.dp))
+                    Text(verdict(t.score!!), style = T.heading, color = if (LocalNumbers.current) L.c.ink else scoreColor(t.score), modifier = Modifier.weight(1f))
                 } else {
-                    Text("Sons da frase: ${a.scores.overall}", style = T.strong, color = L.c.soft, modifier = Modifier.weight(1f))
+                    Text("Sons da frase: ${mark(a.scores.overall)}", style = T.strong, color = L.c.soft, modifier = Modifier.weight(1f))
                 }
                 RoundButton(Icons.Play, "Ouvir minha voz", size = 48.dp) { onHearMe(0, Int.MAX_VALUE) }
             }

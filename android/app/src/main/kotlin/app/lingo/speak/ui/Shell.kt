@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -34,6 +35,7 @@ import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
 val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
@@ -136,6 +138,11 @@ fun NavHostController.tab(route: Any) = navigate(route) {
 
 @Composable
 private fun WithProfile(content: @Composable (Profile) -> Unit) {
-    val p by LocalKit.current.profile.collectAsStateWithLifecycle(null)
-    p?.let { content(it) } ?: Box(Modifier.fillMaxSize().background(L.c.bg))
+    val kit = LocalKit.current
+    val p by kit.profile.collectAsStateWithLifecycle(null)
+    val numbers by remember(p?.id) { p?.let { kit.settings.numbers(it.id) } ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    // Nothing is drawn before both are known: a number that was turned off must not flash.
+    val who = p
+    val shown = numbers
+    if (who == null || shown == null) Box(Modifier.fillMaxSize().background(L.c.bg)) else CompositionLocalProvider(LocalNumbers provides shown) { content(who) }
 }

@@ -244,7 +244,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             Section("Suas últimas ligações")
             Panel {
                 Row(Modifier.fillMaxWidth().height(96.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
-                    calls.forEach { c -> Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) { Text("${c.overall}", style = T.small, color = L.c.soft); Box(Modifier.fillMaxWidth().height((c.overall!! * 0.66f).dp).clip(RoundedCornerShape(7.dp)).background(scoreColor(c.overall))) } }
+                    calls.forEach { c -> Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) { if (LocalNumbers.current) Text("${c.overall}", style = T.small, color = L.c.soft); Box(Modifier.fillMaxWidth().height((c.overall!! * 0.66f).dp).clip(RoundedCornerShape(7.dp)).background(scoreColor(c.overall))) } }
                 }
             }
         }
@@ -268,7 +268,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
                             Text(s.title, style = T.strong)
                             Text(listOfNotNull(s.scenario()?.cast?.names() ?: s.personId?.let { People[it].name }, when_).joinToString(", "), style = T.small, color = L.c.soft)
                         }
-                        s.overall?.let { Text("$it", style = T.heading, color = scoreColor(it)) }
+                        s.overall?.let { Text(mark(it), style = if (LocalNumbers.current) T.heading else T.label, color = scoreColor(it)) }
                     }
                 }
             }
@@ -299,11 +299,11 @@ private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (We
                 QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(a) }
             }
         }
-        w.best?.let { (text, mark) ->
+        w.best?.let { (text, m) ->
             Panel {
                 Text("Sua melhor frase da semana", style = T.heading)
                 Text("“$text”", style = T.speech, modifier = Modifier.padding(top = 6.dp))
-                Text("$mark pontos", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                Text(if (LocalNumbers.current) "$m pontos" else verdict(m), style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
             }
         }
         if (w.sentences > 0) Text(
@@ -354,6 +354,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                 Choice("Avançada", p.strictness == Strictness.ADVANCED) { save(p.copy(strictness = Strictness.ADVANCED)) }
             }
             Text(if (p.strictness == Strictness.NORMAL) "Marca o que atrapalha a entender você." else "Marca também sotaque forte, ritmo e melodia. As notas ficam mais baixas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+            val numbers by remember(p.id) { kit.settings.numbers(p.id) }.collectAsStateWithLifecycle(true)
+            Toggle("Notas em números", "Sem os números, cada nota vira uma palavra, como “muito bom”." + if (p.isChild) " Com crianças, o número erra mais do que com adultos." else "", numbers) { v -> scope.launch { kit.settings.setNumbers(p.id, v) } }
             Text("Sotaque aceito", style = T.label, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(AccentTarget.ANY to "Qualquer um", AccentTarget.AMERICAN to "Americano", AccentTarget.BRITISH to "Britânico").forEach { (a, t) -> Choice(t, p.accent == a) { save(p.copy(accent = a)) } }

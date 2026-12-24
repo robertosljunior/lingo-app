@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
@@ -160,6 +161,13 @@ fun verdict(score: Int): String = when {
     else -> "vamos treinar"
 }
 
+/** Whether marks are written as numbers for whoever is studying now. The one who looks after a child may turn them off. */
+val LocalNumbers = compositionLocalOf { true }
+
+/** A mark the way this learner reads it: "82", or "muito bom". */
+@Composable
+fun mark(score: Int): String = if (LocalNumbers.current) "$score" else verdict(score)
+
 @Composable
 fun scoreColor(score: Int?): Color = when {
     score == null -> L.c.soft
@@ -173,7 +181,8 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
     val p by animateFloatAsState((score ?: 0) / 100f, tween(900), label = "ring")
     val color = scoreColor(score)
     val back = L.c.raised
-    Box(modifier.size(size).semantics { contentDescription = if (score == null) "sem nota" else "$score de 100, ${verdict(score)}" }, Alignment.Center) {
+    val numbers = LocalNumbers.current
+    Box(modifier.size(size).semantics { contentDescription = if (score == null) "sem nota" else if (numbers) "$score de 100, ${verdict(score)}" else verdict(score) }, Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val w = this.size.width * 0.09f
             val s = Size(this.size.width - w, this.size.height - w)
@@ -181,8 +190,9 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
             if (score != null) drawArc(color, 140f, 260f * p, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(score?.toString() ?: "–", style = T.number, color = L.c.ink)
-            Text(caption ?: score?.let(::verdict) ?: "sem nota", style = T.small, color = L.c.soft, textAlign = TextAlign.Center)
+            if (numbers || score == null) Text(score?.toString() ?: "–", style = T.number, color = L.c.ink)
+            else Text(verdict(score), style = T.heading, color = L.c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = size * 0.16f))
+            (caption ?: score?.let(::verdict)?.takeIf { numbers } ?: "sem nota".takeIf { score == null })?.let { Text(it, style = T.small, color = L.c.soft, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -202,6 +212,7 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
             val c = L.c
             val troubled = w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }
             val s = w.score
+            val heard = if (s == null) "não avaliada" else if (LocalNumbers.current) "$s de 100" else verdict(s)
             val color = when {
                 s == null -> c.soft
                 s < 60 -> c.miss
@@ -217,7 +228,7 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
                 Text(
                     w.written + after, style = T.speech, color = color,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
-                        .semantics { contentDescription = w.written + ", " + if (s == null) "não avaliada" else "$s de 100" }
+                        .semantics { contentDescription = w.written + ", " + heard }
                         .padding(horizontal = 4.dp, vertical = 5.dp)
                         .drawBehind {
                             val y = size.height - 1.dp.toPx()
@@ -274,7 +285,7 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
                     style = T.ipa, color = c.soft,
                 )
             }
-            if (word.score != null) Text("${word.score}", style = T.number.copy(fontSize = T.hero.fontSize), color = scoreColor(word.score))
+            if (word.score != null) Text(mark(word.score!!), style = if (LocalNumbers.current) T.number.copy(fontSize = T.hero.fontSize) else T.strong, color = scoreColor(word.score))
         }
         val issues = SoundDiagnosis.issues(word)
         if (word.score == null) {

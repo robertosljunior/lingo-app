@@ -55,6 +55,10 @@ class Settings(private val context: Context) {
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
     private fun meltedKey(profile: Long) = stringPreferencesKey("melted-$profile")
 
+    /** Whether this learner sees marks as numbers. Whoever looks after a child may prefer words. */
+    fun numbers(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("numbers-$profile")] != "off" }.distinctUntilChanged()
+    suspend fun setNumbers(profile: Long, on: Boolean) = write(stringPreferencesKey("numbers-$profile"), if (on) "on" else "off")
+
     /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)

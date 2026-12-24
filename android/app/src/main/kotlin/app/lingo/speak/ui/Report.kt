@@ -117,11 +117,11 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
 
         // One thing that really went well, in the learner's own words, before any number.
         val best = remember(d.turns) { if (waiting) null else mine.filter { t -> t.grammar()?.isCorrect != false }.mapNotNull { t -> (t.speech() as? SpeechAssessment.Assessed)?.takeIf { it.words.size >= 5 && it.scores.overall >= 80 }?.let { t to it.scores.overall } }.maxByOrNull { it.second } }
-        best?.let { (t, mark) ->
+        best?.let { (t, m) ->
             Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) {
                 Text("A sua melhor frase", style = T.label, color = L.c.good)
                 Text("“${t.text}”", style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 4.dp))
-                Text("$mark pontos", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
+                Text(if (LocalNumbers.current) "$m pontos" else verdict(m), style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
             }
         }
 
@@ -146,7 +146,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                 }
             }
             if (silent) Text("Escrevendo não há sons para avaliar. Quando puder, responda em voz alta.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
-            else if (notes.margin > 0) Text("Uma ligação deste tamanho pode errar uns ${notes.margin} pontos para mais ou para menos. O que vale é a soma de várias.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+            else if (notes.margin > 0 && LocalNumbers.current) Text("Uma ligação deste tamanho pode errar uns ${notes.margin} pontos para mais ou para menos. O que vale é a soma de várias.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         }
         if (d.modules.isNotEmpty()) {
             Section("Para praticar agora")
@@ -295,7 +295,7 @@ fun Dimension(name: String, score: Int?) {
     Column {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             Text(name, style = T.label, color = L.c.ink, modifier = Modifier.weight(1f))
-            Text(score?.toString() ?: "sem nota", style = T.label, color = scoreColor(score))
+            Text(score?.let { mark(it) } ?: "sem nota", style = T.label, color = scoreColor(score))
         }
         Meter((score ?: 0) / 100f, Modifier.padding(top = 4.dp), scoreColor(score), 7.dp)
     }
