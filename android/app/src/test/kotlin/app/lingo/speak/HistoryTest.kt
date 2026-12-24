@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
 import androidx.room.withTransaction
@@ -43,6 +44,7 @@ import app.lingo.speak.ui.LessonScreen
 import app.lingo.speak.ui.ProgressScreen
 import app.lingo.speak.ui.Report
 import app.lingo.speak.ui.ReportScreen
+import app.lingo.speak.ui.TalkScreen
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -323,6 +325,8 @@ class HistoryTest {
         wait("Melhorou: ${Skills["snd.th"]!!.title}")
         assertTrue(seen("de cada 10 vezes") && seen("I think it is late."))
         assertTrue(seen("Voltou: ${Skills["grm.article"]!!.title}") && seen("I am a teacher") && seen("Treinar agora"))
+        ui.onNodeWithText("Treinar agora").performScrollTo()
+        ui.shot("semana")
     }
 
     /** 86 and 87. From the report the same scene goes on: with the roles turned around, or with a surprise. */
@@ -339,7 +343,31 @@ class HistoryTest {
         ui.show { ReportScreen(ana, Report(id), rememberNavController()) }
         wait("Trocar os papéis: Você é o barista")
         wait("De novo, com uma surpresa")
+        ui.onNodeWithText("De novo, com uma surpresa").performScrollTo()
+        ui.shot("cena-de-outro-jeito")
         // Between friends there is no counter to stand behind, but there is always something unexpected.
         assertNull(kit.study.otherSide(ana, Scenario(kit.knowledge.situations.situations.first { it.title == "Colocando o papo em dia" }, "olivia", opener = "Hi!")))
+    }
+
+    /** 70. Without the language model a wish in Portuguese still finds something to play. */
+    @Test
+    fun aWishFindsAScene() {
+        ui.show { TalkScreen(ana, rememberNavController()) }
+        wait("Crie a sua cena")
+        ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performScrollTo()
+        ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("reunião sobre uma entrega atrasada")
+        ui.waitUntil(20_000) { seen("O projeto atrasado") || seen("O relatório parou no tempo") }
+        ui.shot("cenas-parecidas")
+    }
+
+    /** 45. The same sentence with less and less to read. */
+    @Test
+    fun aSentenceWithLessToRead() {
+        val m = lesson(Step(StepKind.SAY_SENTENCE, "I have to work tomorrow, but I can come on Sunday.", translation = "Tenho que trabalhar amanhã, mas posso ir no domingo.", veil = 1))
+        runBlocking { keep(m) }
+        ui.show { LessonScreen(ana, m.id, rememberNavController()) }
+        wait("Com menos texto")
+        assertTrue(seen("____") && !seen("I have to work tomorrow"))
+        ui.shot("frase-sumindo")
     }
 }
