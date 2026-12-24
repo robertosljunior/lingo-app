@@ -6,6 +6,7 @@ import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Join
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.ScriptLine
+import app.lingo.core.scenario.WordNote
 import app.lingo.core.speech.SpokenText
 import kotlin.random.Random
 
@@ -18,7 +19,7 @@ data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, 
  * the others go on by themselves when they are silent.
  */
 class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default) {
-    class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false)
+    class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false, /** The word that was explained. */ val note: WordNote? = null)
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }
     private val used = HashSet<String>()
@@ -33,7 +34,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
 
     /** The learner said goodbye, and not in the first minute by mistake. */
-    fun leaving(heard: String): Boolean = SpokenText.words(heard).size <= 7 && at >= 3 && Talk.bye.containsMatchIn(heard.lowercase())
+    fun leaving(heard: String): Boolean = at >= 3 && Talk.leaving(heard)
 
     /** The learner is lost or wants to hear it again: the scene waits for them. */
     fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
@@ -50,9 +51,14 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
-        Talk.meaning.find(text)?.let { m ->
-            val w = m.groupValues.drop(1).first { it.isNotEmpty() }
-            return Answer(listOf(Cue(asker, "Good question! I'll put \"$w\" in your notes."), Cue(asker, question)))
+        val word = Talk.wordAsked(text)
+        scene.words.firstOrNull { word != null && Talk.explains(it.word, word) }?.let { n ->
+            // Friends help: whoever did not ask explains, and the question comes back.
+            val helper = cast.filter { it != asker }.random(random)
+            return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), Cue(asker, question)), slow = true, note = n)
+        }
+        if (Talk.unclear.containsMatchIn(text) || word != null && word.sure && SpokenText.words(question).any { Talk.sameWord(it, word.word) }) {
+            return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
         if (echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {
@@ -61,7 +67,10 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         }
         val reaction = if (echo != null) perform(echo.line) else say(
             when {
-                heard.trim().endsWith("?") || Talk.asksSomething.containsMatchIn(text) -> asked
+                Talk.andYou.containsMatchIn(text) -> aboutUs
+                Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted
+                Gist.of(heard).asks == null -> if (heard.trim().endsWith("?")) accepted else neutral
+                heard.trim().endsWith("?") || Gist.of(heard).asks == true -> asked
                 Talk.sad.containsMatchIn(text) -> sorry
                 Talk.happy.containsMatchIn(text) -> glad
                 words.first() in setOf("no", "nope", "not", "never") -> noted
@@ -135,7 +144,13 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         private val notHeard = listOf("A: Sorry, {name}, we didn't catch that.", "B: I think we lost you for a second, {name}.", "A: {name}, the sound went away. Say it again?")
         private val lostOnes = listOf("A: No problem, let me say it again.", "B: Me neither, sometimes. Say it again, {A}!")
         private val more = listOf("B: Tell us more!", "A: Go on, {name}, we're listening.", "B: And why is that?", "A: Ooh. Why?")
-        private val asked = listOf("A: Good question! {B}? | B: Hmm. I think so, yes.", "B: Good question. I wanted to ask that too. | A: I'd say yes. Probably.", "A: Hmm, that depends. Let's find out together.", "B: I know! No, wait. I don't know. | A: [laugh] Let's find out.")
+// Nobody here knows the answer, and nobody pretends to.
+        private val asked = listOf(
+            "A: Ooh, I don't know. {B}? | B: Don't look at me!", "B: Good question. I wanted to ask that too. | A: [laugh] And nobody knows!", "A: Hmm, that depends. Let's find out together.",
+            "B: I know! No, wait. I don't know. | A: [laugh] Let's find out.", "B: That's a hard one. | A: Let's come back to it.",
+        )
+        private val accepted = listOf("A: Yes, good idea!", "B: Sure! | A= Why not?", "A: Okay, let's do that.", "B: I like it. {A}? | A: Me too.")
+        private val aboutUs = listOf("A: Me? Oh, the same as always. {B}, your turn! | B: Me? No comment.", "B: Me? I'm still thinking about it.")
         private val sorry = listOf("A: Oh no. I'm sorry, {name}. | B: That sounds hard.", "B: Oh, {name}. We're here, okay?", "A: I understand. That's not easy.")
         private val glad = listOf("B: Ha, I love that!", "A: That's great! | B= Yes!", "B: Yes! Exactly!", "A: Nice one, {name}!", "B: Aww, that's lovely.")
         private val noted = listOf("A: Okay, fair enough.", "B: Really? Okay!", "A: All right, no problem.", "B: [laugh] Honest. I like that.")

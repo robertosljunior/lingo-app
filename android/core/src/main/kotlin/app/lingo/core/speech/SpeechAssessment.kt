@@ -1,6 +1,8 @@
 package app.lingo.core.speech
 
 import kotlinx.serialization.Serializable
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * NORMAL marks what an expert would call wrong. ADVANCED also marks what an expert would call a
@@ -30,6 +32,8 @@ data class SoundResult(
     val extraVowel: ExtraVowel? = null,
     val startMs: Int,
     val endMs: Int,
+    /** What the normal ruler says, when the advanced one says something harder. */
+    val normal: SoundVerdict? = null,
 ) {
     @Serializable
     enum class ExtraVowel { BEFORE, AFTER }
@@ -52,7 +56,13 @@ data class WordResult(
     val pauseBeforeMs: Int = 0,
     /** Where [written] starts in the sentence; "7:30" gives two words with the same place. */
     val at: Int = 0,
-)
+) {
+    /**
+     * The same word on the normal ruler. What the app remembers about a learner always comes from it:
+     * choosing the harder one changes what is shown, not what was learned.
+     */
+    fun onNormalRuler(): WordResult = if (sounds.none { it.normal != null }) this else copy(sounds = sounds.map { s -> s.normal?.let { s.copy(verdict = it, normal = null) } ?: s })
+}
 
 /** Timing of speech, measured rather than guessed. */
 @Serializable
@@ -84,7 +94,13 @@ data class IntonationResult(
 }
 
 @Serializable
-data class SentenceScores(val overall: Int, val pronunciation: Int, val fluency: Int, val rhythmAndMelody: Int)
+data class SentenceScores(val overall: Int, val pronunciation: Int, val fluency: Int, val rhythmAndMelody: Int) {
+    /** Undoes the advanced ruler, for results saved before both numbers were kept. */
+    internal fun undone(): SentenceScores {
+        fun f(v: Int) = ((v / 100.0).pow(1 / PronunciationAssessor.HARDER) * 100).roundToInt()
+        return SentenceScores(f(overall), f(pronunciation), f(fluency), f(rhythmAndMelody))
+    }
+}
 
 /** Everything measured in one utterance. Dimensions stay separate: a good transcript never implies good sounds. */
 @Serializable
@@ -103,5 +119,10 @@ sealed interface SpeechAssessment {
         /** Share of the words that could be judged. */
         val coverage: Double,
         val modelVersion: String,
-    ) : SpeechAssessment
+        /** The marks on the normal ruler, when [scores] are on the advanced one. */
+        val normal: SentenceScores? = null,
+    ) : SpeechAssessment {
+        /** Marks that can be compared with any other day, whatever ruler was chosen. */
+        fun onNormalRuler(): SentenceScores = normal ?: if (strictness == Strictness.ADVANCED) scores.undone() else scores
+    }
 }

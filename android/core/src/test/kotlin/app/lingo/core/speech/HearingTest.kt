@@ -42,7 +42,7 @@ class HearingTest {
             FloatArray(pieces.size + 5) { if (it == piece || it == pieces.size + jump) 1f else 0f }
         }
         assertEquals("never back in time", seen.sorted(), seen)
-        return heard
+        return heard.text
     }
 
     @Test
@@ -53,9 +53,20 @@ class HearingTest {
     }
 
     @Test
+    fun eachWordSaysHowSureItIs() {
+        val pieces = listOf("▁tea", "s", "▁now", "nothing")
+        val plan = listOf(floatArrayOf(9f, 0f, 0f, 0f), floatArrayOf(0f, 1f, 0f, 1f), floatArrayOf(0f, 0f, 9f, 0f))
+        val h = Transducer(pieces).read<Int>(3, { p, _ -> p }) { at, _ -> plan[at] + floatArrayOf(0f, 1f) }
+        assertEquals("teas now", h.text)
+        assertEquals("one for each word", 2, h.sure.size)
+        assertEquals("the least sure piece counts", true, h.sure[0] < 0.4f && h.sure[1] > 0.99f)
+        assertEquals(0f, Heard("", emptyList()).certainty)
+    }
+
+    @Test
     fun tomorrowIsOneWord() {
         val pieces = listOf("▁To", "▁to", "▁m", "orrow", "▁day", "nothing")
-        fun say(vararg script: Int) = Transducer(pieces).read<Int>(script.size, { p, _ -> p }) { at, _ -> FloatArray(pieces.size + 2) { if (it == script[at] || it == pieces.size + 1) 1f else 0f } }
+        fun say(vararg script: Int) = Transducer(pieces).read<Int>(script.size, { p, _ -> p }) { at, _ -> FloatArray(pieces.size + 2) { if (it == script[at] || it == pieces.size + 1) 1f else 0f } }.text
         assertEquals("Tomorrow", say(0, 2, 3))
         assertEquals("day to day", say(4, 1, 4))
     }
@@ -63,9 +74,9 @@ class HearingTest {
     @Test
     fun aStubbornNetworkCannotStopTheCall() {
         val pieces = listOf("▁ha", "nothing")
-        val always = Transducer(pieces).read<Int>(3, { p, _ -> p }) { _, _ -> floatArrayOf(1f, 0f, 1f, 0f) }
+        val always = Transducer(pieces).read<Int>(3, { p, _ -> p }) { _, _ -> floatArrayOf(1f, 0f, 1f, 0f) }.text
         assertEquals(30, always.split(" ").size)
-        assertEquals("", Transducer(pieces).read<Int>(3, { p, _ -> p }) { _, _ -> floatArrayOf(0f, 1f, 1f, 0f) })
+        assertEquals("", Transducer(pieces).read<Int>(3, { p, _ -> p }) { _, _ -> floatArrayOf(0f, 1f, 1f, 0f) }.text)
     }
 
     @Test

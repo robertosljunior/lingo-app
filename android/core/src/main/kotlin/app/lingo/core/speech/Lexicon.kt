@@ -23,6 +23,18 @@ class Pronunciation(val sounds: List<Sound>) {
         out.toString()
     }
 
+    /** The first sound of each syllable. */
+    fun syllableStarts(): List<Int> {
+        val out = ArrayList<Int>()
+        sounds.forEachIndexed { i, s ->
+            if (!s.phone.isVowel) return@forEachIndexed
+            var k = i
+            while (k > 0 && !sounds[k - 1].phone.isVowel && isOnset(sounds.subList(k - 1, i).map { it.phone })) k--
+            out += if (out.isEmpty()) 0 else k
+        }
+        return out
+    }
+
     private fun syllableOnsets(): Map<Int, Int> {
         val marks = HashMap<Int, Int>()
         sounds.forEachIndexed { i, s ->
@@ -43,7 +55,7 @@ class Pronunciation(val sounds: List<Sound>) {
     private companion object {
         val pairs = setOf(
             "P R", "B R", "T R", "D R", "K R", "G R", "F R", "TH R", "SH R", "P L", "B L", "K L", "G L", "F L", "S L",
-            "S P", "S T", "S K", "S M", "S N", "S W", "T W", "K W", "D W", "TH W", "HH Y", "K Y", "M Y", "F Y", "V Y", "P Y", "B Y",
+            "S P", "S T", "S K", "S M", "S N", "S W", "T W", "K W", "D W", "TH W", "HH Y", "N Y", "K Y", "M Y", "F Y", "V Y", "P Y", "B Y",
         )
         val triples = setOf("S P R", "S T R", "S K R", "S P L", "S K W")
 

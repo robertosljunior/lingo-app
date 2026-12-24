@@ -1,0 +1,250 @@
+# Evolução do Lingo para Android: 100 melhorias
+
+Documento único de acompanhamento da terceira rodada. Começa na versão 0.2.1 (commit `763cf9b`) e segue no ramo
+`android-next/evolution`. Juntar na `main`, publicar versão e fechar issues são decisões do dono.
+
+**Como ler.** *Encontrado* é o que o código fazia em `763cf9b`: **defeito** (faz errado), **parte** (existe, mas não basta),
+**falta** (não existe) ou **existe**. *Situação* é hoje: `feito`, `em parte`, `a fazer` ou `depende de…`. “Feito” quer dizer
+código com teste automático. Emulador, celular de verdade e gente ouvindo são provas diferentes e aparecem com nome próprio.
+
+## O que o celular de verdade mostrou
+
+O dono usou a 0.2.1 num Samsung com letra grande, no dia 23/12/2026, e mandou nove telas. Elas valem mais do que a lista,
+porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 101 a 110).
+
+| O que apareceu | O que era |
+|---|---|
+| “What do you mean by spoiling?” recebeu “Good question! I think so, yes” | `Talk.meaning` só conhece “what does X mean” |
+| Nota 89 para uma fala de 1 s, 82 para quatro falas em 4 s | `CallSummary` dá nota a partir de 4 palavras |
+| “spoiling” com nota 98 e aviso de “i” a mais | A vogal de apoio não entra na conta da nota |
+| “Parece que saiu outra frase”, numa conversa sem frase marcada | Mensagem de exercício usada na conversa |
+| Aula de “M, N e NG no fim” destacando “**genius**” e “**mathematics**” | A escolha olha se o som existe, não onde ele está |
+| “Ouvir minha voz” e “Três” em pé, uma letra por linha | Botões em fila que não quebra linha |
+| Legenda em cima dos olhos e da boca | O texto cresce para cima, sobre o rosto |
+| Conversa por roteiro com o pacote “Conversa livre” instalado | A escolha pela memória é feita em silêncio, e uma queda antiga pesa para sempre |
+
+## A · Corrigir decisões que podem ensinar errado (P0)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 01 | Revisão sem nota | **Defeito.** `Study.reviewed` trata nota nula como `Recall.HARD`: muda vencimento, estabilidade e contagem | feito · `ee96031` |
+| 02 | Correção gramatical incompleta | **Defeito.** Só `Study.remember` respeita `complete`. A frase meio corrigida vira exercício (`LessonFlow`), exemplo (`EvidenceMaker`, `Modules.fixes`) e gabarito no relatório | feito · `ee96031` |
+| 03 | A palavra que resolve a lacuna | **Defeito.** `Booth.take` ignora `hasKey`; “She work here every single day” passa com a nota de pronúncia | feito · `ee96031` |
+| 04 | Metas cumpridas por engano | **Defeito.** Qualquer pergunta de 5 palavras cumpre “Ask…” da 3ª fala em diante; uma palavra em comum cumpre as outras | em parte · `105a247`: não cumpre mais por engano, mas só por palavras reconhece poucos acertos (12 de 702). Uma rede pequena está sendo treinada para isso |
+| 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | feito · `ee96031` |
+| 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | feito · `ee96031` |
+| 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | feito · `ee96031` |
+| 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | em parte · `c51a216`: quando ouve mal, a pessoa pede para repetir; corrigir o texto à mão ainda não |
+| 09 | Repetições da mesma tentativa | **Defeito.** Cada gravação acrescenta evidência antes de seguir | feito · `ee96031` |
+| 10 | Rigor e domínio | **Defeito.** A régua avançada muda a evidência e o nível, não só a tela | feito · `ee96031` |
+
+## B · Ligações longas e falhas (P0)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | a fazer |
+| 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | a fazer |
+| 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | a fazer |
+| 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | em parte · `e6c2097`, `bd8c891`: a ligação diz se é livre ou guiada e por quê; falta alinhar o que o pacote anuncia com o que o app exige |
+| 15 | Recuo durante a chamada | **Falta.** `onTrimMemory` só age fora da tela | a fazer |
+| 16 | Cancelamento imediato | **Parte.** Desligar e interromper estão tratados; troca de perfil e avaliação em andamento não têm teste | a fazer |
+| 17 | Recursos de áudio e vídeo | **Parte.** Há foco de áudio e pausa; rotas (fone, Bluetooth) não têm teste | a fazer |
+| 18 | Latência percebida | **Parte.** A caixa-preta mede cada motor; falta o caminho inteiro, com mediana e p95 | a fazer |
+| 19 | Modelos e armazenamento | **Parte.** Retoma e confere na chegada; não percebe arquivo instalado estragado nem conserta só um | a fazer |
+| 20 | Diagnóstico acionável | **Parte.** Registra motivo, memória e etapa; falta versão dos modelos, fila, câmera e o que fazer | a fazer |
+
+## C · Histórico e perfis (P0)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 21 | Fechar a chamada uma vez | **Defeito.** `close` é transação, mas não verifica se a ligação já foi fechada | a fazer |
+| 22 | Aulas e revisões atômicas | **Defeito.** `finishLesson`, `reviewed` e `finishReviews` gravam em passos soltos | a fazer |
+| 23 | Retomar a aula pelo passo real | **Falta.** Tudo em memória; `nextStep` nunca é usado e o início gravado é a criação do módulo | a fazer |
+| 24 | Mais de uma ligação interrompida | **Defeito.** `interrupted` apaga as outras, mesmo com falas, e ignora o último minuto | a fazer |
+| 25 | Identidade de sessão, turno e tentativa | **Falta.** Nada impede turno repetido; aulas e revisões gravam evidência sem sessão | a fazer |
+| 26 | Restaurar sem misturar perfis | **Defeito.** Os códigos dentro dos JSON (aula, cena, relatório) continuam apontando para o original | a fazer |
+| 27 | Cópia íntegra | **Defeito.** Grava sem transação e pode deixar perfil pela metade; leva falas de ligações que não leva | a fazer |
+| 28 | Privacidade por perfil | **Defeito.** `keepRecordings` é uma só para todos e começa ligada | a fazer |
+| 29 | Memória dos personagens | **Defeito.** Todos sabem de tudo; a tela mostra só 12 fatos | a fazer |
+| 30 | Registro sem conteúdo pessoal | **Parte.** Escrito com esse cuidado, mas sem teste que prove | a fazer |
+
+## D · Fala conectada no áudio (P1)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 31 | Resultado por fronteira | **Falta** | a fazer |
+| 32 | Possível e observado | **Falta.** Só há a regra do texto | a fazer |
+| 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | a fazer |
+| 34 | Pausa pelo contexto | **Falta** | a fazer |
+| 35 | Consoante e vogal | **Parte.** Marcada no texto | a fazer |
+| 36 | Vogal e vogal | **Parte.** Marcada no texto | a fazer |
+| 37 | Consoantes iguais | **Parte.** Um som só já é aceito | a fazer |
+| 38 | Assimilação e elisão | **Parte.** Variantes aceitas; sem controles | a fazer |
+| 39 | Reduções com sentido | **Defeito.** “Going to Lisbon” aceita “gonna”; três listas diferentes | feito · `ee96031` |
+| 40 | Variantes conjuntas e posições | **Defeito.** `everyday` procura a palavra seguinte no texto antigo depois de encurtá-lo | em parte · `ee96031`: posições certas; falta aceitar várias variantes juntas |
+
+## E · Aula de ligações (P1)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 41 | “Falar em blocos” | **Falta** | a fazer |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | a fazer |
+| 43 | Ouvir antes de ler | **Falta** | a fazer |
+| 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | a fazer |
+| 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | a fazer |
+| 46 | Uma dica de cada vez | **Falta** | a fazer |
+| 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | a fazer |
+| 48 | Ênfase que muda a mensagem | **Falta** | a fazer |
+| 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | a fazer |
+| 50 | Provar transferência | **Falta** | a fazer |
+
+## F · Avaliação confiável para brasileiros (P1)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 51 | Refazer a tabela do AND-07 | **Falta.** A tabela junta populações diferentes | a fazer |
+| 52 | Separar dados por pessoa | **Parte.** Calibração e teste têm falantes separados; o ajuste das notas não | a fazer |
+| 53 | Piloto pt-BR | **Falta** | a fazer |
+| 54 | Avaliação infantil | **Parte.** Limites próprios e mais cautela; sem opção de esconder números | a fazer |
+| 55 | Confusões mais frágeis | **Parte.** Medidas com vozes sintéticas: bad/bed 12%, school/eschool 56%, ship/sheep 66% | em parte · ouvido novo em treino numa placa de vídeo; alvo inicial bad/bed (86%) e z/s (89%) |
+| 56 | Variantes legítimas | **Parte.** R, T entre vogais e formas fracas aceitos; sem tabela por sotaque | a fazer |
+| 57 | Certeza de cada aviso | **Falta** | a fazer |
+| 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | feito · `ee96031` |
+| 59 | Origem do erro | **Falta** | a fazer |
+| 60 | Sílaba tônica | **Existe** como pedido: sem diagnóstico (AUC 0,73). Falta mostrar a referência | em parte · a referência aparece (103); continua sem diagnóstico (AUC 0,73) |
+
+## G · Conversas que respondem ao que foi dito (P1)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 61 | Estado da situação | **Falta** | em parte · `bd8c891`: sabe quando a pessoa respondeu e perguntou junto, e não repete o que já foi respondido; não guarda o que foi combinado |
+| 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
+| 63 | Pedir esclarecimento | **Falta** | feito · `105a247`: explica a palavra, refaz a pergunta em inglês mais fácil e admite quando não sabe |
+| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
+| 65 | Conversa longa | **Parte.** Só com o modelo | a fazer |
+| 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | a fazer |
+| 67 | Interrupção natural | **Parte.** Por toque | a fazer |
+| 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | a fazer |
+| 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | a fazer |
+| 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | a fazer |
+
+## H · Aulas a partir das minhas dificuldades (P1)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | a fazer |
+| 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | a fazer |
+| 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | feito · `ee96031` |
+| 74 | Receptivo e produção | **Parte.** Só muda o peso | a fazer |
+| 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | em parte · `ee96031`: acerto espontâneo conta para o que já foi errado |
+| 76 | Por que esta aula | **Parte.** Diz quantas vezes | a fazer |
+| 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
+| 78 | Variar contexto | **Falta** | a fazer |
+| 79 | Revisão sem cola | **Falta** | a fazer |
+| 80 | Tempo real | **Defeito.** Frases só planejadas são marcadas como vistas | feito · `ee96031` |
+
+## I · Experiências em casa (P2)
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 81 | Ligação rápida | **Parte.** A ligação está na primeira tela; não diz se é livre ou guiada | a fazer |
+| 82 | Escuta realista | **Parte.** Há quatro níveis de barulho | a fazer |
+| 83 | Legendas em camadas | **Parte.** Liga e desliga | a fazer |
+| 84 | Conversa de trabalho | **Falta** | a fazer |
+| 85 | Missões para criança | **Parte.** Cenas em grupo de blocos, kart e torre | a fazer |
+| 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | em parte · `105a247`: uma surpresa por cena individual |
+| 87 | Troca de papéis | **Falta** | a fazer |
+| 88 | Voz e rosto | **Parte.** Ninguém ouviu e aprovou | a fazer |
+| 89 | Acessibilidade | **Defeito.** Letra grande quebra botões | em parte · `ee96031`: 10 telas em 4 tamanhos de letra; falta leitor de tela |
+| 90 | Relatório semanal | **Falta** | a fazer |
+
+## J · Como provar que ficou melhor
+
+| Nº | Melhoria | Encontrado | Situação |
+|---|---|---|---|
+| 91 | Regressão do primeiro lote | **Falta** | em parte · `ee96031`, `105a247`: testes dos itens feitos |
+| 92 | Fronteiras rotuladas | **Falta** | a fazer |
+| 93 | Critério AND-07 | **Não passa** como foi escrito (precisão 25% contra professores) | a fazer |
+| 94 | Validação da fala conectada | **Falta** | a fazer |
+| 95 | Variedade real | **Parte.** 223 textos em 240 atividades montadas; sem jornada com histórico | a fazer |
+| 96 | Aparelhos e orçamento | **Falta** celular físico | depende de aparelho |
+| 97 | Uso offline | **Parte.** Funciona, sem teste | a fazer |
+| 98 | Experiência infantil | **Parte** | a fazer |
+| 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | em parte · `ee96031`: telas testadas a cada envio; falta o banco |
+| 100 | Relatório por lote | **Falta** | em andamento: um relatório por lote, abaixo |
+
+## Descobertas (a partir do 101)
+
+| Nº | Melhoria | De onde veio | Situação |
+|---|---|---|---|
+| 101 | Explicar palavras e refazer a pergunta quando alguém pede (“What do you mean by…?”) | celular do dono | feito · `105a247`: também em grupo, com o português na tela |
+| 102 | Nota só com fala suficiente, com a margem de erro à vista | celular do dono | feito · `ee96031` |
+| 103 | Sílaba forte maior e em cor nas palavras de treino: “GEnius” | pedido do dono | feito · em todas as frases das aulas e revisões, em maiúsculas para não depender só da cor |
+| 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | feito nas aulas · arcos em toda frase; “did you → didja” liga e desliga em Opções. Falta na ligação e no relatório |
+| 105 | Botões que quebram linha com letra grande | celular do dono | feito · `ee96031` |
+| 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | feito · `ee96031` |
+| 107 | A vogal de apoio pesa na nota da palavra | celular do dono | feito · `ee96031` |
+| 108 | Mensagem própria para fala não entendida numa conversa | celular do dono | feito · `ee96031` |
+| 109 | Legenda que não cobre o rosto | celular do dono | feito · `e6c2097`: visto em emulador, rosto em cima e legenda embaixo |
+| 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | feito · `e6c2097`, `bd8c891`: diz qual é e por quê; uma queda antiga é perdoada uma vez, depois de uma semana |
+| 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | feito · `c51a216`: limite de 0,7 medido em 500 frases de alunos |
+| 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | a fazer |
+| 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | a fazer |
+| 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | a fazer |
+| 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
+| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | a fazer |
+| 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | a fazer |
+| 118 | Medir a memória da conversa livre na placa de vídeo de um celular de verdade | o limite foi afrouxado com base em emulador e voltou atrás | depende de aparelho |
+
+## Entregas
+
+Cada lote traz o commit testado, o que mudou para quem usa, antes e depois, custo, lacunas e como desfazer.
+
+### Lote 1 · Não ensinar errado, e entender o que foi perguntado
+
+Commits `ee96031` a `105a247`, no ramo `android-next/evolution`. Nada foi publicado.
+
+| Antes (`763cf9b`) | Agora |
+|---|---|
+| Quatro palavras davam nota 89 | Sem nota até 30 palavras avaliadas; depois, a nota vem com a margem de erro |
+| “What is the weather like in London?” cumpria “perguntar o preço”; “How much is it?”, não | O contrário |
+| “What do you mean by spoiling?” → “I think so, yes” | A palavra em inglês fácil, o português na tela e a pergunta refeita |
+| Revisão sem nota mudava o vencimento | Não muda nada |
+| “I’m gonna the store” aceito como redução | “Gonna” só antes de verbo |
+| Som avisado como errado e palavra com nota 98 | O aviso limita a nota da palavra |
+
+**Provas.** 120 testes do núcleo e 45 das telas, todos automáticos. No laboratório de som (execução 51504510923, contra a 51474052152),
+palavras marcadas por engano em falantes nativos caíram de 1,07% para 0,95%, e a concordância com professores ficou igual ou um pouco
+melhor (0,82 para 0,83 em adultos, 0,53 para 0,54 em crianças). O erro “bad/bed” foi achado em 2 de 48 frases, contra 10 de 48 antes:
+é pouca frase para ter certeza, e é o alvo do ouvido novo. **Não provado:** nada disso foi ouvido num celular de verdade.
+
+**Lacunas.** Os objetivos ficaram severos demais: só por palavras, 12 de 702 maneiras escondidas de cumprir um objetivo são reconhecidas
+(1 engano em 1844). Uma versão com só isso deixaria de marcar objetivos cumpridos, então não deve sair antes da rede treinada.
+
+**Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.
+
+### Lote 2 · Conversa que responde, e fala conectada à vista
+
+Commits `5d1f9db` a `5049380`. Juntar na `main` foi autorizado pelo dono em 24/12/2026 (PR #135). Nenhuma versão foi publicada.
+
+| Antes | Agora |
+|---|---|
+| A pessoa dizia “não sei” a 64 de 128 perguntas e a 23 de 25 pedidos que a cena manda fazer. **Defeito do lote 1**, achado na revisão | 4 de 1.128, em qualquer momento da conversa |
+| Em grupo, “I think so, yes” para qualquer pergunta | Quem não sabe admite |
+| “Two nights. Is breakfast included?” ouvia de novo “How many nights?” | Responde e segue |
+| Uma frase mal ouvida seguia como se tivesse sido entendida | Pede para repetir, uma vez. Em 500 frases de alunos: pega 55% das perdidas e duvida de 4% das boas |
+| Frases das aulas sem pista de como soam | **GE**nius, pick‿it‿up e “Didja”, este com opção de desligar |
+| Legenda sobre o rosto | Rosto nos 60% de cima, legenda embaixo |
+| A ligação virava roteiro em silêncio | A tela diz “livre” ou “guiada”, e por quê |
+
+**Provas.** Testes do núcleo e das telas a cada envio. Emuladores de 6 e 8 GB, com todos os modelos (execução 51509992245): três
+ligações em cada, nenhuma queda, no máximo 1.031 MB só do app, relatório entre 9 e 49 segundos depois de desligar. No de 8 GB o
+aluno simulado ficou sem falas depois de dois turnos do grupo; o laboratório ganhou mais falas e uma ligação guiada com letra grande.
+
+**Voltou atrás.** O limite de memória da conversa livre tinha sido afrouxado com uma medida de emulador, que só usa o processador. No
+celular o modelo roda na placa de vídeo, onde ninguém mediu. O limite antigo voltou.
+
+**Lacunas.** Os objetivos continuam severos até a rede de intenção entrar. Perguntas que a cena não previu quase sempre recebem “não sei”.
+Nada foi ouvido num celular de verdade.
+
+**Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.

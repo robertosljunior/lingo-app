@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +81,16 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? 
         }
     }
 }
+
+/** Large letters or a small screen: what usually stands side by side goes one under the other. */
+@Composable
+fun tight(): Boolean = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 240
+
+/** Buttons side by side while they fit; with large letters or a small screen they go to the next line instead of being squeezed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Buttons(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
 
 @Composable
 fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 52.dp, color: Color = L.c.raised, tint: Color = L.c.ink, onClick: () -> Unit) {
@@ -166,7 +178,7 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(score?.toString() ?: "–", style = T.number, color = L.c.ink)
-            Text(caption ?: score?.let(::verdict) ?: "sem nota", style = T.small, color = L.c.soft)
+            Text(caption ?: score?.let(::verdict) ?: "sem nota", style = T.small, color = L.c.soft, textAlign = TextAlign.Center)
         }
     }
 }
@@ -265,7 +277,7 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
             }
         }
         if (onHear != null || onHearMe != null) {
-            Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+            Buttons(Modifier.padding(top = 14.dp)) {
                 if (onHear != null) QuietButton("Ouvir o certo", icon = Icons.Sound, onClick = onHear)
                 if (onHearMe != null) QuietButton("Ouvir minha voz", icon = Icons.Play, onClick = onHearMe)
             }

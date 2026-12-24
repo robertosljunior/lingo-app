@@ -13,6 +13,7 @@ import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.NotAssessedReason
@@ -41,11 +42,16 @@ class Knowledge(private val context: Context) {
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
+
+    /** Examples of what reaches each goal of a scene; empty for the ones the learner invented. */
+    fun waysToReachGoals(id: String): List<List<String>> = situations.talk(id)?.goals ?: groups[id]?.goals.orEmpty()
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
+    /** Null while the network is not in the app: goals then follow the words alone. */
+    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines()) }.getOrNull() }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 
@@ -108,8 +114,12 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     /** It is on the phone but was put to rest after taking the app down. */
     val mindResting: Boolean get() = mindFile(store) != null && !guard.allowed
 
-    /** Asked right before a call: other apps may have taken the memory the language model needs. After a fall it asks for more. */
-    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
+    /**
+     * Asked right before a call: other apps may have taken the memory the language model needs. On the processor a
+     * whole call takes 0.5 to 0.6 GB (measured on emulators). On the graphics chip of a real phone nobody has measured
+     * it, so there one fall asks for much more room the next time; see [MindGuard] for when that is forgiven.
+     */
+    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
 
     /**
      * Asked when everything a call needs is awake and nobody has spoken yet. Close to the limit the
@@ -122,7 +132,10 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 
-    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
+    /** The words, and how sure the network is of them. */
+    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure) }
+
+    suspend fun transcribe(pcm: FloatArray): String = hear(pcm).text
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 

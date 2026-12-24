@@ -68,7 +68,7 @@ object Lab {
             BlackBox.note("lab $name: ${files.size} gravações, $seconds s de fala em ${ms()} ms, ${BlackBox.memory()}")
             open.close()
         }
-        test("novo") { Ears(Networks(kit.app.assets, kit.store::file), kit.store.file("ears/tokens.txt"), threads).let { it to it::transcribe } }
+        test("novo") { Ears(Networks(kit.app.assets, kit.store::file), kit.store.file("ears/tokens.txt"), threads).let { e -> e to { pcm: FloatArray -> e.transcribe(pcm).text } } }
         test("antigo") {
             fun p(n: String) = kit.store.file("ears/$n").path
             val r = OfflineRecognizer(

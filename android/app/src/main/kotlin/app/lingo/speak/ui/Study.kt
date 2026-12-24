@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
         }
         Section("Tudo que dá para treinar")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
+        Buttons { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
         Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
             Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.navigate(SkillRoute(s.id)) } }
         }
@@ -187,10 +188,10 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
                     Text(Prompts.cefr(p.level), style = T.number)
                     Text(if (p.levelSamples == 0) "nível que você escolheu" else "nível estimado pelo Lingo", style = T.small, color = L.c.soft)
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(Modifier.weight(1f).padding(start = 12.dp), horizontalAlignment = Alignment.End) {
                     val xp = stats?.xp ?: 0
-                    Text(Rank.of(xp).title, style = T.heading)
-                    Text(Rank.next(xp)?.let { "${it.fromXp - xp} pontos para ${it.title}" } ?: "$xp pontos", style = T.small, color = L.c.soft)
+                    Text(Rank.of(xp).title, style = T.heading, textAlign = TextAlign.End)
+                    Text(Rank.next(xp)?.let { "${it.fromXp - xp} pontos para ${it.title}" } ?: "$xp pontos", style = T.small, color = L.c.soft, textAlign = TextAlign.End)
                 }
             }
             Meter(((p.level - p.level.toInt()).toFloat()), Modifier.padding(top = 12.dp))
@@ -206,7 +207,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
                     Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) {
                         if (ms >= 30_000) Text("${(ms + 30_000) / 60_000}", style = T.small, color = L.c.soft)
                         Box(Modifier.size(26.dp, (78 * ms / most).toInt().coerceAtLeast(5).dp).clip(RoundedCornerShape(8.dp)).background(if (row != null && row.xp > 0) L.c.accent else L.c.raised))
-                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, PT).take(3), style = T.small, color = if (d.toEpochDay() == today) L.c.ink else L.c.soft, modifier = Modifier.padding(top = 6.dp))
+                        Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, PT).take(if (tight()) 1 else 3), style = T.small, color = if (d.toEpochDay() == today) L.c.ink else L.c.soft, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }
@@ -263,6 +264,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val states by kit.store.state.collectAsStateWithLifecycle()
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
     val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
+    val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
     val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
     val chosenNoise by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
@@ -273,7 +275,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
         Text("Quem está falando?", style = T.title, color = L.c.ink)
-        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
             profiles.forEach { q ->
                 Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { scope.launch { kit.settings.setCurrentProfile(q.id) } }.background(if (q.id == p.id) L.c.accentSoft else L.c.bg).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Picture(q.name, q.picture, 60.dp)
@@ -288,7 +290,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 
         Section("Régua")
         Panel {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Buttons {
                 Choice("Normal", p.strictness == Strictness.NORMAL) { save(p.copy(strictness = Strictness.NORMAL)) }
                 Choice("Avançada", p.strictness == Strictness.ADVANCED) { save(p.copy(strictness = Strictness.ADVANCED)) }
             }
@@ -307,10 +309,11 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Toggle("Legendas na ligação", "Mostra o que a pessoa diz.", p.captions) { save(p.copy(captions = it)) }
             Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
+            Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
+            Toggle("Mostrar sons que se misturam", "Embaixo da frase, como ela soa: “did you” vira “didja”.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam 30 dias, só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
+            Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
 
         if (facts.isNotEmpty()) {
@@ -338,7 +341,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
         }
         Panel {
             Text("Guarda o progresso de ${p.name} num arquivo seu: notas, aulas e revisões. As gravações da voz ficam de fora.", style = T.body, color = L.c.soft)
-            Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+            Buttons(Modifier.padding(top = 12.dp)) {
                 QuietButton("Guardar") { save.launch("lingo-${p.name.lowercase().filter { it.isLetterOrDigit() }}.json.gz") }
                 QuietButton("Restaurar") { open.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream")) }
             }
@@ -346,7 +349,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
         }
 
         Section("Aparência")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(ThemeChoice.SYSTEM to "Do celular", ThemeChoice.LIGHT to "Clara", ThemeChoice.DARK to "Escura").forEach { (t, n) -> Choice(n, theme == t) { scope.launch { kit.settings.setTheme(t) } } } }
+        Buttons { listOf(ThemeChoice.SYSTEM to "Do celular", ThemeChoice.LIGHT to "Clara", ThemeChoice.DARK to "Escura").forEach { (t, n) -> Choice(n, theme == t) { scope.launch { kit.settings.setTheme(t) } } } }
 
         Section("Perfil")
         if (!deleting) {
@@ -355,7 +358,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Panel(color = L.c.missSoft) {
                 Text("Apagar tudo de ${p.name}?", style = T.heading)
                 Text("Conversas, notas, aulas e gravações somem deste celular e não voltam.", style = T.body, modifier = Modifier.padding(vertical = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     QuietButton("Manter") { deleting = false }
                     QuietButton("Apagar tudo") {
                         scope.launch {

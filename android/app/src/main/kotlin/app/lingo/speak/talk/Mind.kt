@@ -217,6 +217,9 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
  * gentler: first its cache is made again, since a file cut in half would fall for ever, and it only
  * starts with more memory to spare; then it runs on the processor instead of the graphics chip, unless
  * memory was the problem; at last the calls go on without it. One good call wipes the slate.
+ *
+ * Some phones never have the room that is asked for after a fall, and so could never have that good call:
+ * after a week without falls the model gets one more chance with the usual room, and only one.
  */
 class MindGuard(context: Context) {
     private val memo = context.getSharedPreferences("mind-guard", Context.MODE_PRIVATE)
@@ -233,23 +236,33 @@ class MindGuard(context: Context) {
      * graphics chip will happen again, so that phone starts on the processor; one for lack of memory
      * asks for more room before the next try.
      */
-    fun review(end: String?, past: List<Failure>) {
+    fun review(end: String?, past: List<Failure>, now: Long = System.currentTimeMillis()) {
         if (!memo.contains(FALLS)) {
             val chip = past.any { f -> f.kind == Failure.Kind.NATIVE && runCatching { inTheChip.containsMatchIn(f.file.readText().substringBefore(Failure.SYSTEM).substringBefore(Failure.NOTES)) }.getOrDefault(false) }
             val hungry = past.any { it.kind == Failure.Kind.MEMORY || it.kind == Failure.Kind.KILLED }
-            memo.edit().putInt(FALLS, if (chip) 2 else if (hungry) 1 else 0).commit()
+            memo.edit().putInt(FALLS, if (chip) 2 else if (hungry) 1 else 0).putLong(FELL_AT, now).commit()
             if (past.isNotEmpty()) cache.deleteRecursively()
             BlackBox.note("quedas de versões anteriores: ${past.size}${if (chip) ", alguma na placa de vídeo: conversa livre no processador" else if (hungry) ", alguma por memória: conversa livre só com folga" else ""}")
         }
-        if (!memo.getBoolean(BUSY, false)) return
+        if (!memo.getBoolean(BUSY, false)) return forgive(now)
         memo.edit().putBoolean(BUSY, false).commit()
         // Closed by a person in the middle of a call, or by an update: nobody's fault.
         if (end in BlackBox.harmless) return
         // The processor takes more of the app's memory than the graphics chip: no way out when memory was missing.
         val n = if (falls == 1 && end in BlackBox.starved) 3 else falls + 1
-        memo.edit().putInt(FALLS, n).commit()
+        memo.edit().putInt(FALLS, n).putLong(FELL_AT, now).commit()
         cache.deleteRecursively()
         BlackBox.note("o app caiu com o modelo de linguagem trabalhando ($n): " + when (n) { 1 -> "cache refeito"; 2 -> "agora no processador"; else -> "conversa livre em repouso" })
+    }
+
+    private fun forgive(now: Long) {
+        if (falls != 1 || memo.getBoolean(FORGIVEN, false)) return
+        // Falls noted by older versions have no date: their week begins now.
+        val since = memo.getLong(FELL_AT, 0L)
+        if (since == 0L) return memo.edit().putLong(FELL_AT, now).apply()
+        if (now - since < WEEK) return
+        memo.edit().putInt(FALLS, 0).putBoolean(FORGIVEN, true).apply()
+        BlackBox.note("uma semana sem quedas: a conversa livre tenta de novo com a folga normal")
     }
 
     /** Written to disk before the risky part begins, because after a fall it is too late. */
@@ -269,7 +282,7 @@ class MindGuard(context: Context) {
     }
 
     fun tryAgain() {
-        memo.edit().putInt(FALLS, 0).commit()
+        memo.edit().putInt(FALLS, 0).putBoolean(FORGIVEN, false).commit()
         cache.deleteRecursively()
     }
 
@@ -278,5 +291,8 @@ class MindGuard(context: Context) {
         val inTheChip = Regex("lib(litert|OpenCL|GLES|mali|gsl|llvm-qcom|CB\\.so|PVR)|adreno|vulkan", RegexOption.IGNORE_CASE)
         const val BUSY = "busy"
         const val FALLS = "falls"
+        const val FELL_AT = "fell-at"
+        const val FORGIVEN = "forgiven"
+        const val WEEK = 7 * 24 * 3600_000L
     }
 }

@@ -1,0 +1,101 @@
+package app.lingo.core.speech
+
+/**
+ * Finds which letters of a written word are its strong syllable: GEnius, toMORrow, phoTOgrapher.
+ * English spelling does not say it, so each letter is matched with the sound it most likely stands for
+ * and the syllable is cut where the dictionary cuts the sounds.
+ */
+object StrongSyllable {
+
+    /** Null for words of one syllable and when the letters cannot be matched with confidence. */
+    fun of(word: String, p: Pronunciation): IntRange? {
+        if (p.syllables < 2) return null
+        val starts = p.syllableStarts()
+        val strong = p.sounds.indices.firstOrNull { p.sounds[it].phone.isVowel && p.sounds[it].stress == 1 } ?: return null
+        val from = starts.last { it <= strong }
+        val to = starts.firstOrNull { it > strong } ?: p.sounds.size
+        val first = letters(word.lowercase(), p.sounds.map { it.phone }) ?: return null
+        val low = word.lowercase()
+        // A double consonant is cut in the middle: recom-MEND, HAP-pened.
+        fun cut(i: Int) = if (i + 1 < low.length && low[i] == low[i + 1] && low[i] !in "aeiouy") i + 1 else i
+        val a = if (from == 0) 0 else cut(first[from])
+        val b = if (to == p.sounds.size) word.length else cut(first[to])
+        return if (b > a) a until b else null
+    }
+
+    /** For each sound, the first letter that writes it. */
+    private fun letters(w: String, sounds: List<Phone>): IntArray? {
+        val n = w.length
+        val m = sounds.size
+        val far = 1e9
+        val cost = Array(n + 1) { DoubleArray(m + 1) { far } }
+        val step = Array(n + 1) { IntArray(m + 1) }
+        cost[0][0] = 0.0
+        for (i in 0..n) for (j in 0..m) {
+            val here = cost[i][j]
+            if (here >= far) continue
+            fun reach(a: Int, b: Int, c: Double, s: Int) {
+                if (here + c < cost[a][b]) { cost[a][b] = here + c; step[a][b] = s }
+            }
+            // One to four letters write one sound: "sh", "igh", "ough".
+            if (j < m) for (k in 1..minOf(4, n - i)) reach(i + k, j + 1, write(w.substring(i, i + k), sounds[j]), k)
+            // One letter writes two sounds: the X of "expect", the U of "music", the O of "one".
+            if (i < n && j + 1 < m && double(w[i], sounds[j], sounds[j + 1])) reach(i + 1, j + 2, 0.2, DOUBLE)
+            // Silent letters stay with the sound before them; a sound nobody wrote is rare.
+            if (i < n) reach(i + 1, j, if (w[i] == 'e' || w[i] == '\'') 0.6 else 1.0, SILENT)
+            if (j < m) reach(i, j + 1, 2.0, UNWRITTEN)
+        }
+        if (cost[n][m] > 0.55 * n + 1) return null
+        val first = IntArray(m)
+        var i = n
+        var j = m
+        while (i > 0 || j > 0) when (val s = step[i][j]) {
+            DOUBLE -> { i--; first[j - 1] = if (w[i] == 'x') i + 1 else i; first[j - 2] = i; j -= 2 }
+            SILENT -> i--
+            UNWRITTEN -> { j--; first[j] = i }
+            else -> { i -= s; j--; first[j] = i }
+        }
+        return first
+    }
+
+    private fun double(c: Char, a: Phone, b: Phone) = when (c) {
+        'x' -> a == Phone.K && b == Phone.S || a == Phone.G && b == Phone.Z || a == Phone.K && b == Phone.SH
+        'u' -> a == Phone.Y && (b == Phone.UW || b == Phone.AH || b == Phone.UH || b == Phone.ER)
+        'o' -> a == Phone.W && b == Phone.AH
+        else -> false
+    }
+
+    /** How strange it is to write [p] with these letters. */
+    private fun write(s: String, p: Phone): Double {
+        if (p.isVowel) {
+            val vowels = s.count { it in "aeiouy" }
+            if (vowels == 0) return if (p == Phone.ER && s == "r" || p == Phone.AH && s.length == 1) 1.5 else 9.0
+            if (s.first() !in "aeiouy") return 9.0
+            val rest = s.dropWhile { it in "aeiouy" }
+            val vowelPart = s.length - rest.length
+            // "ia", "io", "ua" are usually two syllables; "ea", "ou", "ai" are one sound.
+            val group = if (vowelPart == 1) 0.0 else if (s.take(vowelPart) in teams) 0.05 else 1.2
+            return group + when (rest) {
+                "" -> if (p == Phone.ER) 0.8 else 0.0
+                "r" -> if (p == Phone.ER) 0.0 else 2.0
+                "rr" -> if (p == Phone.ER) 0.1 else 9.0
+                "w" -> if (p in round) 0.0 else 1.5
+                "gh" -> 0.0
+                "h", "l" -> 1.1
+                else -> 9.0
+            }
+        }
+        return if (s in spellings.getValue(p)) 0.0 else 9.0
+    }
+
+    private const val DOUBLE = -1
+    private const val SILENT = -2
+    private const val UNWRITTEN = -3
+    private val round = setOf(Phone.OW, Phone.AW, Phone.UW, Phone.AA)
+    private val teams = "ai ay au aw ea ee ei eu ey ie oa oe oi oo ou oy ue ui eau eye uy ye".split(' ').toSet()
+    private val spellings: Map<Phone, Set<String>> = mapOf(
+        Phone.B to "b bb", Phone.CH to "ch tch t c", Phone.D to "d dd ed", Phone.DH to "th", Phone.F to "f ff ph gh", Phone.G to "g gg gu gh", Phone.HH to "h wh", Phone.JH to "j g dg d gg dj",
+        Phone.K to "k c ck cc ch q qu", Phone.L to "l ll", Phone.M to "m mm mb mn", Phone.N to "n nn kn gn", Phone.NG to "ng n", Phone.P to "p pp", Phone.R to "r rr wr rh", Phone.S to "s ss c sc st ps",
+        Phone.SH to "sh s ss c ch t ti ci si ssi sci g", Phone.T to "t tt ed bt th", Phone.TH to "th", Phone.V to "v vv f", Phone.W to "w wh u", Phone.Y to "y i", Phone.Z to "z zz s ss x",
+    ).mapValues { it.value.split(' ').toSet() }
+}

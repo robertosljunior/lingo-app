@@ -91,10 +91,44 @@ class GroupTest {
     @Test
     fun everyWordCanBeSpoken() {
         val texts = book.scenes.flatMap { g -> g.beats.flatMap { b -> b.lines + b.echoes.map { it.line } }.filter { it.who != '!' }.map { it.text } + g.choices.values.flatten() } +
-            TestData.book.situations.flatMap { it.lines } + People.cast.flatMap { it.greetings } + People.cast.map { it.name + " " + it.cityInEnglish } + People.bonds.mapNotNull { it.title }
+            TestData.book.situations.flatMap { it.lines } + spokenInScenes().map { it.second } + People.cast.flatMap { it.greetings } + People.cast.map { it.name + " " + it.cityInEnglish } + People.bonds.mapNotNull { it.title }
         fun knows(w: String) = w in TestData.lexicon || w.lowercase() in Names.known
         val unknown = texts.flatMap { t -> SpokenText.words(Names.respell(t.replace(Regex("\\{[^}/]*}('s)?"), " "), ::knows)).map { it to t } }.filter { (w, _) -> !knows(w) }.groupBy({ it.first.lowercase() }, { it.second })
         assertTrue("no pronunciation for ${unknown.map { (w, t) -> "$w (${t.first().take(60)})" }.joinToString("; ")}", unknown.isEmpty())
+    }
+
+    /** Everything the people of the scenes may say besides their lines, and whether children play them. */
+    private fun spokenInScenes(): List<Pair<Boolean, String>> = TestData.book.situations.flatMap { s ->
+        val t = TestData.book.talk(s.id)!!
+        (t.easier + t.reactions.flatten().map { it.text } + t.facts.map { it.answer } + t.words.flatMap { listOf(it.word, it.simple) } + t.surprise!!).map { (s.audience != Audience.ADULT) to it }
+    } + book.scenes.flatMap { g -> g.words.flatMap { listOf(it.word, it.simple) }.map { (g.situation.audience != Audience.ADULT) to it } }
+
+    @Test
+    fun everythingAddedToTheScenesFitsWhoPlaysThem() {
+        spokenInScenes().filter { it.first }.forEach { (_, t) -> assertTrue("not for children: $t", Decency.fits(t, child = true)) }
+        for (g in book.scenes) assertTrue(g.situation.id, g.goals.size == 3 && g.goals.all { it.size == 3 } && g.words.size >= 2)
+    }
+
+    /** "Good question! I think so, yes" to a question nobody understood is what made the talk feel deaf. */
+    @Test
+    fun nobodyPretendsToKnow() {
+        val r = Random(3)
+        for (g in book.scenes) repeat(12) {
+            val t = GroupTalk(g, g.casts.random(r).map { People[it] }, "Ana", r)
+            t.open()
+            val a = t.answer(listOf("What time does the museum close on Mondays?", "Why is the sky green over there?", "Where did your cousin buy that?").random(r)).cues.joinToString(" ") { it.text }
+            assertFalse("${g.situation.id}: $a", Regex("I think so, yes|I'd say yes|Probably").containsMatchIn(a))
+        }
+    }
+
+    @Test
+    fun friendsExplainHardWords() {
+        val g = book.scenes.first { it.situation.title == "Voo atrasado" }
+        val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(1))
+        t.open()
+        val a = t.answer("What does delayed mean?")
+        assertTrue(a.cues.first().text, "later than it should be" in a.cues.first().text && a.note?.portuguese == "atrasado" && a.slow)
+        assertTrue(a.cues.last().text, "?" in a.cues.last().text)
     }
 
     @Test

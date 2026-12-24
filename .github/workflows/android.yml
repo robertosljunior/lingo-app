@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# A build asked for by hand is not thrown away because somebody pushed meanwhile.
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +29,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Domain tests
         run: ./gradlew :core:test --console=plain
-      - name: Screens, database and release build
+      # Runs the real screens and the real database on this machine, no emulator needed.
+      - name: Screens and database
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+      - name: Lint, development and release builds
         run: ./gradlew :app:lintDebug :app:assembleDebug :app:assembleRelease --console=plain
       - name: Every download is pinned and still there
         run: |
@@ -47,6 +51,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: reports, path: "android/*/build/reports", if-no-files-found: ignore }
+      # Pictures of every screen with ordinary and large letters, for people to look at.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: android/app/build/reports/screens, if-no-files-found: ignore, retention-days: 14 }
       # Asked for by hand when a version is about to be published. It has to be signed again with the key
       # of the owner's computer, otherwise phones refuse it as an update.
       - if: github.event_name == 'workflow_dispatch'

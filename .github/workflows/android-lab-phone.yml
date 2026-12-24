@@ -1,5 +1,6 @@
-# Uses the app like a person would, with all its models, on emulators with the memory of real phones,
-# and compares the first version with the current one. See tools/lab/phone/drive.py.
+# Uses the app like a person would, on emulators with the memory of real phones: with all its models, and
+# without the language model and with large letters, as on the owner's phone. See tools/lab/phone/drive.py.
+# (The first version was compared here until December 2026; see docs/android-next/evidence.)
 name: Android lab · phone
 
 on:
@@ -26,8 +27,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [now, android-v0.1.0]
-        memory: [6144, 8192]
+        include:
+          - { name: free-6144, memory: 6144, letters: "1.0", how: "" }
+          - { name: free-8192, memory: 8192, letters: "1.0", how: "" }
+          - { name: guided-6144, memory: 6144, letters: "1.35", how: "--no-mind" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -50,7 +53,6 @@ jobs:
       - name: The app
         run: |
           cp -r android/tools/lab/phone drive
-          if [ "${{ matrix.version }}" != now ]; then git checkout -q "${{ matrix.version }}"; fi
           cd android && ./gradlew :app:assembleDebug --console=plain -q && ./gradlew --stop
           cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../app.apk && cp app/src/main/assets/models.json ../models.json
           rm -rf app/build core/build ~/.gradle/caches
@@ -66,7 +68,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/drive.py app.apk models.json mic "phone-${{ matrix.version }}-${{ matrix.memory }}"
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && adb shell settings put system font_scale ${{ matrix.letters }} && python drive/drive.py app.apk models.json mic "phone-${{ matrix.name }}" ${{ matrix.how }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "phone-${{ matrix.version }}-${{ matrix.memory }}", path: "phone-*", retention-days: 14 }
+        with: { name: "phone-${{ matrix.name }}", path: "phone-*", retention-days: 14 }

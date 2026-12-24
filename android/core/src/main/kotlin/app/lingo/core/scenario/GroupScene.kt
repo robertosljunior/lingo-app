@@ -35,7 +35,12 @@ class Echo(words: List<String>, val line: ScriptLine) {
 class Beat(val lines: List<ScriptLine>, val echoes: List<Echo>)
 
 /** A call with several people, written so that it works whatever the learner says. */
-class GroupScene(val situation: Situation, val place: Place, val casts: List<List<String>>, val choices: Map<String, List<String>>, val beats: List<Beat>) {
+class GroupScene(
+    val situation: Situation, val place: Place, val casts: List<List<String>>, val choices: Map<String, List<String>>, val beats: List<Beat>,
+    /** For each goal, ways a learner might reach it. */
+    val goals: List<List<String>> = emptyList(),
+    val words: List<WordNote> = emptyList(),
+) {
     companion object {
         /** A scene from the learner's own words: only its first line exists, the rest is improvised. */
         fun improvised(s: Scenario) = GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), listOf(Beat(listOf(ScriptLine('A', Join.AFTER, false, s.situation.lines.first())), emptyList())))
@@ -59,6 +64,9 @@ class GroupBook(val scenes: List<GroupScene>) {
             val beats = ArrayList<Beat>()
             var lines = ArrayList<ScriptLine>()
             var echoes = ArrayList<Echo>()
+            val goals = ArrayList<List<String>>()
+            val notes = ArrayList<WordNote>()
+            fun parts(s: String) = s.split('|').map { it.trim() }
             fun endBeat() {
                 if (lines.isNotEmpty()) beats += Beat(lines, echoes)
                 lines = ArrayList()
@@ -74,7 +82,9 @@ class GroupBook(val scenes: List<GroupScene>) {
                     domain = Domain.of(h[0]), title = h[1], place = place.english, learnerRole = h[3], partnerRole = "the other people on the call", level = h[4].toInt(), audience = Audience.valueOf(h[5].uppercase()),
                     mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(),
                 )
-                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList())
+                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList())
+                goals.clear()
+                notes.clear()
                 fields.clear()
                 choices.clear()
                 beats.clear()
@@ -88,6 +98,8 @@ class GroupBook(val scenes: List<GroupScene>) {
                     }
                     l.isEmpty() || l.startsWith("#") -> Unit
                     l == "--" -> endBeat()
+                    l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))
+                    l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
                     l.startsWith("?") -> l.drop(1).split("=>").let { (words, line) -> echoes += Echo(words.split('|').map { it.trim() }.filter { it.isNotEmpty() }, ScriptLine.parse(line.trim())) }
                     l[0] in "ABC*!" && (l[0] == '!' || l.length > 1 && l[1] in ":~=") -> lines += ScriptLine.parse(l)
                     l.contains(" / ") && !l.startsWith("goals") -> choices[l.substringBefore(':')] = l.substringAfter(':').split(" / ").map { it.trim() }

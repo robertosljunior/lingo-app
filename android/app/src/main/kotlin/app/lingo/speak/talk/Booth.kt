@@ -3,6 +3,7 @@ package app.lingo.speak.talk
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.EvidenceMaker
+import app.lingo.core.learning.KeyWord
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.Person
@@ -25,16 +26,40 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
+/** What a booth needs from the phone. Tests bring their own. */
+interface Senses {
+    /** One answer, or null when nobody spoke. */
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray?
+    suspend fun transcribe(pcm: FloatArray): String
+    suspend fun check(sentence: String): GrammarResult
+    suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
+    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound
+}
+
+/** The microphone, the ears and the voices of this phone. */
+class PhoneSenses(private val kit: Kit) : Senses {
+    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onHear)
+    override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
+    override suspend fun check(sentence: String) = kit.engines.check(sentence)
+    override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
+    override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean) = kit.engines.speak(p, text, onPart)
+}
+
 /** One try at saying something, fully looked at. */
 class Take(
     val pcm: FloatArray, val heard: String, val speech: SpeechAssessment?, val grammar: GrammarResult?,
     /** How much of the requested sentence was said, 0..1; null for free answers. */
     val matched: Double?,
     val missing: List<String> = emptyList(),
+    /** For a sentence with a gap: whether the word that solves it was said, and what was understood there instead. */
+    val key: KeyWord.Verdict? = null, val instead: String? = null,
 ) {
     val assessed get() = speech as? SpeechAssessment.Assessed
 
-    /** 0..100; null when it could not be judged fairly. */
+    /** The learner said which word it was, when the app could not tell. That settles the words, not the sounds. */
+    fun confirmed(said: Boolean) = Take(pcm, heard, speech, grammar, matched, missing, if (said) KeyWord.Verdict.SAID else KeyWord.Verdict.MISSED, instead)
+
+    /** 0..100, the sounds and how much of the sentence there was; null when it could not be judged fairly. */
     val score: Int? get() = assessed?.let { a -> (a.scores.overall * (0.45 + 0.55 * (matched ?: 1.0))).toInt().coerceIn(0, 100) }
 
     /** Words to look at again, worst first. */
@@ -99,7 +124,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
     suspend fun say(p: Person, text: String, slow: Boolean = false) {
         alone(State.SPEAKING, NO_SOUND) { current ->
             var open = false
-            kit.engines.speak(p, text) { part, rate ->
+            kit.senses.speak(p, text) { part, rate ->
                 if (!open && current()) {
                     open = true
                     speaker.open(rate, if (slow) 0.72f else who.voiceSpeed)
@@ -135,21 +160,29 @@ class Booth(private val kit: Kit, private val who: Profile) {
         rest()
     }
 
-    /** Records and judges [target], or a free answer when it is null. Null means nobody spoke. */
-    suspend fun take(target: String?, key: String? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
-        val pcm = kit.listener.listen(TurnDetector(who.level, who.isChild), 8000, { enough || !current() }) { if (current()) ear.value = it }
+    /**
+     * Records and judges [target], or a free answer when it is null. Null means nobody spoke.
+     *
+     * @param key the word that solves an exercise, and [place] how many words come before it
+     */
+    suspend fun take(target: String?, key: String? = null, place: Int? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
+        val pcm = kit.senses.listen(TurnDetector(who.level, who.isChild), 8000, { enough || !current() }) { if (current()) ear.value = it }
         if (pcm == null || !current()) return@alone null
         spokenMs += pcm.size * 1000L / MIC_RATE
         now.value = State.JUDGING
-        val heard = kit.engines.transcribe(pcm)
+        val heard = kit.senses.transcribe(pcm)
         if (target == null) {
-            val grammar = if (heard.isBlank()) null else kit.engines.check(heard)
-            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.engines.judge(heard, pcm, who), grammar, null)
+            val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
+            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.senses.judge(heard, pcm, who), grammar, null)
         }
-        val c = SpokenAnswer.compare(target, heard, key)
-        // Another sentence was said: saying so is fair, a mark would not be.
-        if (c.matched < 0.34 && target.contains(' ')) return@alone Take(pcm, heard, SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null, c.matched, c.missing)
-        Take(pcm, heard, kit.engines.judge(target, pcm, who), null, c.matched, c.missing)
+        val c = SpokenAnswer.compare(target, heard, key, place)
+        if (c.matched < 0.34 && target.contains(' ')) {
+            // Another sentence was said: saying so is fair, a mark would not be. When no word was understood at all, the sound itself may tell why.
+            val why = if (heard.isNotBlank()) NotAssessedReason.DIFFERENT_TEXT else (kit.senses.judge(target, pcm, who) as? SpeechAssessment.NotAssessed)?.reason ?: NotAssessedReason.NOISY
+            return@alone Take(pcm, heard, SpeechAssessment.NotAssessed(why), null, c.matched, c.missing)
+        }
+        val speech = kit.senses.judge(target, pcm, who)
+        Take(pcm, heard, speech, null, c.matched, c.missing, key?.let { KeyWord(kit.knowledge.lexicon).judge(it, c, speech) }, c.instead)
     }
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
@@ -169,13 +202,13 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 }
 
-/** Why there is no mark, in words that help. */
-fun NotAssessedReason.message(): String = when (this) {
+/** Why there is no mark, in words that help. In a [talk] there is no sentence to compare with: the app may simply have misheard. */
+fun NotAssessedReason.message(talk: Boolean = false): String = when (this) {
     NotAssessedReason.TOO_SHORT -> "Foi rápido demais para eu avaliar."
     NotAssessedReason.SILENT, NotAssessedReason.TOO_QUIET -> "Ficou muito baixo. Chegue mais perto do celular."
     NotAssessedReason.CLIPPED -> "O som estourou. Afaste um pouco o celular."
     NotAssessedReason.NOISY -> "Tinha barulho demais em volta."
-    NotAssessedReason.DIFFERENT_TEXT -> "Parece que saiu outra frase."
+    NotAssessedReason.DIFFERENT_TEXT -> if (talk) "Não tenho certeza de que entendi direito, então não dei nota." else "Parece que saiu outra frase."
     NotAssessedReason.NO_KNOWN_WORDS -> "Não conheço essas palavras o bastante para avaliar."
     NotAssessedReason.MODEL_MISSING -> "Falta baixar uma parte do Lingo."
 }

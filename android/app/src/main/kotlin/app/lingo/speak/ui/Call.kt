@@ -1,5 +1,7 @@
 package app.lingo.speak.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -275,12 +277,14 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
 
     val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky))) {
+        val captionHeight = maxHeight * 0.2f
         val stageHeight = maxHeight * (if (cast.size > 2) 0.47f else 0.43f)
         if (group) {
             Table(session, p, camera, Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 70.dp).fillMaxWidth().height(stageHeight))
         } else {
-            Faces(session, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.2f to Color(0x00070B1E), 0.52f to Color(0x00070B1E), 0.8f to Color(0xD9070B1E), 1f to Color(0xF7070B1E))))
+            // The mouth teaches as much as the words: the face keeps the top of the screen for itself and the captions stay below it.
+            Faces(session, Modifier.fillMaxWidth().height(maxHeight * FACE))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.16f to Color(0x00070B1E), FACE - 0.12f to Color(0x00070B1E), FACE to Color(0xFF070B1E), 1f to Color(0xFF070B1E))))
         }
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
@@ -288,7 +292,9 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 Column(Modifier.weight(1f)) {
                     Text(names, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val place = if (group) session.scenario.soundsLike.title else cast.first().city
-                    Text(if (v.phase == CallPhase.RINGING) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(seconds / 60, seconds % 60, place), style = T.label, color = Color(0xCCFFFFFF))
+                    Text((if (v.phase == CallPhase.RINGING) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(seconds / 60, seconds % 60, if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The faces of a group begin right below: there is no room for a third line.
+                    if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (noise == Noise.OFF) Color(0x33FFFFFF) else Color.White, tint = if (noise == Noise.OFF) Color.White else Color(0xFF11162A)) { tuning = !tuning }
                 RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }
@@ -314,9 +320,10 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
             val talking = v.phase !in setOf(CallPhase.RINGING, CallPhase.WRAPPING_UP, CallPhase.DONE, CallPhase.FAILED)
             // What is said takes the room that is left; the controls below never move or shrink.
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), Alignment.BottomStart) {
-                if (talking) Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                if (talking) Column(Modifier.heightIn(max = if (group) Dp.Unspecified else captionHeight).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                     val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
                     if (captions) v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) }
+                    v.note?.let { n -> Text("${n.word} = ${n.portuguese}", style = T.strong, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
                     if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
                     if (hinting) {
                         Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = if (group) 9.dp else 14.dp)) {
@@ -363,6 +370,9 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
         }
     }
 }
+
+/** Share of the screen that belongs to the face of a call with one person. */
+private const val FACE = 0.6f
 
 /** The colour between the faces of a group, the same that [AvatarRenderer] paints. */
 private val Room = Color(AvatarRenderer.BEHIND[0], AvatarRenderer.BEHIND[1], AvatarRenderer.BEHIND[2])

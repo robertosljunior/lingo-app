@@ -1,0 +1,105 @@
+package app.lingo.core.learning
+
+import app.lingo.core.grammar.SpokenGrammar
+import app.lingo.core.grammar.Verbs
+import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.Phone
+import app.lingo.core.speech.SoundVerdict
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpokenText
+
+/** Did the learner say what the exercise asked for? Judged on the transcript, separately from how it sounded. */
+object SpokenAnswer {
+    /**
+     * @param hasKey the word the exercise asks for was understood, in its own place
+     * @param keyAt where that word is among the spoken words of the target; null without a key
+     * @param instead what was understood in the place of the key, when it was something else
+     */
+    data class Check(val matched: Double, val missing: List<String>, val extra: List<String>, val hasKey: Boolean, val keyAt: Int? = null, val instead: String? = null) {
+        val ok: Boolean get() = hasKey && matched >= 0.75
+    }
+
+    /** One spoken word may be compared as two ("don't" is "do not"), so each piece remembers its word. */
+    private class Piece(val text: String, val word: Int)
+
+    private fun pieces(words: List<String>) = words.flatMapIndexed { i, w -> SpokenGrammar.canonical(w).map { Piece(it, i) } }
+
+    /** @param place how many spoken words come before the [key], for a sentence that says the same word twice */
+    fun compare(target: String, heard: String, key: String? = null, place: Int? = null): Check {
+        val said = SpokenText.words(target)
+        val understood = SpokenText.words(heard)
+        val t = pieces(said)
+        val h = pieces(understood)
+        val n = t.size
+        val m = h.size
+        val d = Array(n + 1) { IntArray(m + 1) }
+        for (i in 1..n) for (j in 1..m) d[i][j] = if (t[i - 1].text == h[j - 1].text) d[i - 1][j - 1] + 1 else maxOf(d[i - 1][j], d[i][j - 1])
+        val missing = ArrayList<String>()
+        val extra = ArrayList<String>()
+        val pair = IntArray(n) { -1 }
+        var i = n
+        var j = m
+        while (i > 0 || j > 0) when {
+            i > 0 && j > 0 && t[i - 1].text == h[j - 1].text -> pair[--i] = --j
+            j == 0 || i > 0 && d[i - 1][j] >= d[i][j - 1] -> missing += t[--i].text
+            else -> extra += h[--j].text
+        }
+        val matched = if (n == 0) 0.0 else d[n][m] / maxOf(n, m).toDouble()
+        val k = key?.let(SpokenText::words)?.map { it.lowercase() }.orEmpty()
+        if (k.isEmpty()) return Check(matched, missing.reversed(), extra.reversed(), true)
+        val low = said.map { it.lowercase() }
+        val at = place?.takeIf { low.drop(it).take(k.size) == k } ?: (0..low.size - k.size).firstOrNull { low.subList(it, it + k.size) == k }
+            ?: return Check(matched, missing.reversed(), extra.reversed(), k.all { it in understood.map(String::lowercase) })
+        val mine = t.indices.filter { t[it].word in at until at + k.size }
+        val has = mine.all { pair[it] >= 0 }
+        // What stands between the neighbours of the key is what was said in its place.
+        val from = (mine.first() - 1 downTo 0).firstOrNull { pair[it] >= 0 }?.let { pair[it] + 1 } ?: 0
+        val to = (mine.last() + 1 until n).firstOrNull { pair[it] >= 0 }?.let { pair[it] } ?: m
+        val instead = if (has || from >= to) null else h.subList(from, to).map { it.word }.distinct().joinToString(" ") { understood[it] }
+        return Check(matched, missing.reversed(), extra.reversed(), has, at, instead)
+    }
+}
+
+/**
+ * Whether the word that solves an exercise was really said. Recognisers like right sentences: they
+ * write "works" for "work" now and then, and the other way round. So a small ending is only believed when
+ * the words and the sounds agree; when they do not, the learner is asked.
+ */
+class KeyWord(private val lexicon: Lexicon) {
+    enum class Verdict { SAID, MISSED, UNSURE }
+
+    fun judge(key: String, c: SpokenAnswer.Check, speech: SpeechAssessment?): Verdict {
+        val simple = if (c.hasKey) Verdict.SAID else Verdict.MISSED
+        // A key of two words has more to hold on to than an ending.
+        if (key.trim().contains(' ')) return simple
+        val rival = c.instead ?: Verbs.base(key).takeIf { !it.equals(key, true) } ?: return simple
+        val word = c.keyAt?.let { (speech as? SpeechAssessment.Assessed)?.words?.getOrNull(it) }?.onNormalRuler() ?: return simple
+        if (word.score == null) return simple
+        val other = lexicon.find(rival)?.pronunciations?.map { p -> p.sounds.map { it.phone } } ?: return simple
+        val telling = other.map { only(word.sounds.map { s -> s.phone }, it) }.minBy { it.size }.map { word.sounds[it] }
+        // "Their" and "there" sound the same: the ear has nothing to say, and the learner said it right.
+        if (telling.isEmpty()) return if (other.any { it == word.sounds.map { s -> s.phone } }) Verdict.SAID else simple
+        val heard = telling.all { it.verdict == SoundVerdict.GOOD }
+        val gone = telling.any { it.certain && (it.verdict == SoundVerdict.MISSING || it.verdict == SoundVerdict.WRONG) }
+        return when {
+            c.hasKey && gone -> Verdict.UNSURE
+            !c.hasKey && heard -> Verdict.UNSURE
+            else -> simple
+        }
+    }
+
+    /** Positions of [a] that [b] does not explain. */
+    private fun only(a: List<Phone>, b: List<Phone>): List<Int> {
+        val d = Array(a.size + 1) { IntArray(b.size + 1) }
+        for (i in 1..a.size) for (j in 1..b.size) d[i][j] = if (a[i - 1] == b[j - 1]) d[i - 1][j - 1] + 1 else maxOf(d[i - 1][j], d[i][j - 1])
+        val out = ArrayList<Int>()
+        var i = a.size
+        var j = b.size
+        while (i > 0) when {
+            j > 0 && a[i - 1] == b[j - 1] -> { i--; j-- }
+            j == 0 || d[i - 1][j] >= d[i][j - 1] -> out += --i
+            else -> j--
+        }
+        return out.reversed()
+    }
+}

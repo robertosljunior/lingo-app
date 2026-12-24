@@ -1,5 +1,19 @@
 package app.lingo.core.speech
 
+/** What was understood, and how sure the network was of the least sure piece of each word, 0..1. */
+class Heard(val text: String, val sure: List<Float>) {
+    /** Of the whole sentence; 0 when nothing was understood. */
+    val certainty: Float get() = if (sure.isEmpty()) 0f else sure.average().toFloat()
+
+    companion object {
+        /**
+         * Under this the listener asks again. Of 500 sentences of learners, it catches 55% of those that lost half
+         * of their words and doubts 4% of the others (tools/lab/sure.py).
+         */
+        const val CLEAR = 0.7f
+    }
+}
+
 /**
  * Turns what the recogniser's network heard into words. For every moment, and knowing the words so
  * far, the network says which piece of a word comes next and how many moments to jump ahead (a token
@@ -13,8 +27,9 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
      * @param remember the memory after one more piece; the first call has no memory yet
      * @param judge for a moment and a memory, a value for each piece and then for each jump: 0, 1, 2...
      */
-    fun <M : Any> read(moments: Int, remember: (Int, M?) -> M, judge: (Int, M) -> FloatArray): String {
+    fun <M : Any> read(moments: Int, remember: (Int, M?) -> M, judge: (Int, M) -> FloatArray): Heard {
         val said = StringBuilder()
+        val sure = ArrayList<Float>()
         var memory = remember(nothing, null)
         var at = 0
         var here = 0
@@ -23,6 +38,8 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
             val piece = best(v, 0, pieces.size)
             var jump = best(v, pieces.size, v.size) - pieces.size
             if (piece != nothing) {
+                val p = probability(v, piece)
+                if (sure.isEmpty() || pieces[piece].startsWith('▁')) sure += p else sure[sure.lastIndex] = minOf(sure.last(), p)
                 said.append(pieces[piece])
                 memory = remember(piece, memory)
             }
@@ -34,7 +51,14 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
             }
             at += jump
         }
-        return apart.replace(said.toString().replace('▁', ' ').trim()) { it.value.replace(" ", "") }
+        return Heard(apart.replace(said.toString().replace('▁', ' ').trim()) { it.value.replace(" ", "") }, sure)
+    }
+
+    /** The network gives values that only mean something next to each other. */
+    private fun probability(v: FloatArray, piece: Int): Float {
+        var sum = 0.0
+        for (i in pieces.indices) sum += kotlin.math.exp((v[i] - v[piece]).toDouble())
+        return (1 / sum).toFloat()
     }
 
     private fun best(v: FloatArray, from: Int, to: Int): Int {

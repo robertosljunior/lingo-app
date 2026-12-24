@@ -25,7 +25,7 @@ class TalkTest {
             "It was a very good experience and I loved it", "No, I don't have any problem with that today", "I would like to know the price of this one",
         )
         for (s in TestData.book.situations) {
-            val talk = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(1))
+            val talk = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(1), TestData.book.talk(s.id))
             val said = ArrayList<String>()
             var turns = 0
             while (turns < 30) {
@@ -34,7 +34,7 @@ class TalkTest {
                 said += r.text
                 if (r.ends) break
             }
-            assertTrue("${s.id} took $turns", turns in 5..9)
+            assertTrue("${s.id} took $turns", turns in 5..11)
             assertEquals("${s.id} repeats itself", said.size, said.toSet().size)
             assertTrue(said.last().contains("Ana"))
         }
@@ -43,11 +43,12 @@ class TalkTest {
     @Test
     fun helpIsAlwaysGiven() {
         val s = scene("travel-check-in-no-hotel")
-        fun talk() = GuidedTalk(s, "Ana", Random(2))
+        fun talk() = GuidedTalk(s, "Ana", Random(2), TestData.book.talk(s.situation.id))
         assertTrue(talk().answer("Sorry, can you repeat that please").let { it.slow && s.opener in it.text })
         assertTrue(talk().answer("I don't understand").slow)
         assertTrue(talk().answer("").slow)
-        assertTrue(talk().answer("What does booking mean").text.contains("booking"))
+        talk().answer("What does booking mean?").let { assertTrue(it.text, "a room that you asked for" in it.text && it.note?.portuguese == "reserva") }
+        talk().answer("What do you mean?").let { assertTrue(it.text, it.slow && "Did you ask for a room" in it.text) }
         assertTrue(talk().answer("How old are you").text.contains("twenty-nine"))
         assertTrue(talk().answer("Where are you from").text.contains("London"))
         assertTrue(talk().answer("Are you a robot").text.contains("character in the Lingo app"))
@@ -55,11 +56,112 @@ class TalkTest {
 
     @Test
     fun shortAnswersGetAPushButNotForever() {
-        val t = GuidedTalk(scene("travel-check-in-no-hotel"), "Ana", Random(3))
+        val t = GuidedTalk(scene("travel-check-in-no-hotel"), "Ana", Random(3), TestData.book.talk("travel-check-in-no-hotel"))
         t.answer("Yes, my name is Ana Souza")
         val replies = List(8) { t.answer("Two").text }
         assertEquals(replies.size, replies.toSet().size)
         assertTrue(t.progress > 0.8f)
+    }
+
+    @Test
+    fun everySceneHasAllOfItsTalk() {
+        for (s in TestData.book.situations) {
+            val t = TestData.book.talk(s.id) ?: error("${s.id} has no talk")
+            assertEquals(s.id, 3, t.goals.size)
+            assertTrue(s.id, t.goals.all { it.size >= 3 } && t.easier.size == s.lines.size && t.reactions.size == s.lines.size && t.surprise != null)
+            assertTrue(s.id, t.facts.size >= 3 && t.words.size >= 3)
+        }
+    }
+
+    @Test
+    fun questionsAreAnsweredOrAdmitted() {
+        val id = "travel-check-in-no-hotel"
+        fun talk() = GuidedTalk(scene(id), "Ana", Random(2), TestData.book.talk(id))
+        for (q in listOf("How much is it?", "What does it cost?", "I'd like to know the price")) talk().answer(q).let { assertTrue("$q: ${it.text}", "ninety pounds" in it.text) }
+        talk().answer("Do you have a pool?").let { assertTrue(it.text, "no pool" in it.text) }
+        for (q in listOf("What is the weather like in London today?", "Who won the football match yesterday?")) {
+            val r = talk().answer(q).text
+            assertTrue("$q: $r", TestData.book.talk(id)!!.facts.none { it.answer in r } && "think so" !in r && Regex("not sure|don't know|can't help").containsMatchIn(r))
+        }
+    }
+
+    @Test
+    fun goalsNeedTheRightIntention() {
+        val t = TestData.book.talk("travel-check-in-no-hotel")!!
+        fun after(vararg said: String) = GoalTracker(scene("travel-check-in-no-hotel").situation.goals, t.goals).also { g -> said.forEach(g::hear) }.achieved
+        assertEquals(listOf(false, false, false), after("I like long walks and good food very much", "What is the weather like in London today?", "I don't want a quiet room", "It is very important for me to travel"))
+        assertEquals(listOf(true, false, true), after("My name is Pedro and I have a booking.", "I'd like a quiet room."))
+        val price = GoalTracker(listOf("Ask the price"), listOf(listOf("How much is it?")))
+        price.hear("I don't need the price."); assertEquals(listOf(false), price.achieved)
+        price.hear("What does it cost?"); assertEquals(listOf(true), price.achieved)
+    }
+
+    /** The very things the scene tells the learner to say must not be met with "I don't know", at any moment of the talk. */
+    @Test
+    fun whatTheSceneAsksForIsAnswered() {
+        val admits = Regex("not sure about that one|really don't know|have to check that")
+        val chat = listOf("I think it is a good idea for me", "It was on the table near the window", "My brother told me about this place", "We walked along the river all day", "The green one looks better to me")
+        var asked = 0; var refused = 0
+        for (s in TestData.book.situations) for (w in TestData.book.talk(s.id)!!.goals.flatten()) for (k in s.lines.indices) {
+            if (Gist.of(w).asks == false && !w.trim().endsWith("?")) continue
+            val t = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id))
+            if ((0 until k).any { t.answer(chat[it % chat.size]).ends }) continue
+            asked++
+            t.answer(w).text.let { if (admits.containsMatchIn(it)) { refused++; if (k < 2) println("ANSWERS not answered [${s.id}] $w -> $it") } }
+        }
+        println("ANSWERS $refused of $asked goals said aloud were not answered")
+        assertTrue("$refused of $asked", asked > 900 && refused * 100 <= asked)
+    }
+
+    @Test
+    fun answeringAndAskingMovesTheTalkOn() {
+        val id = "travel-check-in-no-hotel"
+        val t = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        t.answer("Good evening. Yes, my name is Ana Souza.")
+        t.answer("Two nights. Is breakfast included?").text.let { assertTrue(it, "breakfast is included" in it && "How many nights" !in it) }
+        fun fresh() = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        // A wish is accepted, thanks and hello answer nothing, and nobody is asked the same thing three times in a row.
+        fresh().answer("Could I have a room with a big bed, please?").text.let { assertTrue(it, "How many nights" in it && "not sure" !in it) }
+        fresh().answer("Hello! How much is it?").text.let { assertTrue(it, "ninety pounds" in it && "Did you ask for a room" in it || "did you ask for a room" in it) }
+        fresh().let { x -> x.answer("How much is it?"); x.answer("Is there a pool?") }.text.let { assertTrue(it, "no pool" in it && "ask for a room" !in it) }
+        fresh().answer("I'm fine, thank you. And you?").text.let { assertTrue(it, "don't know" !in it && "not sure" !in it) }
+        fresh().answer("Can I ask you a question?").text.let { assertEquals("Of course! Go ahead.", it) }
+        assertEquals("a price is a price, not a hard word", true, "ninety pounds" in fresh().answer("What's the price?").text)
+    }
+
+    @Test
+    fun ordersAndStoriesAreNotQuestions() {
+        for (s in listOf("Don't open the oven too early.", "Do one small thing every day.", "When you mix these two things, it makes bubbles.", "What scares me is that people will talk less.", "When I was a child I lived there.", "Have a nice day."))
+            assertEquals(s, false, Gist.of(s).asks)
+        for (s in listOf("Where is the bathroom", "What time do you close", "How much is it", "Do you have a pool", "Who broke the vase", "How about the blue one", "What happened"))
+            assertEquals(s, true, Gist.of(s).asks)
+        for (s in listOf("Can I have the fish?", "I'd like a quiet room.", "Could you help me with my bags")) assertEquals(s, null, Gist.of(s).asks)
+    }
+
+    /** Every example, with itself hidden, against its own goal and those of other scenes. The numbers go to the report. */
+    @Test
+    fun howOftenGoalsAreFollowed() {
+        val scenes = TestData.book.situations.map { it to TestData.book.talk(it.id)!! }
+        val all = scenes.flatMap { (s, t) -> t.goals.flatMap { g -> g.map { s.id to it } } }
+        val random = Random(3)
+        var own = 0; var n = 0; var wrong = 0; var m = 0
+        for ((s, t) in scenes) for ((g, ways) in t.goals.withIndex()) {
+            for (w in ways) { n++; if (GoalTracker(listOf(s.goals[g]), listOf(ways - w)).also { it.hear(w) }.achieved[0]) own++ }
+            for ((id, x) in all.shuffled(random).take(8)) if (id != s.id) { m++; if (GoalTracker(listOf(s.goals[g]), listOf(ways)).also { it.hear(x) }.achieved[0]) wrong++ }
+        }
+        println("GOALS words only: $own of $n reached, $wrong of $m wrongly")
+        assertTrue("$wrong of $m", wrong * 100 <= m)
+    }
+
+    @Test
+    fun textIsCutLikeInTraining() {
+        val w = WordPieces(listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "ask", "the", "price", "how", "much", "is", "it", "?", "cafe", "##s", "don", "'", "t"))
+        assertEquals(listOf(7, 8, 9, 10, 11), w.pieces("How much is it?"))
+        assertEquals(listOf(12, 13, 14, 15, 16, 1), w.pieces("Cafés don't xyz"))
+        val p = w.pair("Ask the price", "How much?")
+        assertEquals(listOf(2L, 4L, 5L, 6L, 3L, 7L, 8L, 11L, 3L), p.ids.toList())
+        assertEquals(listOf(0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L), p.types.toList())
+        assertEquals(128, w.pair("price", "much ".repeat(300)).ids.size)
     }
 
     @Test
@@ -72,12 +174,12 @@ class TalkTest {
     @Test
     fun goalsFollowTheTalk() {
         val g = GoalTracker(listOf("Say you have a booking and give your name", "Ask what is included", "Ask for a quiet room"))
-        g.hear("Hello, I have a booking, my name is Ana", 0)
+        g.hear("Hello, I have a booking, my name is Ana")
         assertEquals(listOf(true, false, false), g.achieved)
-        g.hear("Yes", 1)
+        g.hear("Yes")
         assertEquals(listOf(true, false, false), g.achieved)
-        g.hear("Is breakfast included?", 1)
-        g.hear("Could I have a quiet room, please?", 2)
+        g.hear("Is breakfast included?")
+        g.hear("Could I have a quiet room, please?")
         assertEquals(listOf(true, true, true), g.achieved)
     }
 

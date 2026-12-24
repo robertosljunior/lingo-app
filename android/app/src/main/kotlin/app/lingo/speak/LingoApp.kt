@@ -17,6 +17,8 @@ import app.lingo.speak.models.ModelCatalog
 import app.lingo.speak.models.ModelStore
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import app.lingo.speak.talk.PhoneSenses
+import app.lingo.speak.talk.Senses
 import java.io.File
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +44,9 @@ class Kit(val app: Application) {
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     val study = Study(dao, settings, knowledge, recordings, { work -> db.withTransaction { work() } })
     val listener: Listener by lazy { Listener(app) }
+
+    /** Ears and voices for lessons and reviews. Tests put others in their place. */
+    var senses: Senses = PhoneSenses(this)
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
