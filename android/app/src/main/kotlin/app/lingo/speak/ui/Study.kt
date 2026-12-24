@@ -55,6 +55,7 @@ import app.lingo.core.learning.SkillArea
 import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.Streak
+import app.lingo.core.learning.WeekReview
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
@@ -65,6 +66,7 @@ import app.lingo.speak.data.Backup
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionKind
+import app.lingo.speak.data.Study
 import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.models.PackState
@@ -74,6 +76,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -180,6 +183,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
     val stats by produceState<PlayerStats?>(null, days, sessions.size) { value = kit.study.stats(p) }
     val model = remember(rows) { LearnerModel(rows.map { SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }) }
     val today = kit.study.today()
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text("Progresso", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
@@ -214,6 +218,8 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             }
             stats?.let { Text("Minutos falando. Total: ${duration(it.speakingSeconds * 1000L)}, melhor sequência: ${it.bestStreak} ${if (it.bestStreak == 1) "dia" else "dias"}.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
         }
+        val week by produceState<Study.Week?>(null, sessions.size, rows) { value = kit.study.week(p) }
+        week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> scope.launch { nav.go(Lesson(kit.study.lesson(p, a.skill, a.slips).id)) } } }
 
         Section("O que já sei de você")
         Panel { SkillArea.entries.forEachIndexed { i, a -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(a.title, model.area(a)?.let { (it * 100).toInt() }) } } }
@@ -253,6 +259,43 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** What got better, what came back and what came out best: for whoever studies, and for the parent who asks how it is going. */
+@Composable
+private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (WeekReview.Again) -> Unit) {
+    fun tenths(x: Double) = (x * 10).roundToInt()
+    Column(modifier, Arrangement.spacedBy(10.dp)) {
+        w.review.better.forEach { b ->
+            Panel(color = L.c.goodSoft) {
+                Text("Melhorou: ${b.skill.title}", style = T.heading)
+                Text("Antes saía bem em ${tenths(b.before)} de cada 10 vezes. Esta semana, em ${tenths(b.now)}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                b.example?.let { Text("“$it”", style = T.body, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        }
+        w.review.again.forEach { a ->
+            Panel {
+                Text("Voltou: ${a.skill.title}", style = T.heading)
+                Text("${a.slips} vezes, em ${a.days} dias diferentes.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                val said = a.said
+                if (a.better != null && said != null) Text("“$said” → “${a.better}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
+                else if (said != null) Text(if (a.sentence != null) "Em “${said.lowercase()}”, na frase “${a.sentence}”" else "Em “${said.lowercase()}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
+                QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(a) }
+            }
+        }
+        w.best?.let { (text, mark) ->
+            Panel {
+                Text("Sua melhor frase da semana", style = T.heading)
+                Text("“$text”", style = T.speech, modifier = Modifier.padding(top = 6.dp))
+                Text("$mark pontos", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (w.sentences > 0) Text(
+            "${w.sentences} ${if (w.sentences == 1) "frase dita" else "frases ditas"} em ligações nos últimos 7 dias" + (if (w.before > 0) "; nos 7 antes, ${w.before}." else ".") +
+                if (w.review.better.isEmpty() && w.review.again.isEmpty()) " Com um pouco mais de conversa eu conto aqui o que melhorou e o que voltou." else "",
+            style = T.small, color = L.c.soft,
+        )
     }
 }
 

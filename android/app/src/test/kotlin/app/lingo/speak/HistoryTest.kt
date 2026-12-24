@@ -24,6 +24,7 @@ import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
 import app.lingo.speak.data.Backup
 import app.lingo.speak.data.BadgeRow
+import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.FactRow
 import app.lingo.speak.data.LingoDao
 import app.lingo.speak.data.LingoDb
@@ -38,6 +39,7 @@ import app.lingo.speak.data.Study.Companion.notes
 import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.ui.LessonScreen
+import app.lingo.speak.ui.ProgressScreen
 import app.lingo.speak.ui.Report
 import app.lingo.speak.ui.ReportScreen
 import java.io.File
@@ -304,5 +306,21 @@ class HistoryTest {
         kit.study.finishReviews(ana, sitting, 1, 1000)
         assertEquals(SessionKind.REVIEW, kit.dao.sessions(ana.id, 10).first().single().kind)
         assertTrue(Skills["grm.past"] != null)
+    }
+
+    /** 90. The week is told from what was really said, and what came back can be trained from there. */
+    @Test
+    fun theWeekTellsWhatGotBetterAndWhatCameBack() {
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        fun row(skill: String, ago: Int, outcome: Double, said: String, better: String? = null, sentence: String? = null) = EvidenceRow(profileId = ana.id, sessionId = null, skillId = skill, outcome = outcome, weight = 0.9, setting = Setting.CONVERSATION, atMillis = now - ago * day - 5_000, said = said, better = better, sentence = sentence)
+        runBlocking {
+            kit.dao.insertEvidence(List(8) { row("snd.th", 12, 0.0, "think") } + List(4) { row("snd.th", 1, 1.0, "think", sentence = "I think it is late.") } + List(4) { row("snd.th", 3, 1.0, "think") })
+            kit.dao.insertEvidence(List(2) { row("grm.article", 1, 0.0, "I am teacher", "I am a teacher") } + List(2) { row("grm.article", 4, 0.0, "I have car", "I have a car") })
+        }
+        ui.show { ProgressScreen(ana, rememberNavController()) }
+        wait("Melhorou: ${Skills["snd.th"]!!.title}")
+        assertTrue(seen("de cada 10 vezes") && seen("I think it is late."))
+        assertTrue(seen("Voltou: ${Skills["grm.article"]!!.title}") && seen("I am a teacher") && seen("Treinar agora"))
     }
 }

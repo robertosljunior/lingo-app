@@ -23,6 +23,7 @@ import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SpokenTurn
 import app.lingo.core.learning.Streak
+import app.lingo.core.learning.WeekReview
 import app.lingo.core.learning.Xp
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
@@ -438,6 +439,18 @@ class Study(
     }
 
     // -- progress --------------------------------------------------------------------------------
+
+    /** The last seven days. @param before how many sentences there were in the seven days before them */
+    class Week(val review: WeekReview, val sentences: Int, val before: Int, /** The sentence that came out best, and its mark. */ val best: Pair<String, Int>?)
+
+    suspend fun week(p: Profile): Week = withContext(Dispatchers.Default) {
+        val now = clock()
+        val week = 7 * 86_400_000L
+        val evidence = dao.evidenceSince(p.id, now - 5 * week).map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }
+        val turns = dao.turnsSince(p.id, now - week)
+        val best = turns.mapNotNull { t -> (t.speech() as? SpeechAssessment.Assessed)?.takeIf { it.words.size >= 6 && it.scores.overall >= 80 && t.grammar()?.isCorrect != false }?.let { t.text to it.scores.overall } }.maxByOrNull { it.second }
+        Week(WeekReview.of(evidence, now), turns.size, dao.turnsSince(p.id, now - 2 * week).size - turns.size, best)
+    }
 
     suspend fun stats(p: Profile): PlayerStats {
         val days = dao.daysNow(p.id)
