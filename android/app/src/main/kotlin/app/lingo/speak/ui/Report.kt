@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,7 +101,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     // The marks are still coming.
     val waiting = s.endedAt == 0L
 
-    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.back()) nav.navigate(Today) }
             if (!waiting) Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)

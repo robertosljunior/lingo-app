@@ -281,6 +281,8 @@ def own_scene(wish, people=None):
     for w in wish.split():
         sh(f"input text {w}%s")
         time.sleep(.4)
+    # The field and what is below it have to stay above the keyboard.
+    shot("typing-" + (people or "one"))
     sh("input keyevent BACK")
     time.sleep(1)
     shot("wish-" + (people or "one"))
@@ -295,7 +297,8 @@ def own_scene(wish, people=None):
             note("no scene was made")
             shot("no-scene-" + (people or "one"))
             return False
-        if find("Do outro lado", "Dificuldade") is not None:
+        # The app brings the scene into sight by itself; a script that waits for the button must not wait for ever.
+        if _ > 3 and find("Inventando") is None:
             scroll()
         time.sleep(3)
     return False
@@ -314,6 +317,8 @@ def main():
         with open(os.path.join(recordings, f), "rb") as i:
             subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
     # From here on there is no internet: everything has to happen on the phone.
+    # An emulator has a keyboard of its own and hides the one on the screen, which on a phone covers half of it.
+    sh("settings put secure show_ime_with_hard_keyboard 1")
     sh("cmd connectivity airplane-mode enable")
     offline = sh("settings get global airplane_mode_on").strip() == "1" and "bytes from" not in sh("ping -c 1 -W 2 8.8.8.8")
     note("airplane mode, nothing reaches the internet:", offline)

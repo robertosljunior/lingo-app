@@ -2,6 +2,8 @@ package app.lingo.speak.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,7 +91,9 @@ fun Shell() {
             }
         },
     ) { pad ->
-        NavHost(nav, first, Modifier.fillMaxSize().padding(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))) {
+        val below = PaddingValues(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))
+        // What the bar at the bottom has taken, the keyboard does not take again.
+        NavHost(nav, first, Modifier.fillMaxSize().padding(below).consumeWindowInsets(below)) {
             composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::back) }
             composable<Models> { ModelsScreen(onDone = { nav.navigate(Today) { popUpTo(0) } }) }
             composable<Today> { WithProfile { HomeScreen(it, nav) } }

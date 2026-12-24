@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -239,7 +243,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
 
     fun play(s: Situation) = scope.launch { nav.call(kit.study.call(p, s, person)) }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text("Conversar", style = T.hero, color = L.c.ink)
             Text("Quem você quer ouvir?", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
@@ -342,9 +346,15 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
 
 /** What the language model made of the wish, before anybody rings: the learner sees it, may make it easier or harder, and may drop it. */
 @Composable
-private fun Invented(s: Situation, modifier: Modifier = Modifier, onDrop: () -> Unit, onCall: (Situation) -> Unit) {
+internal fun Invented(s: Situation, modifier: Modifier = Modifier, onDrop: () -> Unit, onCall: (Situation) -> Unit) {
     var level by remember(s.id) { mutableIntStateOf(s.level) }
-    Panel(modifier, color = L.c.accentSoft) {
+    val here = remember { BringIntoViewRequester() }
+    // It takes a while and appears below the edge of most screens: whoever waited for it should not have to look for it.
+    LaunchedEffect(s.id) {
+        repeat(2) { withFrameNanos { } }
+        here.bringIntoView()
+    }
+    Panel(modifier.bringIntoViewRequester(here), color = L.c.accentSoft) {
         Text(s.title, style = T.heading)
         Text(s.mission, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         Text("Você: ${s.learnerRole}", style = T.body, modifier = Modifier.padding(top = 10.dp))
