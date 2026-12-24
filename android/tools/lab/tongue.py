@@ -81,15 +81,17 @@ def hear(catalog, out, what, *paths):
     items = list(recordings(what, paths))
     rng.shuffle(items)
     rows, who, long, sure = [], [], [], []
-    most = int(os.environ.get("MOST", 2400))
+    # Short answers are the hard ones: the half that teaches has more of them. The exam stays as it was.
+    teaching = what.startswith("fit")
+    most = int(os.environ.get("MOST", 4800 if teaching else 2400))
     for name, person, x in items:
         if len(rows) >= most:
             break
         loud = np.flatnonzero(np.abs(x) > .02 * max(1e-4, np.abs(x).max()))
         x = x[loud[0]:loud[-1] + 1] if len(loud) else x
         at, taken = 0, 0
-        while at + SR < len(x) and taken < 4:
-            n = int(rng.uniform(1.0, 4.0) * SR)
+        while at + SR < len(x) and taken < (6 if teaching else 4):
+            n = int((rng.uniform(1.0, 2.2) if teaching and rng.random() < .55 else rng.uniform(1.0, 4.0)) * SR)
             piece = x[at:at + n]
             at += n + SR // 2
             if len(piece) < SR or np.sqrt((piece ** 2).mean()) < 1e-3:
@@ -137,7 +139,7 @@ def decide(out, folder):
         def __init__(self):
             super().__init__()
             self.mu, self.sd = torch.nn.Buffer(torch.tensor(mu.astype(np.float32))), torch.nn.Buffer(torch.tensor(sd.astype(np.float32)))
-            self.a, self.b = torch.nn.Linear(Z.shape[1], 96), torch.nn.Linear(96, 1)
+            self.a, self.b = torch.nn.Linear(Z.shape[1], 48), torch.nn.Linear(48, 1)
             self.d, self.e = torch.nn.Dropout(.5), torch.nn.Dropout(.3)
 
         def rest(self, z):
@@ -146,14 +148,27 @@ def decide(out, folder):
         def forward(self, numbers):
             return self.rest((numbers - self.mu) / self.sd)
 
-    def learn(rows, seed=0):
+    class Three(torch.nn.Module):
+        """Three small ones make fewer mistakes than one large one: each is wrong about other people."""
+
+        def __init__(self, all):
+            super().__init__()
+            self.all = torch.nn.ModuleList(all)
+
+        def forward(self, numbers):
+            return sum(m(numbers) for m in self.all) / len(self.all)
+
+    def learn(rows):
+        return Three([one(rows, seed) for seed in range(3)]).eval()
+
+    def one(rows, seed):
         torch.manual_seed(seed)
         m = Cut()
         o = torch.optim.AdamW(m.parameters(), 1e-3, weight_decay=.1)
         idx = np.flatnonzero(rows)
         for e in range(30):
             m.train()
-            for b in np.array_split(np.random.default_rng(e).permutation(idx), len(idx) // 128):
+            for b in np.array_split(np.random.default_rng(e + 100 * seed).permutation(idx), len(idx) // 128):
                 loss = (torch.nn.functional.binary_cross_entropy_with_logits(m.rest(Z[b] + .1 * torch.randn(len(b), Z.shape[1])), Y[b], reduction="none") * W[b]).mean()
                 o.zero_grad()
                 loss.backward()
