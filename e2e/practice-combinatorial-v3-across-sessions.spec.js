@@ -6,6 +6,8 @@ import { readActivity, answerCorrectly, readFeedbackOutcome } from './combinator
 
 for (const enabled of [false, true]) {
   test(`240 learner-facing activities: V3 ${enabled ? 'ON' : 'OFF'}`, async ({ page, context }) => {
+    // Twenty sessions in a row, the same time its own configuration gives it.
+    test.setTimeout(1_200_000)
     await enableTestHooks(context)
     await context.addInitScript(() => {
       delete window.SpeechRecognition; delete window.webkitSpeechRecognition
