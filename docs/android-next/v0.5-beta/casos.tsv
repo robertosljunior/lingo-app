@@ -1,0 +1,43 @@
+id	grupo	contexto	texto_en	alvo	esperado
+T01	tonica	check-in	The hotel is open.	hotel	hoTEL, oxítona, distância 0
+T02	tonica	convite	Sit down and relax.	relax	reLAX, oxítona, distância 0
+T03	tonica	restaurante	Is this our table?	table	TAble, paroxítona, distância 1
+T04	tonica	escritório	I need a sheet of paper.	paper	PAper, paroxítona, distância 1
+T05	tonica	visita	Which animal did you see?	animal	ANimal, proparoxítona, distância 2
+T06	tonica	lazer	Let's meet at the cinema.	cinema	CInema, proparoxítona na leitura de três sílabas
+T07	tonica	aula	Can I borrow your calculator?	calculator	Primária na primeira de quatro, secundária separada, distância 3
+T08	tonica	livraria	I found your book.	book	Monossílabo, sem classe multissilábica
+T09	tonica	palavra inventada sem entrada	Zelquorin	Zelquorin	Sem certeza lexical, omitir destaque normativo
+T10	homografo	substantivo	I kept a record of the call.	record	REcord
+T11	homografo	verbo	Please record the call.	record	reCORD
+T12	homografo	sem contexto	record	record	Alternativas explicadas ou abstenção
+T13	homografo	substantivo	It's a birthday present.	present	PREsent
+T14	homografo	verbo	They will present the results.	present	preSENT
+T15	foco	a cor estava errada	I asked for the blue one.	blue	Realçar a cor sem gritar, confirmar por audição
+T16	foco	quem pediu estava errado	I asked for the blue one.	I	Mesmo texto, realçar quem pediu, cache independente
+T17	ritmo	grupo de sentido	After lunch, we can call Ana.	After lunch	Fronteira natural antes de we, sem cortes
+T18	ritmo	pedido	Can you send it to me?	can, you, to	Formas fracas ou plenas plausíveis, sentido preservado
+T19	ligacao	comando	Pick it up.	pick it up	Comparar fala clara e ligada sem penalizar variantes legítimas
+T20	ligacao	pergunta	Did you see it?	did you	Verificar redução e forma plena, manter legenda
+T21	ligacao	desejo	I want to go.	want to	Comparar natural e clara, sem impor redução
+T22	sentido	disponível	I can go.	can	Afirmativa audível
+T23	sentido	indisponível	I can't go.	can't	Negação preservada, inclusive com velocidade alterada
+T24	sentido	apóstrofo tipográfico	I can’t go.	can’t	Sentido idêntico ao apóstrofo simples
+T25	entoacao	confirmação	You're coming.	coming	Declaração plausível
+T26	entoacao	dúvida	You're coming?	coming	Pergunta real, sem impor curva única
+T27	estilo	reação neutra	You did?	neutro	Controle para pontuação e identidade
+T28	estilo	surpresa contida	You did?	surpresa	Mesmo texto e voz, intenção comparada sem instrução audível
+T29	estilo	tempo para pensar	Take your time.	apoio	Acolher sem pressa, sem riso ou exagero
+T30	estilo	acerto	That's it!	satisfação leve	Gesto discreto e retorno ao neutro
+T31	estilo	discordância	I see it differently.	seriedade	Evitar bronca, sarcasmo e riso
+T32	estilo	profissional	Let's check the last number.	clareza	Sem teatralidade ou gestos excessivos
+T33	estilo	narrativa	Then the lights went out.	expectativa	Pausa que preserve o último fonema
+T34	normalizacao	cartão de horário	Meet me at 8:15 a.m. in room 204.	8:15 a.m. e 204	Hora e sala corretas, sem pausas de fim de frase indevidas
+T35	normalizacao	compra	It costs $13.50, not $30.	preço e negação	Valores distintos e negação clara
+T36	boca	oclusão	Maybe Bob paid by Monday.	m, b, p	Fechamento labial nas oclusões, sincronismo no início e no fim
+T37	boca	lábio inferior	Five very vivid views.	f, v	Sem dentes duplicados ou tremor
+T38	boca	arredondamento	We were really ready.	w, r	Transição contínua e retorno ao repouso
+T39	dialogo	pedido para repetir	Could you say that again?	repetição	Repetir a fala anterior mais clara, preservar o próximo turno normal
+T40	dialogo	interromper durante áudio	I was just about to tell you what happened next.	cancelamento	Cessar áudio e gesto, sem recomeço automático
+T41	dialogo	duas pessoas e risada sobreposta	Wait, was that you?	grupo	Som e boca pertencem a quem falou, sem riso duplicado
+T42	dialogo	frase longa com pausa	If the bus is late again, I'll take the train and meet you outside the station before the last shop closes.	limites de geração	Sem truncamento, emenda audível ou palavra repetida

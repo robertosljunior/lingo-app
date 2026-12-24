@@ -1,5 +1,7 @@
 # Lingo para Android
 
+[Arquitetura e engenharia](../docs/android-next/arquitetura-e-engenharia.md) · [Evidências da 0.3](../docs/android-next/evidence/2026-12-24-terceira-rodada.md) · [Planejamento da 0.5 beta](../docs/android-next/v0.5-beta/README.md)
+
 Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, sozinhas ou em
 grupo, de lugares com som de verdade; você conversa, e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
 celular. Depois do primeiro download não precisa de internet, e nenhuma fala sai do aparelho.
@@ -10,8 +12,9 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 
 1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
 2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
-3. A parte **Conversa livre** (2,5 GB) é opcional e pede um celular com 8 GB de memória. Sem ela as
-   ligações seguem um roteiro que reage ao que você diz.
+3. A parte **Conversa livre** (2,5 GB) é opcional. O catálogo da 0.3 indica um celular com 6 GB de memória ou mais. A ativação depende também da memória livre e das condições do aparelho. Sem ela as ligações seguem um roteiro que reage ao que você diz.
+
+O teste do Qwen aparece no planejamento da 0.5 beta. A versão documentada aqui usa Pocket TTS e Piper.
 
 ## Como é por dentro
 
@@ -65,17 +68,19 @@ Na versão de desenvolvimento dá para provocar cada tipo de queda e medir parte
 
 ## Montar e testar
 
-Precisa do Android Studio (ou JDK 21) e do SDK 37.
+Use o Gradle Wrapper do projeto e o SDK indicado pelo módulo (37.2 nesta revisão). Para reproduzir a compilação e a suíte de testes do [CI Android](../.github/workflows/android.yml), use Temurin 25. As classes do modelo de linguagem usadas nos testes exigem essa versão do Java.
 
 ```
 cd android
 ./gradlew :core:test              # regras de aprendizado, notas e conteúdo
+./gradlew :app:testDebugUnitTest # telas e banco com Robolectric
+./gradlew :app:lintDebug         # análise estática
 ./gradlew :app:assembleDebug      # APK de desenvolvimento, um por processador
 ./gradlew :app:assembleRelease    # APK para instalar no celular
 ```
 
 No Windows, o Java que vem com o Android Studio traz uma biblioteca antiga da Microsoft, e os dois testes que usam o
-segundo ouvido são pulados. Com outro Java (Temurin 21, por exemplo) todos rodam. O GitHub roda todos.
+segundo ouvido são pulados. Com outro Java (Temurin 25, por exemplo) todos rodam. O GitHub roda todos.
 
 Para medir com o código do app: `./gradlew :core:bench` monta a pasta `core/build/bench`, que só precisa de Java. Ver
 `Bench.kt` (pronúncia) e `GrammarBench.kt` (gramática) em `core/src/test`.
@@ -88,10 +93,9 @@ No emulador, a versão de desenvolvimento aceita dois atalhos, dentro de `files/
 ## Modelos
 
 O app baixa cada arquivo do endereço listado em `app/src/main/assets/models.json` e só o usa depois
-de conferir tamanho e SHA-256. Os que foram preparados aqui ficam nas Releases `android-models-1` e `android-models-2`
-(fluxo `.github/workflows/android-models.yml`); um arquivo publicado nunca muda, novidade ganha endereço novo. Fontes e licenças: [LICENCAS.md](LICENCAS.md).
+de conferir tamanho e SHA-256. O catálogo também referencia as releases de modelos `android-models-1`, `android-models-2` e `android-models-3`. A terceira inclui `grammar/intent.onnx`. O [fluxo de preparação](../.github/workflows/android-models.yml) tem permissão de publicação. Um arquivo publicado mantém o conteúdo e uma revisão nova ganha endereço próprio. Consulte [LICENCAS.md](LICENCAS.md).
 
 ## Decisões e medidas
 
 - [Por que um motor novo](../docs/android-next/adr/0001-motor-novo.md)
-- [O que foi medido, o que falta e o que não funciona bem](../docs/android-next/evidence/2026-12-23-app-nativo.md)
+- [Primeira rodada de medições](../docs/android-next/evidence/2026-12-23-app-nativo.md)
