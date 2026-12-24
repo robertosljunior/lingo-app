@@ -55,7 +55,7 @@ class AlikeTest {
         assertEquals("three", Repair.last("Two coffees, make that three"))
         for (kept in listOf("The blue one is actually nice.", "I have to wait for my son", "Two, please.", "I like what you mean", "Actually.")) assertEquals(kept, Repair.last(kept))
         val s = TestData.book.situations.first { it.title == "Check-in no hotel" }
-        fun reply(said: String) = GuidedTalk(ScenarioFactory(TestData.book, Random(1)).cast(s, PlayerContext(2.0, false), null), "Ana", Random(5), TestData.book.talk(s.id)).run {
+        fun reply(said: String) = GuidedTalk(ScenarioFactory(TestData.book, Random(1)).cast(s, PlayerContext(2.0, false), null), "Ana", Random(5), TestData.book.talk(s.id), meaning = TestData.meaning).run {
             answer("Yes, I have a booking.")
             answer(said).text
         }

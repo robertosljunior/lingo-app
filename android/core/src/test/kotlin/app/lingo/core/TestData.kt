@@ -12,6 +12,7 @@ import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkEar
 import app.lingo.core.speech.SecondEar
 import app.lingo.core.speech.TokenLayout
+import app.lingo.core.talk.Meaning
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -32,6 +33,7 @@ object TestData {
     val bank: SentenceBank by lazy { asset("sentences.bin").inputStream().use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(asset("minimal_pairs.tsv").readText()) }
     val book: ScenarioBook by lazy { ScenarioBook.parse(asset("scenarios.txt").readText()) }
+    val meaning: Meaning by lazy { asset("meaning.bin").inputStream().use(Meaning::load) }
     val groups: GroupBook by lazy { GroupBook.parse(asset("groups.txt").readText()) }
 
     /** The network that hears whether two words touched, when it is in the app and this computer can run it. */

@@ -25,7 +25,7 @@ class TalkTest {
             "It was a very good experience and I loved it", "No, I don't have any problem with that today", "I would like to know the price of this one",
         )
         for (s in TestData.book.situations) {
-            val talk = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(1), TestData.book.talk(s.id))
+            val talk = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(1), TestData.book.talk(s.id), meaning = TestData.meaning)
             val said = ArrayList<String>()
             var turns = 0
             while (turns < 30) {
@@ -43,7 +43,7 @@ class TalkTest {
     @Test
     fun helpIsAlwaysGiven() {
         val s = scene("travel-check-in-no-hotel")
-        fun talk() = GuidedTalk(s, "Ana", Random(2), TestData.book.talk(s.situation.id))
+        fun talk() = GuidedTalk(s, "Ana", Random(2), TestData.book.talk(s.situation.id), meaning = TestData.meaning)
         assertTrue(talk().answer("Sorry, can you repeat that please").let { it.slow && s.opener in it.text })
         assertTrue(talk().answer("I don't understand").slow)
         assertTrue(talk().answer("").slow)
@@ -56,7 +56,7 @@ class TalkTest {
 
     @Test
     fun shortAnswersGetAPushButNotForever() {
-        val t = GuidedTalk(scene("travel-check-in-no-hotel"), "Ana", Random(3), TestData.book.talk("travel-check-in-no-hotel"))
+        val t = GuidedTalk(scene("travel-check-in-no-hotel"), "Ana", Random(3), TestData.book.talk("travel-check-in-no-hotel"), meaning = TestData.meaning)
         t.answer("Yes, my name is Ana Souza")
         val replies = List(8) { t.answer("Two").text }
         assertEquals(replies.size, replies.toSet().size)
@@ -76,7 +76,7 @@ class TalkTest {
     @Test
     fun questionsAreAnsweredOrAdmitted() {
         val id = "travel-check-in-no-hotel"
-        fun talk() = GuidedTalk(scene(id), "Ana", Random(2), TestData.book.talk(id))
+        fun talk() = GuidedTalk(scene(id), "Ana", Random(2), TestData.book.talk(id), meaning = TestData.meaning)
         for (q in listOf("How much is it?", "What does it cost?", "I'd like to know the price")) talk().answer(q).let { assertTrue("$q: ${it.text}", "ninety pounds" in it.text) }
         talk().answer("Do you have a pool?").let { assertTrue(it.text, "no pool" in it.text) }
         for (q in listOf("What is the weather like in London today?", "Who won the football match yesterday?")) {
@@ -104,7 +104,7 @@ class TalkTest {
         var asked = 0; var refused = 0
         for (s in TestData.book.situations) for (w in TestData.book.talk(s.id)!!.goals.flatten()) for (k in s.lines.indices) {
             if (Gist.of(w).asks == false && !w.trim().endsWith("?")) continue
-            val t = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id))
+            val t = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id), meaning = TestData.meaning)
             if ((0 until k).any { t.answer(chat[it % chat.size]).ends }) continue
             asked++
             t.answer(w).text.let { if (admits.containsMatchIn(it)) { refused++; if (k < 2) println("ANSWERS not answered [${s.id}] $w -> $it") } }
@@ -116,10 +116,10 @@ class TalkTest {
     @Test
     fun answeringAndAskingMovesTheTalkOn() {
         val id = "travel-check-in-no-hotel"
-        val t = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        val t = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id), meaning = TestData.meaning)
         t.answer("Good evening. Yes, my name is Ana Souza.")
         t.answer("Two nights. Is breakfast included?").text.let { assertTrue(it, "breakfast is included" in it && "How many nights" !in it) }
-        fun fresh() = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        fun fresh() = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id), meaning = TestData.meaning)
         // A wish is accepted, thanks and hello answer nothing, and nobody is asked the same thing three times in a row.
         fresh().answer("Could I have a room with a big bed, please?").text.let { assertTrue(it, "How many nights" in it && "not sure" !in it) }
         fresh().answer("Hello! How much is it?").text.let { assertTrue(it, "ninety pounds" in it && "Did you ask for a room" in it || "did you ask for a room" in it) }

@@ -35,14 +35,14 @@ class SecondReviewTest {
 
     private fun talk(title: String, person: String = "leila", again: Boolean = false, seed: Int = 1): GuidedTalk {
         val s = book.situations.first { it.title == title }
-        return GuidedTalk(Scenario(s, person, opener = s.lines.first(), again = again), "Leo", Random(seed), book.talk(s.id))
+        return GuidedTalk(Scenario(s, person, opener = s.lines.first(), again = again), "Leo", Random(seed), book.talk(s.id), meaning = TestData.meaning)
     }
 
     /** The same scene without its surprise, which would come between two lines. */
     private fun calm(title: String, person: String = "leila"): GuidedTalk {
         val s = book.situations.first { it.title == title }
         val t = book.talk(s.id)!!
-        return GuidedTalk(Scenario(s, person, opener = s.lines.first()), "Leo", Random(1), app.lingo.core.scenario.SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null))
+        return GuidedTalk(Scenario(s, person, opener = s.lines.first()), "Leo", Random(1), app.lingo.core.scenario.SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null), meaning = TestData.meaning)
     }
 
     private fun GuidedTalk.after(vararg said: String): Reply = said.map(::answer).last()
@@ -123,7 +123,7 @@ class SecondReviewTest {
 
     private fun group(title: String, vararg said: String): String {
         val scene = TestData.groups.scenes.first { it.situation.title == title }
-        val t = GroupTalk(scene, scene.casts.first().map(People::get), "Leo", Random(1))
+        val t = GroupTalk(scene, scene.casts.first().map(People::get), "Leo", Random(1), meaning = TestData.meaning)
         t.open()
         return said.map { x -> t.answer(x).cues.joinToString(" ") { "${it.who?.name}: ${it.text}" } }.last()
     }

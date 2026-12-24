@@ -344,9 +344,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         withContext(Dispatchers.Default) {
             scene = engines.knowledge.situations.talk(scenario.situation.id)
             goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation), engines.knowledge.intention)
+            // Read here, and not on the screen's own thread when the first partner asks for it.
+            engines.knowledge.meaning
         }
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else {
-            (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner, if (who.minutesPerDay >= 20) VERY_LONG_CALL else LONG_CALL) } else null) ?: GuidedPartner(scenario, who.name, scene)
+            (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner, if (who.minutesPerDay >= 20) VERY_LONG_CALL else LONG_CALL) } else null) ?: GuidedPartner(scenario, who.name, scene, engines.knowledge.meaning)
         }
         ready.joinAll()
         val gasped = minded && engines.gasping()
@@ -354,7 +356,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             partner?.close()
             engines.mind.free()
             minded = false
-            partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene)
+            partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene, engines.knowledge.meaning)
         }
         view.update { it.copy(manner = if (minded) Manner.FREE else if (gasped || engines.hasMind && !roomy) Manner.NO_ROOM else if (roomy) Manner.FAILED else if (engines.mindResting) Manner.RESTING else Manner.GUIDED) }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
@@ -375,14 +377,14 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun group(): Partner {
         val written = engines.knowledge.groups[scenario.situation.id]
         val scene = written ?: GroupScene.improvised(scenario)
-        if (!minded) return GroupPartner(GroupTalk(scene, people, who.name))
+        if (!minded) return GroupPartner(GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning))
         return awaken { mind ->
             // Of an own scene only the beginning is written: the rest is for the language model to play.
-            val talk = GroupTalk(if (written == null) scene.onlyOpening() else scene, people, who.name)
+            val talk = GroupTalk(if (written == null) scene.onlyOpening() else scene, people, who.name, meaning = engines.knowledge.meaning)
             val opening = talk.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
             GroupMindPartner(mind.call(Prompts.group(scenario, learner), lines, longest = 190), scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3)
-        } ?: GroupPartner(GroupTalk(scene, people, who.name))
+        } ?: GroupPartner(GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning))
     }
 
     private suspend fun talk() {

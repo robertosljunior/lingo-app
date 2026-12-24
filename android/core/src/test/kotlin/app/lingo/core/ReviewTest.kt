@@ -38,7 +38,7 @@ class ReviewTest {
     private fun after(title: String, k: Int, said: String, person: String = "olivia"): Reply {
         val s = TestData.book.situations.first { it.title == title }
         val t = TestData.book.talk(s.id)!!
-        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People[person]), "Ana", Random(7), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null))
+        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People[person]), "Ana", Random(7), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null), meaning = TestData.meaning)
         repeat(k) { g.answer(fill[it]) }
         return g.answer(said)
     }
@@ -59,7 +59,7 @@ class ReviewTest {
     @Test
     fun f05_theSurpriseAndTheNextLineAgree() {
         val s = TestData.book.situations.first { it.title == "Chamando o encanador" }
-        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People["olivia"]), "Ana", Random(3), TestData.book.talk(s.id))
+        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People["olivia"]), "Ana", Random(3), TestData.book.talk(s.id), meaning = TestData.meaning)
         val said = (0..5).joinToString("\n") { g.answer(fill[it % fill.size]).text }
         assertFalse(said, "I can only come tomorrow morning" in said && "I can be there at four" in said)
     }
@@ -105,13 +105,13 @@ class ReviewTest {
         val s = Prompts.situation(Prompts.SceneDraft("Sapato", "Trocar.", "a shop", "a customer", "the assistant", listOf("a", "b", "c"), listOf("x"), "Hi! Is everything all right with those shoes?"), 2.0, "custom-1")
         val own = Scenario(s, "olivia", opener = "", others = listOf("tom"))
         val scene = GroupScene.improvised(own)
-        val g = GroupTalk(scene, own.cast, "Ana").apply { open() }
+        val g = GroupTalk(scene, own.cast, "Ana", meaning = TestData.meaning).apply { open() }
         assertFalse("over after one answer", g.answer("They are too small for me and I want to change them.").ends)
         var n = 1
         while (!g.answer("I bought them last week, and I only wore them once.").ends) assertTrue("it never ends", ++n < 12)
         assertTrue("$n answers", n >= 4)
         // Played by the language model: only the beginning is written, and a goodbye is heard at any moment.
-        val free = GroupTalk(scene.onlyOpening(), own.cast, "Ana").apply { open() }
+        val free = GroupTalk(scene.onlyOpening(), own.cast, "Ana", meaning = TestData.meaning).apply { open() }
         assertTrue("a goodbye is not heard", free.leaving("Bye, I have to go"))
         assertTrue(free.moment().isEmpty())
     }
@@ -148,7 +148,7 @@ class ReviewTest {
         listOf("No problem, thank you." to "sorry to hear", "I won't have time tomorrow." to "sounds great", "I was not happy with the shoes." to "sounds great").mapNotNull { (said, wrong) ->
             // A scene of the learner's own has no reactions: the general ones speak, from the second answer on.
             val s = Prompts.situation(Prompts.SceneDraft("Sapato", "Trocar.", "a shop", "a customer", "the assistant", listOf("a", "b", "c"), listOf("x"), "Hi! Is everything all right with those shoes?"), 2.0, "custom-1")
-            (0..30).map { GuidedTalk(Scenario(s, "olivia", opener = "Hi! Is everything all right with those shoes?"), "Ana", Random(it)).run { answer(fill[0]); answer(said).text } }.firstOrNull { wrong in it }?.let { "$said => $it" }
+            (0..30).map { GuidedTalk(Scenario(s, "olivia", opener = "Hi! Is everything all right with those shoes?"), "Ana", Random(it), meaning = TestData.meaning).run { answer(fill[0]); answer(said).text } }.firstOrNull { wrong in it }?.let { "$said => $it" }
         },
     )
 
@@ -156,7 +156,7 @@ class ReviewTest {
     fun f01b_groupsHearANoToo() = none(
         listOf(Triple("Um bichinho novo", "do you have a pet", "No, I don't have a pet.") to "I want to meet your pet", Triple("Corrida de kart", "Was it you or me", "It wasn't me!") to "I knew it", Triple("O projeto atrasado", "is that realistic", "I'm not sure.") to "Excellent").mapNotNull { (x, wrong) ->
             val g = TestData.groups.scenes.first { it.situation.title == x.first }
-            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(5))
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(5), meaning = TestData.meaning)
             var cues = t.open()
             while (cues.none { x.second in it.text }) cues = t.moment()
             t.answer(x.third).cues.firstOrNull { wrong in it.text }?.let { "${x.first}: ${x.third} => ${it.text}" }
@@ -206,7 +206,7 @@ class ReviewTest {
     @Test
     fun aMinuteIsAMinute() {
         val s = TestData.book.situations.first { it.title == "Pedindo no restaurante" }
-        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People["olivia"]), "Ana", Random(1), TestData.book.talk(s.id))
+        val g = GuidedTalk(ScenarioFactory(TestData.book).cast(s, PlayerContext(3.0, false), People["olivia"]), "Ana", Random(1), TestData.book.talk(s.id), meaning = TestData.meaning)
         g.answer("A glass of water, please.")
         assertEquals("Take your time. The kitchen isn't going anywhere.", g.answer("I need a minute, please.").text)
         // The question was left open: the order is answered as an order.
@@ -261,7 +261,7 @@ class ReviewTest {
         val s = Prompts.situation(Prompts.SceneDraft("Churrasco", "Combinar.", "a garden", "a friend", "two friends", listOf("a", "b", "c"), listOf("x"), "Hi! Who brings the drinks?"), 2.0, "custom-1")
         val own = Scenario(s, "olivia", opener = "", others = listOf("tom", "priya"))
         for (name in listOf("Tom", "Priya", "Olivia")) repeat(12) { seed ->
-            val g = GroupTalk(GroupScene.improvised(own), own.cast, "Ana", Random(seed)).apply { open() }
+            val g = GroupTalk(GroupScene.improvised(own), own.cast, "Ana", Random(seed), meaning = TestData.meaning).apply { open() }
             val first = g.answer("$name, I think you always bring the wrong drinks to the party").cues.first { it.who != null && it.text.isNotEmpty() }
             assertEquals("$seed: ${first.text}", name, first.who!!.name)
         }

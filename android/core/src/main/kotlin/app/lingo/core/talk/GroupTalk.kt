@@ -18,12 +18,12 @@ data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, 
  * makes them a talk: somebody always reacts to what the learner said, helps when they are lost, and
  * the others go on by themselves when they are silent.
  */
-class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default) {
+class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default, meaning: Meaning) {
     class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false, /** The word that was explained. */ val note: WordNote? = null)
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }
     private val used = HashSet<String>()
-    private val facts = Answers(scene.facts)
+    private val facts = Answers(scene.facts, meaning)
     private var at = 0
     private var pushes = 0
     private var question = ""
@@ -55,7 +55,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         val parts = Gist.sentences(heard)
         val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
-        val expected = parts.firstNotNullOfOrNull { facts.expected(it, at) }
+        val expected = facts.expected(heard, at) ?: parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {
             Talk.asksAgain(text, scene.situation.leads, sure = echo != null) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
@@ -70,7 +70,8 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         // A question about the scene has its answer; other words may still wake a line written for this moment.
-        val fact = (expected ?: parts.filter { it.endsWith("?") || Gist.of(it).asks == true }.firstNotNullOfOrNull { facts.find(it, at) })?.let(ScriptLine::parse)
+        val asking = parts.filter { it.endsWith("?") || Gist.of(it).asks == true }
+        val fact = (expected ?: asking.firstNotNullOfOrNull { facts.find(it, at) } ?: if (asking.isNotEmpty() && parts.size in 2..3) facts.find(heard, at) else null)?.let(ScriptLine::parse)
         if (fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
             return Answer(say(more))

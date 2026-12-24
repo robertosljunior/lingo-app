@@ -1,0 +1,520 @@
+Check-in no hotel	-1	Is the room available?
+Check-in no hotel	-1	Do I get a key for the room?
+Check-in no hotel	1	What is the cost of a room for one night?
+Check-in no hotel	1,6	Does the room include breakfast?
+Check-in no hotel	1	How much does a single room cost?
+Check-in no hotel	2	What time can I check out?
+Check-in no hotel	2	Can I stay until eleven?
+Check-in no hotel	2	When is the latest I can leave?
+Check-in no hotel	2	How late can I stay in the room?
+Check-in no hotel	3	Do you have a pool here?
+Check-in no hotel	3	Is there a place to swim?
+Check-in no hotel	3	Can I use the gym?
+Check-in no hotel	3	Is there a swimming pool?
+Check-in no hotel	4	What can you recommend for dinner?
+Check-in no hotel	4	Is there a good place to eat nearby?
+Check-in no hotel	4	Do you know of any restaurants in the area?
+Check-in no hotel	4	Could you suggest a place to have lunch?
+Check-in no hotel	-1	Do you have the key to the room?
+Check-in no hotel	-1	Can I stay here tonight?
+Check-in no hotel	-1	Is there a room available?
+Check-in no hotel	6	Is breakfast included in the room rate?
+Check-in no hotel	6	Are the internet and gym available at no extra cost?
+Check-in no hotel	6	Do I need to pay for breakfast or is it covered?
+Check-in no hotel	6	What are the additional services available for free?
+Check-in no hotel	7	What rooms are quiet?
+Check-in no hotel	7	Are there rooms by the garden?
+Check-in no hotel	7	Can I have a room that's quiet?
+Check-in no hotel	1	What is the price for the room?
+Check-in no hotel	4	Do you have a restaurant here?
+Check-in no hotel	-1	Can I keep the keys for the room?
+Check-in no hotel	3	Is there a pool in the hotel?
+Check-in no hotel	-1	What time does the gym open?
+Check-in no hotel	-1	Are there any rooms available tonight?
+Aluguel de carro	0	How much is the car rental?
+Aluguel de carro	0	What is the cost for a day?
+Aluguel de carro	0	What is the deposit amount?
+Aluguel de carro	1	What does the basic coverage include?
+Aluguel de carro	1	Does the policy cover accidents?
+Aluguel de carro	1,5	What is not included in the basic plan?
+Aluguel de carro	1,5	Are tyres and lost keys covered?
+Aluguel de carro	2	Does the car come with any special features?
+Aluguel de carro	2	Can you tell me more about the vehicle we’re looking at?
+Aluguel de carro	2	What are the vehicle’s key characteristics?
+Aluguel de carro	3	Can I keep the car for one hour longer?
+Aluguel de carro	3	Is it okay if I return the car one hour late?
+Aluguel de carro	3	What happens if I come back one hour later than scheduled?
+Aluguel de carro	3	Will I have to pay extra if I return the car late?
+Aluguel de carro	4	Can you tell me which fuel this car uses?
+Aluguel de carro	4	Is there a gas station nearby?
+Aluguel de carro	4	What type of fuel is recommended for this car?
+Aluguel de carro	4	Do you have a petrol station close by?
+Aluguel de carro	5	What does the extra insurance cover?
+Aluguel de carro	1,5	What does the basic insurance not cover?
+Aluguel de carro	2	Can I use the car's GPS?
+Aluguel de carro	-1	Is there a limit on how long I can use the car?
+Aluguel de carro	-1	Is there a charge for using the phone?
+Trem cancelado	0	Is there any reason the train can't go through?
+Trem cancelado	0	Why is the train delayed then?
+Trem cancelado	0	What is preventing the train from moving forward?
+Trem cancelado	1	When is my train leaving?
+Trem cancelado	1	Where can I board the next train?
+Trem cancelado	1	What time does the next train depart?
+Trem cancelado	1	From which platform is the next train leaving?
+Trem cancelado	1,5	How long will the train be delayed?
+Trem cancelado	1	When does the next train leave?
+Trem cancelado	1	What time is the train leaving now?
+Trem cancelado	1,5	How much longer will I have to wait?
+Trem cancelado	8,3	Can I still travel to my destination with this ticket?
+Trem cancelado	4	Where can I find a warm place to sit while I wait for my train?
+Trem cancelado	4	Is there a place on the platform that serves hot drinks?
+Trem cancelado	4	Could you tell me if there’s a café available on platform one?
+Trem cancelado	4	Do you know of a spot on the platform where people usually sit?
+Trem cancelado	5,1	What is the next available transportation?
+Trem cancelado	1,5	Is there a train leaving soon?
+Trem cancelado	5	What are the options for getting to the next destination?
+Trem cancelado	5,1	How long until the next vehicle arrives?
+Trem cancelado	6	Where is the next coach leaving from?
+Trem cancelado	6,3,8	Can I get a coach ticket please?
+Trem cancelado	6,5	Is there a bus leaving soon?
+Trem cancelado	1,5,6	When does the next service depart?
+Trem cancelado	8	Is it possible to get a new ticket?
+Trem cancelado	-1	Can I order a ticket online?
+Trem cancelado	8	Can I still use my ticket for the next train?
+Trem cancelado	8,3	Is my ticket valid for the same coach?
+Trem cancelado	8	Does the ticket work for the next train?
+Trem cancelado	1	Do you know where the next train is?
+Trem cancelado	6	Can I take the coach instead?
+Trem cancelado	4	Is there a place to wait for the train?
+Trem cancelado	1	How long will the next train be?
+Trem cancelado	6	Is the coach leaving from here?
+Trem cancelado	-1	Can I check the schedule online?
+Ensinando uma receita	1	What can you make for breakfast?
+Ensinando uma receita	1	What’s a typical thing you cook on weekends?
+Ensinando uma receita	1	What’s something you can make quickly and easily?
+Ensinando uma receita	2	Have you washed your hands and tied your hair?
+Ensinando uma receita	2	Are you ready to start cooking?
+Ensinando uma receita	2	Did you do the prep work already?
+Ensinando uma receita	2	Is everything set for the recipe?
+Ensinando uma receita	-1	Did I put the butter in the right spot?
+Ensinando uma receita	-1	Is the flour already in the bowl?
+Ensinando uma receita	-1	Should the herbs be added before the heat?
+Ensinando uma receita	-1	Does the oven need to be preheated?
+Ensinando uma receita	-1	What is the recipe for the dish?
+Ensinando uma receita	-1	Do I need to chop the vegetables?
+Ensinando uma receita	-1	How do I cook the meat?
+Ensinando uma receita	-1	Can I use this ingredient instead?
+Ensinando uma receita	-1	Should I add salt now?
+Ensinando uma receita	-1	Is the oven preheated?
+Piquenique no parque	0	Where should we set up the picnic?
+Piquenique no parque	0	What is a good place to eat?
+Piquenique no parque	0	Where can we put the table?
+Piquenique no parque	1	What do you think we should include in the picnic basket?
+Piquenique no parque	1	What are your favorite food items for the picnic?
+Piquenique no parque	1	What are some things you’d enjoy eating at the picnic?
+Piquenique no parque	2	Can anyone join us for the picnic?
+Piquenique no parque	2	Is it okay if everyone comes?
+Piquenique no parque	2	Will people be allowed to join the picnic?
+Piquenique no parque	3	What's the weather like today?
+Piquenique no parque	3	Is there any cloud in the sky?
+Piquenique no parque	3	What does the sky look like right now?
+Piquenique no parque	0	Where are we going to set up the picnic?
+Piquenique no parque	0	Is there a place to sit near the ducks?
+Piquenique no parque	-1	What time should we start eating?
+Piquenique no parque	2	Are there any other people coming?
+Reunião de status	0	Can we extend the deadline by a week, and what would be required from the client?
+Reunião de status	1	Can you check if Tom is available to start working on the project this week?
+Reunião de status	1	Would it be possible to see if Tom can join the project starting this week?
+Reunião de status	-1	What's the current status of the team's progress?
+Reunião de status	-1	Can you tell me what the team plans to do next week?
+Reunião de status	3	When is our project meeting scheduled?
+Reunião de status	3	What time and duration should we have for the project update?
+Reunião de status	3	Could you let me know the time and length of the project check-in?
+Reunião de status	3	What are the time and length of the project discussion we need to have?
+Reunião de status	4	Is the first page the priority for now?
+Reunião de status	-1	Who is responsible for the client meeting?
+Reunião de status	3	When is the next team update?
+Reunião de status	-1	Do we need to send a report today?
+Reunião de status	-1	What should we do if the client is not available?
+Reunião de status	-1	Is the meeting important for the client?
+Conversa de corredor	0,1,6	What happened when you tried to fix your bike?
+Conversa de corredor	6,0,1	Did you manage to fix your bike?
+Conversa de corredor	0,1,6	How did fixing your bike go?
+Conversa de corredor	-1	What's in the coffee machine?
+Conversa de corredor	-1	What's the big thing in the fridge?
+Conversa de corredor	-1	How do you keep the sandwiches fresh?
+Conversa de corredor	3	Would you like some coffee with milk?
+Conversa de corredor	-1	Does this coffee have milk in it?
+Conversa de corredor	-1	Is there milk in the coffee?
+Conversa de corredor	-1	What's the status of the new printer?
+Conversa de corredor	-1	Has the delivery of the equipment arrived?
+Conversa de corredor	-1	What's your name?
+Conversa de corredor	-1	What time is it?
+Conversa de corredor	-1	Are you hungry?
+Conversa de corredor	-1	What's for lunch?
+Conversa de corredor	-1	Did you sleep well?
+Na farmácia	0	How much does a pack of paracetamol cost?
+Na farmácia	0	What's the price for a box of pseudophedrin?
+Na farmácia	0	Could you tell me the cost of a bottle of cough syrup?
+Na farmácia	0	What is the price for a pack of antihistamine?
+Na farmácia	1	Do I need to be careful after taking this?
+Na farmácia	1	Will this make me sleepy?
+Na farmácia	5	What kind of cough medicine would be suitable for a severe cough?
+Na farmácia	3,6	When is the best time to take this medicine?
+Na farmácia	3	What is important to do before taking the medication?
+Na farmácia	4	What's better for a cough, water or coffee?
+Na farmácia	4	Does coffee help with a cough?
+Na farmácia	4	Is water better than coffee for a cold?
+Na farmácia	4	What's worse for a cough, water or coffee?
+Na farmácia	5	Do you have any cold tablets that are gentle on the stomach?
+Na farmácia	5	Are there any medications available for a mild cold that don’t irritate the throat?
+Na farmácia	5	Can I get some tablets that are recommended for easing a cold without causing side effects?
+Na farmácia	5	Is there a product here that’s suitable for a mild cold and won’t be harsh on the stomach?
+Na farmácia	6	How often should I take the medicine?
+Na farmácia	6,3	When should I take the medicine?
+Na farmácia	6	How many times a day should I take it?
+Na farmácia	6	At what times of day should I take it?
+Na farmácia	-1	Can I get a thermometer?
+Na farmácia	3,6	How do I take the syrup?
+Na farmácia	-1	Is there a discount for students?
+Na farmácia	5	Does this work for a cough?
+No dentista	0	What does the injection feel like?
+No dentista	0	Will the dentist's tool hurt?
+No dentista	5,1	How long will the procedure take?
+No dentista	5,1	How long will it take to fix the problem with my tooth?
+No dentista	1	What is the process for treating the issue I have?
+No dentista	5,1	Can you tell me how long the procedure will take?
+No dentista	1	What steps are involved in addressing the problem?
+No dentista	-1	When do I get the injection?
+No dentista	-1	Why is the tooth aching so much?
+No dentista	0	Is the drill going to hurt?
+No dentista	-1	What's the wait time for the appointment?
+No dentista	3	When is the next appointment?
+No dentista	4	What's the cost for a checkup?
+No dentista	4	How much does a filling cost?
+No dentista	4	Is the checkup free?
+No dentista	4	What's the price for a tooth filling?
+No dentista	5	How long is the appointment?
+No dentista	5	How long will the visit take?
+No dentista	-1	Why do I have to sit here?
+No dentista	-1	What is a dentist?
+No dentista	-1	What is a filling?
+No dentista	-1	What is a check-up?
+No dentista	-1	What is a hole in the tooth?
+Pechinchando na feira	0	How old is this watch?
+Pechinchando na feira	1	What's the history of this item?
+Pechinchando na feira	2	Does this thing still work?
+Pechinchando na feira	0	What's the age of this machine?
+Pechinchando na feira	1	What is the origin of this item?
+Pechinchando na feira	1	Where did this item come from?
+Pechinchando na feira	1	Can you tell me the history of this item?
+Pechinchando na feira	1	What is the background of this object?
+Pechinchando na feira	2	Does this antique clock still keep accurate time?
+Pechinchando na feira	2	Is the radio in this old cabinet still functional?
+Pechinchando na feira	2	Does the old typewriter still type properly?
+Pechinchando na feira	3	How much is this old chair?
+Pechinchando na feira	3	What is the price of this wooden box?
+Pechinchando na feira	3	How much does this vase cost?
+Pechinchando na feira	3	What is the price of this antique clock?
+Pechinchando na feira	4	Can I pay with a card?
+Pechinchando na feira	4	Do you take cards here?
+Pechinchando na feira	4	Is it okay to use a card?
+Pechinchando na feira	0	How old is this item?
+Pechinchando na feira	1	What is the history of this object?
+Pechinchando na feira	0	Can you tell me the age of this piece?
+Pechinchando na feira	6	What's this thing?
+Pechinchando na feira	6,2	Can you play it?
+Pechinchando na feira	6	How do you use it?
+Pechinchando na feira	3	How much is this vase?
+Pechinchando na feira	3	What is the price of this chair?
+Pechinchando na feira	3	How much is this antique chair worth?
+Pechinchando na feira	3	What would you say this old clock is worth?
+Pechinchando na feira	3	Could you tell me the value of this porcelain vase?
+Pechinchando na feira	0	How old is this antique music box?
+Pechinchando na feira	1	Could you tell me more about the history of this item?
+Pechinchando na feira	-1	Is there any documentation that comes with this piece?
+Pechinchando na feira	7	Can you explain how this item was made?
+Loja de brinquedos	0	What is the price of the toy and is the ribbon included?
+Loja de brinquedos	0	Could you tell me the price of the toy and if the ribbon is free?
+Loja de brinquedos	1	What does this toy do?
+Loja de brinquedos	1	Does this toy talk?
+Loja de brinquedos	1	What are some of the things this toy can do?
+Loja de brinquedos	3	Can I see some toys that are big and colorful?
+Loja de brinquedos	0	What is the price of the toy?
+Loja de brinquedos	-1	Is there a bigger toy?
+Loja de brinquedos	-1	What is the name of the toy?
+Meu quarto novo	1	Does this room have enough space for a bed, a desk, and three elephants?
+Meu quarto novo	2	Did you like the colors I chose for the walls?
+Meu quarto novo	2	What do you think of the furniture I picked?
+Meu quarto novo	-1	What kind of furniture would you suggest for a bedroom that's only six feet by eight feet?
+Meu quarto novo	-1	Do you think the ceiling height is sufficient for a bed and a reading nook?
+Meu quarto novo	-1	Could we add some storage solutions without making the room feel too cluttered?
+Meu quarto novo	-1	What are the best ways to maximize natural light in a small space?
+Meu quarto novo	-1	Is it possible to install a small window or a viewfinder to make the room feel more open?
+Meu quarto novo	-1	How can we choose colors that will make the room feel cozy and welcoming?
+Primeiro dia de aula	0	What's your name and what do you have with you?
+Primeiro dia de aula	0	Can you tell me who you are and what you're carrying?
+Primeiro dia de aula	1	Are you ten years old?
+Primeiro dia de aula	1	Do you have a birthday in July?
+Primeiro dia de aula	1	How old are you?
+Primeiro dia de aula	3	What time do we eat lunch?
+Primeiro dia de aula	3	When is the lunch break?
+Primeiro dia de aula	4	Do you like sports and food?
+Primeiro dia de aula	4	What are your favorite things?
+Primeiro dia de aula	4	What do you enjoy doing and eating?
+Primeiro dia de aula	4	What are your hobbies and favorite snacks?
+Primeiro dia de aula	6	What games do we play here?
+Primeiro dia de aula	6	Do you know any games we can play?
+Primeiro dia de aula	6	What are some games we can try?
+Primeiro dia de aula	6	What games are popular here?
+Primeiro dia de aula	0	What's your name?
+Primeiro dia de aula	-1	Where are you from?
+Primeiro dia de aula	-1	What's your favorite subject?
+Primeiro dia de aula	4	Do you like sports?
+Primeiro dia de aula	-1	What's your favorite color?
+Primeiro dia de aula	1	What's your birthday?
+Curso de inglês no exterior	0	How many students are in each class?
+Curso de inglês no exterior	0	What is the class size like?
+Curso de inglês no exterior	0	Are there students from different countries?
+Curso de inglês no exterior	0	What is the number of students per class?
+Curso de inglês no exterior	1	What time do the classes start?
+Curso de inglês no exterior	1	Are the classes three hours long?
+Curso de inglês no exterior	1	What is the schedule for the day?
+Curso de inglês no exterior	1	Do we have a break during the classes?
+Curso de inglês no exterior	2	What's the best way to practice speaking here?
+Curso de inglês no exterior	2	Where can I find someone to practice with?
+Curso de inglês no exterior	1	What time do we start today?
+Curso de inglês no exterior	3	Do we have to write anything?
+Curso de inglês no exterior	4	Where can I find a cheap restaurant that serves good soup?
+Curso de inglês no exterior	4	Is there a place nearby that offers affordable meals?
+Curso de inglês no exterior	4	Could you recommend a cheap eatery across the road?
+Curso de inglês no exterior	4	Do you know of a budget-friendly place with delicious soup?
+Curso de inglês no exterior	1	What time do the classes start in the morning?
+Curso de inglês no exterior	-1	Are there any language exchange opportunities available?
+Curso de inglês no exterior	2	Could you tell me more about the homework requirements?
+Curso de inglês no exterior	-1	Is there a library or study area available on campus?
+Curso de inglês no exterior	-1	What are the options for evening social activities?
+Curso de inglês no exterior	-1	Can I see the campus before the first class tomorrow?
+Convite para uma festa	0	Can I count on you to help set up the venue tonight?
+Convite para uma festa	0	Do you think you’ll be able to arrive on time for the event?
+Convite para uma festa	0	Are you available to help with the decorations this weekend?
+Convite para uma festa	1	Do you think olives would be a good choice for the party snacks?
+Convite para uma festa	1	Would it be okay if we included olives in the snack selection?
+Convite para uma festa	1	Are there any foods that might not be popular at the party?
+Convite para uma festa	1	Should we avoid olives if we're trying to keep everyone's tastes in mind?
+Convite para uma festa	2	Do you have a list of songs for the party?
+Convite para uma festa	2	Have you gathered a lot of music options for the event?
+Convite para uma festa	5	Do we have ice and drinks ready?
+Convite para uma festa	5	Are the drinks prepared and cooled?
+Convite para uma festa	-1	Will you bring a cake?
+Convite para uma festa	-1	Can we have a vegetarian option?
+Convite para uma festa	-1	Is there enough space for everyone?
+Convite para uma festa	2	Do you have a playlist?
+Convite para uma festa	-1	Should we rent a tent?
+Jogo das duas verdades	-1	Did you win the game?
+Jogo das duas verdades	-1	Are we playing cards?
+Jogo das duas verdades	-1	Did you get lost at the airport?
+O mundo daqui a cem anos	0	What do you think will happen in the future?
+O mundo daqui a cem anos	-1	Will we still need money in the future?
+O mundo daqui a cem anos	2	Will people live longer in the future?
+O mundo daqui a cem anos	1	Will robots take over jobs in the future?
+O mundo daqui a cem anos	2	How old will people be in the year 2145?
+O mundo daqui a cem anos	0	What do you think the future will be like in terms of technology and daily life?
+O mundo daqui a cem anos	-1	How will education change in the next century?
+O mundo daqui a cem anos	-1	Do you think people will still need to work as hard as they do today?
+O mundo daqui a cem anos	-1	What kind of transportation do you imagine will be common in the future?
+O mundo daqui a cem anos	-1	Will there be more or fewer people living on Earth in the coming decades?
+O mundo daqui a cem anos	-1	How will communication change if we live in a completely connected world?
+Correio	0	How much does it cost to send this parcel?
+Correio	0	What are the prices for sending by air and sea?
+Correio	0	What is the total cost for sending the package?
+Correio	0	What are the charges for sending it by different methods?
+Correio	1	How long does it take for a parcel to reach the destination?
+Correio	1	What is the delivery time for sending a package overseas?
+Correio	1	Can you tell me the estimated time for international mail?
+Correio	-1	Can I send a parcel to Australia?
+Correio	0	Is there a fee for sending international mail?
+Correio	0	Do I need to pay extra for overseas shipping?
+Correio	0	Where can I find the postage rate?
+Correio	3	What is the cost if the parcel is lost?
+Correio	3	How much do we pay if the package is missing?
+Correio	3	What happens if the item is not delivered?
+Correio	3	What is the fee for a lost package?
+Correio	0,5	What's the cost for sending a parcel by sea?
+Correio	1,5	How long does it take to send a parcel by sea?
+Correio	0	What's the price for sending a parcel overseas?
+Correio	0	How much does it cost to send a parcel abroad?
+Correio	0	What is the cost of sending a parcel by air?
+Correio	1,5	How long does it take for a parcel to arrive by sea?
+Correio	-1	Can I see the address labels for the post office?
+Correio	3	Do you offer any insurance options for international shipments?
+Correio	3	What is the procedure for returning a lost parcel?
+Guia por um dia	3	Where are you from?
+Guia por um dia	-1	Have you been here before?
+Guia por um dia	-1	What is your job?
+Guia por um dia	2	What do you like about this place?
+Guia por um dia	3	What's the weather like there?
+Guia por um dia	3	Is it colder than here?
+Guia por um dia	3	How is the size of the place?
+Guia por um dia	4	When should we leave for the airport?
+Guia por um dia	-1	Is there a bus we can take?
+Guia por um dia	4	Do we have time to get to the airport?
+Guia por um dia	-1	Should we take the subway or walk?
+Guia por um dia	-1	Do you mind if we take a different route?
+Guia por um dia	-1	Could you tell me about the history of this building?
+Guia por um dia	-1	Have you ever been to a place like this in another country?
+Guia por um dia	-1	Is there a good coffee shop within walking distance?
+Guia por um dia	-1	Would it be possible to stop at the museum on the way?
+Depois do jogo	1	What's the score?
+Depois do jogo	1	Who's leading?
+Depois do jogo	2	When are you going to watch the game?
+Depois do jogo	2	What time is the game?
+Depois do jogo	3	How long have you played for the team?
+Depois do jogo	3	How many goals have you scored?
+Depois do jogo	3	What was your best goal?
+Depois do jogo	3	Did you score any goals this season?
+Depois do jogo	4	What would you like to drink?
+Depois do jogo	-1	Why are you shouting so loud?
+Depois do jogo	0	What team are you supporting this season?
+Depois do jogo	-1	Do you think the next game will be exciting?
+Depois do jogo	-1	Have you seen any new players join the team recently?
+Depois do jogo	-1	What’s the best way to get a hot dog here?
+Depois do jogo	1	Could you tell me the score of the last game?
+Depois do jogo	-1	Is there a special event happening this week?
+Aula de surfe	0	Are there any animals here?
+Aula de surfe	0	Is there danger here?
+Aula de surfe	1	Is the water a bit chilly for swimming?
+Aula de surfe	1	Do I need something to stay warm in the water?
+Aula de surfe	-1	How do I get into the water?
+Aula de surfe	2	What should I do when I'm ready to jump?
+Aula de surfe	2	How do I start surfing?
+Aula de surfe	2	What's the first thing I need to do?
+Aula de surfe	3	How long should I keep surfing?
+Aula de surfe	3	How many minutes can I surf?
+Aula de surfe	4	What should I do when a wave hits me?
+Aula de surfe	4	What happens if I get hit by a wave?
+Aula de surfe	4	What do I need to do when the wave comes?
+Aula de surfe	-1	Why don't the waves hit the sand so hard?
+Aula de surfe	-1	How do I know which way to swim when the tide is coming in?
+Aula de surfe	-1	Can I take a break if I feel my legs are getting tired?
+Aula de surfe	-1	What should I do if I get a small cut on my hand from the water?
+Aula de surfe	-1	Is it safe to take off my shirt if I feel uncomfortable?
+Cuidando do planeta	1	What do you think about the new proposal for the community center?
+Cuidando do planeta	-1	Why don’t you consider adding a public park to the budget?
+Cuidando do planeta	1	What’s your opinion on increasing the number of community events this year?
+Cuidando do planeta	-1	What happens if we don’t vote?
+Cuidando do planeta	0	Can we afford to buy the trees?
+Parque dos dinossauros	0,1	Is this dinosaur a herbivore?
+Parque dos dinossauros	1,0	Does this dinosaur eat leaves?
+Parque dos dinossauros	1,0	What does this dinosaur mostly eat?
+Parque dos dinossauros	2	How big is the dinosaur that lives in the park?
+Parque dos dinossauros	2	What is the size of the largest dinosaur in the park?
+Parque dos dinossauros	2	Can you tell me how large the biggest dinosaur here is?
+Parque dos dinossauros	3	How do I interact with the dinosaur?
+Parque dos dinossauros	3	Where do I touch the dinosaur?
+Parque dos dinossauros	3	What is the right way to touch the dinosaur?
+Parque dos dinossauros	4	What are we looking for?
+Parque dos dinossauros	-1	What's the name of the dinosaur?
+Parque dos dinossauros	-1	Does it have a tail?
+Parque dos dinossauros	4	Where are the footprints?
+Parque dos dinossauros	-1	Can it swim?
+Parque dos dinossauros	0	Is it friendly?
+Parque dos dinossauros	-1	How old is it?
+Super-herói por um dia	0	What do you do for work?
+Super-herói por um dia	0	Who are you in the city?
+Super-herói por um dia	0	What is your job here?
+Super-herói por um dia	-1	What's the mood of the storm today?
+Super-herói por um dia	-1	How is the weather treating the city?
+Super-herói por um dia	-1	Why is the building so tall?
+Super-herói por um dia	-1	What's the name of this place?
+Super-herói por um dia	-1	Is there a radio tower here?
+Super-herói por um dia	-1	Can I talk to the people below?
+Conte uma história da sua vida	1	What's a funny thing that happened to you?
+Conte uma história da sua vida	1	What's a time you made a mistake in public?
+Conte uma história da sua vida	1	What's an embarrassing moment you've ever had?
+Conte uma história da sua vida	1	Do you have a story to tell?
+Conte uma história da sua vida	1	Can you share one of your tales?
+Conte uma história da sua vida	1	Is there a story you want to tell?
+Conte uma história da sua vida	-1	Was that noise outside the window really coming from the wind?
+Conte uma história da sua vida	-1	Did you hear the cricket singing in the corner?
+Conte uma história da sua vida	-1	Do you think the fire is warm?
+Conte uma história da sua vida	-1	Can we sit here forever?
+Conte uma história da sua vida	-1	Is it quiet now?
+Conte uma história da sua vida	-1	What time is it?
+Conte uma história da sua vida	-1	Did you come here by train?
+Notícia do dia	-1	What's the weather like today?
+Notícia do dia	-1	Did you see the new movie?
+Notícia do dia	-1	Are you going to the party tonight?
+Notícia do dia	1	How long can I stay?
+Notícia do dia	1	Can I keep talking?
+Notícia do dia	1	Is there more time?
+Notícia do dia	1	Do I have a few more seconds?
+Notícia do dia	4	Can I interview the mayor?
+Notícia do dia	-1	What was the weather like during the event?
+Notícia do dia	-1	Could you tell us more about the community center renovation?
+Notícia do dia	-1	Have you heard any updates about the upcoming festival?
+Notícia do dia	-1	What time does the next bus leave for the airport?
+Notícia do dia	-1	Did you have any interactions with the local council today?
+Você é o barista	0	What would you like to drink?
+Você é o barista	4	Is there anything else you need?
+Você é o barista	0	Can I get you a cup of something?
+Você é o barista	0	What kind of drink would you prefer?
+Você é o barista	1	Would you like a medium coffee?
+Você é o barista	1	What size would you like for your drink?
+Você é o barista	1	Can I get you a medium cup of coffee?
+Você é o barista	2,4	What would you like with your coffee?
+Você é o barista	2	What toppings do you prefer?
+Você é o barista	2	How would you like your coffee made?
+Você é o barista	4	Would you like something sweet?
+Você é o barista	0	Would you like a coffee?
+Você é o barista	4	Is there anything else I can help with?
+Você é o barista	4	Do you need anything more?
+Você é o barista	4	Can I get you anything else?
+Você é o barista	6	Would you like to order something for here?
+Você é o barista	6,0	Could I get you a coffee to go?
+Você é o barista	6	Would you prefer a drink to stay here?
+Você é o barista	7	What's your reason for being here today?
+Você é o barista	7	Have you been to this town before?
+Você é o barista	7	Is this your first time in the area?
+Você é o barista	0	What do you want to drink?
+Você é o barista	4	Do you need anything else?
+Você é o barista	0	Can I take your order now?
+Você é o barista	2	Would you like a sugar?
+Um turista perdido	-1	Where are you staying?
+Um turista perdido	2	How long have you been here?
+Um turista perdido	2	Did you come here for a week?
+Um turista perdido	3	What do you think of the people here?
+Um turista perdido	3	How do you feel about the town?
+Um turista perdido	-1	Where did you leave your bag?
+Um turista perdido	-1	Did you drop something on the street?
+Um turista perdido	5	Is there someone else?
+Um turista perdido	5	Did you bring a friend?
+Um turista perdido	2	Have you been here before?
+Um turista perdido	3	Do you like the people here?
+Um turista perdido	5	Did you bring a friend?
+Você é o médico	0	What's the problem you're having?
+Você é o médico	0	Do you feel unwell tonight?
+Você é o médico	0	Are you feeling sick?
+Você é o médico	0	Is something wrong with you?
+Você é o médico	1	Where do you feel pain?
+Você é o médico	1	What part of your body is uncomfortable?
+Você é o médico	1	Is it behind your eyes?
+Você é o médico	1	Does it get worse later in the day?
+Você é o médico	2	How long ago did you start feeling unwell?
+Você é o médico	2	When did the symptoms first begin?
+Você é o médico	2	Did the illness start on a Monday?
+Você é o médico	2	When did you first notice the problem?
+Você é o médico	0	How are you feeling today?
+Você é o médico	0,1	Do you have any pain or discomfort?
+Você é o médico	0	What brings you in for a check-up?
+Você é o médico	0	Is there anything worrying you right now?
+Você é o médico	0	How are you feeling today?
+Você é o médico	5	Did you eat anything today?
+Você é o médico	5	What did you have for lunch?
+Você é o médico	0	Are you feeling okay?
+Você é o médico	-1	What do you do on Mondays?
+Você é o médico	-1	What things do you like to do?
+Você é o médico	-1	What are you good at?
+Você é o médico	-1	What makes you happy?
+Você é o médico	-1	Could it be something related to your daily routine?
+Você é o médico	-1	Have you been avoiding certain activities because of this?

@@ -23,6 +23,7 @@ import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Tongue
+import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.TurnRule
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -61,6 +62,9 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Examples of what reaches each goal of a scene. */
     fun waysToReachGoals(s: Situation): List<List<String>> = situations.talk(s.id)?.goals ?: groups[s.id]?.goals ?: s.ways
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
+
+    /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
+    val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
 
@@ -74,15 +78,15 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
 
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
-    @Volatile private var meaning: IntentionNet? = null
+    @Volatile private var intent: IntentionNet? = null
 
     /** Null until its network has come, after the app itself and only if somebody put it in models.json: goals then follow the words alone. */
     val intention: IntentionNet?
-        get() = meaning ?: synchronized(this) {
-            meaning ?: stored("grammar/intent.onnx").takeIf { it.isFile }?.let { f ->
+        get() = intent ?: synchronized(this) {
+            intent ?: stored("grammar/intent.onnx").takeIf { it.isFile }?.let { f ->
                 runCatching { IntentionNet(f, text("intent-words.txt").trimEnd().lines(), Json.parseToJsonElement(text("intent.json")).jsonObject.getValue("sure").jsonPrimitive.float) }
                     .onFailure { BlackBox.note("rede de intenção", it) }.getOrNull()
-            }?.also { meaning = it }
+            }?.also { intent = it }
         }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }

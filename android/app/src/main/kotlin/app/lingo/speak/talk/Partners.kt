@@ -11,6 +11,7 @@ import app.lingo.core.talk.Following
 import app.lingo.core.talk.GroupLines
 import app.lingo.core.talk.GroupTalk
 import app.lingo.core.talk.GuidedTalk
+import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.SentenceSplitter
 import kotlin.random.Random
 import kotlinx.coroutines.delay
@@ -48,8 +49,8 @@ internal interface Partner {
     fun close() {}
 }
 
-internal class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?) : Partner {
-    private val talk = GuidedTalk(scenario, name, talk = scene)
+internal class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?, meaning: Meaning) : Partner {
+    private val talk = GuidedTalk(scenario, name, talk = scene, meaning = meaning)
     override var note: WordNote? = null
     override var finished = false
     override var slow = false

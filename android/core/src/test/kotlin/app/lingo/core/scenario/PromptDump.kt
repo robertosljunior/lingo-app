@@ -58,7 +58,7 @@ class PromptDump {
             val name = if (child) "Leo" else "Ana"
             val l = Learner(name, child, level)
             val s = gf.cast(scene, PlayerContext(level, child))
-            val talk = GroupTalk(scene, s.cast, name, Random(3))
+            val talk = GroupTalk(scene, s.cast, name, Random(3), meaning = TestData.meaning)
             val opener = talk.open().filter { it.who != null && it.text.isNotEmpty() }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
             Group(s.situation.id, s.cast.map { it.name }, name, child, level, Prompts.group(s, l), opener, s.situation.learnerRole, s.situation.goals,
                 generateSequence { talk.moment().takeIf { it.isNotEmpty() } }.map { m -> Prompts.moment(l, m.filter { it.who != null && it.text.isNotEmpty() }.map { it.who!!.name to it.text }) }.toList() + Prompts.moment(l, emptyList()) + Prompts.farewell(l),

@@ -23,7 +23,7 @@ class MemoryTest {
         val s = book.situations.first { it.title == title }
         val t = book.talk(s.id)!!
         val scene = SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, t.surprise.takeIf { !calm }, t.reminded, t.asksAgain)
-        return GuidedTalk(Scenario(s, "olivia", opener = s.lines.first(), again = !calm), name, Random(1), scene)
+        return GuidedTalk(Scenario(s, "olivia", opener = s.lines.first(), again = !calm), name, Random(1), scene, meaning = TestData.meaning)
     }
 
     private fun GuidedTalk.said(vararg answers: String): List<String> = answers.map { answer(it).text }

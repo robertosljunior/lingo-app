@@ -43,6 +43,12 @@ class Gist private constructor(
         return if (clash) minOf(much, 0.4) else much
     }
 
+    /** Wants something that only one kind of answer gives: a moment, a place, a price. */
+    val precise: Boolean get() = wants != null && wants != Want.THING
+
+    /** Both want a moment, or both a place, or both a yes or a no. */
+    fun asksLike(other: Gist): Boolean = wants == other.wants
+
     companion object {
         private val measures = setOf("#long", "#age", "#far")
 
@@ -72,6 +78,9 @@ class Gist private constructor(
             val wants = if (asks == false) null else wanted.firstOrNull { it.first.containsMatchIn(s) }?.second
             return Gist(s.trim().split(whitespace).filter { it.length > 1 && it !in empty }.map(::stem).toSet(), asks, denies, wants, onlyMarked = asks == true && !ordered && !knowing.containsMatchIn(s))
         }
+
+        /** The words of it that say what it is about. */
+        fun content(plain: String): List<String> = plain.split(' ').filter { it.length > 1 && it !in empty }
 
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }
 

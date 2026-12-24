@@ -31,7 +31,7 @@ class ThirdReviewTest {
     private fun talk(title: String, surprise: Boolean): GuidedTalk {
         val s = book.situations.first { it.title == title }
         val t = book.talk(s.id)!!
-        return GuidedTalk(Scenario(s, "olivia", opener = s.lines.first(), again = surprise), "Leo", Random(1), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, t.surprise.takeIf { surprise }))
+        return GuidedTalk(Scenario(s, "olivia", opener = s.lines.first(), again = surprise), "Leo", Random(1), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, t.surprise.takeIf { surprise }), meaning = TestData.meaning)
     }
 
     private fun GuidedTalk.after(vararg said: String): Reply = said.map(::answer).last()
@@ -185,7 +185,7 @@ class ThirdReviewTest {
     @Test
     fun controlTheTreasureIsFoundInTime() {
         val scene = TestData.groups.scenes.first { it.situation.title == "Caça ao tesouro" }
-        val t = GroupTalk(scene, scene.casts.first().map(People::get), "Leo", Random(1))
+        val t = GroupTalk(scene, scene.casts.first().map(People::get), "Leo", Random(1), meaning = TestData.meaning)
         t.open()
         val told = listOf("Did you find it?", "Did you find it?", "Did you find it?", "Did you find it?", "Did you find it?", "Did you find it?").map { x -> t.answer(x).cues.joinToString(" ") { it.text } }
         assertTrue(told.take(5).none { "something big in here" in it })

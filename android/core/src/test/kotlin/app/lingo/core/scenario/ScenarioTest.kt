@@ -168,7 +168,7 @@ class ScenarioTest {
             val again = f.again(first, player)
             assertEquals(first.personId, again.personId)
             assertTrue(again.again && again.twistId != null && again.twistId != first.twistId)
-            val t = GuidedTalk(again, "Ana", Random(3), book.talk(s.id))
+            val t = GuidedTalk(again, "Ana", Random(3), book.talk(s.id), meaning = TestData.meaning)
             val said = List(5) { t.answer("I think that one is a good idea for me today").text }
             assertTrue("${s.id}: $said", said.any { book.talk(s.id)!!.surprise!! in it })
         }

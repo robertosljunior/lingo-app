@@ -39,7 +39,7 @@ object QuestionBench {
                 val first = i % 2 == 0
                 fun row(q: String, right: Int?) {
                     val left = facts.map { f -> Fact(f.questions - q, f.answer) }
-                    val words = Answers(left).find(q)?.let { a -> facts.indexOfFirst { it.answer == a } }
+                    val words = Answers(left, TestData.meaning).find(q)?.let { a -> facts.indexOfFirst { it.answer == a } }
                     rows += Row(first, right, FloatArray(facts.size) { k -> if (left[k].questions.isEmpty()) 0f else net.of(shown(left[k].questions), q) }, words)
                 }
                 for ((k, f) in facts.withIndex()) if (f.questions.size > 1) for (q in f.questions) row(q, k)

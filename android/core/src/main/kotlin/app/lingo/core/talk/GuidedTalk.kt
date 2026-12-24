@@ -145,7 +145,7 @@ data class Reply(val text: String, val ends: Boolean = false, /** Say it slowly:
  * class makes them a talk: it explains words, says things again in an easier way, answers questions about
  * the scene, accepts what is asked for, reacts to what was said, and admits when it does not know.
  */
-class GuidedTalk(private val scenario: Scenario, private val learnerName: String, private val random: Random = Random.Default, private val talk: SceneTalk? = null) {
+class GuidedTalk(private val scenario: Scenario, private val learnerName: String, private val random: Random = Random.Default, private val talk: SceneTalk? = null, meaning: Meaning) {
     private val lines = scenario.situation.lines
     private val person: Person = scenario.person
     private var next = 1
@@ -166,7 +166,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** The question that was left open for a moment. */
     private var waited: Int? = null
     private val usedReactions = HashSet<String>()
-    private val facts = Answers(talk?.facts.orEmpty())
+    private val facts = Answers(talk?.facts.orEmpty(), meaning)
 
     /** What the learner chose or told, by the name that the scene has for it: the dish is "soup". */
     private val mind = HashMap<String, String>()
@@ -182,7 +182,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         if (Talk.leaving(heard) && next >= 3) return finish()
         val parts = Gist.sentences(heard)
         // Word for word a question of the scene: no general rule may take it for something else. A monster asked who it is says so.
-        val expected = parts.firstNotNullOfOrNull { facts.expected(it, next) }
+        val expected = facts.expected(heard, next) ?: parts.firstNotNullOfOrNull { facts.expected(it, next) }
         val woken = at?.let { i -> talk?.reactions?.getOrNull(i) }.orEmpty().filter { it.text.isNotEmpty() }.let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
         if (expected == null) {
             explain(text)?.let { return it }
@@ -204,7 +204,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         var lead: String? = null
         val asking = parts.filter { s -> s.endsWith("?") || Gist.of(s).asks != false }.ifEmpty { if (expected != null) parts else emptyList() }
         if (asking.isNotEmpty()) {
-            known = (expected ?: personal(text) ?: asking.firstNotNullOfOrNull { facts.find(it, next) } ?: Talk.wordAsked(text)?.takeIf { it.the }?.let { facts.about(it.word, next) })?.replace("{me}", person.fullName)
+            known = (expected ?: personal(text) ?: inOtherWords(asking, heard, parts) ?: Talk.wordAsked(text)?.takeIf { it.the }?.let { facts.about(it.word, next) })?.replace("{me}", person.fullName)
             // A wish or an idea moves the talk forward by itself. A question only comes back to what was being asked when nobody had answered that yet.
             val wish = asking.all { Gist.of(it).asks == null || Talk.offer.containsMatchIn(Answers.plain(it)) || Talk.proposal.containsMatchIn(Answers.plain(it)) }
             val goesOn = wish || answeredToo(parts) || offersHelp.containsMatchIn(last) || wantsQuestions.containsMatchIn(last)
@@ -309,6 +309,10 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         words.size >= 14 -> pick(impressed)
         else -> pick(neutral)
     }
+
+    /** "I'm hungry. What is there?": the question alone says too little, and what comes before it says the rest. */
+    private fun inOtherWords(asking: List<String>, heard: String, parts: List<String>): String? =
+        asking.firstNotNullOfOrNull { facts.find(it, next) } ?: if (parts.size in 2..3) facts.find(heard, next) else null
 
     /** Besides asking, did they answer us? "Yes" answers a yes or no question; a greeting answers nothing. */
     private fun answeredToo(parts: List<String>): Boolean = parts.any { s ->

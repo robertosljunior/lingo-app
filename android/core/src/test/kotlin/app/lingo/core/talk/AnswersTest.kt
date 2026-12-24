@@ -33,7 +33,7 @@ class AnswersTest {
             val c = factory.cast(s, PlayerContext(3.0, false), People["olivia"])
             for (fact in t.facts.filter { it.from == 1 }) for (q in fact.questions) {
                 val hidden = SceneTalk(t.goals, t.easier, t.reactions, t.facts.map { if (it === fact) Fact(it.questions - q, it.answer) else it }, t.words, t.surprise)
-                val r = GuidedTalk(c, "Ana", Random(7), hidden).answer(q).text
+                val r = GuidedTalk(c, "Ana", Random(7), hidden, meaning = TestData.meaning).answer(q).text
                 val other = t.facts.firstOrNull { it.answer in r }
                 if (other === fact || other != null && saysTheSame(fact.answer, other.answer)) right++ else if (other == null) admitted++ else { wrong++; odd += "$q -> ${other.answer.take(50)}" }
             }
@@ -81,7 +81,7 @@ class AnswersTest {
                 assertTrue("${t.first.id}: nothing is known before line ${f.from} of ${f.questions}", f.questions.all { q -> t.second.facts.any { it.from == 1 && q in it.questions } })
             }
         }
-        val known = Answers(listOf(Fact(listOf("Is it working now?"), "No."), Fact(listOf("Is it working now?"), "Yes!", from = 4)))
+        val known = Answers(listOf(Fact(listOf("Is it working now?"), "No."), Fact(listOf("Is it working now?"), "Yes!", from = 4)), TestData.meaning)
         assertEquals(listOf("No.", "No.", "Yes!", "Yes!"), listOf(1, 3, 4, 6).map { known.expected("Is it working now?", it) })
         assertEquals("Yes!", known.find("Does it work now?", 5))
     }
@@ -96,7 +96,7 @@ class AnswersTest {
             val t = TestData.book.talk(s.id)!!
             val c = factory.cast(s, PlayerContext(3.0, false), People["olivia"])
             for (fact in t.facts) for (q in fact.questions) {
-                val talk = GuidedTalk(c, "Ana", Random(7), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null))
+                val talk = GuidedTalk(c, "Ana", Random(7), SceneTalk(t.goals, t.easier, t.reactions, t.facts, t.words, null), meaning = TestData.meaning)
                 repeat(fact.from - 1) { talk.answer(chat[it % chat.size]) }
                 val r = talk.answer(q).text
                 if (fact.answer.replace("{me}", c.person.fullName) !in r) lost += "[${s.id}] line ${fact.from}: $q -> ${r.take(90)}"

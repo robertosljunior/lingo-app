@@ -43,7 +43,7 @@ class PartnersTest {
     /** The voice used to learn it one answer too late: the repetition was fast and noisy, and the next line slow. */
     @Test
     fun theGuidedSceneKnowsAtOnceThatItHasToBeSlow() {
-        val p = GuidedPartner(cafe, "Ana", kit.knowledge.situations.talk(cafe.situation.id))
+        val p = GuidedPartner(cafe, "Ana", kit.knowledge.situations.talk(cafe.situation.id), kit.knowledge.meaning)
         val again = p.answer("Sorry, can you say that again, please?", 1)
         assertTrue("before the first word is spoken", p.slow)
         assertTrue(again.text().contains("What can I get for you?"))
@@ -56,7 +56,7 @@ class PartnersTest {
     @Test
     fun soDoesAGroup() {
         val scene = kit.knowledge.groups.scenes.first()
-        val talk = GroupTalk(scene, scene.casts.first().map { app.lingo.core.people.People[it] }, "Ana")
+        val talk = GroupTalk(scene, scene.casts.first().map { app.lingo.core.people.People[it] }, "Ana", meaning = kit.knowledge.meaning)
         val p = GroupPartner(talk)
         p.open()
         p.answer("Can you repeat, please?", 1)

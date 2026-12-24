@@ -34,7 +34,7 @@ class GroupTest {
         "I went to the beach with my family last year and we ate fish.", "It's a good idea.", "Can you repeat, please?", "I don't understand.", "The cat did it!", "I am sad today.", "I love it!", "Two.",
     )
 
-    private fun plays(g: GroupScene): List<Pair<List<String>, GroupTalk>> = g.casts.flatMap { c -> List(6) { seed -> c to GroupTalk(g, c.map { People[it] }, "Ana", Random(seed)) } }
+    private fun plays(g: GroupScene): List<Pair<List<String>, GroupTalk>> = g.casts.flatMap { c -> List(6) { seed -> c to GroupTalk(g, c.map { People[it] }, "Ana", Random(seed), meaning = TestData.meaning) } }
 
     /** Everything said in one call, with a learner who answers anything at all. */
     private fun play(t: GroupTalk, r: Random, silent: Boolean = false): List<Cue> {
@@ -75,7 +75,7 @@ class GroupTest {
     fun everyCallMakesSenseUntilTheEnd() {
         val r = Random(5)
         val said = HashMap<String, HashSet<String>>()
-        for (g in book.scenes) for ((c, t) in plays(g)) for (cues in listOf(play(t, r), play(GroupTalk(g, c.map { People[it] }, "Ana", Random(9)), r, silent = true))) {
+        for (g in book.scenes) for ((c, t) in plays(g)) for (cues in listOf(play(t, r), play(GroupTalk(g, c.map { People[it] }, "Ana", Random(9), meaning = TestData.meaning), r, silent = true))) {
             for (q in cues) {
                 assertFalse("${g.situation.id}: hole left in ${q.text}", q.text.contains('{') || q.text.contains('}') || q.text.contains('['))
                 assertTrue("${g.situation.id}: nothing happens", q.text.isNotEmpty() || q.laugh || q.sound != null)
@@ -116,7 +116,7 @@ class GroupTest {
     fun nobodyPretendsToKnow() {
         val r = Random(3)
         for (g in book.scenes) repeat(12) {
-            val t = GroupTalk(g, g.casts.random(r).map { People[it] }, "Ana", r)
+            val t = GroupTalk(g, g.casts.random(r).map { People[it] }, "Ana", r, meaning = TestData.meaning)
             t.open()
             val a = t.answer(listOf("What time does the museum close on Mondays?", "Why is the sky green over there?", "Where did your cousin buy that?").random(r)).cues.joinToString(" ") { it.text }
             assertFalse("${g.situation.id}: $a", Regex("I think so, yes|I'd say yes|Probably").containsMatchIn(a))
@@ -128,7 +128,7 @@ class GroupTest {
     fun friendsAnswerAboutTheScene() {
         var asked = 0
         for (g in book.scenes) for (f in g.facts) for (q in f.questions) {
-            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(2))
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(2), meaning = TestData.meaning)
             t.open()
             assertTrue("${g.situation.id}: ${f.from}", f.from in 1..g.beats.size && f.questions.all { x -> g.facts.any { it.from == 1 && x in it.questions } })
             repeat(f.from - 1) { t.answer("I think it is a good idea for me") }
@@ -143,7 +143,7 @@ class GroupTest {
     @Test
     fun friendsExplainHardWords() {
         val g = book.scenes.first { it.situation.title == "Voo atrasado" }
-        val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(1))
+        val t = GroupTalk(g, g.casts.first().map { People[it] }, "Ana", Random(1), meaning = TestData.meaning)
         t.open()
         val a = t.answer("What does delayed mean?")
         assertTrue(a.cues.first().text, "later than it should be" in a.cues.first().text && a.note?.portuguese == "atrasado" && a.slow)
@@ -167,7 +167,7 @@ class GroupTest {
     @Test
     fun peopleAreSheOrHe() {
         val g = book.scenes.first { it.situation.title == "Segredos engraçados" }
-        fun first(vararg who: String) = GroupTalk(g, who.map { People[it] }, "Ana", Random(1)).open().first { it.text.isNotEmpty() }.text
+        fun first(vararg who: String) = GroupTalk(g, who.map { People[it] }, "Ana", Random(1), meaning = TestData.meaning).open().first { it.text.isNotEmpty() }.text
         assertTrue(first("tom", "dorothy"), "has Mum ever told you about the time she " in first("tom", "dorothy"))
         assertTrue(first("mei", "noah"), "has Noah ever told you about the time he " in first("mei", "noah"))
     }
@@ -175,10 +175,10 @@ class GroupTest {
     @Test
     fun reactionsFollowWhatWasSaid() {
         val g = book.scenes.first { it.situation.title == "Uma pizza para todos" }
-        fun first(answer: String) = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1)).let { t -> t.open(); t.answer(answer).cues.first() }
+        fun first(answer: String) = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1), meaning = TestData.meaning).let { t -> t.open(); t.answer(answer).cues.first() }
         assertEquals("Yes! I love you, Leo!", first("I like pineapple on my pizza").text)
         assertEquals("Mei", first("I like cheese and tomato").who!!.name)
-        val t = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1))
+        val t = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1), meaning = TestData.meaning)
         t.open()
         assertTrue(t.answer("Can you say that again please?").let { it.slow && it.cues.single().text.contains("pizza") })
     }
@@ -189,7 +189,7 @@ class GroupTest {
         assertEquals("Marcus", People.names("mei", "marcus"))
         assertEquals("Mum", People.names("tom", "dorothy"))
         val g = book.scenes.first { "marcus" in it.casts.flatten() && it.situation.title == "Corrida de kart" }
-        val lines = List(8) { play(GroupTalk(g, listOf(People["marcus"], People["zoe"]), "Leo", Random(it)), Random(it)) }.flatten().filter { it.who?.id == "zoe" }.map { it.text }
+        val lines = List(8) { play(GroupTalk(g, listOf(People["marcus"], People["zoe"]), "Leo", Random(it), meaning = TestData.meaning), Random(it)) }.flatten().filter { it.who?.id == "zoe" }.map { it.text }
         assertTrue(lines.none { "Marcus" in it })
         assertTrue(lines.any { "Dad" in it })
     }
@@ -214,7 +214,7 @@ class GroupTest {
         val cues = g.add("Priya: Feijoada sounds wonderful!\nAna: My mom makes great feijoada.\nRohan: I want some!\n") + g.rest()
         assertFalse(g.overstepped)
         assertEquals(listOf("Feijoada sounds wonderful!", "I want some!"), cues.map { it.text })
-        val t = GroupTalk(book.scenes.first(), listOf(People["mei"], People["noah"]), "Ana", Random(1))
+        val t = GroupTalk(book.scenes.first(), listOf(People["mei"], People["noah"]), "Ana", Random(1), meaning = TestData.meaning)
         assertTrue(t.invite(People["mei"]).let { it.who!!.name == "Noah" && it.text.endsWith("?") && "Ana" in it.text || "?" in it.text })
         assertFalse(t.leaving("Bye!"))
         assertTrue(listOf("I don't understand", "Can you repeat, please?", "Slower, please").all(t::lost) && !t.lost("I lost my keys at the beach"))
@@ -257,10 +257,10 @@ class GroupTest {
         val s = Prompts.situation(Prompts.SceneDraft("Pedra", "Construir.", "a block game", "a player", "the others", listOf("a", "b", "c"), listOf("x"), "Hi! What are we building?"), 2.0, "custom-1")
         val own = GroupScene.improvised(app.lingo.core.scenario.Scenario(s, "zoe", opener = "", others = listOf("noah")))
         // The language model plays all but the first line; without it both of them take turns with lines that fit any subject.
-        val free = GroupTalk(own.onlyOpening(), listOf(People["zoe"], People["noah"]), "Leo", Random(1))
+        val free = GroupTalk(own.onlyOpening(), listOf(People["zoe"], People["noah"]), "Leo", Random(1), meaning = TestData.meaning)
         assertEquals("Hi! What are we building?", free.open().single().text)
         assertTrue(free.moment().isEmpty())
-        val t = GroupTalk(own, listOf(People["zoe"], People["noah"]), "Leo", Random(1))
+        val t = GroupTalk(own, listOf(People["zoe"], People["noah"]), "Leo", Random(1), meaning = TestData.meaning)
         assertEquals("Hi! What are we building?", t.open().single().text)
         val answers = generateSequence { t.answer("I want a castle with a red door") }.take(20).toList()
         assertEquals(s.lines.size, answers.indexOfFirst { it.ends } + 1)

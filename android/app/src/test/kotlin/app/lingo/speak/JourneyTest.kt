@@ -61,8 +61,8 @@ class JourneyTest {
             val id = study.startCall(p, s)
             var at = 0
             val said = answers.shuffled(r).take(6)
-            val group: GroupTalk? = kit.knowledge.groups[s.situation.id]?.let { g: GroupScene -> GroupTalk(g, s.cast, p.name, Random(seed + day)) }
-            val guided = if (group == null) GuidedTalk(s, p.name, Random(seed + day), kit.knowledge.situations.talk(s.situation.id)) else null
+            val group: GroupTalk? = kit.knowledge.groups[s.situation.id]?.let { g: GroupScene -> GroupTalk(g, s.cast, p.name, Random(seed + day), kit.knowledge.meaning) }
+            val guided = if (group == null) GuidedTalk(s, p.name, Random(seed + day), kit.knowledge.situations.talk(s.situation.id), kit.knowledge.meaning) else null
             var line = group?.open()?.joinToString(" ") { it.text } ?: s.opener
             for (a in said) {
                 meet("call", line)
