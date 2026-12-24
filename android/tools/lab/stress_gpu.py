@@ -2,6 +2,8 @@
 
 usage: python stress_gpu.py natives <librispeech split> <its TextGrids> <out.npz> [hours]
        python stress_gpu.py voices <librispeech split, for its texts> <out.npz> <hours> <seed> <voice.onnx> [...]
+       python stress_gpu.py learners <speechocean762> <out.npz> test
+       python stress_gpu.py exam <net.onnx> <some.npz> ...
        python stress_gpu.py train <out.onnx> <minutes> --teach a.npz:share ... --check name=b.npz ...
 
 Two things must not happen. The network may not learn where the strong syllable of each word belongs, for then it would
@@ -371,6 +373,92 @@ def judge(net, file, batches=40):
     return text
 
 
+def learners(root, out, half):
+    """Words of learners whose stress was judged by teachers, five of them for each word. Never taught, only for the exam.
+    Where the vowels are is told by a phoneme recogniser, as in the app, and not by hand."""
+    import soundfile as sf
+    import torch
+    from transformers import AutoModelForCTC
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ctc_gop as G
+    net = AutoModelForCTC.from_pretrained("mouthfool/wav2vec2-xls-r-300m-english-phoneme").cuda().half().eval()
+    scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
+    spk = dict(l.split() for l in open(os.path.join(root, half, "utt2spk")))
+    age = dict(l.split() for l in open(os.path.join(root, half, "spk2age")))
+    where, words, vowels, right, young, at, lost = [], [], [], [], [], 0, 0
+    sound = open(out.replace(".npz", ".i16"), "wb")
+    for l in open(os.path.join(root, half, "wav.scp")):
+        u, f = l.split()
+        x, rate = sf.read(os.path.join(root, f), dtype="float32")
+        assert rate == SR
+        seq, mine = [], []
+        for w in scores[u]["words"]:
+            v = [(len(seq) + k, p[-1]) for k, p in enumerate(w["phones"]) if p[-1].isdigit()]
+            seq += [G.PIDX[G.norm_phone(p)] for p in w["phones"]]
+            if 2 <= len(v) <= MOST and sum(d == "1" for _, d in v) == 1:
+                mine.append((v, w["stress"] >= 8))
+        with torch.inference_mode():
+            y = torch.from_numpy((x - x.mean()) / np.sqrt(x.var() + 1e-7)).cuda().half()[None]
+            ph, bl = G.fold(torch.log_softmax(net(y).logits[0].float(), -1).cpu().numpy())
+        spans = G.viterbi(ph, bl, seq) if len(bl) >= len(seq) else [(-1, -1)] * len(seq)
+        here = False
+        for v, ok in mine:
+            if any(spans[k][0] < 0 for k, _ in v):
+                lost += 1
+                continue
+            strong = [d for _, d in v].index("1")
+            words.append((len(where), len(vowels), len(v), strong, strong))
+            # Frames of 20 ms, in steps of 5 ms.
+            vowels += [(spans[k][0] + spans[k][1] + 1) * 2 for k, _ in v]
+            right.append(ok)
+            young.append(int(age[spk[u]]) < 16)
+            here = True
+        if here:
+            x = np.clip(np.round(x / (np.sqrt((x ** 2).mean()) + 1e-6) * .06 * 32767), -32768, 32767).astype(np.int16)
+            x.tofile(sound)
+            where.append((at, len(x)))
+            at += len(x)
+    sound.close()
+    np.savez(out, where=np.array(where), words=np.array(words), vowels=np.array(vowels, np.float32), right=np.array(right), young=np.array(young))
+    print(out, len(where), "sentences", len(words), "words,", int((~np.array(right)).sum()), "with the stress wrong for the teachers;", lost, "words whose vowels were not all found", flush=True)
+
+
+def exam(model, files):
+    """What the network says about words of people it never heard, one sentence at a time, as the app would ask it."""
+    import onnxruntime as ort
+    s = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+    for f in files:
+        z = np.load(f)
+        x = np.memmap(f.replace(".npz", ".i16"), np.int16, "r")
+        home, away, best = [], [], []
+        first = np.searchsorted(z["words"][:, 0], np.arange(len(z["where"]) + 1))
+        for u, (at, n) in enumerate(z["where"]):
+            w = z["words"][first[u]:first[u + 1]]
+            m = np.concatenate([z["vowels"][q[1]:q[1] + q[2]] for q in w]).round().astype(np.int64)
+            of = np.concatenate([[k] * q[2] for k, q in enumerate(w)]).astype(np.int64)
+            y = s.run(None, {"sound": x[at:at + n].astype(np.float32)[None] / 32768, "middle": m.clip(0, n // HOP - 1), "word": of})[0]
+            for k, q in enumerate(w):
+                v = y[of == k]
+                p = np.exp(v - v.max())
+                p /= p.sum()
+                home.append(p[q[4]])
+                best.append(int(p.argmax()) == q[3])
+        home, best, w = np.array(home), np.array(best), z["words"]
+        right = z["right"] if "right" in z else w[:, 3] == w[:, 4]
+        groups = {"all": np.ones(len(home), bool), "two vowels": w[:, 2] == 2, "three and more": w[:, 2] > 2}
+        if "young" in z:
+            groups |= {"children": z["young"], "adults": ~z["young"]}
+        print(f"{os.path.basename(f)}: the strong syllable of the dictionary is the strongest in {(home > .5).mean():.1%}" + ("" if "right" in z else f"; the one that was asked for in {best.mean():.1%}"))
+        for name, g in groups.items():
+            a, b = home[g & right], home[g & ~right]
+            if len(b) < 10:
+                print(f"   {name:15s} {len(a):6d} right: said elsewhere " + ", ".join(f"under {t} {(a < t).mean():.2%}" for t in (.3, .15, .05, .02)))
+                continue
+            auc = (b[:, None] < a[None]).mean() + .5 * (b[:, None] == a[None]).mean()
+            print(f"   {name:15s} {len(a):6d} right, {len(b):5d} wrong: told apart {auc:.3f}; " + ", ".join(f"under {t} {(a < t).mean():.2%} and {(b < t).mean():.1%}" for t in (.3, .15, .05, .02)))
+
+
 def train(out, minutes, teach, check):
     import torch
     torch.manual_seed(1)
@@ -405,13 +493,15 @@ def train(out, minutes, teach, check):
         scaler.step(opt)
         scaler.update()
         step += 1
-        mean += (loss.item() - mean) * .01
+        # A number that is too large for half precision is left out by the scaler; the mean may not remember it.
+        if np.isfinite(now := loss.item()):
+            mean += (now - mean) * .01
         with torch.no_grad():
             for k, v in net.state_dict().items():
                 slow[k].copy_(slow[k] + (v - slow[k]) * .002 if v.dtype.is_floating_point and step > 500 else v)
         if gone > told:
             told += 300
-            now = {k: v.clone() for k, v in net.state_dict().items()}
+            kept = {k: v.clone() for k, v in net.state_dict().items()}
             net.load_state_dict(slow)
             net.eval()
             print(f"{gone / 60:.0f} min, step {step}, loss {mean:.3f}", flush=True)
@@ -419,7 +509,7 @@ def train(out, minutes, teach, check):
                 name, f = q.split("=")
                 print("   ", name, judge(net, f), flush=True)
             torch.save(net.state_dict(), out.replace(".onnx", ".pt"))
-            net.load_state_dict(now)
+            net.load_state_dict(kept)
     net.load_state_dict(slow)
     net.eval()
     for q in check:
@@ -439,6 +529,10 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "natives":
         natives(*a[1:5])
+    elif a[0] == "learners":
+        learners(*a[1:4])
+    elif a[0] == "exam":
+        exam(a[1], a[2:])
     elif a[0] == "voices":
         voices(a[1], a[2], a[3], a[4], a[5:])
     else:
