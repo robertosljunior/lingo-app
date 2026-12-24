@@ -409,6 +409,8 @@ export function selectNextActivityV2({ session, scope = null, pack = null, learn
   const v3Exemplars = v3Enabled ? materializeV3ForPack(activePack, allowedParentIds) : []
   const seenTexts = new Set(supplyHistory.map(row => row.plan?.text_en).filter(Boolean))
   const seenIds = new Set(supplyHistory.map(row => row.plan?.realization_id).filter(Boolean))
+  // The sentence just answered, also when that was at the end of yesterday's session.
+  const lastText = supplyHistory.at(-1)?.plan?.text_en
   const exemplars = [...authoredExemplars, ...derivedExemplars, ...v3Exemplars]
   const exemplarById = new Map(exemplars.map((e) => [e.exemplar_id, e]))
 
@@ -657,6 +659,9 @@ export function selectNextActivityV2({ session, scope = null, pack = null, learn
   if (v3Enabled) {
     candidates = candidates.filter(c => {
       if (isV3(c.exemplar) && (seenTexts.has(c.exemplar.text_en) || seenIds.has(c.exemplar.realization_id))) return false
+      // Twice in a row is a repetition even where nothing else serves this focus:
+      // the focus is handed back as exhausted and the resolver takes another one.
+      if (c.exemplar.text_en === lastText) return false
       // For supported tuples, consume the entire unseen supply before reuse.
       if (v3Tuples.has(tuple(c)) && seenTexts.has(c.exemplar.text_en)) return false
       return true

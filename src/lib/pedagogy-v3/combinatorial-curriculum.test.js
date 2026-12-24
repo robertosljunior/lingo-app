@@ -75,3 +75,33 @@ describe('completion needs something to complete', () => {
     expect(chosen).toBeGreaterThan(48)
   })
 })
+
+describe('the same sentence twice in a row', () => {
+  // "The phone is in the bag." closed one session and opened the next one.
+  it('hands the focus back when the only sentence for it was the last one answered', () => {
+    const registry = loadCombinatorialCurriculumRegistryV3()
+    const pack = registry.packs.find(p => p.manifest.pack_id === 'pedagogy_v3_constructions')
+    const intro = pack.exemplars.find(e => e.exemplar_id === 'exemplar:v3.location.in.intro')
+    const target = intro.pedagogical_targets[0]
+    let n = 0
+    const learnerStates = aggregateProfileEvidence(['recognition', 'comprehension'].flatMap(capability => ['reading', 'listening'].flatMap(modality =>
+      Array.from({ length: 3 }, () => buildLearnerEvidenceV2({
+        evidence_id: `evidence:twice.${++n}`, profile_id: 'p1', interaction_id: `interaction:${n}`, target, exemplar_id: null,
+        activity: { activity_kind: modality === 'reading' ? 'meaning_recognition' : 'listening_recognition', capability, modality },
+        attribution: 'direct', outcome: 'correct', occurred_at: new Date(Date.UTC(2026, 8, 1) + n * 60000).toISOString(), source: { source_type: 'test' },
+      })))))
+    const choose = (supplyHistory, enabled = true) => selectNextActivityV2({
+      pack, learnerStates, session: createLessonSessionV2({ session_id: 'twice', now: '2026-09-27T12:00:00Z' }),
+      focus: { target_id: target.target_id, capability: 'controlled_production', modality: 'writing' },
+      policy: { recipe_preference: { recipe: 'guided_production' } },
+      combinatorialSupplyV3: enabled ? { enabled: true, strict_unseen: true } : null, supplyHistory, registryIndex: registry.index,
+    })
+    // Everything else about this place was already seen, the introduction last.
+    const all = [...pack.exemplars, ...materializeV3ForPack(pack)].filter(e => e.construction_id === intro.construction_id && e !== intro)
+    const history = [...all, intro].map(plan => ({ plan }))
+    expect(choose(history).status).toBe('focus_exhausted')
+    // With another sentence in between it may come back, as any review.
+    expect(choose([{ plan: intro }, ...all.map(plan => ({ plan }))]).plan?.text_en).toBe(intro.text_en)
+    expect(choose(history, false).status).toBe('activity')
+  })
+})
