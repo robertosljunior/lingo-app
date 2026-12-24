@@ -103,11 +103,11 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 51 | Refazer a tabela do AND-07 | **Falta.** A tabela junta populações diferentes | feito · uma tabela por som, com acertos, enganos, abstenções e intervalo de 95% (execução 51560694679). Resumo no item 93 |
-| 52 | Separar dados por pessoa | **Parte.** Calibração e teste têm falantes separados; o ajuste das notas não | a fazer |
+| 52 | Separar dados por pessoa | **Parte.** Calibração e teste têm falantes separados; o ajuste das notas não | feito · as notas são ajustadas com 125 alunos e provadas com outros 125, que o ajuste nunca viu; o mesmo vale para o aviso de português (três grupos de pessoas separados) |
 | 53 | Piloto pt-BR | **Falta** | protocolo pronto em [`piloto-pt-br.md`](piloto-pt-br.md); convidar e gravar pessoas depende do dono |
 | 54 | Avaliação infantil | **Parte.** Limites próprios e mais cautela; sem opção de esconder números | feito · o responsável pode trocar os números por palavras (“muito bom”), por perfil. Com crianças o número concorda menos com professores (0,53, contra 0,83 em adultos), e a tela diz isso |
 | 55 | Confusões mais frágeis | **Parte.** Medidas com vozes sintéticas: bad/bed 12%, school/eschool 56%, ship/sheep 66% | em parte · “ship/sheep” agora é medido pelo conjunto das falas (113). “Bad/bed” continua fraco (21% das trocas), e medido pelo conjunto não concorda com foneticistas, então o app não afirma nada sobre ele. Ouvido novo treinado, à espera da prova |
-| 56 | Variantes legítimas | **Parte.** R, T entre vogais e formas fracas aceitos; sem tabela por sotaque | a fazer |
+| 56 | Variantes legítimas | **Parte.** R, T entre vogais e formas fracas aceitos; sem tabela por sotaque | feito · o laboratório mede as notas por sotaque pedido: vozes americanas perdem 2,6% dos sons e britânicas 5,1%, e pedir “americano” ou “britânico” em vez de “qualquer” muda menos de 0,2 ponto. Nenhum sotaque é cobrado por engano |
 | 57 | Certeza de cada aviso | **Falta** | feito · três graus medidos em separado, com trocas sintéticas: “pode melhorar” acha 59% delas e marca 0,5% a 1,4% das palavras de nativos; “errou” acha 40% e marca 0,3%; o som ouvido é dito certo em 40%. Cada troca tem o seu limite e o seu peso do segundo ouvido |
 | 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | feito · `ee96031` |
 | 59 | Origem do erro | **Falta** | em parte · uma frase que o reconhecedor não entendeu com certeza não conta como erro de gramática de quem falou |
@@ -188,7 +188,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 109 | Legenda que não cobre o rosto | celular do dono | feito · `e6c2097`: visto em emulador, rosto em cima e legenda embaixo |
 | 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | feito · `e6c2097`, `bd8c891`: diz qual é e por quê; uma queda antiga é perdoada uma vez, depois de uma semana |
 | 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | feito · `c51a216`: limite de 0,7 medido em 500 frases de alunos |
-| 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | em parte · pronto no app, desligado até o laboratório (`tongue.py`) mostrar que não confunde sotaque brasileiro com português |
+| 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | feito · no sétimo exame, com pessoas que não entraram em nenhum outro: 94,4% do português percebido e no máximo 0,1% do inglês confundido, também o de brasileiros e o de 1.305 trechos de conversas reais. Respostas com menos de 2 segundos de fala não são julgadas |
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | feito para “ship/sheep” · em 33 brasileiros transcritos por foneticistas, a medida acha 15 dos 17 que misturam os dois sons e acusa 1 de 40 nativos; olhando palavra por palavra, achava 26%. A tela de progresso mostra as suas palavras em duas linhas de pontos. “Bad/bed” foi medido do mesmo jeito e ficou de fora: concorda só 0,18 com os foneticistas |
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | feito: a ligação espera, e a palavra aparece em até três frases de verdade, com tradução e som |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
@@ -253,6 +253,42 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 156 | O modelo podia “lembrar” coisas que a pessoa nunca disse | feito: só fica o que tem palavras dela |
 | 157 | A legenda da ligação estava em azul escuro, sublinhada, sobre fundo quase preto (visto no emulador; entrou com o item 114) | feito: branca de novo, com um teste que olha a cor das letras |
 | 158 | Em grupo, os rostos e o objetivo deixavam uma linha e meia para o que era dito (visto no emulador) | feito: quatro linhas cabem com qualquer tamanho de letra, e os rostos ficam com o resto |
+
+### Segunda revisão independente, de 24/12/2026
+
+Outro agente leu tudo o que mudou desde a primeira revisão, sem saber das minhas conclusões, e trouxe 25 achados; 18 vieram com um
+teste que falhava. Todos foram corrigidos e viraram testes do projeto (`SecondReviewTest`, `SecondReviewedTest`, `SecondPartnersTest`,
+`TrainNowTest`, `FirstInstallTest`).
+
+| Nº | O que acontecia | Agora |
+|---|---|---|
+| 159 | “Turn it off and on again, please” e “I eat more slowly than my sister” eram tomados por “repita, por favor” | só um pedido de verdade repete; e formas que faltavam entraram: “what did you say?”, “I didn't hear you”, “you speak very fast” |
+| 160 | Fechar a folha de uma palavra, no meio da ligação, devolvia o som do celular: a música podia voltar, e tirar o fone não pausava mais | o som é de quem pediu por último, e só ele o devolve |
+| 161 | Uma criança ainda podia ouvir “where do you go to school?” ou “is your mum at home?”; e “is from Campinas” ficava guardado | mais jeitos de perguntar são barrados, e perguntas inocentes sobre a mochila deixaram de ser. A regra nova achou um cabeleireiro que perguntava à criança se ela mora perto: ele pergunta outra coisa agora |
+| 162 | Na revisão, a frase aparecia depois da primeira tentativa, e lê-la contava como lembrar: voltava só dali a um ano | conta a primeira tentativa que diz alguma coisa. Barulho não mostra a resposta. O mesmo nas correções e nas aulas |
+| 163 | Quem saía para atender o telefone enquanto a resposta era escrita ouvia só o pedaço que já estava pronto; e um segundo toque em “terminei” jogava a resposta fora | a resposta continua sendo escrita, e o toque repetido não faz nada |
+| 164 | O cliente do suporte dizia “a tela está preta” logo depois de “apareceu uma imagem azul”, e “já funciona” antes da hora | o que cada pessoa sabe pode mudar ao longo da cena |
+| 165 | O visitante do parque, que veio com os pais, dizia ter 45 anos; e o ovo aparecia para quem tinha ficado longe | tem oito, e o ovo é visto de onde se está |
+| 166 | Surpresas contradiziam o pedido: café no chão de quem pediu chá, um peixe devolvido e elogiado na fala seguinte; o candidato já tinha saído do emprego e ainda ia sair | surpresas e falas que valem para qualquer resposta |
+| 167 | Em grupo, “I think Noah should open it” virava “You? Okay”, e “forty-eight hours” virava “today?”; ninguém sabia dizer se tinha achado o tesouro | corrigido, com respostas para cada momento |
+| 168 | A ajuda para quem serve ou ensina sugeria “I'd like…”, que é fala de cliente | dicas próprias: “We have…”, “First, you…”, “You should…” |
+| 169 | Na primeira instalação, um arquivo opcional que não chegasse deixava a pessoa de fora | os opcionais vêm por último e não seguram ninguém |
+| 170 | O conselho para o ouvido ignorava o botão de legendas da ligação, contava duas vezes o que foi repetido e valia para quem só escreveu | conta o que dava para ler de verdade, uma vez, e só com respostas faladas |
+| 171 | “Em 2 dias diferentes” podia ser a mesma noite | dias do calendário |
+| 172 | “Treinar agora” criava outra aula em vez de abrir a que esperava | abre a que espera, uma só, também com toque duplo |
+| 173 | Tocar numa palavra da legenda apagava a resposta que estava sendo digitada | o texto fica |
+| 174 | Uma resposta com exatamente o mesmo tamanho da anterior podia ser entendida como a anterior | os sons são comparados |
+| 175 | “Thirteen or thirty?”, respondido com outra coisa, perdia a frase inteira | a conversa segue com a frase original |
+| 176 | “That's a good question” para quem não perguntou nada | só para perguntas |
+| 177 | “Os arquivos estão perfeitos” com arquivos faltando | diz o que falta, e onde baixar |
+| 178 | Um modelo que o celular não abre fazia o app reler 0,7 GB a cada pausa | é conferido uma vez |
+| 179 | Quem saía da aula depois de uma frase escondida pulava um passo que nunca viu | continua do primeiro passo que não fez |
+| 180 | “Essa volta outro dia, na revisão” não era verdade | volta, a partir do dia seguinte, primeiro em português; no máximo três por aula |
+| 181 | “Wait a little” perdia o “wait” | só “wait, no…” volta atrás |
+| 182 | Depois de tirar o fone numa aula, a música do celular não voltava mais | volta ao fechar |
+| 183 | O app mandava ligar duas palavras exatamente onde mostrava o lugar de respirar | onde se respira não se liga nada |
+
+Quatro verificações minhas nunca poderiam falhar, porque uma barra invertida tinha se perdido (`"\b"`): estão consertadas, e passam.
 
 ## Entregas
 

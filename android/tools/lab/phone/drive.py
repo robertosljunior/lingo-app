@@ -200,6 +200,40 @@ def step_away(name, during):
     return False
 
 
+def impatient(name):
+    """
+    Taps the bar twice more while the answer is being thought about, as somebody does who is not sure that the phone noticed.
+    The answer has to come all the same.
+    """
+    # The bar never moves: where it is is found out while there is time.
+    bar = find("Ouvindo. Toque", "Sua vez", "Toque para interromper", "está pensando", "Já vão responder")
+    if bar is None:
+        note(name, "has no bar to tap")
+        return False
+    x, y = middle(bar)
+    for _ in range(300):
+        if phases(log())[-1:] == ["THINKING"]:
+            break
+        time.sleep(.2)
+    else:
+        note(name, "never thought")
+        return False
+    sh(f"input tap {x} {y}; sleep 0.4; input tap {x} {y}")
+    time.sleep(1)
+    if "toque durante THINKING" not in log():
+        # Too late, it was speaking already: that proves nothing, and is no failure either.
+        note(name, "answered before the second tap")
+        return True
+    for _ in range(90):
+        after = phases(log().rpartition("toque durante THINKING")[2])
+        if after:
+            note(name, "tapped twice while the answer was made, and then:", " ".join(after[:3]), "" if after[0] == "SPEAKING" else "THE ANSWER GOT LOST")
+            return after[0] == "SPEAKING"
+        time.sleep(1)
+    note(name, "NOTHING WAS SAID after the second tap")
+    return False
+
+
 def goals_open(name):
     """With large letters the three goals may not push the red button off the screen."""
     if not tap("Objetivos: ", wait=10):
@@ -230,6 +264,8 @@ def talk(watch, name, turns, wait=420, trials=None):
                 trials["the red button is whole with the goals open"] = goals_open(name)
             if trials is not None and n == 2:
                 trials["whoever leaves before the answer hears it after coming back"] = step_away(name, "THINKING")
+            if trials is not None and n == 3:
+                trials["a second tap on \"done\" does not lose the answer"] = impatient(name)
             if trials is not None and n == 4:
                 trials["whoever leaves while speaking is listened to after coming back"] = step_away(name, "LISTENING")
         now = sh(f"pidof {APP}").strip()
