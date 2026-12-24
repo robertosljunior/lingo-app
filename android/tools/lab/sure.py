@@ -17,10 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eval_ears as E  # noqa: E402
 
 
-def hear(self, x):
-    """Like Ears.__call__, but each word comes with how sure the network was."""
+def hear(self, x, seen=None):
+    """Like Ears.__call__, but each word comes with how sure the network was. [seen] takes what the first half wrote, on average."""
     m = self.front(x)
     out, _ = self.enc.run(None, {"audio_signal": m.T[None].astype(np.float32), "length": np.array([len(m)], np.int64)})
+    if seen is not None:
+        seen.append(out[0].mean(1))
     blank = len(self.tokens) - 1
 
     def step(y, a, b):

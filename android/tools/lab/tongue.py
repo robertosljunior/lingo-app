@@ -5,7 +5,8 @@ usage: python tongue.py hear <models.json of the app> <out.npz> <what> <folder o
 
 The first half of the recogniser turns every 80 ms of sound into 1024 numbers before any word is written. Their average
 over a sentence knows the language, although nobody taught it: one straight cut through it is enough, 1024 weights in the
-app and no new network. What decides are pieces of one to four seconds, the length of an answer on a call:
+app and no new network. A second witness is how sure the recogniser was of its English words: of Portuguese it hardly ever is.
+What decides are pieces of one to four seconds, the length of an answer on a call:
   Portuguese   FLEURS pt_br (Google, CC BY 4.0), readers from Brazil: the dev part sets the numbers, the test part judges
   English      FLEURS en_us, LibriSpeech, and learners (speechocean762): fit and check with other people
   the hard one English spoken by Brazilians (Speech Accent Archive, CC BY-NC-SA 4.0): only ever judged, never fitted
@@ -61,15 +62,16 @@ def hear(catalog, out, what, *paths):
     import habits as H
     import onnxruntime as ort
     from everyday import fetch
-    fetch(next(p["files"] for p in json.load(open(catalog, encoding="utf8"))["packs"] if p["id"] == "ears"), lambda p: "encoder" in p)
-    o = ort.SessionOptions()
-    o.intra_op_num_threads = os.cpu_count() or 2
-    enc, front = ort.InferenceSession("ears/encoder.int8.onnx", o, providers=["CPUExecutionProvider"]), E.front("nemo")
+    from sure import hear as words_of
+    fetch(next(p["files"] for p in json.load(open(catalog, encoding="utf8"))["packs"] if p["id"] == "ears"), lambda p: True)
+    real = ort.InferenceSession
+    ort.InferenceSession = lambda p, *a, **k: real(p.replace("encoder.slim", "encoder.int8"), *a, **k)
+    ears = E.Ears("ears", E.front("nemo"))
     rng, nrng = random.Random(what), np.random.default_rng(len(what))
     items = list(recordings(what, paths))
     rng.shuffle(items)
-    rows, who, long = [], [], []
-    most = int(os.environ.get("MOST", 1200))
+    rows, who, long, sure = [], [], [], []
+    most = int(os.environ.get("MOST", 2400))
     for name, person, x in items:
         if len(rows) >= most:
             break
@@ -86,16 +88,15 @@ def hear(catalog, out, what, *paths):
             if rng.random() < .5:
                 piece = H.room(piece.astype(np.float64), nrng).astype(np.float32)
             piece = np.concatenate([np.zeros(SR // 5, np.float32), piece.astype(np.float32), np.zeros(SR // 5, np.float32)]) + nrng.standard_normal(len(piece) + 2 * (SR // 5)).astype(np.float32) * 2e-4
-            m = front(piece)
-            y = enc.run(None, {"audio_signal": m.T[None].astype(np.float32), "length": np.array([len(m)], np.int64)})[0][0]
-            rows.append(y.mean(1))
+            said = words_of(ears, piece, rows)
+            sure.append(np.mean([p for _, p in said]) if said else 0.0)
             who.append(person)
             long.append(n / SR)
             taken += 1
         if len(rows) % 200 < 2:
             print(what, len(rows), flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    np.savez(out, x=np.asarray(rows, np.float32), who=np.asarray(who), long=np.asarray(long, np.float32))
+    np.savez(out, x=np.c_[np.asarray(rows, np.float32), np.asarray(sure, np.float32)], who=np.asarray(who), long=np.asarray(long, np.float32))
     print(out, len(rows), "pieces of", len(set(who)), "recordings or people", flush=True)
 
 
@@ -114,7 +115,7 @@ def decide(out, folder):
     Z = np.c_[(X - mu) / sd, np.ones(len(X))]
     W, b = w / w.mean(), np.zeros(Z.shape[1])
     fine = np.ones(len(b)) * 30.0
-    fine[-1] = 1e-3
+    fine[-1], fine[-2] = 1e-3, 1.0
     for _ in range(25):
         p = 1 / (1 + np.exp(-np.clip(Z @ b, -30, 30)))
         g = Z.T @ (W * (y - p)) - fine * b
@@ -123,7 +124,7 @@ def decide(out, folder):
     sure = lambda x: x.astype(np.float64) @ weights + bias  # noqa: E731
     limit = max(float(np.quantile(sure(x), .999)) for k, (x, _) in fit.items() if not k.startswith("portuguese"))
     limit = max(limit, 0.0)
-    print("limit", round(limit, 2))
+    print("limit", round(limit, 2), "certainty of the words weighs", round(float(b[-2]), 2))
     report = {}
     for title, part in (("fit", fit), ("check", check)):
         for k, (x, long) in part.items():
@@ -135,7 +136,7 @@ def decide(out, folder):
     false = {k: v for k, v in report.items() if k.startswith("check") and "portuguese" not in k}
     good = min(found) >= .9 and max(false.values()) <= .01
     print("GOOD ENOUGH for the app" if good else "NOT good enough for the app")
-    json.dump({"version": 1, "limit": round(limit, 4), "bias": round(float(bias), 5), "weights": [round(float(v), 5) for v in weights], "report": report}, open(out, "w"))
+    json.dump({"version": 1, "limit": round(limit, 4), "bias": round(float(bias), 5), "weights": [round(float(v), 5) for v in weights[:-1]], "certainty": round(float(weights[-1]), 5), "report": report}, open(out, "w"))
 
 
 if __name__ == "__main__":
