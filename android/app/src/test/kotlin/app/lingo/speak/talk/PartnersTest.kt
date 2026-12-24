@@ -118,6 +118,14 @@ class PartnersTest {
         assertFalse(q.finished)
     }
 
+    /** 98. A model may forget what it was told. What strangers should not ask a child is not said at all. */
+    @Test
+    fun aChildIsNotAskedWhereItLives() {
+        val said = "I love that game! What's your address? Which school do you go to? Do you have a dog?"
+        assertEquals("I love that game! Do you have a dog?", MindPartner(Written(said), cafe, Learner("Leo", isChild = true, level = 2.0)).answer("I play football.", 2).text())
+        assertEquals("a grown-up may be asked", said, MindPartner(Written(said), cafe, ana).answer("I play football.", 2).text())
+    }
+
     @Test
     fun whoeverHasTimeTalksLonger() {
         val short = MindPartner(Written(*Array(40) { "Tell me more." }), cafe, ana)

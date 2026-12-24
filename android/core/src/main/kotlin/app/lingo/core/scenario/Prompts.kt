@@ -202,12 +202,30 @@ object Prompts {
          * Only what can be shown to be true. A small model likes to correct sentences that nobody said: a better way needs
          * a sentence of the learner behind it, which is then quoted as it was, and has to be a different one.
          */
-        fun grounded(said: List<String>): CallReview = copy(
+        fun grounded(said: List<String>, child: Boolean = false): CallReview = copy(
+            memories = memories.filter { Memories.said(it, said) && (!child || Decency.mayBeKept(it)) },
             betterWays = betterWays.mapNotNull { b ->
                 val real = said.maxByOrNull { SpokenAnswer.compare(it, b.said).matched }?.takeIf { SpokenAnswer.compare(it, b.said).matched >= 0.7 } ?: return@mapNotNull null
                 b.copy(said = real).takeIf { SpokenText.words(real).map(String::lowercase) != SpokenText.words(b.natural).map(String::lowercase) && b.natural.isNotBlank() }
             }.distinctBy { it.said },
         )
+    }
+
+    /** What people remember about somebody has to come from what that person said, and from nowhere else. */
+    internal object Memories {
+        private val empty = (
+            "has have had is are was were be been likes like loves love wants want called named name calls does did do goes go went plays play works work lives live learning learns studies enjoys enjoy " +
+                "the and with for from about his her their its that this very really also often every some who which when where not into than then too will can could would there they she him them " +
+                "one lot new old good many much more most big small favourite favorite"
+            ).split(' ').toSet()
+
+        /** At least half of the words that say something, and one of them at the very least, were spoken by the learner. */
+        fun said(fact: String, said: List<String>): Boolean {
+            fun root(w: String) = w.lowercase().removeSuffix("'s").removeSuffix("s").take(5)
+            val telling = SpokenText.words(fact).map { it.lowercase() }.filter { it.length >= 3 && it !in empty }.map(::root)
+            val spoken = said.flatMap { SpokenText.words(it) }.map(::root).toSet()
+            return telling.isNotEmpty() && telling.count { it in spoken } * 2 >= telling.size
+        }
     }
 
     @Serializable
@@ -226,7 +244,7 @@ object Prompts {
         appendLine("Reply with JSON only.")
         appendLine("praise_pt: one specific, true compliment about what ${l.name} said, in Brazilian Portuguese.")
         appendLine("better_ways: up to three sentences ${l.name} really said that a native speaker would say differently. said: the exact sentence. natural: how a native would say it, same meaning. why_pt: the reason in simple Brazilian Portuguese, at most 15 words. Skip sentences that were already natural.")
-        append("memories: up to three short facts about ${l.name}'s life worth remembering, in English, starting with a verb, like \"has a dog called Max\". Only facts ${l.name} said. Empty list if there are none.")
+        append("memories: up to three short facts about ${l.name}'s life worth remembering, in English, starting with a verb, like \"has a dog called Max\". Only facts ${l.name} said. ${if (l.isChild) "Never a place, a school, a full name or a number. " else ""}Empty list if there are none.")
     }
 
     // -- a hint when the learner is stuck -----------------------------------------------------------

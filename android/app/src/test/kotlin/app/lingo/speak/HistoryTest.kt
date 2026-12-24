@@ -256,8 +256,11 @@ class HistoryTest {
         assertEquals(2, kit.study.known(ana, listOf(People["olivia"], People["tom"])).size)
         val scene = kit.study.ownCall(ana, kit.knowledge.situations["culture-clube-do-livro"]!!, 2)
         val id = kit.study.startCall(ana, scene)
-        kit.study.addReview(ana, id, Prompts.CallReview(memories = listOf("plays the guitar")))
+        kit.study.addTurn(id, 1, true, "I read about a man who plays the guitar, and I play the guitar too.")
+        // The model may write down what nobody said: that is not remembered.
+        kit.study.addReview(ana, id, Prompts.CallReview(memories = listOf("plays the guitar", "has three children")))
         assertEquals(scene.cast.map { it.id }, kit.dao.allFacts(ana.id).single { it.text == "plays the guitar" }.heardBy)
+        assertTrue(kit.dao.allFacts(ana.id).none { "children" in it.text })
     }
 
     /** 30. What is written down for repairs never says what somebody said or is called. */

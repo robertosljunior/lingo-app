@@ -148,7 +148,7 @@ internal class GroupMindPartner(private val call: Writer, private val scenario: 
         var said = 0
         val careful = learner.isChild || scenario.cast.any { it.child }
         suspend fun say(c: Cue) {
-            if (said >= MOST_LINES || !Decency.fits(c.text, careful)) return
+            if (said >= MOST_LINES || !Decency.fits(c.text, careful) || learner.isChild && Decency.pries(c.text)) return
             said++
             onCue(c)
         }
@@ -203,7 +203,7 @@ internal class MindPartner(private val call: Writer, private val scenario: Scena
         val full = call.full
         suspend fun say(sentence: String) {
             val clean = Prompts.clean(sentence).first
-            if (clean.isBlank() || !Decency.fits(clean, learner.isChild || scenario.person.child)) return
+            if (clean.isBlank() || !Decency.fits(clean, learner.isChild || scenario.person.child) || learner.isChild && Decency.pries(clean)) return
             said += clean
             // At once: whoever interrupts may ask to hear it again.
             last = said

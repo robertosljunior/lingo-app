@@ -79,14 +79,14 @@ words: suitcase, flight number, tag, deliver, describe
 ? medicine|pills|medication => Medicine is important. I'll mark your bag as urgent.
 ? clothes|toothbrush|charger => We can give you a small bag with a toothbrush and a T-shirt.
 - We usually find bags within a day. Where should we deliver it?
-~ Where will you sleep tonight? We can send the bag there.
-- Is there a phone number we can call you on?
-~ What is your phone number?
+~ Which hotel are you staying at? We can send the bag there.
+- Good. We'll send you a message when it leaves the airport. What time is best for the driver?
+~ When can the driver come? In the morning, or in the evening?
 @ Will you pay for my things? | Do I get any money for this? => If we don't find it in five days, we pay for it. Keep the receipts of what you buy.
 @ Where is my bag now? | Do you know where it is? => The computer says it's still in the other airport. It missed the plane, just like people do.
 @ Can I speak to the manager? | Who can I complain to? => Of course. There's a form for that, and I'll sign it with you.
 @ Does this happen often? | Do you lose many bags? => More often than we would like. But nearly all of them come home.
-@ What do I need to do now? | Do I have to fill in a form? => Just this form, please: your name, your address and the colour of the bag.
+@ What do I need to do now? | Do I have to fill in a form? => Just this form, please: your name, your flight and the colour of the bag.
 @ When will I get my bag back? | How long does it take to find it? => Usually one day. Two, if it went to another country first.
 @ How will you send it to me? | Will you bring it to my hotel? => A driver takes it to your door. You only have to sign for it.
 = suitcase | a big bag with wheels for your clothes | mala

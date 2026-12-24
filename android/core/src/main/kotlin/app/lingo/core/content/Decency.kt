@@ -26,6 +26,22 @@ object Decency {
             "stupid|idiot\\w*|dumb|ugly|hate you|shut up|hell|damn\\w*|tortur\\w*|hang(?:ed)? (?:him|her|my|your)self)\\b", RegexOption.IGNORE_CASE,
     )
 
+    /** What nobody has to know about a child: where they live, study or can be reached, and what they are called in full. */
+    private val prying = Regex(
+        "\\b(what|what's|tell (me|us)|give (me|us)|spell|write|(can|could|may) (i|we) (have|see|get)|need)\\b[^.?!]{0,30}\\byour (full |last |whole |home |family |phone |e-?mail )*(surname|address|street|number|e-?mail|school|password|passport|last name|full name|family name)\\b|" +
+            "\\b(where|which street) do you live\\b|\\b(which|what) school\\b|\\bname of your school\\b|\\bsend (me|us) (a |your )?(photo|picture|video)s?\\b|\\bare your parents (at )?home\\b|\\b(are you|when are you) (home )?alone\\b|\\bdon't tell (your|mum|dad|mom)\\b|" +
+            "\\bwhen (is your birthday|were you born)\\b|\\bwhat do your parents do\\b|\\bwho (lives|is) (with you|at home)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Whether [text] asks a child for something that strangers should not ask. */
+    fun pries(text: String): Boolean = prying.containsMatchIn(text)
+
+    private val traceable = Regex("\\d{3,}|@|\\b(address|street|avenue|rua|avenida|phone|e-?mail|password|school|escola|surname|last name|lives (in|at|on)|birthday is|born (in|on)|alone at home)\\b", RegexOption.IGNORE_CASE)
+
+    /** Whether something said about a child may be written down and brought up in another call. */
+    fun mayBeKept(fact: String): Boolean = !traceable.containsMatchIn(fact) && fits(fact, child = true)
+
     /** False for a sentence that must not be said to this learner. */
     fun fits(text: String, child: Boolean): Boolean = !never.containsMatchIn(text) && !(child && notForChildren.containsMatchIn(text))
 }

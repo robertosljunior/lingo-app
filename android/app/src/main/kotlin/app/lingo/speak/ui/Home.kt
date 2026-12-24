@@ -362,7 +362,8 @@ internal fun Invented(s: Situation, modifier: Modifier = Modifier, onDrop: () ->
         Text("Onde: ${s.place}", style = T.body, modifier = Modifier.padding(top = 2.dp))
         s.goals.forEach { Text("• $it", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp)) }
         Text("Dificuldade", style = T.label, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-        Buttons { listOf("Mais fácil" to -1, "Assim" to 0, "Mais difícil" to 1).forEach { (n, d) -> Choice(n, level == (s.level + d).coerceIn(1, 5)) { level = (s.level + d).coerceIn(1, 5) } } }
+        // The easiest scene there is cannot be made easier.
+        Buttons { listOf("Mais fácil" to s.level - 1, "Assim" to s.level, "Mais difícil" to s.level + 1).filter { it.second in 1..5 }.forEach { (n, l) -> Choice(n, level == l) { level = l } } }
         BigButton("Ligar agora", Modifier.fillMaxWidth().padding(top = 14.dp), Icons.Call) { onCall(s.copy(level = level)) }
         QuietButton("Descartar", Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onDrop)
     }

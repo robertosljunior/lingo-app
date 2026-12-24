@@ -143,7 +143,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         // Sentences the learner said right, only word by word: nothing is worth joining more.
         val own = ArrayDeque(if (r.skill.id == LINK) r.examples.map { it.said }.distinct().filter { speech.of(it).links.size >= 2 && it.count { c -> c == ' ' } in 3..12 }.take(2) else emptyList())
         val pairPool = ArrayDeque(r.skill.contrast?.let { pairs[it] }.orEmpty().filter { !r.isChild || it.first.length <= 7 }.take(26).shuffled(random))
-        val asked = ArrayDeque(questions(r.skill.id).shuffled(random))
+        val asked = ArrayDeque(questions(r.skill.id, r.isChild).shuffled(random))
         val out = ArrayList<Step>()
         var last: BankSentence? = null
         val target = r.skill.phones
@@ -338,6 +338,53 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             "grm.word_choice" to listOf("Have you ever missed a bus or a flight?", "How do people have fun in your city?"),
         )
 
-        fun questions(skillId: String): List<String> = eliciting[skillId] ?: openQuestions
+        private val openForChildren = listOf(
+            "What was the best part of your week?", "Tell me about your favourite game.", "What would you do with a free day tomorrow?", "What is something you are good at?", "What makes you laugh?",
+            "Tell me about an animal you love.", "You are making a film. What happens in it?", "You can build anything today. What do you build?",
+        )
+
+        /**
+         * The same structures for children. Nothing about where they live, who is at home, birthdays or the work of their parents: it
+         * stays on the phone, but nobody should learn that strangers may ask.
+         */
+        private val forChildren = mapOf(
+            "grm.subject" to listOf("What's the weather like today?", "What do you think about dinosaurs?", "It's dark and it's raining. What happens next in the story?"),
+            "grm.there_is" to listOf("What is there in a perfect playground?", "Describe a treehouse. What is in it?", "What is there under a pirate's bed?"),
+            "grm.be_have" to listOf("How do you feel when you skip lunch?", "Are you hungry, thirsty or tired right now?", "How does a dragon feel in the snow?"),
+            "grm.sva" to listOf("What does your favourite hero do every day?", "What does a cat do all day?", "What does a good friend do?"),
+            "grm.question" to listOf("I'm a famous superhero. Ask me three questions!", "I've just come back from the moon. What do you want to ask me?", "I'm thinking of an animal. Ask me questions about it!"),
+            "grm.negative" to listOf("What don't you like to eat?", "What doesn't a robot need?", "What didn't you do last weekend?"),
+            "grm.past" to listOf("What did you play last weekend?", "What did you eat yesterday?", "Tell me about a funny day."),
+            "grm.perfect" to listOf("What have you never done but want to try?", "Which animals have you seen?", "Which games have you won?"),
+            "grm.since_for" to listOf("How long can you stand on one foot?", "How long have you liked your favourite game?"),
+            "grm.article" to listOf("What is on your table right now?", "Describe a monster's bedroom.", "What does a detective need?"),
+            "grm.prep" to listOf("What kind of music do you listen to?", "What are you good at?", "What are monsters afraid of?"),
+            "grm.prep_time" to listOf("Describe your perfect Saturday with times.", "Where does a spider hide in a house?", "Where would you hide a treasure?"),
+            "grm.order" to listOf("What do you like very much, and why?", "What do you always do before you go to bed?"),
+            "grm.embedded" to listOf("You are lost in a castle. Politely ask me where the door is.", "What don't you know about space?"),
+            "grm.plural" to listOf("What would you take to a desert island?", "Which toys does a perfect toy shop have?"),
+            "grm.countable" to listOf("What do you need to make a pizza?", "What does a zoo need?"),
+            "grm.much_many" to listOf("How much water does an elephant drink?", "How many people can play your favourite game?"),
+            "grm.verb_to" to listOf("What do you want to learn this year?", "What do you enjoy doing at weekends?", "What should pirates stop doing?"),
+            "grm.modal" to listOf("What can you do very well?", "What must a good friend never do?", "What should visitors see in Brazil?"),
+            "grm.want_you" to listOf("What do you want me to do now?", "What does a teacher want everybody to do?"),
+            "grm.say_tell" to listOf("Explain a Brazilian game to me.", "What does a pirate say to a friend?"),
+            "grm.make_do" to listOf("What do you do when it rains?", "Tell me how you make a sandwich."),
+            "grm.compare" to listOf("Which is better, dogs or cats? Why?", "Who is stronger, a shark or a lion?", "What is the funniest animal you know?"),
+            "grm.pronoun" to listOf("Tell me about your favourite hero and the hero's friends.", "Tell me about two animals. What do they like?"),
+            "grm.possessive" to listOf("What is your favourite hero's best trick?", "Whose hat is bigger, a wizard's or a cowboy's?"),
+            "grm.ing_now" to listOf("What are you doing right now?", "Imagine a party. What is everybody doing?", "Look around. What is happening?"),
+            "grm.future" to listOf("What are you going to do next weekend?", "What will people do on Mars?"),
+            "grm.conditional" to listOf("What would you do if you could fly?", "If you had a dragon, what would it eat?", "If you could change one thing in the world, what would it be?"),
+            "grm.adverb" to listOf("How does a mouse walk? How does an elephant walk?", "What do you do slowly, and what do you do fast?"),
+            "grm.ed_ing" to listOf("When was the last time you were bored? What was boring?", "What is the most interesting animal you know?"),
+            "grm.word_choice" to listOf("How do people have fun at the beach?", "Have you ever missed a party or a game?"),
+        )
+
+        fun questions(skillId: String, child: Boolean = false): List<String> = if (child) forChildren[skillId] ?: openForChildren else eliciting[skillId] ?: openQuestions
+
+        /** Every skill that has questions of its own. */
+        internal val asking: Set<String> get() = eliciting.keys
+        internal val askingChildren: Set<String> get() = forChildren.keys
     }
 }

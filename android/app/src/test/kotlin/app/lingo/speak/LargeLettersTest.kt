@@ -120,6 +120,8 @@ class LargeLettersTest(private val scale: Float, private val width: Int) {
             assertTrue("the scene begins at $top", top < ui.onRoot().fetchSemanticsNode().size.height / 2f)
         }
         if (width == 360) ui.shot("cena-criada-letra-$scale")
+        // The easiest scene there is has nothing easier to offer.
+        assertEquals(if (cafe.level > 1) 1 else 0, ui.onAllNodes(hasText("Mais fácil")).fetchSemanticsNodes().size)
         assertEquals(emptyList<String>(), ui.brokenWords())
     }
 

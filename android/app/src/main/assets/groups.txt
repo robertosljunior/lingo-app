@@ -328,7 +328,7 @@ words: surprise, cake, invite, hide, keep a secret
 = candles | little lights made of wax, on a cake | velas
 = shout | say something very loudly | gritar
 who: Tom / Priya / Elena / Sofia
-A: Are you alone, {name}? Nobody can hear this.
+A: Shh, {name}! Can anybody hear us? This is a secret.
 B: It's {who}'s birthday next week, and we're planning a surprise party!
 A~ Shh! Not so loud!
 B: Sorry. A surprise party.
