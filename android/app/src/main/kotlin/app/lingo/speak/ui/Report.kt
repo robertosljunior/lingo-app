@@ -115,6 +115,16 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text("Relendo a conversa para achar jeitos mais naturais de dizer o que você disse. Eles aparecem aqui embaixo.", style = T.body, color = L.c.ink) }
         }
 
+        // One thing that really went well, in the learner's own words, before any number.
+        val best = remember(d.turns) { if (waiting) null else mine.filter { t -> t.grammar()?.isCorrect != false }.mapNotNull { t -> (t.speech() as? SpeechAssessment.Assessed)?.takeIf { it.words.size >= 5 && it.scores.overall >= 80 }?.let { t to it.scores.overall } }.maxByOrNull { it.second } }
+        best?.let { (t, mark) ->
+            Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) {
+                Text("A sua melhor frase", style = T.label, color = L.c.good)
+                Text("“${t.text}”", style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 4.dp))
+                Text("$mark pontos", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+
         if (waiting) {
             Arriving(mine, Modifier.padding(top = 20.dp))
         } else if (short) {
@@ -137,6 +147,10 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             }
             if (silent) Text("Escrevendo não há sons para avaliar. Quando puder, responda em voz alta.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
             else if (notes.margin > 0) Text("Uma ligação deste tamanho pode errar uns ${notes.margin} pontos para mais ou para menos. O que vale é a soma de várias.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+        }
+        if (d.modules.isNotEmpty()) {
+            Section("Para praticar agora")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.take(2).forEach { m -> ModuleCard(m) { nav.go(Lesson(m.id)) } } }
         }
         if (s.wordsPerMinute != null) Pace(mine)
         val connected = kit.knowledge.connected
@@ -164,11 +178,6 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                     }
                 }
             }
-        }
-
-        if (d.modules.isNotEmpty()) {
-            Section(if (d.modules.size == 1) "Aula feita para você" else "Aulas feitas para você")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.forEach { m -> ModuleCard(m) { nav.go(Lesson(m.id)) } } }
         }
 
         Section("O que você disse")

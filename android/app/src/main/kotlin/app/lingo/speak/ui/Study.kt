@@ -158,12 +158,10 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
             Panel(Modifier.padding(top = 16.dp), color = L.c.accentSoft) { Text(s.howTo, style = T.strong) }
             if (s.examples.isNotEmpty()) Text(s.examples.joinToString("   "), style = T.speech, color = L.c.ink, modifier = Modifier.padding(top = 16.dp))
             val both = remember(evidence) { EarAndMouth.of(evidence.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis) }) }
-            if (both.ear != null || both.mouth != null) {
+            val all = listOf("Conversando" to both.talking, "Lendo em voz alta" to both.reading, "De ouvido" to both.ear).filter { it.second != null }
+            if (all.isNotEmpty()) {
                 Section("Como está")
-                Panel {
-                    both.mouth?.let { Dimension("Na sua fala", (it * 100).toInt()) }
-                    both.ear?.let { Box(Modifier.padding(top = if (both.mouth == null) 0.dp else 14.dp)) { Dimension("De ouvido", (it * 100).toInt()) } }
-                }
+                Panel { all.forEachIndexed { i, (name, share) -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(name, (share!! * 100).toInt()) } } }
             }
             val mine = evidence.filter { it.outcome < 0.5 && it.said != null }.distinctBy { it.said }.take(8)
             if (mine.isNotEmpty()) {

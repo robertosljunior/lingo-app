@@ -58,7 +58,11 @@ class WeekReviewTest {
         assertEquals("snd.ih_iy", model(slips + heard).needs(now).first().skill.id)
         val both = EarAndMouth.of(slips + heard)
         assertEquals(1.0, both.ear!!, 1e-9)
-        assertEquals(0.0, both.mouth!!, 1e-9)
+        assertEquals(0.0, both.talking!!, 1e-9)
+        assertEquals("nobody read it aloud", null, both.reading)
+        // What only works while reading has not arrived in the talk yet.
+        val read = EarAndMouth.of(slips + seen("snd.ih_iy", 1, 1.0, 6, setting = Setting.READING))
+        assertEquals(1.0 to 0.0, read.reading to read.talking)
         assertEquals("three times is luck", null, EarAndMouth.of(heard.take(3)).ear)
     }
 }

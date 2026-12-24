@@ -113,15 +113,18 @@ class LearnerModel(states: Collection<SkillState> = emptyList()) {
     }
 }
 
-/** How often one skill went well when it was heard and when it was said, 0..1; null while there is too little to tell. */
-class EarAndMouth private constructor(val ear: Double?, val mouth: Double?) {
+/**
+ * How often one skill went well, 0..1, when it was heard, when it was read aloud and when it came by itself in a talk; null while
+ * there is too little to tell. What only works while reading has not arrived yet.
+ */
+class EarAndMouth private constructor(val ear: Double?, val reading: Double?, val talking: Double?) {
     companion object {
         private const val ENOUGH = 4
 
         fun of(evidence: List<Evidence>): EarAndMouth {
             fun share(e: List<Evidence>) = if (e.size < ENOUGH) null else e.sumOf { it.weight * it.outcome } / e.sumOf { it.weight }.coerceAtLeast(1e-6)
-            val (heard, said) = evidence.partition { it.setting == Setting.LISTENING }
-            return EarAndMouth(share(heard), share(said))
+            fun of(vararg s: Setting) = share(evidence.filter { it.setting in s })
+            return EarAndMouth(of(Setting.LISTENING), of(Setting.READING, Setting.DRILL), of(Setting.CONVERSATION))
         }
     }
 }
