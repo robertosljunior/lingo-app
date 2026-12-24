@@ -72,9 +72,9 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 31 | Resultado por fronteira | **Falta** | a fazer |
-| 32 | Possível e observado | **Falta.** Só há a regra do texto | a fazer |
-| 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | a fazer |
+| 31 | Resultado por fronteira | **Falta** | em parte · pronto no app, **desligado** até a medida passar no critério (147) |
+| 32 | Possível e observado | **Falta.** Só há a regra do texto | em parte · `79987d0`: o texto diz onde pode ligar, o som diz se ligou, e a dúvida não conta. Desligado até a medida passar |
+| 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | em parte · medida em laboratório com nativos, vozes e alunos; ainda não passa (147) |
 | 34 | Pausa pelo contexto | **Falta** | a fazer |
 | 35 | Consoante e vogal | **Parte.** Marcada no texto | a fazer |
 | 36 | Vogal e vogal | **Parte.** Marcada no texto | a fazer |
@@ -163,9 +163,9 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 91 | Regressão do primeiro lote | **Falta** | em parte · `ee96031`, `105a247`: testes dos itens feitos |
-| 92 | Fronteiras rotuladas | **Falta** | a fazer |
+| 92 | Fronteiras rotuladas | **Falta** | feito · `2cbc675`: 55 mil fronteiras de leitores nativos e 13 mil de vozes, em blocos e ligadas, em todos os ritmos |
 | 93 | Critério AND-07 | **Não passa** como foi escrito (precisão 25% contra professores) | a fazer |
-| 94 | Validação da fala conectada | **Falta** | a fazer |
+| 94 | Validação da fala conectada | **Falta** | em parte · `2cbc675`: laboratório automático, com a nota de fluência dos professores como prova independente |
 | 95 | Variedade real | **Parte.** 223 textos em 240 atividades montadas; sem jornada com histórico | a fazer |
 | 96 | Aparelhos e orçamento | **Falta** celular físico | depende de aparelho |
 | 97 | Uso offline | **Parte.** Funciona, sem teste | a fazer |
@@ -193,8 +193,51 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | a fazer |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
 | 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | a fazer |
-| 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | a fazer |
+| 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | feito · `65ce6f8` |
 | 118 | Medir a memória da conversa livre na placa de vídeo de um celular de verdade | o limite foi afrouxado com base em emulador e voltou atrás | depende de aparelho |
+
+### Revisão independente de 24/12/2026
+
+Um revisor que não escreveu o código leu tudo o que mudou desde a 0.2.1 e parte do que já existia: 26 achados, 19 deles com um teste
+que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Antigo” quer dizer que já estava na 0.2.1.
+
+| Nº | O que acontecia | Situação |
+|---|---|---|
+| 119 | Um “não” recebia resposta de “sim”: “I can’t swim” → “Then the sea is your friend”; “He’s not breathing” → “very good news” | feito · `79987d0`, sozinho e em grupo |
+| 120 | Frases comuns desligavam a chamada: “It’s so good to see you!”, “Where do I have to go?” (antigo) | feito · `79987d0` |
+| 121 | **Suspeita principal das duas quedas no celular do dono:** “Criar e ligar” carregava o modelo de linguagem sem ver se cabia, e depois a ligação somava vozes e ouvido por cima (antigo) | feito · `79987d0`: pergunta antes, e devolve o modelo se faltar espaço. A prova é o registro de falhas do aparelho |
+| 122 | A lacuna de “can’t” pedia “can”, e a frase certa era dada como errada | feito · `79987d0`: conferido em todas as lacunas que as aulas montam |
+| 123 | Cinco surpresas contradiziam a cena (o encanador só podia “amanhã de manhã” e chegava “às quatro”) | feito · `79987d0`: reescritas |
+| 124 | Ao desligar, quem dá as notas entrava na memória por cima de todos os outros (antigo) | feito · `79987d0`: vozes e ouvido saem antes |
+| 125 | Uma vírgula duvidosa fazia o app pedir para repetir um “Yes.” claro | feito · `79987d0` |
+| 126 | “Two nights.” ouvia “Can you give me an example?” (antigo) | feito · `79987d0` |
+| 127 | Cena própria com duas ou três pessoas acabava depois de uma resposta, ou nunca (antigo) | feito · `79987d0` |
+| 128 | “What’s the rent?” recebia o significado de “rent”; “Two nights?” recebia “não sei” | feito · `79987d0` |
+| 129 | “I repeat: one in the morning…” era tomado como pedido de ajuda (antigo) | feito · `79987d0` |
+| 130 | A colega de dez anos dizia “I’m forty-one” | feito · `79987d0`: a cena responde primeiro |
+| 131 | “No problem” → “I’m sorry to hear that”; “I was not happy” → “Brilliant!” (antigo) | feito · `79987d0` |
+| 132 | Sair do app enquanto a pessoa pensava engolia a resposta (antigo) | feito · `79987d0`: ela é dita na volta. Ensaio novo no emulador |
+| 133 | Desligar enquanto toca e ligar de novo: a primeira ligação tirava o som e os modelos da segunda (antigo) | feito · `79987d0` |
+| 134 | Modelo fechado pela metade continuava “carregado” até reiniciar (antigo) | feito · `79987d0` |
+| 135 | Ser fechado em segundo plano contava como queda da conversa livre (antigo) | feito · `79987d0` |
+| 136 | Toque duplo abria duas ligações, terminava a aula duas vezes e pulava uma frase sem ela aparecer (antigo) | feito · `79987d0` |
+| 137 | Sílaba forte errada em palavras com duas pronúncias (“subJECT”), “kinda you”, “hundred” como passado | feito · `79987d0`: na dúvida, sem marca |
+| 138 | Palavra que faltou ainda subia a nota final da aula | feito · `79987d0` |
+| 139 | Com letra muito grande, os objetivos empurravam o botão de desligar para fora da tela | feito · `79987d0`. Ensaio novo no emulador |
+| 140 | Apagar o único perfil deixava o app em branco e podia deixar gravações para trás (antigo) | feito · `79987d0` |
+| 141 | Miudezas: surpresa prometida que nunca vinha, ninguém interrompia ninguém nos grupos, sem espaço no celular a ligação caía, inglês torto em nove falas, duas falas impróprias para criança | feito · `79987d0` |
+| 142 | Revisões de frases criadas pela 0.2.1 podem ter sido corrigidas só em parte | a fazer, junto com o banco novo (21 a 29). As aulas já não usam essas correções |
+
+### Estudo dos modelos de 24/12/2026
+
+| Nº | Melhoria | Medido | Situação |
+|---|---|---|---|
+| 143 | Prova com **brasileiros de verdade**: 58 pessoas no Speech Accent Archive, 33 com transcrição feita à mão (CC BY-NC-SA, só para prova) | Z final vira S em 48% das vezes, DH vira D em 42%, “ship” vira “sheep” em 34%, TH vira T, F ou S em 28%, “bad” vira “bed” em 5% | a fazer |
+| 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | a fazer, depois do ouvido novo |
+| 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | a fazer, depois do ouvido novo |
+| 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | a fazer: treino em preparação |
+| 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte | em treino. Critério: achar 80% e errar no máximo 3% com nativos, também em fala lenta |
+| 148 | Saber quando a pessoa terminou de falar pelo jeito da voz, não só pelo silêncio | não medido | a fazer |
 
 ## Entregas
 

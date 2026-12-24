@@ -14,7 +14,7 @@ régua, e aqui está o que passa e o que não passa.
 |---|---|---|
 | AND-00 #116 base congelada | PWA intacto: nada mudou fora de `android/`, `docs/` e dos fluxos novos | Matriz de portabilidade: não se aplica, ver [ADR 0001](../adr/0001-motor-novo.md) |
 | AND-01 #117 projeto e CI | Feito: `android.yml` testa, analisa e monta a cada mudança | — |
-| AND-02 #118 corpus e protocolo | Feito com gravações públicas, separadas por falante | Não há brasileiros nas gravações: não existe corpus aberto |
+| AND-02 #118 corpus e protocolo | Feito com gravações públicas, separadas por falante | Não há brasileiros nas gravações. (Corrigido em 24/12: existe um corpus aberto, o Speech Accent Archive, com 58 brasileiros; entra como prova, item 143 da [evolução](../evolucao.md)) |
 | AND-03 #119 modelo de fonemas | Feito: modelo escolhido, convertido e publicado com SHA-256 | — |
 | AND-04 #120 captura e inferência | Feito, igual ao laboratório nos testes | Medir em celular |
 | AND-05 #121 léxico e alinhamento | Feito, com variantes e fala emendada | — |
