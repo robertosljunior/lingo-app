@@ -27,17 +27,19 @@ vezes numa ligação. O aparelho e a memória dele ainda não são conhecidos. *
 
 O mesmo caminho (perfil novo, cena “pedir um café e um bolo numa padaria”, sete falas, relatório, segunda ligação com cinco
 falas) foi feito por um programa em quatro aparelhos virtuais, com o modelo grande de verdade
-(`android-lab-phone.yml`):
+(`android-lab-phone.yml`), três vezes na versão nova e duas ou três na 0.1.0:
 
-| | 0.1.0, 6 GB | 0.1.0, 8 GB | Agora, 6 GB | Agora, 8 GB |
+| No pior momento | 0.1.0, 6 GB | 0.1.0, 8 GB | Agora, 6 GB | Agora, 8 GB |
 |---|---|---|---|---|
-| Memória que só o Lingo usa, no pior momento | 2.376 MB | 2.559 MB | 826 MB | 1.002 MB |
-| Memória disponível no aparelho, no pior momento | 2.129 MB | 3.552 MB | 3.371 MB | 5.020 MB |
-| Outros apps fechados pelo Android | 32 | 0 | 0 | 0 |
+| Memória que só o Lingo usa | 2,1 a 2,5 GB | 2,2 a 2,6 GB | 0,8 a 0,9 GB | 0,8 a 1,0 GB |
+| Memória disponível no aparelho | 1,9 a 2,3 GB | 3,6 a 3,9 GB | 3,3 a 3,4 GB | 5,0 a 5,2 GB |
+| Outros apps fechados pelo Android | 2 a 32 | 0 | 0 a 3 | 0 |
 | O Lingo caiu | não | não | não | não |
 
+Uma terceira ligação, com uma cena própria para duas pessoas (“combinar um churrasco”), chegou a 1,1 GB na versão nova.
+
 Na 0.1.0 a memória ainda **crescia de uma ligação para outra** e não voltava, o que combina com a história de que a
-primeira deu certo e as quedas vieram depois. No aparelho de 6 GB, no pior momento de cada etapa:
+primeira deu certo e as quedas vieram depois. Na primeira das rodadas, no aparelho de 6 GB, no pior momento de cada etapa:
 
 | | 1ª ligação | Relatório | 2ª ligação | Relatório |
 |---|---|---|---|---|
@@ -60,7 +62,7 @@ Medido no aparelho virtual, contando só o que é do app e o sistema não pode s
 | Cada pacote das outras vozes | 190 MB depois de uma frase longa | 45 MB | Memória de trabalho nunca devolvida |
 | **Uma ligação com o modelo grande** | **1,7 GB** | **0,5 a 0,6 GB** | |
 
-Depois de desligar, o relatório abre em 51 s em vez de 161 s nesse aparelho, que faz tudo no processador: as notas vêm
+Depois de desligar, o relatório abre em 35 a 51 s em vez de 108 a 227 s nesses aparelhos, que fazem tudo no processador: as notas vêm
 primeiro, e as sugestões do modelo de linguagem entram na tela quando ficam prontas.
 
 O tempo ficou igual para as palavras (59 s contra 58 s em 196 s de fala) e menor para a voz de Grace e Marcus. As outras
@@ -108,7 +110,8 @@ pessoa o que disser.
 
 No emulador, com o modelo grande de verdade (2,5 GB): cena criada a partir de “pedir um café e um bolo numa padaria”,
 ligação, resposta escrita, relatório; ligação de uma pessoa e em grupo com três interrupções seguidas de três respostas cada;
-desligar no meio; relatório depois de cada uma. As quatro quedas de propósito (erro, falha interna, travamento, encerrado
+desligar no meio; relatório depois de cada uma; cena própria com duas pessoas; ligar de novo enquanto o modelo ainda relia a conversa
+anterior. As quatro quedas de propósito (erro, falha interna, travamento, encerrado
 pelo sistema), cada uma contada certo ao reabrir. Atualização da 0.1.0 para a 0.2.0 com download real das vozes.
 
 ## O que não funciona bem, ou não se sabe
