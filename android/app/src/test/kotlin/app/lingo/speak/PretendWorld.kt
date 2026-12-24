@@ -154,8 +154,7 @@ object World : VoiceMeter {
         .setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = 6_000_000_000L; availMem = 4_000_000_000L; threshold = 200_000_000L; lowMemory = low })
 
     /** The last lines of the technical record: why something did not happen on another computer. */
-    fun notes(): String = kit.app.filesDir.walk().filter { it.isFile && it.name.startsWith("notes") }.joinToString("
-") { it.readText().takeLast(3_000) }
+    fun notes(): String = kit.app.filesDir.walk().filter { it.isFile && it.name.startsWith("notes") }.joinToString(" ... ") { it.readText().takeLast(3_000) }
 
     /** The package "conversa livre" is on this phone. */
     fun withMind() = File(kit.app.filesDir, "models/mind/dev.litertlm").apply { parentFile!!.mkdirs(); writeText("pretended") }
