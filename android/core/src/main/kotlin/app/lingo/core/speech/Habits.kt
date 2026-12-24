@@ -30,6 +30,9 @@ data class Habit(
     enum class Where {
         ANY, FIRST, LAST, FRONT, STRESS,
 
+        /** Neither the first sound of the word nor the last: "mother", "months". */
+        INNER,
+
         /** First of all, before M, N or L, where Portuguese lends its voice to the S: "znow". */
         HUMMING,
     }
@@ -122,6 +125,7 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
         Habit.Where.ANY -> true
         Habit.Where.FIRST -> k == 0
         Habit.Where.LAST -> k == word.lastIndex
+        Habit.Where.INNER -> k in 1 until word.lastIndex
         Habit.Where.FRONT -> k < word.lastIndex && (word[k + 1].phone == Phone.IY || word[k + 1].phone == Phone.IH)
         Habit.Where.STRESS -> word[k].stress > 0
         Habit.Where.HUMMING -> k == 0 && word.size > 1 && word[1].phone in humming

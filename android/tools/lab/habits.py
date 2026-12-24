@@ -8,6 +8,7 @@ usage: python habits.py candidates <out.json>
        python habits.py swaps    <british|american> <piper dir> <british lexicon> <lexicon.bin> <sentences.bin> <out dir> <fit|check> <shard> <shards>
        python habits.py learners <speechocean762 dir> <out dir> <shard> <shards>
        python habits.py decide   <out dir> <results dir...>
+       python habits.py renew    <habits.json of the app> <habits.json of decide> <out.json> <sound@place...>
        python habits.py report   <out.json> <results dir...>
 
 A results dir has list.jsonl (written here) and heard.jsonl (written by the app).
@@ -40,7 +41,9 @@ import ctc_gop as G  # noqa: E402
 VOWELS = set("AA AE AH AO AW AY EH ER EY IH IY OW OY UH UW".split())
 # expected sound, what Portuguese puts there, where, spelling in the British voice: right -> wrong, how typical it is
 HABITS = [
-    ("TH", "S", "ANY", "θ", "s", 2), ("TH", "F", "ANY", "θ", "f", 2), ("TH", "T", "ANY", "θ", "t", 2), ("DH", "D", "ANY", "ð", "d", 2), ("DH", "Z", "ANY", "ð", "z", 1),
+    # By its place in the word: judged all together, natives lost 14% of the TH at the end of "month" and 8% of those inside
+    # "without", and nobody noticed, because most TH are at the beginning, where only 1.5% were doubted.
+    ("TH", "S", "FIRST", "θ", "s", 1), ("TH", "F", "FIRST", "θ", "f", 1), ("TH", "T", "FIRST", "θ", "t", 1), ("DH", "D", "FIRST", "ð", "d", 1.2), ("DH", "Z", "FIRST", "ð", "z", .6),
     # Vowels are judged where the word is strong: in "because" and "decide" natives themselves vary.
     ("IH", "IY", "STRESS", "ɪ", "iː", 2), ("IY", "IH", "STRESS", "iː", "ɪ", 2), ("AE", "EH", "STRESS", "æ", "ɛ", 1.5), ("EH", "AE", "STRESS", "ɛ", "æ", 1), ("EH", "EY", "STRESS", "ɛ", "eɪ", 1),
     ("R", "HH", "FIRST", "ɹ", "h", 2), ("HH", "R", "FIRST", "h", "ɹ", 2), ("HH", "-", "FIRST", "h", "", 1), ("T", "CH", "FRONT", "t", "tʃ", 2), ("D", "JH", "FRONT", "d", "dʒ", 2),
@@ -52,9 +55,11 @@ HABITS = [
     # "Znow", "zmall": Portuguese lends its voice to an S before M, N and L. In the hand transcriptions of the Speech Accent
     # Archive 33 Brazilians do it in 39% of the cases, and 185 natives never.
     ("S", "Z", "HUMMING", "s", "z", 2),
+    ("TH", "S", "INNER", "θ", "s", .5), ("TH", "F", "INNER", "θ", "f", .5), ("TH", "T", "INNER", "θ", "t", .5), ("DH", "D", "INNER", "ð", "d", .8), ("DH", "Z", "INNER", "ð", "z", .4),
+    ("TH", "S", "LAST", "θ", "s", .5), ("TH", "F", "LAST", "θ", "f", .5), ("TH", "T", "LAST", "θ", "t", .5),
 ]
 # Rows that came later draw their own luck, so that the older ones keep their sentences and their voices.
-LATER = {"S>Z@HUMMING"}
+LATER = {"S>Z@HUMMING"} | {f"{s}>{b}@{w}" for s, b in (("TH", "S"), ("TH", "F"), ("TH", "T"), ("DH", "D"), ("DH", "Z")) for w in ("INNER", "LAST")}
 # The voices say "sheep" for "ship" with a long vowel; Brazilians say a short one, which is harder to tell. Those are extra
 # examples of the same habit: the limits have to cope with them, and the report counts them apart, as "IH>IY@STRESS, short".
 SHORT = {"IH>IY@STRESS": "i"}
@@ -113,7 +118,7 @@ def places(h, ph):
             if last and p in "B D G K P T F V CH JH S Z".split() and len(ph) > 2:
                 out.append(i)
             continue
-        if p != c or where == "LAST" and not last or where == "FIRST" and not first or where == "STRESS" and s < 1:
+        if p != c or where == "LAST" and not last or where == "FIRST" and not first or where == "INNER" and (first or last) or where == "STRESS" and s < 1:
             continue
         if where == "FRONT" and (last or ph[i + 1][0] not in ("IY", "IH")):
             continue
@@ -380,6 +385,11 @@ def values(rows, w, f):
 # real native speakers a quarter of this is seen.
 MAYBE, SURE = float(os.environ.get("MAYBE", .04)), float(os.environ.get("SURE", .01))
 
+# And no sound of real natives may be doubted more often than this in any place of a word, however rare it is: whoever trains
+# the TH of "month" says it twenty times in a lesson, and does not care how rare it is in books. All the habits of a sound
+# share it: when each of the three of TH had it for itself, natives lost 7% at the end of words instead of 5% at most.
+OFTEN, OFTEN_SURE = float(os.environ.get("OFTEN", .03)), float(os.environ.get("OFTEN_SURE", .01))
+
 
 def smooth(v, t):
     """Share of values above t if every value could have come out one unit higher or lower."""
@@ -400,17 +410,22 @@ def decide(out, folders):
             b = values(ev["bad"][k], *mine)
             t = np.quantile(b, np.linspace(.02, .9, 45))
             t = np.r_[t, t[-1] + 2, t[-1] + 5]
-            alarm = np.zeros(len(t))
+            alarm, often = np.zeros(len(t)), np.zeros(len(t))
             for g in ("native", "good"):
                 if ev[g][k]:
-                    alarm = np.maximum(alarm, smooth(values(ev[g][k], *mine), t) * len(ev[g][k]) / words[g])
-            res[k] = t, smooth(b, t), alarm
+                    a = smooth(values(ev[g][k], *mine), t)
+                    alarm = np.maximum(alarm, a * len(ev[g][k]) / words[g])
+                    if g == "native" and len(ev[g][k]) >= 40:
+                        often = a
+            res[k] = t, smooth(b, t), alarm, often
         return res
 
-    def share(c, budget):
-        """One price for every false alarm, so that all habits together stay within the budget."""
+    def share(c, budget, most):
+        """One price for every false alarm, so that all habits together stay within the budget; and none of them above its own ceiling."""
+        crowd = collections.Counter((k[0].split(">")[0], k[0].split("@")[1], k[1]) for k in c)
+
         def buy(price):
-            pick = {k: int(np.argmax(typical[k[0]] * found - price * alarm)) for k, (t, found, alarm) in c.items()}
+            pick = {k: int(np.argmax(np.where(often <= most / crowd[k[0].split(">")[0], k[0].split("@")[1], k[1]], typical[k[0]] * found - price * alarm, -1e9 - often))) for k, (t, found, alarm, often) in c.items()}
             return pick, sum(c[k][2][i] for k, i in pick.items())
         lo, hi = 1e-3, 1e6
         for _ in range(50):
@@ -423,7 +438,7 @@ def decide(out, folders):
     for f in (.005, .02, .05, .1):
         for w in (0, .5, 1, 1.5, 2, 3, 4):
             c = curves(w, f)
-            s = share(c, MAYBE)[2]
+            s = share(c, MAYBE, OFTEN)[2]
             if best is None or s > best[0]:
                 best = s, w, f
             if f == .02:
@@ -433,19 +448,19 @@ def decide(out, folders):
     own = {k: balance(ev["bad"][k], ev["native"][k] + ev["good"][k]) for k in keys}
     trust = {k: t or (w, f) for k, t in own.items()}
     c = curves(w, f, trust)
-    maybe, total, s = share(c, MAYBE)
-    sure, total_sure, s_sure = share(c, SURE)
+    maybe, total, s = share(c, MAYBE, OFTEN)
+    sure, total_sure, s_sure = share(c, SURE, OFTEN_SURE)
     print(f"each habit its own: {100 * s:.1f}% found with alarms in {100 * total:.2f}% of the words; sure: {100 * s_sure:.1f}% with {100 * total_sure:.2f}%")
     rows, ends = [], {k: {"limit": -2.0, "sure": 1.0} for k in ("vowelBefore", "vowelAfter")}
-    print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words |  sure  found | weight floor")
+    print(f"{'habit':16s} {'where':7s} {'calm':>6s} {'slips':>5s} | limit  found alarms/1000 words, of the native sounds |  sure  found | weight floor")
     for h in HABITS:
         for little in (False, True):
             k = name(h), little
             if k not in c:
                 continue
-            t, found, alarm = c[k]
+            t, found, alarm, often = c[k]
             i, j = maybe[k], max(sure[k], maybe[k])
-            print(f"{k[0]:16s} {'little' if little else 'other':7s} {len(ev['native'][k]) + len(ev['good'][k]):6d} {len(ev['bad'][k]):5d} | {t[i]:6.2f} {100 * found[i]:4.0f}% {1000 * alarm[i]:6.2f} | {t[j]:6.2f} {100 * found[j]:4.0f}% | {'%5g %g' % own[k] if own[k] else ''}")
+            print(f"{k[0]:16s} {'little' if little else 'other':7s} {len(ev['native'][k]) + len(ev['good'][k]):6d} {len(ev['bad'][k]):5d} | {t[i]:6.2f} {100 * found[i]:4.0f}% {1000 * alarm[i]:6.2f} {100 * often[i]:5.1f}% | {t[j]:6.2f} {100 * found[j]:4.0f}% | {'%5g %g' % own[k] if own[k] else ''}")
             if h[1] == "+":
                 ends["vowelBefore" if h[2] == "CLUSTER" else "vowelAfter"] = {"limit": round(float(t[i]), 2), "sure": round(float(t[j]), 2)}
             elif found[i] >= .15:
@@ -460,6 +475,23 @@ def decide(out, folders):
     print("kept", len(rows), "rows;", ends)
 
 
+def renew(today, fresh, out, *which):
+    """Only some rows of the app are set again, for example TH@LAST; all the others stay as they were examined.
+
+    Every fit draws other voices, and so it moves all the limits a little: two fits with the same code found 43% and 39% of
+    the slips in little words. Whoever repairs one habit should not draw lots for the other sixty."""
+    a, b = (json.load(open(p, encoding="utf8")) for p in (today, fresh))
+    which = {tuple(w.split("@")) for w in which}
+    for r in a["habits"]:
+        # What was said of a sound anywhere in a word holds for its beginning, where nearly all of the examples were.
+        if r["where"] == "ANY" and any(s == r["sound"] for s, _ in which):
+            r["where"] = "FIRST"
+    kept = [r for r in a["habits"] if (r["sound"], r["where"]) not in which]
+    new = [{**r, **({"ear": r.get("ear") or b["ear"]} if r["becomes"] else {})} for r in b["habits"] if (r["sound"], r["where"]) in which]
+    json.dump({**a, "habits": kept + new}, open(out, "w"), indent=1)
+    print("kept", len(kept), "rows, set again:", ", ".join(f"{r['sound']}>{r['becomes']}@{r['where']}" for r in new))
+
+
 # ---------------------------------------------------------------------------------- counting
 
 def report(out, folders):
@@ -468,6 +500,7 @@ def report(out, folders):
     blame = collections.defaultdict(collections.Counter)
     slips = collections.defaultdict(collections.Counter)
     marks = collections.defaultdict(list)
+    placed = collections.defaultdict(lambda: [0, 0])
     refused = collections.Counter()
     pairs = collections.defaultdict(list)
     for item, row in results(folders):
@@ -485,6 +518,10 @@ def report(out, folders):
         if kind == "native" or kind == "swap" and item["good"]:
             c = calm[group]
             for q in w:
+                for i, s in enumerate(q["sounds"]):
+                    p = placed["natives" if kind == "native" else "synthetic", s.split()[0], "first" if i == 0 else "last" if i == len(q["sounds"]) - 1 else "inner"]
+                    p[0] += 1
+                    p[1] += not s.split()[2].startswith("GOOD")
                 c["words"] += 1
                 c["said"] += bool(q["said"])
                 c["sure"] += any(s.endswith("!") for s in q["said"])
@@ -538,6 +575,7 @@ def report(out, folders):
         bad, off = a < .75, a < 1.5
         R["experts"][g] = {"sounds": len(a), "wrong for the experts %": pct(bad.sum(), len(a)), "marked %": pct(said.sum(), len(a)), "marked and wrong %": pct((said & bad).sum(), said.sum()), "marked and not perfect %": pct((said & off).sum(), said.sum()),
                            "wrong and marked %": pct((said & bad).sum(), bad.sum()), "right but marked %": pct((said & ~bad).sum(), (~bad).sum()), "sure and wrong %": pct((sure & bad).sum(), sure.sum()), "sure and not perfect %": pct((sure & off).sum(), sure.sum())}
+    R["good sounds marked, by place"] = {g: {f"{s} {w}": {"n": n, "%": pct(k, n)} for (h, s, w), (n, k) in sorted(placed.items(), key=lambda t: -t[1][1] / t[1][0]) if h == g and n >= 40 and k} for g in ("natives", "synthetic")}
     # Each sound by itself: what holds for all of them together may hold for none of them.
     R["by sound"] = {}
 
@@ -558,7 +596,9 @@ def report(out, folders):
             rows[str(ph)] = {"n": int(m.sum()), "tp fp fn tn": [tp, fp, fn, tn], "precision %": share(tp, tp + fp), "recall %": share(tp, tp + fn), "false alarms %": share(fp, fp + tn)}
         R["by sound"][g] = rows
     json.dump(R, open(out, "w"), indent=1)
-    print(json.dumps({k: v for k, v in R.items() if k != "by sound"}, indent=1))
+    print(json.dumps({k: v for k, v in R.items() if k not in ("by sound", "good sounds marked, by place")}, indent=1))
+    for g, rows in R["good sounds marked, by place"].items():
+        print(f"good sounds of {g} that were marked:", "; ".join(f"{k} {v['%']}% of {v['n']}" for k, v in list(rows.items())[:24]))
     for g, rows in R["by sound"].items():
         print(g)
         for ph, r in sorted(rows.items(), key=lambda t: -(t[1]["tp fp fn tn"][0] + t[1]["tp fp fn tn"][2])):
@@ -577,5 +617,7 @@ if __name__ == "__main__":
         learners(a[1], a[2], int(a[3]), int(a[4]), *a[5:6])
     elif a[0] == "decide":
         decide(a[1], a[2:])
+    elif a[0] == "renew":
+        renew(*a[1:])
     else:
         report(a[1], a[2:])
