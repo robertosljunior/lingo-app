@@ -7,7 +7,7 @@ usage: python voice_rivals.py say <engine> <folder of the models> <british.txt> 
 
 Each engine plays six parts, so that like is compared with like: a woman and a man from the USA, a woman and a man from
 Britain, a child and an old lady. An engine without somebody for a part leaves it out. "now" is the app as it is, "calm" are
-the same voices at the pace of people who talk, with their pauses. Everything runs here, on a processor, without a network.
+the same voices at the pace of people who talk, with their pauses and with as little chance as their makers advise. Everything runs here, on a processor, without a network.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def app(folder, british, american, calm):
         pack, words = A.PACKS[v["pack"]]
         key = v["pack"]
         if key not in packs:
-            packs[key] = A.Piper(os.path.join(folder, f"vits-piper-{pack}-int8"), british if words == "british" else american, .6, .75)
+            packs[key] = A.Piper(os.path.join(folder, f"vits-piper-{pack}-int8"), british if words == "british" else american, *((.333, .333) if calm else (.6, .75)))
         tts, slow = packs[key], float(np.clip((145 if name == "dorothy" else 165) / pace.get(name, 250), .5, 1)) if calm else 1.0
 
         def say(text):
@@ -109,8 +109,8 @@ def pocket(folder, whole):
             o = tts.generate(text, g, lambda *a: first.append(time.time() - t) or 1)
             return np.asarray(o.samples, np.float64), o.sample_rate, first[0], time.time() - t
         return say
-    # Of the recordings of VCTK that the app uses, one is a woman and one a man, both from Britain.
-    return {"uk woman": one("grace"), "uk man": one("marcus")}
+    # The two recordings of VCTK that the app uses are of Americans.
+    return {"us woman": one("grace"), "us man": one("marcus")}
 
 
 def repair(src, dst):
@@ -189,7 +189,7 @@ def zipvoice(folder):
             o = tts.generate(text, g, lambda *a: first.append(time.time() - t) or 1)
             return np.asarray(o.samples, np.float64), o.sample_rate, first[0] if first else time.time() - t, time.time() - t
         return say
-    return {"uk woman": one("grace"), "uk man": one("marcus")}
+    return {"us woman": one("grace"), "us man": one("marcus")}
 
 
 ENGINES = {

@@ -21,7 +21,7 @@ env:
   VOC: https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models
   ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
   # Words a minute of the voices as the app uses them, from the audit (android-lab-voice-audit.yml).
-  PACE: '{"mei": 250, "olivia": 250, "tom": 250, "zoe": 250, "dorothy": 250}'
+  PACE: '{"mei": 259, "olivia": 265, "tom": 259, "zoe": 258, "dorothy": 225}'
 
 jobs:
   say:
