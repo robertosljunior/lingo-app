@@ -1,17 +1,23 @@
 package app.lingo.speak.audio
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import androidx.core.content.ContextCompat
 
 /**
  * Asks music and other apps to stop while somebody talks or studies, and tells when something more
- * important needs the sound, such as a real phone call.
+ * important needs the sound, such as a real phone call, or when the headphones are pulled out: nobody
+ * wants the talk to go on aloud in the bus.
  */
-class Quiet(context: Context) {
+class Quiet(private val context: Context) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private var request: AudioFocusRequest? = null
+    private var unplugged: BroadcastReceiver? = null
 
     @Synchronized
     fun ask(onLost: () -> Unit) {
@@ -20,6 +26,9 @@ class Quiet(context: Context) {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) onLost() }
             .build().also(manager::requestAudioFocus)
+        unplugged = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = onLost()
+        }.also { ContextCompat.registerReceiver(context, it, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
     }
 
     /** The music may come back. */
@@ -27,5 +36,7 @@ class Quiet(context: Context) {
     fun leave() {
         request?.let(manager::abandonAudioFocusRequest)
         request = null
+        unplugged?.let(context::unregisterReceiver)
+        unplugged = null
     }
 }

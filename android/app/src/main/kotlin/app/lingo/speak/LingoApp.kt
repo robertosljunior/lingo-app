@@ -42,7 +42,7 @@ class Kit(val app: Application) {
     val dao: LingoDao = db.dao()
     val store = ModelStore(app, ModelCatalog.read(app))
     val knowledge = Knowledge(app)
-    val engines = Engines(app, store, knowledge)
+    val engines = Engines(app, store, knowledge) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
     val study = Study(dao, settings, knowledge, recordings, together)
@@ -67,6 +67,9 @@ class Kit(val app: Application) {
     /** Where calls get their marks after hanging up. */
     val desk = Desk(this)
 
+    /** What the parts of the app say about themselves, for the technical record. */
+    fun summary(): String = "Arquivos: ${store.summary()}\nLigações esperando notas: ${desk.open.value.size}; conversa livre: ${if (engines.hasMind) "disponível" else if (engines.mindResting) "em repouso" else "não"}, quedas ${engines.guard.falls}; em ligação: ${calling.value != 0L}"
+
     /** The call the language model is still reading again, 0 when none. */
     val reviewing = MutableStateFlow(0L)
 
@@ -84,6 +87,8 @@ class LingoApp : Application() {
         BlackBox.open(this)
         kit = Kit(this)
         kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
+        // The app fell while a model was being opened: a damaged file does that every time, until somebody looks at it.
+        BlackBox.lastFall()?.let(kit.engines::suspect)?.let { pack -> kit.scope.launch { kit.store.verify(pack) } }
         // The dictionaries are ready before anybody taps anything.
         kit.scope.launch {
             kit.knowledge.lexicon

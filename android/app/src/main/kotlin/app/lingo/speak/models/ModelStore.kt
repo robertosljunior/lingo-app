@@ -61,6 +61,7 @@ sealed interface PackState {
         NO_SPACE("Falta espaço no celular."),
         SERVER("O servidor não respondeu. Tente de novo daqui a pouco."),
         DAMAGED("O arquivo chegou com defeito e foi apagado. Tente de novo."),
+        BROKEN("Um arquivo se estragou no celular e foi apagado. Baixe de novo: é só ele que falta."),
     }
 }
 
@@ -104,6 +105,28 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
 
     private fun part(f: ModelFile) = File(root, f.path + ".part")
     private fun set(id: String, s: PackState) = states.update { it + (id to s) }
+
+    /**
+     * Reads every byte of a pack again: storage fails too, and a damaged model may not open, or take the app down. What is
+     * damaged is deleted, so that only that is fetched again.
+     *
+     * @return how many files were damaged
+     */
+    suspend fun verify(id: String): Int = busy.withLock {
+        withContext(Dispatchers.IO) {
+            val p = catalog[id]
+            val bad = p.files.filter { f -> file(f.path).length() == f.bytes && hash(file(f.path)) { } != f.sha256 }
+            bad.forEach { file(it.path).delete() }
+            if (bad.isNotEmpty()) {
+                BlackBox.note("arquivos estragados e apagados: ${bad.joinToString { it.path }}")
+                set(id, PackState.Failed(PackState.Reason.BROKEN, p.bytes - left(p), p.bytes))
+            }
+            bad.size
+        }
+    }
+
+    /** One line about each pack, for the technical record. */
+    fun summary(): String = catalog.packs.joinToString("; ") { p -> "${p.id} ${states.value[p.id]?.javaClass?.simpleName?.lowercase()} ${p.files.first().sha256.take(8)}" }
 
     suspend fun download(ids: List<String>, allowMobileData: Boolean) = busy.withLock {
         withContext(Dispatchers.IO) { ids.map { catalog[it] }.filter { !present(it) }.forEach { fetch(it, allowMobileData) } }

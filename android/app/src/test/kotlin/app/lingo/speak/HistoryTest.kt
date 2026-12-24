@@ -268,7 +268,7 @@ class HistoryTest {
             override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = Json.decodeFromString(app.lingo.core.speech.SpeechAssessment.serializer(), "{\"text\": \"$text\", oops")
         }
         kit.desk.take(bia, id, listOf(true, false, false)).join()
-        val written = BlackBox.report(kit.app).readText()
+        val written = BlackBox.report(kit.app, "Arquivos: ears ready").readText()
         assertTrue("the failure itself is there", "gramática" in written)
         for (secret in listOf("Zuleica", "submarine", "purple", "Xantipa", "And your neighbour")) assertFalse(secret, secret in written)
     }

@@ -22,12 +22,12 @@ import kotlin.math.abs
 
 /** One time the app closed without being asked to. */
 class Failure(val at: Long, val kind: Kind, val file: File) {
-    enum class Kind(val title: String, /** What it means, for whoever is holding the phone. */ val plain: String) {
-        ERROR("Erro no app", "Uma parte do Lingo falhou e ele fechou."),
-        NATIVE("Falha interna", "Um dos motores de voz ou de conversa falhou e levou o app junto."),
-        MEMORY("Faltou memória", "O Lingo precisou de mais memória do que o celular podia dar, e o Android o fechou."),
-        FROZEN("O app travou", "O Lingo parou de responder e o Android o fechou."),
-        KILLED("Fechado pelo sistema", "O Android encerrou o Lingo sem ele pedir."),
+    enum class Kind(val title: String, /** What it means, for whoever is holding the phone. */ val plain: String, /** What that person can do. */ val advice: String) {
+        ERROR("Erro no app", "Uma parte do Lingo falhou e ele fechou.", "Se acontecer de novo no mesmo lugar, envie o registro."),
+        NATIVE("Falha interna", "Um dos motores de voz ou de conversa falhou e levou o app junto.", "Toque em “Conferir os arquivos”, logo abaixo. Se acontecer de novo, envie o registro."),
+        MEMORY("Faltou memória", "O Lingo precisou de mais memória do que o celular podia dar, e o Android o fechou.", "Feche outros apps antes de ligar. Se continuar, apague a “Conversa livre” em Opções: as ligações com roteiro pedem bem menos memória."),
+        FROZEN("O app travou", "O Lingo parou de responder e o Android o fechou.", "Se acontecer de novo, envie o registro."),
+        KILLED("Fechado pelo sistema", "O Android encerrou o Lingo sem ele pedir.", "Alguns celulares fecham apps grandes para poupar bateria. Nos ajustes do Android, em Apps, Lingo, Bateria, escolha “Sem restrições”."),
     }
 
     companion object {
@@ -277,8 +277,15 @@ object BlackBox {
         list()
     }
 
-    /** Everything in one text file, ready to be sent by whoever owns the phone. */
-    fun report(c: Context): File {
+    /** The notes of the run that fell last, if nobody has been told about it yet. */
+    fun lastFall(): String? = failures.value.firstOrNull()?.takeIf { unseen.value && it.kind != Failure.Kind.ERROR }?.let { runCatching { it.file.readText().substringAfter(Failure.NOTES, "") }.getOrNull() }
+
+    /**
+     * Everything in one text file, ready to be sent by whoever owns the phone.
+     *
+     * @param state what the parts of the app say about themselves right now
+     */
+    fun report(c: Context, state: String): File {
         val f = File(c.cacheDir, "share").apply { mkdirs() }.let { d ->
             d.listFiles().orEmpty().forEach(File::delete)
             File(d, "lingo-registro-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(Date())}.txt")
@@ -286,6 +293,7 @@ object BlackBox {
         f.bufferedWriter().use { w ->
             w.appendLine("Registro técnico do Lingo. Não contém nada do que foi dito ou escrito nas conversas.")
             w.appendLine("Lingo ${BuildConfig.VERSION_NAME}, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${memory()}, espaço livre ${c.filesDir.usableSpace shr 20} MB")
+            w.appendLine(state)
             w.appendLine("Falhas registradas: ${found.value.size}")
             found.value.take(6).forEach { x -> w.appendLine("\n==================== ${runCatching { x.file.readText() }.getOrDefault("?")}") }
             for (i in 0 until SESSIONS) notes(i).takeIf { it.exists() }?.let { w.appendLine("\n#################### ${if (i == 0) "agora" else "$i antes"}\n${it.readText().takeLast(60_000)}") }

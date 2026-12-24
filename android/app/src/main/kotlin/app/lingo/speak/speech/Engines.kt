@@ -68,8 +68,12 @@ class Knowledge(private val context: Context) {
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 
-/** A model that is loaded when first needed and used by one task at a time. */
-class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
+/**
+ * A model that is loaded when first needed and used by one task at a time.
+ *
+ * @param refused told when it could not be opened: one of its files may be damaged
+ */
+class Slot<T : Closeable>(private val name: String, private val refused: () -> Unit = {}, private val load: () -> T) {
     private val lock = Mutex()
     @Volatile private var value: T? = null
     val loaded: Boolean get() = value != null
@@ -79,10 +83,15 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
 
     private fun get(): T = value ?: run {
         val t = System.nanoTime()
-        BlackBox.note("carregando $name, ${BlackBox.memory()}")
-        load().also {
+        BlackBox.note("$LOADING$name, ${BlackBox.memory()}")
+        try {
+            load()
+        } catch (e: Exception) {
+            refused()
+            throw e
+        }.also {
             value = it
-            BlackBox.note("$name pronto em ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
+            BlackBox.note("$name$LOADED ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
         }
     }
 
@@ -99,19 +108,38 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
         withContext(NonCancellable + Dispatchers.Default) { runCatching { old.close() }.onFailure { BlackBox.note("$name não fechou bem", it) } }
         BlackBox.note("$name solto, ${BlackBox.memory()}")
     }
+
+    companion object {
+        private const val LOADING = "carregando "
+        private const val LOADED = " pronto em"
+
+        /** The model that was being opened when these notes end: whoever ends the app there has a file that deserves a look. */
+        fun opening(notes: String): String? {
+            val at = notes.lastIndexOf(LOADING).takeIf { it >= 0 } ?: return null
+            val name = notes.substring(at + LOADING.length).substringBefore(',').substringBefore('\n')
+            return name.takeIf { "$it$LOADED" !in notes.substring(at) }
+        }
+    }
 }
 
-/** Everything that listens, judges, speaks and thinks, all on the phone. */
-class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge) {
+/**
+ * Everything that listens, judges, speaks and thinks, all on the phone.
+ *
+ * @param doubt asked to look at the files of a pack, because its model could not be opened
+ */
+class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, private val doubt: (pack: String) -> Unit = {}) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
-    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
-    val phones = Slot("fonética") { PhoneModel(net, threads) }
-    val voices = Slot("vozes") { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
-    val grammar = Slot("gramática") { GrammarModel(net, knowledge.pieces, 2) }
+    val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
+    val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
+    val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
-    val mind = Slot("modelo de linguagem") { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
+    val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
+
+    /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
