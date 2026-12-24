@@ -178,7 +178,8 @@ fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onO
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x8C070B1E), 0.2f to Color(0x00070B1E), 0.42f to Color(0x00070B1E), 0.66f to Color(0xC7070B1E), 1f to Color(0xF5070B1E))))
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text(if (s.isGroup) "Ligação em grupo, ${s.soundsLike.title}" else "${p.accent.flag} ${p.city}, ${p.now().format(clock)}", style = T.label, color = Color.White)
-            Text(if (s.isGroup) s.cast.tie().orEmpty() else p.accent.dialCode, style = T.small, color = Color(0xCCFFFFFF))
+            val kit = LocalKit.current
+            Text((if (s.isGroup) s.cast.tie().orEmpty() else p.accent.dialCode) + if (remember { kit.engines.hasMind }) "  ·  conversa livre" else "  ·  conversa guiada", style = T.small, color = Color(0xCCFFFFFF))
             Spacer(Modifier.height(212.dp))
             Text(if (s.isGroup) "${s.cast.names()} querem falar com você" else "${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
             Text(s.situation.title, style = T.hero, color = Color.White, modifier = Modifier.padding(top = 2.dp))

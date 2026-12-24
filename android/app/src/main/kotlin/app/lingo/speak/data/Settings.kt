@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
+/** AFTER trains the ear first: the words come when the other person has finished. */
+enum class CaptionMode(val title: String) { LIVE("Na hora"), AFTER("Depois de ouvir"), OFF("Sem legenda") }
+
 /** Choices of the phone itself, shared by every profile. */
 class Settings(private val context: Context) {
     private val Context.store by preferencesDataStore("lingo")
@@ -40,6 +43,10 @@ class Settings(private val context: Context) {
     /** How loud places are for this learner; null lets the app follow their level. */
     fun noise(profile: Long): Flow<Noise?> = context.store.data.map { p -> Noise.entries.firstOrNull { it.name == p[noiseKey(profile)] } }.distinctUntilChanged()
     suspend fun setNoise(profile: Long, n: Noise) = write(noiseKey(profile), n.name)
+    /** When a learner wants to read what is said on a call; null while they have not chosen. */
+    fun captions(profile: Long): Flow<CaptionMode?> = context.store.data.map { p -> CaptionMode.entries.firstOrNull { it.name == p[stringPreferencesKey("captions-$profile")] } }.distinctUntilChanged()
+    suspend fun setCaptions(profile: Long, m: CaptionMode) = write(stringPreferencesKey("captions-$profile"), m.name)
+
     /** Whether lessons also write what melts together: "did you" as "didja". */
     fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")

@@ -140,16 +140,16 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 76 | Por que esta aula | **Parte.** Diz quantas vezes | feito: diz quantas vezes e em quais palavras |
 | 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
 | 78 | Variar contexto | **Falta** | a fazer |
-| 79 | Revisão sem cola | **Falta** | a fazer |
+| 79 | Revisão sem cola | **Falta** | feito: primeiro o português; a frase em inglês só aparece depois de dita, ou se a pessoa pedir, e aí conta menos |
 | 80 | Tempo real | **Defeito.** Frases só planejadas são marcadas como vistas | feito · `ee96031` |
 
 ## I · Experiências em casa (P2)
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 81 | Ligação rápida | **Parte.** A ligação está na primeira tela; não diz se é livre ou guiada | a fazer |
+| 81 | Ligação rápida | **Parte.** A ligação está na primeira tela; não diz se é livre ou guiada | feito |
 | 82 | Escuta realista | **Parte.** Há quatro níveis de barulho | a fazer |
-| 83 | Legendas em camadas | **Parte.** Liga e desliga | a fazer |
+| 83 | Legendas em camadas | **Parte.** Liga e desliga | feito: na hora, depois de ouvir ou sem legenda |
 | 84 | Conversa de trabalho | **Falta** | a fazer |
 | 85 | Missões para criança | **Parte.** Cenas em grupo de blocos, kart e torre | a fazer |
 | 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | em parte · `105a247`: uma surpresa por cena individual |
@@ -190,7 +190,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | feito · `c51a216`: limite de 0,7 medido em 500 frases de alunos |
 | 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | a fazer |
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | a fazer |
-| 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | a fazer |
+| 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | feito: a ligação espera, e a palavra aparece em até três frases de verdade, com tradução e som |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
 | 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | a fazer |
 | 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | feito · `65ce6f8` |

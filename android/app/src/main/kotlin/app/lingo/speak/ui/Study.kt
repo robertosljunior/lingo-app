@@ -62,6 +62,7 @@ import app.lingo.core.scenario.names
 import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.data.Backup
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionKind
 import app.lingo.speak.data.Study.Companion.scenario
@@ -306,7 +307,10 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Text("Velocidade da outra pessoa", style = T.label)
             Slider(speed, { speed = it }, valueRange = 0.7f..1.1f, steps = 7, onValueChangeFinished = { save(p.copy(voiceSpeed = speed)) })
             Text(if (speed < 0.85f) "Bem devagar" else if (speed < 0.97f) "Um pouco devagar" else "Natural", style = T.small, color = L.c.soft)
-            Toggle("Legendas na ligação", "Mostra o que a pessoa diz.", p.captions) { save(p.copy(captions = it)) }
+            val reads by remember(p.id) { kit.settings.captions(p.id) }.collectAsStateWithLifecycle(null)
+            Text("Legendas na ligação", style = T.label, modifier = Modifier.padding(top = 16.dp))
+            Text("“Depois de ouvir” treina o ouvido: a frase só aparece quando a pessoa termina.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            Buttons { CaptionMode.entries.forEach { m -> Choice(m.title, m == (reads ?: if (p.captions) CaptionMode.LIVE else CaptionMode.OFF)) { scope.launch { kit.settings.setCaptions(p.id, m) } } } }
             Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }

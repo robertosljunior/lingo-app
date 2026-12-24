@@ -114,6 +114,7 @@ import app.lingo.speak.audio.Hearing
 import app.lingo.speak.avatar.AvatarRenderer
 import app.lingo.speak.avatar.Cell
 import app.lingo.speak.avatar.Rig
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
@@ -240,7 +241,12 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     val cast = session.scenario.cast
     val group = session.scenario.isGroup
     val names = cast.names()
-    var captions by rememberSaveable { mutableStateOf(p.captions) }
+    val reads by remember(p.id) { kit.settings.captions(p.id) }.collectAsStateWithLifecycle(null)
+    val mode = reads ?: if (p.captions) CaptionMode.LIVE else CaptionMode.OFF
+    // The button on the call is for this call; the options say how the next ones begin.
+    var switched by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val captions = switched ?: (mode != CaptionMode.OFF)
+    var word by rememberSaveable { mutableStateOf<String?>(null) }
     var goalsOpen by rememberSaveable { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
     var leaving by remember { mutableStateOf(false) }
@@ -273,7 +279,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     LaunchedEffect(v.phase) { if (v.phase == CallPhase.DONE) if (v.sessionId > 0) onReport(v.sessionId) else onLeave() }
     LaunchedEffect(v.turns) { if (v.turns == 1) goalsOpen = false }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session.pause() }
-    BackHandler { if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
+    BackHandler { if (word != null) { word = null; session.resume() } else if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
 
     val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky))) {
@@ -297,7 +303,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (noise == Noise.OFF) Color(0x33FFFFFF) else Color.White, tint = if (noise == Noise.OFF) Color.White else Color(0xFF11162A)) { tuning = !tuning }
-                RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { captions = !captions }
+                RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { switched = !captions }
             }
             // The three goals, when open, lie over the faces for a moment: below them there is hardly room with large letters.
             if (group && !goalsOpen) Spacer(Modifier.height(stageHeight + 14.dp))
@@ -328,7 +334,13 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                 }
                 if (talking && !goalsOpen) Column(Modifier.heightIn(max = if (group) Dp.Unspecified else captionHeight).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                     val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
-                    if (captions) v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) }
+                    // With "after" the ear goes first: the words come when it is the learner's turn.
+                    val early = mode == CaptionMode.AFTER && v.phase == CallPhase.SPEAKING
+                    if (captions && early) Text("Ouça primeiro. A legenda vem depois.", style = T.body, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
+                    if (captions && !early) {
+                        v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) { w -> word = w; session.pause() } }
+                        if (v.turns < 2 && v.phase == CallPhase.LISTENING && v.captions.isNotEmpty() && !hinting) Text("Toque numa palavra para ver o que significa.", style = T.small, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
+                    }
                     v.note?.let { n -> Text("${n.word} = ${n.portuguese}", style = T.strong, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
                     if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
                     if (hinting) {
@@ -362,6 +374,12 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     }
                 }
             }
+        }
+        word?.let { w ->
+            val notes = remember(w) { kit.knowledge.situations.talk(session.scenario.situation.id)?.words ?: kit.knowledge.groups[session.scenario.situation.id]?.words.orEmpty() }
+            val note = notes.firstOrNull { n -> n.word.split(' ').any { it.equals(w, true) } }?.let { "${it.word} = ${it.portuguese}" }
+                ?: cast.flatMap { it.localWords }.firstOrNull { l -> l.word.split(' ').any { it.equals(w, true) } }?.let { "${it.word} = ${it.meaning}" }
+            WordSheet(w, note, p, cast.first(), "Voltar à ligação") { word = null; session.resume() }
         }
         if (tuning) NoisePanel(noise, session.scenario.soundsLike.title, onPick = { n -> scope.launch { kit.settings.setNoise(p.id, n) } }, onClose = { tuning = false })
         if (leaving) {
@@ -468,13 +486,15 @@ private fun Table(session: CallSession, me: Profile, camera: Boolean, modifier: 
 
 /** What is being said, with the name in front when there are several people. */
 @Composable
-private fun Line(c: Caption, people: List<Person>?, modifier: Modifier) {
-    if (people == null) return Text(c.text, style = T.speech, color = Color.White, modifier = modifier)
+private fun Line(c: Caption, people: List<Person>?, modifier: Modifier, onWord: (String) -> Unit) {
+    val text = remember(c.text) { touchable(c.text, onWord) }
+    if (people == null) return Text(text, style = T.speech, color = Color.White, modifier = modifier)
     val i = people.indexOfFirst { it.name == c.who }.coerceAtLeast(0)
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = voices[i], fontWeight = FontWeight.Bold)) { append(c.who) }
-            append("  ${c.text}")
+            append("  ")
+            append(text)
         },
         style = T.speech.copy(fontSize = T.speech.fontSize * 0.88f, lineHeight = T.speech.lineHeight * 0.88f), color = Color.White, modifier = modifier,
     )

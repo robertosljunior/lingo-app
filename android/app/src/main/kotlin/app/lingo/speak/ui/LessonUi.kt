@@ -391,6 +391,10 @@ internal fun Sentence(kit: Kit, s: Step, profile: Long) {
     if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
 }
 
+/** One word with its strong syllable. */
+@Composable
+internal fun strongly(word: String, lexicon: Lexicon) = highlighted(word, emptyList(), lexicon)
+
 @Composable
 private fun highlighted(text: String, words: List<String>, lexicon: Lexicon): AnnotatedString {
     val c = L.c
@@ -564,21 +568,28 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                 val t = list[i]
                 var take by remember(i) { mutableStateOf<Take?>(null) }
                 var left by remember(i) { mutableStateOf(false) }
+                // Trying to remember is what makes it stay: the Portuguese first, the English when it was said, or given up.
+                var shown by remember(i) { mutableStateOf(false) }
+                val recall = t.row.kind == ReviewKind.USE && t.translation != null && !shown && take == null
                 val ready = settled(i)
                 val state by booth.state.collectAsStateWithLifecycle()
                 val hearing by booth.hearing.collectAsStateWithLifecycle()
                 val problem by booth.problem.collectAsStateWithLifecycle()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Text(if (t.row.kind == ReviewKind.FIX) "Você disse assim um dia" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
+                    Text(if (t.row.kind == ReviewKind.FIX) "Você disse assim um dia" else if (recall) "Como se diz?" else "Diga a frase", style = T.title, color = L.c.ink, modifier = Modifier.padding(vertical = 12.dp))
                     if (t.row.kind == ReviewKind.FIX) {
                         Text(t.row.said.orEmpty(), style = T.speech, color = L.c.soft)
                         Text(if (take == null) "Como fica certo?" else t.sentence, style = if (take == null) T.body else T.speech, color = L.c.ink, modifier = Modifier.padding(top = 10.dp))
                         t.row.note?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
+                    } else if (recall) {
+                        Text(t.translation!!, style = T.speech, color = L.c.ink)
+                        Text("Use “${t.row.text}”. A frase tem ${t.sentence.count { it == ' ' } + 1} palavras.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+                        QuietButton("Mostrar a frase", Modifier.padding(top = 14.dp)) { shown = true }
                     } else {
                         Text(highlighted(t.sentence, listOf(t.row.text), kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
                         t.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                     }
-                    if (t.row.kind != ReviewKind.FIX || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
+                    if (t.row.kind != ReviewKind.FIX && !recall || take != null) QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
                     take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), Modifier.padding(top = 18.dp), { w -> scope.launch { booth.say(teacher, w) } }, { a, b -> scope.launch { booth.playMine(x.pcm, a, b) } }) }
                 }
                 SayBar(state, hearing.level, take != null, problem, onMic = {
@@ -587,7 +598,8 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                     val x = take
                     if (!left && ready()) scope.launch {
                         left = true
-                        val mark = x?.score
+                        // Read from the screen it was not remembered, however well it was said.
+                        val mark = x?.score?.let { m -> if (shown) minOf(m, 71) else m }
                         // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
                         kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech, if (mark == null) null else sitting.await())
                         if (mark != null) counted++
