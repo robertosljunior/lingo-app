@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import calibrate as C  # noqa: E402
 import ctc_gop as G  # noqa: E402
 import prosody  # noqa: E402
-from so762_features import phone_rows  # noqa: E402
+from so762_features import ear_rows, ear_windows, phone_rows  # noqa: E402
 
 SOUNDS = G.PHONES + ["AO", "ZH"]
 CLIPS = [
@@ -95,6 +95,9 @@ def main():
         seg = G.viterbi(ph, bl, seq)
         f0, db = prosody.track(a)
         rows = C.wide_context(C.context_rows(phone_rows(r, seg, ph, bl, seq), widx), np.zeros(len(seq), int), np.asarray(widx))
+        if cal["phone"]["inputs"] > rows.shape[1]:  # the marks were fitted with both ears
+            ear = ort.InferenceSession(os.path.join(os.path.dirname(lexpath), "ear.onnx"), providers=["CPUExecutionProvider"])
+            rows = np.c_[rows, ear_rows(ear.run(None, {"windows": ear_windows(a, seg)})[0], seg, seq, widx)]
         pp = np.asarray([min(2.0, max(0.0, net(cal["phone"], q))) for q in rows])
         wp = []
         for wi in range(len(words)):

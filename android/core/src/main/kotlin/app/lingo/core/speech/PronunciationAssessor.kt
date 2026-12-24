@@ -66,10 +66,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null)
         }
 
-        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf, counted)
+        val both = calibration.phone.inputs > ScoringFeatures.PHONE_INPUTS
+        val opinions = if (habits.needsEar || both) ear?.listen(SecondEar.windows(pcm, spans)) else null
+        // Marks fitted with two ears mean nothing with one.
+        if (both && opinions == null) return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.MODEL_MISSING), null)
+        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf, counted).let { if (both) ScoringFeatures.withEar(it, opinions!!, spans, seq, wordOf, counted) else it }
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
-        val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
         // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
         val careful = isChild
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null

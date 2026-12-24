@@ -83,7 +83,8 @@ class GoldenSpeechTest {
             val wordOf = c.words.flatMapIndexed { i, w -> List(w[1].toString().toInt()) { i } }.toIntArray()
             val r = CtcScorer.score(post, seq)!!
             val spans = CtcScorer.align(post, seq)!!
-            val rows = ScoringFeatures.phoneRows(r, spans, post, seq, wordOf)
+            val heard = c.ear.chunked(Phone.COUNT) { v -> FloatArray(v.size) { v[it].toFloat() } }.toTypedArray()
+            val rows = ScoringFeatures.phoneRows(r, spans, post, seq, wordOf).let { if (calibration.phone.inputs > ScoringFeatures.PHONE_INPUTS) ScoringFeatures.withEar(it, heard, spans, seq, wordOf) else it }
             val scores = rows.map { calibration.phone.run(it).coerceIn(0.0, 2.0) }
             c.phoneScores.forEachIndexed { i, v -> assertEquals("${c.name} ${c.phones[i]} $i", v, scores[i], 0.004) }
             val words = c.words.indices.map { w ->
