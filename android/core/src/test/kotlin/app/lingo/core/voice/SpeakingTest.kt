@@ -15,10 +15,12 @@ class SpeakingTest {
     private val usual = Ability(Engine.PIPER, "piper-1", melts = true, paces = 0.6f..1.2f)
     private val qwen = Ability(Engine.QWEN, "qwen-1", streams = true)
 
-    private class Facts(val usual: Ability, val qwen: Ability, var on: Boolean = true, var obstacle: Reason? = null, val with: Set<String> = setOf("grace", "olivia")) : VoiceFacts {
-        override fun wanted(owner: Long) = on && owner == 1L
-        override fun obstacle(line: Line) = obstacle ?: Reason.NOT_HERE.takeIf { line.purpose == Purpose.WORD }
-        override fun ability(engine: Engine, person: String) = if (engine == Engine.QWEN) qwen.takeIf { person in with } else usual
+    private val phonon = Ability(Engine.PHONON, "phonon-1", streams = true, paces = 0.9f..1.2f)
+
+    private class Facts(val usual: Ability, val qwen: Ability, var on: Boolean = true, var obstacle: Reason? = null, val with: Set<String> = setOf("grace", "olivia"), val phonon: Ability? = null) : VoiceFacts {
+        override fun wanted(owner: Long) = if (owner == 1L) listOfNotNull(Engine.QWEN.takeIf { on }, Engine.PHONON.takeIf { phonon != null }) else emptyList()
+        override fun obstacle(engine: Engine, line: Line) = if (engine != Engine.QWEN) null else obstacle ?: Reason.NOT_HERE.takeIf { line.purpose == Purpose.WORD }
+        override fun ability(engine: Engine, person: String) = when (engine) { Engine.QWEN -> qwen.takeIf { person in with }; Engine.PHONON -> phonon; else -> usual }
         override fun usual(person: String) = Engine.PIPER
     }
 
@@ -49,8 +51,8 @@ class SpeakingTest {
 
     private val line = Line("grace", "What do you want to do?", said = "Whatcha wanna do?", owner = 1)
 
-    private fun speaking(f: Facts, piper: Maker, qwen: Maker, kept: Kept = Kept(), told: MutableList<Said> = ArrayList(), failures: MutableList<Reason> = ArrayList(), clock: () -> Long = { 0 }) =
-        Speaking(Router(f), { f.usual }, mapOf(Engine.PIPER to piper, Engine.QWEN to qwen), kept, clock = clock, failed = { failures += it }, note = { told += it })
+    private fun speaking(f: Facts, piper: Maker, qwen: Maker, kept: Kept = Kept(), told: MutableList<Said> = ArrayList(), failures: MutableList<Reason> = ArrayList(), phonon: Maker? = null) =
+        Speaking(Router(f), { Engine.PIPER }, mapOf(Engine.PIPER to piper, Engine.QWEN to qwen) + listOfNotNull(phonon?.let { Engine.PHONON to it }), kept, clock = { 0 }, failed = { _, r -> failures += r }, note = { told += it })
 
     @Test
     fun switchedOffNobodyAsksForTheExperiment() = runTest {
@@ -163,6 +165,45 @@ class SpeakingTest {
         }
         val (p, q) = Fake(0.2f) to Fake(0.7f, parts = 0)
         assertEquals(Engine.PIPER, speaking(Facts(usual, qwen), p, q).say(line, Heard()::take).spoke)
+    }
+
+    /** Two wishes: when the favourite cannot, the second one speaks, and only then the usual voice. */
+    @Test
+    fun theSecondWishComesBeforeTheUsualVoice() = runTest {
+        val f = Facts(usual, qwen, obstacle = Reason.NOT_INSTALLED, phonon = phonon)
+        Router(f).choose(line).let { assertEquals(Engine.PHONON, it.engine); assertEquals(Engine.QWEN, it.asked); assertEquals(Reason.NOT_INSTALLED, it.because) }
+        f.obstacle = null
+        val (p, q) = Fake(0.2f) to Fake(0.7f, breaksAfter = 0)
+        val told = ArrayList<Said>()
+        val h = Heard()
+        val s = speaking(f, p, q, told = told, phonon = Fake(0.5f))
+        assertEquals(Engine.PHONON, s.say(line, h::take).spoke)
+        assertEquals(listOf(5, 5, 5, 5), h.loud)
+        assertEquals(listOf(Engine.QWEN, Engine.PHONON), told.map { it.spoke })
+        // Both of them broken: each is asked once, and the line is heard once.
+        val all = Heard()
+        val failures = ArrayList<Reason>()
+        val last = speaking(f, p, q, failures = failures, phonon = Fake(0.5f, breaksAfter = 0)).say(line.copy(text = "And now?", said = "And now?"), all::take)
+        assertEquals(Engine.PIPER, last.spoke)
+        assertEquals(listOf(2, 2, 2, 2), all.loud)
+        assertEquals(2, failures.size)
+        assertNull("without a wish nothing has to be explained", Router(f).choose(line.copy(owner = 2)).because)
+    }
+
+    /** A voice keeps its own pace as far as it can; the player does the rest. */
+    @Test
+    fun everyVoiceHasAPaceOfItsOwn() {
+        assertEquals(18, Timbre.CAST.size)
+        assertEquals("nobody sounds like somebody else", 18, Timbre.CAST.values.map { it.voice }.toSet().size)
+        for ((who, t) in Timbre.CAST) {
+            assertTrue("$who ${t.paces}", t.paces.start in 0.8f..1.12f && t.paces.endInclusive in 1.1f..1.5f)
+            assertEquals(who, 0f, t.delta(2f), 0f)
+            assertEquals(who, 1.6f, t.delta(0.5f), 0f)
+            var before = -1f
+            for (p in 160 downTo 40) t.delta(p / 100f).let { d -> assertTrue("$who at $p: $d after $before", d >= before); before = d }
+        }
+        val grace = Timbre.CAST.getValue("grace")
+        assertTrue("${grace.delta(1f)}", grace.delta(1f) in 0.3f..0.6f)
     }
 
     /** Whoever interrupts does not want to hear the same sentence from somebody else. */
