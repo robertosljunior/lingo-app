@@ -8,6 +8,7 @@ usage: python habits.py candidates <out.json>
        python habits.py swaps    <british|american> <piper dir> <british lexicon> <lexicon.bin> <sentences.bin> <out dir> <fit|check> <shard> <shards>
        python habits.py learners <speechocean762 dir> <out dir> <shard> <shards>
        python habits.py decide   <out dir> <results dir...>
+       python habits.py renew    <habits.json of the app> <habits.json of decide> <out.json> <sound@place...>
        python habits.py report   <out.json> <results dir...>
 
 A results dir has list.jsonl (written here) and heard.jsonl (written by the app).
@@ -474,6 +475,23 @@ def decide(out, folders):
     print("kept", len(rows), "rows;", ends)
 
 
+def renew(today, fresh, out, *which):
+    """Only some rows of the app are set again, for example TH@LAST; all the others stay as they were examined.
+
+    Every fit draws other voices, and so it moves all the limits a little: two fits with the same code found 43% and 39% of
+    the slips in little words. Whoever repairs one habit should not draw lots for the other sixty."""
+    a, b = (json.load(open(p, encoding="utf8")) for p in (today, fresh))
+    which = {tuple(w.split("@")) for w in which}
+    for r in a["habits"]:
+        # What was said of a sound anywhere in a word holds for its beginning, where nearly all of the examples were.
+        if r["where"] == "ANY" and any(s == r["sound"] for s, _ in which):
+            r["where"] = "FIRST"
+    kept = [r for r in a["habits"] if (r["sound"], r["where"]) not in which]
+    new = [{**r, **({"ear": r.get("ear") or b["ear"]} if r["becomes"] else {})} for r in b["habits"] if (r["sound"], r["where"]) in which]
+    json.dump({**a, "habits": kept + new}, open(out, "w"), indent=1)
+    print("kept", len(kept), "rows, set again:", ", ".join(f"{r['sound']}>{r['becomes']}@{r['where']}" for r in new))
+
+
 # ---------------------------------------------------------------------------------- counting
 
 def report(out, folders):
@@ -599,5 +617,7 @@ if __name__ == "__main__":
         learners(a[1], a[2], int(a[3]), int(a[4]), *a[5:6])
     elif a[0] == "decide":
         decide(a[1], a[2:])
+    elif a[0] == "renew":
+        renew(*a[1:])
     else:
         report(a[1], a[2:])
