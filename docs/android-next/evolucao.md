@@ -27,16 +27,16 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 01 | Revisão sem nota | **Defeito.** `Study.reviewed` trata nota nula como `Recall.HARD`: muda vencimento, estabilidade e contagem | a fazer |
-| 02 | Correção gramatical incompleta | **Defeito.** Só `Study.remember` respeita `complete`. A frase meio corrigida vira exercício (`LessonFlow`), exemplo (`EvidenceMaker`, `Modules.fixes`) e gabarito no relatório | a fazer |
-| 03 | A palavra que resolve a lacuna | **Defeito.** `Booth.take` ignora `hasKey`; “She work here every single day” passa com a nota de pronúncia | a fazer |
-| 04 | Metas cumpridas por engano | **Defeito.** Qualquer pergunta de 5 palavras cumpre “Ask…” da 3ª fala em diante; uma palavra em comum cumpre as outras | a fazer |
-| 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | a fazer |
-| 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | a fazer |
-| 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | a fazer |
+| 01 | Revisão sem nota | **Defeito.** `Study.reviewed` trata nota nula como `Recall.HARD`: muda vencimento, estabilidade e contagem | feito · `ee96031` |
+| 02 | Correção gramatical incompleta | **Defeito.** Só `Study.remember` respeita `complete`. A frase meio corrigida vira exercício (`LessonFlow`), exemplo (`EvidenceMaker`, `Modules.fixes`) e gabarito no relatório | feito · `ee96031` |
+| 03 | A palavra que resolve a lacuna | **Defeito.** `Booth.take` ignora `hasKey`; “She work here every single day” passa com a nota de pronúncia | feito · `ee96031` |
+| 04 | Metas cumpridas por engano | **Defeito.** Qualquer pergunta de 5 palavras cumpre “Ask…” da 3ª fala em diante; uma palavra em comum cumpre as outras | em parte · `105a247`: não cumpre mais por engano, mas só por palavras reconhece poucos acertos (12 de 702). Uma rede pequena está sendo treinada para isso |
+| 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | feito · `ee96031` |
+| 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | feito · `ee96031` |
+| 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | feito · `ee96031` |
 | 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | a fazer |
-| 09 | Repetições da mesma tentativa | **Defeito.** Cada gravação acrescenta evidência antes de seguir | a fazer |
-| 10 | Rigor e domínio | **Defeito.** A régua avançada muda a evidência e o nível, não só a tela | a fazer |
+| 09 | Repetições da mesma tentativa | **Defeito.** Cada gravação acrescenta evidência antes de seguir | feito · `ee96031` |
+| 10 | Rigor e domínio | **Defeito.** A régua avançada muda a evidência e o nível, não só a tela | feito · `ee96031` |
 
 ## B · Ligações longas e falhas (P0)
 
@@ -80,8 +80,8 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 36 | Vogal e vogal | **Parte.** Marcada no texto | a fazer |
 | 37 | Consoantes iguais | **Parte.** Um som só já é aceito | a fazer |
 | 38 | Assimilação e elisão | **Parte.** Variantes aceitas; sem controles | a fazer |
-| 39 | Reduções com sentido | **Defeito.** “Going to Lisbon” aceita “gonna”; três listas diferentes | a fazer |
-| 40 | Variantes conjuntas e posições | **Defeito.** `everyday` procura a palavra seguinte no texto antigo depois de encurtá-lo | a fazer |
+| 39 | Reduções com sentido | **Defeito.** “Going to Lisbon” aceita “gonna”; três listas diferentes | feito · `ee96031` |
+| 40 | Variantes conjuntas e posições | **Defeito.** `everyday` procura a palavra seguinte no texto antigo depois de encurtá-lo | em parte · `ee96031`: posições certas; falta aceitar várias variantes juntas |
 
 ## E · Aula de ligações (P1)
 
@@ -106,10 +106,10 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 52 | Separar dados por pessoa | **Parte.** Calibração e teste têm falantes separados; o ajuste das notas não | a fazer |
 | 53 | Piloto pt-BR | **Falta** | a fazer |
 | 54 | Avaliação infantil | **Parte.** Limites próprios e mais cautela; sem opção de esconder números | a fazer |
-| 55 | Confusões mais frágeis | **Parte.** Medidas com vozes sintéticas: bad/bed 12%, school/eschool 56%, ship/sheep 66% | a fazer |
+| 55 | Confusões mais frágeis | **Parte.** Medidas com vozes sintéticas: bad/bed 12%, school/eschool 56%, ship/sheep 66% | em parte · ouvido novo em treino numa placa de vídeo; alvo inicial bad/bed (86%) e z/s (89%) |
 | 56 | Variantes legítimas | **Parte.** R, T entre vogais e formas fracas aceitos; sem tabela por sotaque | a fazer |
 | 57 | Certeza de cada aviso | **Falta** | a fazer |
-| 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | a fazer |
+| 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | feito · `ee96031` |
 | 59 | Origem do erro | **Falta** | a fazer |
 | 60 | Sílaba tônica | **Existe** como pedido: sem diagnóstico (AUC 0,73). Falta mostrar a referência | a fazer |
 
@@ -118,9 +118,9 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 61 | Estado da situação | **Falta** | a fazer |
-| 62 | Negação e papéis | **Falta** | a fazer |
-| 63 | Pedir esclarecimento | **Falta** | a fazer |
-| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | a fazer |
+| 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
+| 63 | Pedir esclarecimento | **Falta** | feito · `105a247`: explica a palavra, refaz a pergunta em inglês mais fácil e admite quando não sabe |
+| 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `105a247`: reage ao conteúdo nas 78 cenas; as falas seguem uma ordem fixa |
 | 65 | Conversa longa | **Parte.** Só com o modelo | a fazer |
 | 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | a fazer |
 | 67 | Interrupção natural | **Parte.** Por toque | a fazer |
@@ -134,14 +134,14 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 |---|---|---|---|
 | 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | a fazer |
 | 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | a fazer |
-| 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | a fazer |
+| 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | feito · `ee96031` |
 | 74 | Receptivo e produção | **Parte.** Só muda o peso | a fazer |
-| 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | a fazer |
+| 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | em parte · `ee96031`: acerto espontâneo conta para o que já foi errado |
 | 76 | Por que esta aula | **Parte.** Diz quantas vezes | a fazer |
-| 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | a fazer |
+| 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
 | 78 | Variar contexto | **Falta** | a fazer |
 | 79 | Revisão sem cola | **Falta** | a fazer |
-| 80 | Tempo real | **Defeito.** Frases só planejadas são marcadas como vistas | a fazer |
+| 80 | Tempo real | **Defeito.** Frases só planejadas são marcadas como vistas | feito · `ee96031` |
 
 ## I · Experiências em casa (P2)
 
@@ -152,17 +152,17 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 83 | Legendas em camadas | **Parte.** Liga e desliga | a fazer |
 | 84 | Conversa de trabalho | **Falta** | a fazer |
 | 85 | Missões para criança | **Parte.** Cenas em grupo de blocos, kart e torre | a fazer |
-| 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | a fazer |
+| 86 | A mesma cena com surpresa | **Parte.** Só com o modelo | em parte · `105a247`: uma surpresa por cena individual |
 | 87 | Troca de papéis | **Falta** | a fazer |
 | 88 | Voz e rosto | **Parte.** Ninguém ouviu e aprovou | a fazer |
-| 89 | Acessibilidade | **Defeito.** Letra grande quebra botões | a fazer |
+| 89 | Acessibilidade | **Defeito.** Letra grande quebra botões | em parte · `ee96031`: 10 telas em 4 tamanhos de letra; falta leitor de tela |
 | 90 | Relatório semanal | **Falta** | a fazer |
 
 ## J · Como provar que ficou melhor
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 91 | Regressão do primeiro lote | **Falta** | a fazer |
+| 91 | Regressão do primeiro lote | **Falta** | em parte · `ee96031`, `105a247`: testes dos itens feitos |
 | 92 | Fronteiras rotuladas | **Falta** | a fazer |
 | 93 | Critério AND-07 | **Não passa** como foi escrito (precisão 25% contra professores) | a fazer |
 | 94 | Validação da fala conectada | **Falta** | a fazer |
@@ -170,21 +170,21 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 96 | Aparelhos e orçamento | **Falta** celular físico | depende de aparelho |
 | 97 | Uso offline | **Parte.** Funciona, sem teste | a fazer |
 | 98 | Experiência infantil | **Parte** | a fazer |
-| 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | a fazer |
-| 100 | Relatório por lote | **Falta** | a fazer |
+| 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | em parte · `ee96031`: telas testadas a cada envio; falta o banco |
+| 100 | Relatório por lote | **Falta** | em andamento: um relatório por lote, abaixo |
 
 ## Descobertas (a partir do 101)
 
 | Nº | Melhoria | De onde veio | Situação |
 |---|---|---|---|
-| 101 | Explicar palavras e refazer a pergunta quando alguém pede (“What do you mean by…?”) | celular do dono | a fazer |
-| 102 | Nota só com fala suficiente, com a margem de erro à vista | celular do dono | a fazer |
+| 101 | Explicar palavras e refazer a pergunta quando alguém pede (“What do you mean by…?”) | celular do dono | feito · `105a247`: também em grupo, com o português na tela |
+| 102 | Nota só com fala suficiente, com a margem de erro à vista | celular do dono | feito · `ee96031` |
 | 103 | Sílaba forte maior e em cor nas palavras de treino: “GEnius” | pedido do dono | a fazer |
 | 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | a fazer |
-| 105 | Botões que quebram linha com letra grande | celular do dono | a fazer |
-| 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | a fazer |
-| 107 | A vogal de apoio pesa na nota da palavra | celular do dono | a fazer |
-| 108 | Mensagem própria para fala não entendida numa conversa | celular do dono | a fazer |
+| 105 | Botões que quebram linha com letra grande | celular do dono | feito · `ee96031` |
+| 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | feito · `ee96031` |
+| 107 | A vogal de apoio pesa na nota da palavra | celular do dono | feito · `ee96031` |
+| 108 | Mensagem própria para fala não entendida numa conversa | celular do dono | feito · `ee96031` |
 | 109 | Legenda que não cobre o rosto | celular do dono | a fazer |
 | 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | a fazer |
 | 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | a fazer |
@@ -196,4 +196,23 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 Cada lote traz o commit testado, o que mudou para quem usa, antes e depois, custo, lacunas e como desfazer.
 
-*(o primeiro lote está em andamento)*
+### Lote 1 · Não ensinar errado, e entender o que foi perguntado
+
+Commits `ee96031` a `105a247`, no ramo `android-next/evolution`. Nada foi publicado.
+
+| Antes (`763cf9b`) | Agora |
+|---|---|
+| Quatro palavras davam nota 89 | Sem nota até 30 palavras avaliadas; depois, a nota vem com a margem de erro |
+| “What is the weather like in London?” cumpria “perguntar o preço”; “How much is it?”, não | O contrário |
+| “What do you mean by spoiling?” → “I think so, yes” | A palavra em inglês fácil, o português na tela e a pergunta refeita |
+| Revisão sem nota mudava o vencimento | Não muda nada |
+| “I’m gonna the store” aceito como redução | “Gonna” só antes de verbo |
+| Som avisado como errado e palavra com nota 98 | O aviso limita a nota da palavra |
+
+**Provas.** 120 testes do núcleo e 45 das telas, todos automáticos. **Não provado:** nada disso foi ouvido num celular de verdade, e o
+efeito das mudanças na avaliação de som ainda está sendo medido no laboratório (execução 51495196841).
+
+**Lacunas.** Os objetivos ficaram severos demais: só por palavras, 12 de 702 maneiras escondidas de cumprir um objetivo são reconhecidas
+(1 engano em 1844). Uma versão com só isso deixaria de marcar objetivos cumpridos, então não deve sair antes da rede treinada.
+
+**Como desfazer.** `git revert` dos commits do lote; o banco de dados não mudou.
