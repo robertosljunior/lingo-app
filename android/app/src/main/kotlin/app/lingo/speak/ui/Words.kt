@@ -1,7 +1,7 @@
 package app.lingo.speak.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +19,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -98,11 +102,15 @@ fun WordSheet(word: String, note: String?, p: Profile, voice: Person, close: Str
     DisposableEffect(Unit) { onDispose { booth.close() } }
     val found by produceState<Met?>(null, word, sentence) { value = withContext(Dispatchers.Default) { met(kit, word, sentence, p, voice) } }
     var kept by remember(word) { mutableStateOf<Boolean?>(null) }
+    val leave by rememberUpdatedState(onClose)
     fun say(who: Person, text: String, slow: Boolean = false) {
         scope.launch { booth.say(who, text, slow) }
     }
-    Box(Modifier.fillMaxSize().background(Color(0xB3070B1E)).clickable(onClick = onClose), Alignment.Center) {
-        Panel(Modifier.padding(24.dp)) {
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
+        // Touching beside the sheet closes it, and touching a line of it does not. For who listens to the screen this is no button:
+        // as one it would swallow the whole sheet, and all of it would be read in one go. There is a real one at the end.
+        Box(Modifier.matchParentSize().background(Color(0xB3070B1E)).pointerInput(Unit) { detectTapGestures { leave() } })
+        Panel(Modifier.padding(24.dp).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = "Sobre a palavra “$word”" }) {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 val m = found
                 val told = m != null && (m.reading as? StressReading.Known)?.let { StressTip.of(it.stress) } != null

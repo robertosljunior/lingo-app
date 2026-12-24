@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -75,6 +76,7 @@ class StrongWordsTest {
         wait("A força cai no final, em “TEL”. É uma oxítona.")
         assertTrue("whoever listens to the screen is told as well", told("hotel. A sílaba forte é a segunda de duas: tel."))
         assertTrue(seen("É o mesmo lugar do português: “hoTEL”."))
+        assertTrue("it is read line by line, and no line closes the sheet", ui.onAllNodes(hasText("A força cai", substring = true) and hasClickAction()).fetchSemanticsNodes().isEmpty())
         tap("Na frase")
         ui.waitUntil(5_000) { voices.spoken.lastOrNull() == "The hotel is open." }
         tap("Só a palavra")
