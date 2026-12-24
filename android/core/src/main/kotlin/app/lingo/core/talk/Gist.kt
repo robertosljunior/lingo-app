@@ -43,6 +43,20 @@ class Gist private constructor(
         return if (clash) minOf(much, 0.4) else much
     }
 
+    /** The word that the question hangs on, to say it back: "When? Hmm, I'd have to check that." */
+    val echo: String? get() = when (wants) {
+        Want.MOMENT -> "When"
+        Want.PLACE -> "Where"
+        Want.PERSON -> "Who"
+        Want.REASON -> "Why"
+        Want.TIME -> "How long"
+        Want.PRICE -> "How much"
+        Want.AGE -> "How old"
+        Want.DISTANCE -> "How far"
+        Want.NUMBER -> "How many"
+        Want.THING, null -> null
+    }
+
     /** Wants something that only one kind of answer gives: a moment, a place, a price. */
     val precise: Boolean get() = wants != null && wants != Want.THING
 
@@ -72,7 +86,7 @@ class Gist private constructor(
         fun of(text: String): Gist {
             var s = " " + SpokenText.words(text).joinToString(" ") { it.lowercase() } + " "
             val ordered = question.containsMatchIn(s.trim())
-            val asks = if (knowing.containsMatchIn(s)) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || ordered
+            val asks = if (knowing.containsMatchIn(s) || open.containsMatchIn(s.trim())) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || ordered
             val denies = denial.containsMatchIn(s)
             for ((pattern, idea) in same) s = pattern.replace(s, " $idea ")
             val wants = if (asks == false) null else wanted.firstOrNull { it.first.containsMatchIn(s) }?.second
@@ -106,6 +120,8 @@ class Gist private constructor(
                 "(do|does|did) ($PEOPLE|his|her|their|this|that|these|those|any|anybody|anyone|somebody)\\b|" +
                 "(is|are|was|were|would|will|should|can|could) \\w+|(have|has|isn't|aren't|don't|doesn't|didn't|can't|won't) ($PEOPLE)\\b)",
         )
+        /** "Where can I buy an umbrella?" wants to know, and "of course" is no answer to it. */
+        private val open = Regex("^((so|and|but|okay|sorry|hello|hi|excuse me|please) )*(where|when|why|who|which|what|how)( \\w+){0,3} (can|could|may) (i|we|you)\\b")
         private val knowing = Regex("\\b(tell me|(want|like|need) to know|(can|could|may) i (know|ask))\\b")
         private val request = Regex("\\b((can|could|may) (i|we|you|somebody|someone|anybody)|(i'd|i would|we'd) like|i (want|need)|give me)\\b")
         private val denial = Regex("\\b(not|no|never|nothing|without|\\w+n't)\\b")

@@ -1,0 +1,555 @@
+Entrevista na imigração	0	How long will the interview take?
+Entrevista na imigração	0	Do we have to answer the same questions everyone else does?
+Entrevista na imigração	0	What kind of questions will we be asked?
+Entrevista na imigração	0	Is the process the same for everyone arriving?
+Entrevista na imigração	-1	May I go through passport control now?
+Entrevista na imigração	-1	Do I need to take off my shoes?
+Entrevista na imigração	-1	Is this the correct immigration office?
+Entrevista na imigração	-1	Can I keep my backpack with me?
+Entrevista na imigração	3	Where can I go next after passing through passport control?
+Entrevista na imigração	3	Is there a way to get to the next area without going back?
+Entrevista na imigração	3	What is the direction I should take after clearing immigration?
+Entrevista na imigração	3	How do I proceed to the next part of the airport after this?
+Entrevista na imigração	3	How do I proceed after completing the questionnaire?
+Entrevista na imigração	-1	Can I use the bathroom before answering the questions?
+Entrevista na imigração	-1	Is there a specific order I should follow when answering the questions?
+Entrevista na imigração	-1	Do I need to bring any additional documents with me?
+Entrevista na imigração	-1	What if I don’t understand a question fully?
+Entrevista na imigração	-1	Can I ask a question about the purpose of the questionnaire?
+Conversa no avião	0	Where are you going on the flight?
+Conversa no avião	5,0	What’s the purpose of your trip?
+Conversa no avião	2	How long is the flight?
+Conversa no avião	2	What’s the duration of this trip?
+Conversa no avião	2	How many hours are we in the air?
+Conversa no avião	2	Can you tell me the estimated time of the flight?
+Conversa no avião	3	Why do you prefer the aisle seat?
+Conversa no avião	3	Do you like the window seat better?
+Conversa no avião	3	Why don't you sit by the window?
+Conversa no avião	3	What's your favorite seat on the plane?
+Conversa no avião	-1	What's the problem with the airplane seat?
+Conversa no avião	-1	Why are we flying so high?
+Conversa no avião	-1	What's the noise coming from the engines?
+Conversa no avião	-1	How do we get back to the ground?
+Conversa no avião	-1	Are you celebrating a birthday?
+Conversa no avião	0	Where are you going for vacation?
+Conversa no avião	5,0	What’s the purpose of your trip?
+Conversa no avião	0,5,6	Why are you going to that place?
+Conversa no avião	0,5,6	What’s the reason you’re visiting there?
+Conversa no avião	3	Do you have a favorite seat on the plane?
+Conversa no avião	-1	Have you ever been on a flight that was longer than this one?
+Conversa no avião	-1	Do you think the in-flight meal is too bland?
+Conversa no avião	-1	What’s the best way to stay comfortable during a long flight?
+Prato errado	1	What's the estimated time for the dish?
+Prato errado	1	How long will it take to prepare the meal?
+Prato errado	1	Can you tell me how long the food will be ready?
+Prato errado	1	Approximately, how much time remains for the order?
+Prato errado	2	Could you tell me what happened with my order?
+Prato errado	2	Why was my dish not ready on time?
+Prato errado	2	What went wrong with the food I received?
+Prato errado	3	Where did the chef go?
+Prato errado	2,1	Why was my meal not ready yet?
+Prato errado	2	Did the chef have any issues with the order?
+Prato errado	0	Could you let me know if there’s a discount for the mistake?
+Prato errado	0	Is there a way to get a refund for the incorrect dish?
+Prato errado	-1	How can I make sure this doesn’t happen again?
+No café	0	How much is that coffee?
+No café	0	What's the price of the latte?
+No café	0	How much does the milk cost?
+No café	0	What's the total for the drink?
+No café	-1	What flavors are in the coffee?
+No café	-1	What ingredients are in this coffee?
+No café	2	What type of milk do you use in the latte?
+No café	2	Do you offer plant-based milk options?
+No café	2	What are the available milk alternatives?
+No café	2	Can I have a latte with a milk substitute?
+No café	4	What is a flat white?
+No café	5	Can I pay with a card?
+No café	5	Is it okay to use a credit card?
+No café	5	Do I have to bring cash?
+No café	5	Can I use my debit card?
+No café	6	Is it possible to serve my coffee in a paper cup?
+No café	6	Could I have my coffee in a paper cup instead?
+No café	6	May I have my coffee in a paper cup?
+No café	0	What's the price of the coffee?
+No café	-1	Do you have a sugar?
+No café	-1	Is this a coffee?
+No café	5	How do I pay?
+No café	4	What's a flat white?
+Pedindo aumento	0	Can I ask if I will get a raise this year?
+Pedindo aumento	0	Is there a possibility that I might receive a raise?
+Pedindo aumento	2	Is it better for me to take extra days off?
+Pedindo aumento	-1	What’s the process for determining salary adjustments?
+Pedindo aumento	3	Can you share information about current market pay rates?
+Pedindo aumento	4	Do I need to submit a report with my performance results?
+Pedindo aumento	4	Should I send my achievements in numbers?
+Pedindo aumento	4	Is there a document I should provide to show my progress?
+Pedindo aumento	4	Can I give you a summary of my work in figures?
+Pedindo aumento	7	Should we schedule a meeting for the first Monday of next month?
+Pedindo aumento	-1	When do you think we should start the new project?
+Pedindo aumento	7	Can we set the meeting on the first Monday of next month?
+Pedindo aumento	-1	Would you be able to explain how the raise decision is determined in our company?
+Pedindo aumento	-1	Could you clarify what specific criteria are used to evaluate performance for promotions?
+Pedindo aumento	-1	How often is the budget reviewed, and what factors are considered when making salary adjustments?
+Telefonema de um cliente bravo	-1	What's the area code for this number?
+Telefonema de um cliente bravo	-1	What's the zip code for this address?
+Telefonema de um cliente bravo	-1	What's the password for the account?
+Telefonema de um cliente bravo	-1	What's the code for the discount?
+Telefonema de um cliente bravo	1	What does the door look like?
+Telefonema de um cliente bravo	-1	When is the payment due?
+Telefonema de um cliente bravo	-1	When is the deadline for the payment?
+Telefonema de um cliente bravo	3	Has anyone sent an email lately?
+Telefonema de um cliente bravo	4	What can be done to fix the issue?
+Telefonema de um cliente bravo	-1	Why are you so upset?
+Telefonema de um cliente bravo	-1	Is there a problem with the machine?
+Telefonema de um cliente bravo	-1	Who is the person you want to talk to?
+Telefonema de um cliente bravo	1	What is the address again?
+Telefonema de um cliente bravo	-1	Did you call before?
+Consulta médica	5,0	Why am I feeling sick?
+Consulta médica	0	Is this something bad?
+Consulta médica	5,0	Did I catch a cold?
+Consulta médica	1	What is the medicine for my headache?
+Consulta médica	1	How often should I take the painkiller?
+Consulta médica	1	When is the best time to take the pills?
+Consulta médica	1	Do I need to take it with food?
+Consulta médica	2	How long will it take for the symptoms to go away?
+Consulta médica	2	Will my condition improve within a few days?
+Consulta médica	2,6	If I don’t feel better soon, should I come back for another check-up?
+Consulta médica	2,6	Is there a possibility that I might need to see you again in a couple of days?
+Consulta médica	3	What can I eat for dinner?
+Consulta médica	3	What foods should I avoid?
+Consulta médica	3	What are some good meals?
+Consulta médica	3	What should I not eat right now?
+Consulta médica	2,7	How long will I be out of commission this week?
+Consulta médica	7	Is there a chance I’ll be able to go to work tomorrow?
+Consulta médica	2	Can I expect to feel better by the end of the week?
+Consulta médica	5,0	What could be making me sick?
+Consulta médica	5,0	Is this something common right now?
+Consulta médica	5,0	Why do I feel so unwell today?
+Consulta médica	5,0	What kind of illness am I having?
+Consulta médica	7	How long will I need to stay away from work?
+Consulta médica	6	What should I do to feel better soon?
+Consulta médica	6	Can you tell me what the next step is?
+Consulta médica	6,2	What if my symptoms don’t get better soon?
+Consulta médica	7	How long should I stay home before coming back to work?
+Consulta médica	7	Should I avoid going out for the next few days?
+Consulta médica	7	Is it better if I stay in and rest for a couple of days?
+Consulta médica	7	Can I stay home for two days to recover properly?
+Consulta médica	2	How long will I be sick?
+Consulta médica	1	Do I need to take medicine every day?
+Consulta médica	7	Can I go to school today?
+Consulta médica	3	Is it okay to eat pizza?
+Consulta médica	2	Will I feel better tomorrow?
+Consulta médica	-1	Should I call a friend?
+Primeira aula na academia	0	What's the cost for a month?
+Primeira aula na academia	0	How much does the membership cost?
+Primeira aula na academia	0	What's the price per month?
+Primeira aula na academia	0	How much is the monthly fee?
+Primeira aula na academia	1	What can I wear to run?
+Primeira aula na academia	1	Do people care about the brand?
+Primeira aula na academia	1	What shoes should I wear for running?
+Primeira aula na academia	1	Is it okay to wear a T-shirt?
+Primeira aula na academia	2	What time should I eat before training?
+Primeira aula na academia	2	What should I eat one hour before?
+Primeira aula na academia	2	What kind of food is recommended?
+Primeira aula na academia	2	What can I not eat before training?
+Primeira aula na academia	3	How long should I workout today?
+Primeira aula na academia	3	What is the recommended session time?
+Primeira aula na academia	3	How long does a typical session last?
+Primeira aula na academia	3	What is the duration of the workout?
+Primeira aula na academia	4	What can I expect after two weeks?
+Primeira aula na academia	4	How will I look in two months?
+Primeira aula na academia	4	What will happen in two weeks?
+Primeira aula na academia	4	What change can I see in two months?
+Primeira aula na academia	4	How long until I see results?
+Primeira aula na academia	-1	Is tomorrow the next workout?
+Primeira aula na academia	-1	What time does the gym open?
+Primeira aula na academia	-1	Do I need a membership to use the treadmill?
+Primeira aula na academia	-1	Can I bring food into the gym?
+Primeira aula na academia	-1	Is the treadmill noisy?
+Primeira aula na academia	-1	What is the minimum age to join?
+Primeira aula na academia	-1	How do I change into the workout clothes?
+Trocando um produto	5	Can I exchange the headphones for a new one?
+Trocando um produto	1	How can I prove that I bought these headphones?
+Trocando um produto	2	Do you have a model of this headphones that might work better?
+Trocando um produto	2	Is there a different model that could be more reliable?
+Trocando um produto	2	Can you show me another option that might be more durable?
+Trocando um produto	2	Does the store carry any other type of headphones that are more dependable?
+Trocando um produto	3	How long is the warranty on these headphones?
+Trocando um produto	3	Is there a time limit for repairing the headphones?
+Trocando um produto	3	Do I still have time to send the headphones back?
+Trocando um produto	4	How long will it take to fix my headphones?
+Trocando um produto	5	Can I get a new headphones instead?
+Trocando um produto	5	Can I exchange these headphones for a new one?
+Trocando um produto	5	Do you have a replacement for the headphones?
+Trocando um produto	5	I think these headphones are broken, can I get a new one?
+Trocando um produto	5	Is there a new headphone available for me?
+Trocando um produto	-1	How much does it cost to replace the headphones?
+Trocando um produto	0	Can I get a refund for the faulty ones?
+Trocando um produto	1	Do I need to bring the receipt again?
+Trocando um produto	-1	Is there a discount for buying two?
+Trocando um produto	-1	Can I try the new headphones before buying?
+Supermercado	0	Where can I find the cereal boxes?
+Supermercado	0	Is the pasta located in aisle four?
+Supermercado	0	Can you tell me the position of the dairy section?
+Supermercado	0	Which aisle has the bread and the cereal?
+Supermercado	1	How much are two of these items?
+Supermercado	1	What's the price for two items?
+Supermercado	1	Could I get two of them for a lower price?
+Supermercado	1	Is there a discount for buying two?
+Supermercado	2	Did you receive the shipment today?
+Supermercado	3	Is there anything on sale today?
+Supermercado	3	Where can I find discounted items?
+Supermercado	3	Do you have anything that's half price?
+Supermercado	3	What items are reduced in price today?
+Supermercado	4	Where can I find the checkout counter?
+Supermercado	4	Is there a faster way to pay for my items?
+Supermercado	4	Can you recommend a good place to complete my purchase?
+Supermercado	6	Is there any candy that doesn't have sugar in it?
+Supermercado	6	Do you have a product that's labeled green and is sugar-free?
+Supermercado	6	Can you show me something that's labeled green and doesn't contain sugar?
+Supermercado	6	Does any of the items with the green label have sugar in them?
+Supermercado	0	Where is the bread section?
+Supermercado	1	What is the price of the milk?
+Supermercado	3	Is the cereal on sale today?
+Supermercado	-1	Is the chocolate available in small packages?
+Chamando o encanador	-1	Why is there water coming out of the sink?
+Chamando o encanador	0	What should I do if the tap is leaking?
+Chamando o encanador	0	How do I stop the water from flowing?
+Chamando o encanador	0	What's the next step if the tap is broken?
+Chamando o encanador	1	How much will it cost to fix the pipe?
+Chamando o encanador	1	What is the price for replacing the pipe?
+Chamando o encanador	1	Can you tell me the cost of fixing the leak?
+Chamando o encanador	1	What does it cost to repair the broken pipe?
+Chamando o encanador	2,5	When will you be here?
+Chamando o encanador	3	How long will the repair take?
+Chamando o encanador	2,5	What time does the plumber expect to arrive?
+Chamando o encanador	5,2	Is the plumber coming today?
+Chamando o encanador	3	How long will it take to fix the leak?
+Chamando o encanador	2,5	What’s the estimated time for the plumber to come?
+Chamando o encanador	3,2	When can we expect the water problem to be resolved?
+Chamando o encanador	2,3,5	How soon will the plumber be able to fix the pipe?
+Chamando o encanador	0,4	Is it safe to turn off the water if there's a leak near the sink?
+Chamando o encanador	0,4	Should I turn off the main water supply if water is coming from the kitchen faucet?
+Chamando o encanador	0,4	Can I turn off the water to prevent more damage if there's water around the sink?
+Chamando o encanador	0,4	Do I need to turn off the water if there's a leak near the plumbing in the kitchen?
+Chamando o encanador	3	How many hours will it take to fix the leak?
+Chamando o encanador	-1	What is the best tool to use for this job?
+Chamando o encanador	2,5	Can you come as soon as possible?
+Chamando o encanador	5	What kind of equipment do you need to bring?
+Chamando o encanador	5,2	Could you let me know if the plumber is able to come today?
+Chamando o encanador	0	Is there a way to prevent the water from flooding the kitchen further?
+Chamando o encanador	0	What should I do if the pipe is completely broken and I can't find the source?
+Chamando o encanador	0	Can you explain how to turn off the main water supply in case of an emergency?
+Chamando o encanador	-1	Do I need to call any other authorities if the water damage is severe?
+Passeio com o cachorro	0	What's the name of the dog you're walking?
+Passeio com o cachorro	0	Can you tell me something about the dog you're with?
+Passeio com o cachorro	0	What's the dog's name and what's special about him?
+Passeio com o cachorro	1	How old is your dog?
+Passeio com o cachorro	1	What's your dog's age?
+Passeio com o cachorro	1	Can you tell me your dog's year of birth?
+Passeio com o cachorro	1	How long has your dog been living?
+Passeio com o cachorro	4	Does he like being patted on the head?
+Passeio com o cachorro	4	What does he enjoy when you touch him?
+Passeio com o cachorro	0	What's your dog's name?
+Passeio com o cachorro	1	How old is your dog?
+Passeio com o cachorro	-1	Do you have any treats?
+Passeio com o cachorro	-1	Where do you usually walk your dog?
+Trabalho em grupo	0	What did you do with the book?
+Trabalho em grupo	0	Did you finish reading the book?
+Trabalho em grupo	1	What are your strengths for the group project?
+Trabalho em grupo	1	What do you feel you can contribute to the project?
+Trabalho em grupo	1	What are your areas of expertise for this task?
+Trabalho em grupo	1	What kind of things do you enjoy working on?
+Trabalho em grupo	0	Did you finish your part of the project already?
+Trabalho em grupo	-1	Can you help me with the research section?
+Trabalho em grupo	0	Is there anything holding you back from beginning the project?
+Trabalho em grupo	3	What’s the topic of our group project?
+Trabalho em grupo	3	Could you tell me what we’re supposed to research?
+Trabalho em grupo	3	What’s the main subject we need to cover for the presentation?
+Trabalho em grupo	3	What’s the focus of our project about?
+Trabalho em grupo	4	Are you going to bring the old computer to the meeting?
+Trabalho em grupo	1,5	What kind of work are you going to do for the project?
+Trabalho em grupo	1	Do you have any strengths that could help us?
+Trabalho em grupo	1,5	What are you planning to contribute to the group?
+Trabalho em grupo	1,5	What part of the project are you most confident in?
+Trabalho em grupo	-1	How many people are coming to the meeting?
+Trabalho em grupo	-1	What should we do next for the project?
+Trabalho em grupo	-1	What’s the best way to start our work?
+Trabalho em grupo	-1	How are you feeling about the group project today?
+Trabalho em grupo	-1	What do you plan to do after class today?
+Trabalho em grupo	3	Can you help me understand more about the future cities topic?
+Trabalho em grupo	-1	Is there anything else you need to prepare for the project?
+Trabalho em grupo	2,6	Would it be possible to meet up later to discuss our work?
+Colocando o papo em dia	0	What's been going on with you since we last talked?
+Colocando o papo em dia	0	Have you been busy with anything new lately?
+Colocando o papo em dia	2	Did you manage to get a new place to live?
+Colocando o papo em dia	0	How's everything treating you these days?
+Colocando o papo em dia	1	What's been happening with your mom lately?
+Colocando o papo em dia	1	How often does your mom send you messages now?
+Colocando o papo em dia	2	Where have you been living lately?
+Colocando o papo em dia	2	Have the cats changed much?
+Colocando o papo em dia	2	What’s remained the same since we last saw each other?
+Colocando o papo em dia	3	Did you change jobs?
+Colocando o papo em dia	0	How has your life been lately?
+Colocando o papo em dia	4	Did you forget to call me last week?
+Colocando o papo em dia	-1	Are you still using that old phone?
+Colocando o papo em dia	-1	Did you get a new number?
+Colocando o papo em dia	-1	What's the special date we're celebrating?
+Colocando o papo em dia	-1	Do you still enjoy the same kind of music you used to?
+Colocando o papo em dia	-1	Have you started any new hobbies or activities lately?
+Colocando o papo em dia	-1	What’s the weather like in your area these days?
+Colocando o papo em dia	-1	Have you been to any interesting places recently?
+Colocando o papo em dia	-1	Did you get a chance to visit any of your old friends?
+Escolhendo um filme	0	What kind of movies do you like best?
+Escolhendo um filme	0	Do you prefer films with fast talking actors?
+Escolhendo um filme	0	What kind of movies have you watched a lot?
+Escolhendo um filme	0	Are there any movies you enjoy watching with hats?
+Escolhendo um filme	-1	How many movies have you seen?
+Escolhendo um filme	-1	How many films have you watched in total?
+Escolhendo um filme	2	How long is the movie?
+Escolhendo um filme	2	What's the duration of the film?
+Escolhendo um filme	2	How many hours is the movie?
+Escolhendo um filme	2	How long does the movie last?
+Escolhendo um filme	3	Have you seen that movie?
+Escolhendo um filme	3	Did you watch the entire film?
+Escolhendo um filme	3	Did you get through the whole thing?
+Escolhendo um filme	3	Did you finish the movie?
+Escolhendo um filme	4	Do I need to watch the movie with subtitles?
+Escolhendo um filme	4	Can I understand the movie if it's in English?
+Escolhendo um filme	4	Is it better to watch with English subtitles?
+Escolhendo um filme	-1	What's the best way to tell if a film is old?
+Escolhendo um filme	-1	What kind of music is usually played in old films?
+Suporte técnico	2,0	Is the problem with my internet connection related to the cable or the neighborhood?
+Suporte técnico	1	Could we set up a time tomorrow for further testing?
+Suporte técnico	1	When would be a good time tomorrow to follow up on the problem?
+Suporte técnico	2	Is everyone else online?
+Suporte técnico	2	Why isn't my connection working?
+Suporte técnico	-1	Why is the light on the box blinking?
+Suporte técnico	3	Where is the box that connects to the wall?
+Suporte técnico	3	What is the box with the light on it?
+Suporte técnico	3	What connects the wall to the router?
+Suporte técnico	4	Is the call free?
+Suporte técnico	4	Do I have to pay for this?
+Suporte técnico	4	Is there a charge for coming in?
+Suporte técnico	2	Do you think there might be a problem with the modem?
+Suporte técnico	-1	Is there a way to check if the router is receiving a signal?
+Suporte técnico	2	Is there a possibility that the problem is on the other end of the line?
+Suporte técnico	-1	Would it be possible to get a clearer explanation of what’s happening?
+Corte de cabelo	0	How much does a haircut with a wash cost?
+Corte de cabelo	0	What is the price for a regular haircut and a haircut with a wash?
+Corte de cabelo	0	Could you tell me the rates for a simple haircut and a haircut with a wash?
+Corte de cabelo	0	What are the charges for a basic haircut and a haircut that includes a wash?
+Corte de cabelo	1	How long will the haircut take?
+Corte de cabelo	1	Is the haircut going to be quick?
+Corte de cabelo	1	What's the estimated time for the haircut?
+Corte de cabelo	1	Does the haircut take about an hour?
+Corte de cabelo	2	What kind of haircut would look good on me?
+Corte de cabelo	2	Do you think a style with short sides and longer top would suit my face?
+Corte de cabelo	2	What should I ask for if I want a haircut that matches my facial shape?
+Corte de cabelo	4	How long have you been working here?
+Corte de cabelo	4	What is your experience in this area?
+Corte de cabelo	4	Can you tell me about your background in this neighborhood?
+Corte de cabelo	-1	What's the process for a haircut?
+Corte de cabelo	-1	Is it uncomfortable to get your hair cut?
+Corte de cabelo	-1	What time is the chair available?
+Corte de cabelo	-1	Can I sit here today?
+Corte de cabelo	0	How much does the haircut cost?
+Corte de cabelo	-1	Do you have any special offers?
+Corte de cabelo	2	What kind of hairstyle do you recommend?
+Corte de cabelo	-1	Can I bring a friend with me?
+Corte de cabelo	-1	Is there a waiting area?
+Corte de cabelo	-1	Do you work on weekends?
+Achados e perdidos	0	Have you found any bags?
+Achados e perdidos	0	Is there a big teddy bear here?
+Achados e perdidos	0,4	Do you have any lost items?
+Achados e perdidos	0	Where are the lost bags kept?
+Achados e perdidos	1	Is there a charge for the lost item?
+Achados e perdidos	1	Do I need to pay to get my backpack back?
+Achados e perdidos	0,2	Have you found my backpack yet?
+Achados e perdidos	3,0	Can I check if my backpack was left behind?
+Achados e perdidos	0	Have you seen my backpack?
+Achados e perdidos	3	Is there a way to check lost items?
+Achados e perdidos	3	Can I look through the lost and found?
+Achados e perdidos	4	What kind of items have you found here lately?
+Achados e perdidos	4	Have you come across anything unusual in the lost and found?
+Achados e perdidos	4	What are some of the more interesting things people have left behind?
+Achados e perdidos	4	What kind of items do you usually receive at the lost and found office?
+Achados e perdidos	0	Did you see a blue bag?
+Achados e perdidos	3,0	Is there a way to check for my items?
+Achados e perdidos	-1	Can I get a receipt for the lost item?
+Achados e perdidos	1	Is there a fee to search for lost items?
+Achados e perdidos	2	How long will it take to find my item?
+Clube do livro	-1	Who are the characters in the book you're reading?
+Clube do livro	0	Have you figured out the culprit yet?
+Clube do livro	-1	What part of the book are you finding most confusing?
+Clube do livro	1	How long is the book?
+Clube do livro	1	Is the book easy to read?
+Clube do livro	1	What is the length of the book?
+Clube do livro	1	Did you read the book quickly?
+Clube do livro	3	When do we meet for the book club?
+Clube do livro	3	What is the schedule for the book club?
+Clube do livro	3	How often do we meet for the book club?
+Clube do livro	3	Do you have a specific day for the book club?
+Clube do livro	4	Was the last chapter easy to read?
+Clube do livro	4	Did the last chapter make you feel something?
+Clube do livro	2	Who wrote the book?
+Clube do livro	2	Who is the author of this book?
+Clube do livro	0	What book are you reading?
+Clube do livro	-1	What is your favorite part of the book?
+Clube do livro	3	When do you meet for the book club?
+Clube do livro	0	What is the title of the book you're reading?
+Trilha na montanha	0	How much longer until we reach the summit?
+Trilha na montanha	0	What is the estimated time left for the trail?
+Trilha na montanha	0	About how far do we have to go now?
+Trilha na montanha	0	How many more minutes until we get to the top?
+Trilha na montanha	1	Is it safe to walk here alone?
+Trilha na montanha	1	Can we go off the path?
+Trilha na montanha	1	What if we get separated?
+Trilha na montanha	1	Should we stay together?
+Trilha na montanha	2	What animals did you see along the trail?
+Trilha na montanha	2,6	Are there any animals I should be cautious of?
+Trilha na montanha	2	What kind of wildlife are we likely to encounter?
+Trilha na montanha	2	Did you spot any animals as we hiked here?
+Trilha na montanha	3	Is it going to rain soon?
+Trilha na montanha	3	Will there be thunder later?
+Trilha na montanha	3	Are we going to have a storm?
+Trilha na montanha	3	Does the sky look dark now?
+Trilha na montanha	4	Where can I sit for a moment?
+Trilha na montanha	4	Is this stone comfortable to sit on?
+Trilha na montanha	4	Can I sit here for a while?
+Trilha na montanha	4	What’s the best place to rest?
+Trilha na montanha	6	Are there bears on the trail?
+Trilha na montanha	1	Is there danger here?
+Trilha na montanha	-1	How far are we from the trailhead?
+Trilha na montanha	7	What’s the temperature like up here?
+Trilha na montanha	7	Is it likely we’ll make it back in time for dinner?
+Trilha na montanha	-1	Where are we heading next?
+Trilha na montanha	-1	Is there a restaurant nearby?
+Trilha na montanha	-1	Did we bring enough water?
+Trilha na montanha	-1	What time does the trail close?
+Trilha na montanha	2	Have we seen any wildlife today?
+Trilha na montanha	1	Is the path dangerous for hikers?
+Safári	0	What happens if we stay in the car?
+Safári	1	What do lions usually eat?
+Safári	1	Do lions eat plants like grass?
+Safári	1	What kind of food do big cats consume?
+Safári	1	What do lions eat in the wild?
+Safári	2	How fast can animals run in the wilderness?
+Safári	4	Where do the animals sleep?
+Safári	4	What is the place for the animals to rest?
+Safári	4	Where do the animals sleep at night?
+Safári	1	Do lions eat meat or plants?
+Safári	-1	Can we hear the animals from the car?
+Safári	4	Where do the animals sleep at night?
+Safári	3	Is it okay to touch the animals?
+Safári	1	What do giraffes eat?
+Missão a Marte	0	How far are we from Mars?
+Missão a Marte	0	What's the distance to the next planet?
+Missão a Marte	0	What's the distance to the destination?
+Missão a Marte	1	What can you do?
+Missão a Marte	1	Can you fly?
+Missão a Marte	2	What do we have in the kitchen?
+Missão a Marte	2	Are there any meals ready for the crew?
+Missão a Marte	2	What food items are available on board?
+Missão a Marte	2	What can I serve for dinner?
+Missão a Marte	3	What's the temperature here?
+Missão a Marte	3	Is it too cold for the crew?
+Missão a Marte	3	Should I wear a space suit?
+Missão a Marte	4	What's the creature like?
+Missão a Marte	4	What does the thing look like?
+Missão a Marte	-1	What's the name of the spaceship?
+Missão a Marte	-1	Who is the engineer on board?
+Missão a Marte	-1	Do we have any music playing?
+Missão a Marte	3	What's the weather like outside?
+Missão a Marte	-1	Is there a doctor on the ship?
+Escola de magia	0	Can you turn water into tea?
+Escola de magia	2	What happens if I make a mistake in the conversation?
+Escola de magia	2	What is the consequence of giving the wrong answer?
+Escola de magia	2	What do we have to deal with if we say the wrong thing?
+Escola de magia	-1	Why is the classroom always filled with floating books?
+Escola de magia	-1	What happens if you accidentally summon a cloud during a test?
+Escola de magia	-1	Can the magic school detect if a student is lying about their abilities?
+Escola de magia	-1	How do you train a pet that can only speak in riddles?
+Escola de magia	-1	Is there a rule about not being able to eat during magic lessons?
+Restaurante de monstros	1	What would you like to order?
+Restaurante de monstros	2	What's the problem with your stomach?
+Restaurante de monstros	2	Why do you never feel full?
+Restaurante de monstros	2	What's wrong with your appetite?
+Restaurante de monstros	4	What's your name, please?
+Restaurante de monstros	4	Do you have a nickname?
+Restaurante de monstros	4	What do your family members call you?
+Restaurante de monstros	4	Can you tell me your name?
+Restaurante de monstros	-1	Why is the soup so thick?
+Restaurante de monstros	-1	Is the mud in the soup bad?
+Restaurante de monstros	6	Do monsters eat sandwiches?
+Restaurante de monstros	-1	Can I have a sock?
+Restaurante de monstros	-1	Is this soup for people?
+Entrevista para um podcast	1	How do we decide what to keep in the podcast?
+Entrevista para um podcast	2	How long have we been recording?
+Entrevista para um podcast	2	What's the duration of this session?
+Entrevista para um podcast	2	How many minutes have we been here?
+Entrevista para um podcast	-1	What time did we start?
+Entrevista para um podcast	-1	What’s the first thing you do when you start recording a podcast?
+Entrevista para um podcast	-1	How do you handle technical issues during a recording?
+Entrevista para um podcast	-1	What’s the best way to improve my pronunciation for the podcast?
+Entrevista para um podcast	1	Can you explain how the editing process works for podcasts?
+Entrevista para um podcast	-1	What’s the typical audience reaction to our content?
+Sonhos e planos	0	What do you want for your future?
+Sonhos e planos	0	What kind of house do you imagine?
+Sonhos e planos	0	What would make you happy?
+Sonhos e planos	0	What do you hope to have?
+Sonhos e planos	-1	What's it like to live in a big city?
+Sonhos e planos	-1	What's the best part of being in a city?
+Sonhos e planos	-1	What do you think is the most important thing to consider when planning for the future?
+Sonhos e planos	-1	What would you do if you had the chance to change one thing about your life?
+Sonhos e planos	-1	What makes a good plan different from a bad one in your opinion?
+Sonhos e planos	-1	How do you handle situations where you have to be honest with yourself?
+Você é o vendedor	1	What size of dress do you think would work best for the wedding?
+Você é o vendedor	2	What shade do you prefer for the wedding attire?
+Você é o vendedor	2	What color would you like the clothing to be?
+Você é o vendedor	2	What type of color do you need for the wedding event?
+Você é o vendedor	3	What's the feel of the dress?
+Você é o vendedor	3	Does the dress fit well?
+Você é o vendedor	3	Is the dress easy to move in?
+Você é o vendedor	3	How does the dress feel for dancing?
+Você é o vendedor	1	What size are you looking for?
+Você é o vendedor	2	What color do you prefer?
+Você é o vendedor	4	How much money do you have?
+Você é o vendedor	-1	Do you need anything else?
+Você é o vendedor	0	Can I help you find something?
+Você é o vendedor	-1	What type of wedding are you having?
+Você é o entrevistador	0	What do you do for a living?
+Você é o entrevistador	0	How long have you been in this field?
+Você é o entrevistador	0	Can you tell me about your job?
+Você é o entrevistador	0,2	What is your area of expertise?
+Você é o entrevistador	1	How did you handle a situation where a client was considering leaving?
+Você é o entrevistador	3	What's the biggest challenge you face?
+Você é o entrevistador	3	What's something you're trying to improve?
+Você é o entrevistador	5	How much do you make per hour?
+Você é o entrevistador	5	What is your annual salary?
+Você é o entrevistador	5	What is your monthly income?
+Você é o entrevistador	5	How much do you earn each week?
+Você é o entrevistador	6	What is your expected start date?
+Você é o entrevistador	6	When are you planning to leave?
+Você é o entrevistador	6	What is your notice period?
+Você é o entrevistador	0	What do you do for a living?
+Você é o entrevistador	0	How long have you been in this job?
+Você é o entrevistador	3,1	What is your biggest challenge?
+Você é o entrevistador	4	Why did you apply for this position?
+Você é o entrevistador	4	What do you like about this company?
+Você é o entrevistador	-1	What is your goal for the next few months?
+Guarda dos dinossauros	-1	How old is that dinosaur?
+Guarda dos dinossauros	1	What kind of dinosaurs do you like best?
+Guarda dos dinossauros	1	Which dinosaur do you think is the most impressive?
+Guarda dos dinossauros	1	Do you have a favorite type of dinosaur?
+Guarda dos dinossauros	1	What dinosaur do you find the most fascinating?
+Guarda dos dinossauros	-1	Have you been out in the park all day?
+Guarda dos dinossauros	-1	Did you come all the way from the city?
+Guarda dos dinossauros	5	What do you have?
+Guarda dos dinossauros	5	What did you bring?
+Guarda dos dinossauros	-1	Why are the dinosaurs so quiet today?
+Guarda dos dinossauros	-1	Do you think the triceratops is feeling okay?
+Guarda dos dinossauros	-1	What do the sauropods do when they are not eating?
+Guarda dos dinossauros	-1	Is it possible to take a picture without disturbing the dinosaurs?
+Guarda dos dinossauros	-1	Are the stegosaurus enjoying the shade under the trees?
+Guarda dos dinossauros	-1	Can we walk around without making any noise?

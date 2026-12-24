@@ -219,9 +219,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
                 wish -> if (asking.any { it.endsWith("?") }) lead = pick(granted)
                 // The next line is what a shop assistant says after "Where is the milk?".
                 offersHelp.containsMatchIn(last) && next < lines.size -> Unit
-                goesOn || next >= lines.size || unanswered++ >= 1 -> lead = pick(noIdea)
+                goesOn || next >= lines.size || unanswered++ >= 1 -> lead = admit(asking)
                 // Saying "I think so, yes" to a question nobody understood is worse than saying so.
-                else -> return Reply(pick(noIdea) + " " + easier())
+                else -> return Reply(admit(asking) + " " + easier())
             }
             if (next >= lines.size && lead != null && !Talk.proposal.containsMatchIn(text)) return aside(lead)
         } else {
@@ -309,6 +309,9 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         words.size >= 14 -> pick(impressed)
         else -> pick(neutral)
     }
+
+    /** Nobody here knows; but whoever asked "when" hears that the "when" was understood. */
+    private fun admit(asking: List<String>): String = asking.firstNotNullOfOrNull { Gist.of(it).echo }?.let { "$it? " }.orEmpty() + pick(noIdea)
 
     /** "I'm hungry. What is there?": the question alone says too little, and what comes before it says the rest. */
     private fun inOtherWords(asking: List<String>, heard: String, parts: List<String>): String? =

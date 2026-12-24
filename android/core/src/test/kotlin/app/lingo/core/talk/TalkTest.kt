@@ -272,4 +272,13 @@ class TalkTest {
         assertTrue("$blinks", blinks in 10..30)
         assertFalse(last == Pose())
     }
+
+    /** "I don't know" sounds less like a machine when it says what it does not know. */
+    @Test
+    fun whoeverDoesNotKnowHasUnderstoodTheQuestion() {
+        val s = TestData.book.situations.first { it.id == "travel-check-in-no-hotel" }
+        fun reply(q: String) = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id), meaning = TestData.meaning).answer(q).text
+        for ((q, begins) in listOf("When does the museum open?" to "When? ", "Where can I buy an umbrella?" to "Where? ", "Who lives in the castle?" to "Who? ", "Why is the river green?" to "Why? ")) assertTrue("$q -> ${reply(q)}", reply(q).startsWith(begins))
+        assertTrue(reply("Do you sell umbrellas?").let { it.startsWith("Hmm") || it.startsWith("Good question") })
+    }
 }
