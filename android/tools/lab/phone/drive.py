@@ -159,25 +159,41 @@ def used():
     return len(re.findall(r"recorded microphone: \S+\.wav", log()))
 
 
-def step_away(name):
-    """Goes to the home screen while the answer is being made and comes back: the answer has to be heard then."""
+def phases(text):
+    return re.findall(r"ligação: (\w+)", text)
+
+
+def step_away(name, during):
+    """
+    Goes to the home screen and comes back, as for a real phone call. Whoever leaves while the answer is being made has to
+    hear it afterwards; whoever leaves in the middle of their own sentence says it again.
+    """
+    for _ in range(240):
+        if phases(log())[-1:] == [during]:
+            break
+        time.sleep(.5)
+    else:
+        note(name, "was never", during)
+        return False
     sh("input keyevent HOME")
     time.sleep(8)
     sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
     time.sleep(3)
-    shot(f"{name}-away")
+    shot(f"{name}-away-{during.lower()}")
     # It was opened without the launcher and comes back through it, as after "Open" in the installer: that must not be a second app.
     screens = len(re.findall(r"^\s*\* Hist\s+#", sh(f"dumpsys activity activities | grep -A400 {APP} | grep 'Hist .*{APP}'"), re.M))
     note(name, "windows of the app after coming back:", screens)
-    if not tap("Toque para voltar", wait=20):
+    # What was being thought about when the learner left is thought to its end first, and that takes a while here.
+    if not tap("Toque para voltar", wait=90):
         return False
-    for _ in range(40):
-        after = re.findall(r"ligação: (\w+)", log().rpartition("ligação: PAUSED")[2])
+    for _ in range(60):
+        after = phases(log().rpartition("ligação: PAUSED")[2])
         if "SPEAKING" in after:
-            heard = "THINKING" not in after[:after.index("SPEAKING")]
-            note(name, "came back:", " ".join(after[:6]), "" if heard else "WITHOUT HEARING THE ANSWER")
+            again = "THINKING" in after[:after.index("SPEAKING")]
+            fine = again == (during == "LISTENING")
+            note(name, "left while", during, "and came back:", " ".join(after[:6]), "" if fine else "THE SENTENCE GOT LOST" if again else "IT DID NOT LISTEN AGAIN")
             shot(f"{name}-back")
-            return heard
+            return fine
         time.sleep(2)
     note(name, "NOTHING WAS SAID after coming back")
     return False
@@ -212,7 +228,9 @@ def talk(watch, name, turns, wait=420, trials=None):
             if trials is not None and n == 1:
                 trials["the red button is whole with the goals open"] = goals_open(name)
             if trials is not None and n == 2:
-                trials["the answer is heard after coming back"] = step_away(name)
+                trials["whoever leaves before the answer hears it after coming back"] = step_away(name, "THINKING")
+            if trials is not None and n == 4:
+                trials["whoever leaves while speaking is listened to after coming back"] = step_away(name, "LISTENING")
         now = sh(f"pidof {APP}").strip()
         if now != pid:
             note("THE APP IS GONE", pid, "->", now or "nobody")
