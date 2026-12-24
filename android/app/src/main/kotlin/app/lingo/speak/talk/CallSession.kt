@@ -283,6 +283,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** When the learner said their last word, until somebody answers; and how long each answer took, as the learner feels it. */
     private var silentSince = 0L
+    private var lastVoice = 0L
     private val waits = Collections.synchronizedList(ArrayList<Long>())
 
     /** The words are looked for while the learner is still silent. */
@@ -525,6 +526,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 continue
             }
             silences = 0
+            silentSince = lastVoice
             think(pcm, p)
         }
         finish()
@@ -548,7 +550,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         return try {
             val turn = TurnDetector(who.level, who.isChild, maxOf(kit.settings.patience(who.id).first(), if (cuts >= 2) 1.4 else 1.0))
             kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { ahead.begin(it.answer) }) { heardNow.value = it }
-                .also { silentSince = System.currentTimeMillis() - turn.quietMs }
+                .also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }
         } finally {
             ambience.hush(false)
         }

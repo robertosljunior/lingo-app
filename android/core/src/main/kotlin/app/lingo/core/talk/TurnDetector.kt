@@ -75,7 +75,8 @@ class TurnDetector(level: Double, isChild: Boolean, /** 1 for most people; more 
     private fun patience(): Int = if (totalMs >= LONG_MS) BREATH_MS else maxOf(LEAST_MS, ((patienceMs + if (speechMs < 900) 500 else 0) * stretch).toInt())
 
     companion object {
-        const val MAX_MS = 40_000
+        /** Longer sounds would take more memory from the recogniser than a phone may have left next to a language model. */
+        const val MAX_MS = 30_000
         const val ASK_MS = 480
         private const val LONG_MS = 24_000
         private const val BREATH_MS = 400

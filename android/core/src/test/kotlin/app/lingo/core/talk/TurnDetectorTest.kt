@@ -54,8 +54,10 @@ class TurnDetectorTest {
     @Test
     fun aLongTalkIsNotCutInTheMiddleOfAWord() {
         val t = TurnDetector(3.0, false)
-        assertEquals(30_000, t.hear(30_016, true) / 1000 * 1000)
+        t.hear(26_000, true)
+        assertEquals("nobody is cut while talking", TurnDetector.State.SPEAKING, t.state)
         assertTrue(t.hear(3000, false) <= 450)
+        assertEquals("but not for ever", 30, TurnDetector(3.0, false).hear(60_000, true) / 1000)
     }
 
     @Test
