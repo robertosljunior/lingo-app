@@ -72,7 +72,7 @@ data class CallView(
     val manner: Manner? = null,
 )
 
-enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), RESTING("guiada: a livre está em repouso") }
+enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), FAILED("guiada: a livre não abriu"), RESTING("guiada: a livre está em repouso") }
 
 data class Caption(val who: String, val text: String)
 
@@ -392,7 +392,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id), engines.knowledge.intention)
         }
         minded = engines.hasMind && engines.roomForMind()
-        val wanted = engines.hasMind
+        val roomy = minded
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (minded) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }
                 .onFailure { BlackBox.note("sem modelo de linguagem, sigo o roteiro", it); minded = false }.getOrNull()
@@ -400,13 +400,14 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             null
         } ?: GuidedPartner(scenario, who.name, scene)
         ready.joinAll()
-        if (minded && engines.gasping()) {
+        val gasped = minded && engines.gasping()
+        if (gasped) {
             partner?.close()
             engines.mind.free()
             minded = false
             partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene)
         }
-        view.update { it.copy(manner = if (minded) Manner.FREE else if (wanted) Manner.NO_ROOM else if (engines.mindResting) Manner.RESTING else Manner.GUIDED) }
+        view.update { it.copy(manner = if (minded) Manner.FREE else if (gasped || engines.hasMind && !roomy) Manner.NO_ROOM else if (roomy) Manner.FAILED else if (engines.mindResting) Manner.RESTING else Manner.GUIDED) }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
     }
 

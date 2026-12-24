@@ -1,5 +1,6 @@
 package app.lingo.speak.ui
 
+import androidx.compose.ui.text.AnnotatedString
 import app.lingo.speak.Kit
 import app.lingo.core.speech.StrongSyllable
 import app.lingo.core.speech.Lexicon
@@ -352,8 +353,13 @@ internal fun Sentence(kit: Kit, s: Step, profile: Long) {
 }
 
 @Composable
-private fun highlighted(text: String, words: List<String>, lexicon: Lexicon) = buildAnnotatedString {
+private fun highlighted(text: String, words: List<String>, lexicon: Lexicon): AnnotatedString {
     val c = L.c
+    // The microphone redraws the screen thirty times a second; the dictionary is asked once.
+    return remember(text, words, c) { marked(text, words, lexicon, c) }
+}
+
+private fun marked(text: String, words: List<String>, lexicon: Lexicon, c: Palette) = buildAnnotatedString {
     val low = words.map { it.lowercase() }.toSet()
     val strong = SpanStyle(color = c.accent, fontWeight = FontWeight.Bold, fontSize = 1.12.em)
     var at = 0

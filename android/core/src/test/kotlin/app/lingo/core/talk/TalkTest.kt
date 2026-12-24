@@ -96,6 +96,48 @@ class TalkTest {
         price.hear("What does it cost?"); assertEquals(listOf(true), price.achieved)
     }
 
+    /** The very things the scene tells the learner to say must not be met with "I don't know", at any moment of the talk. */
+    @Test
+    fun whatTheSceneAsksForIsAnswered() {
+        val admits = Regex("not sure about that one|really don't know|have to check that")
+        val chat = listOf("I think it is a good idea for me", "It was on the table near the window", "My brother told me about this place", "We walked along the river all day", "The green one looks better to me")
+        var asked = 0; var refused = 0
+        for (s in TestData.book.situations) for (w in TestData.book.talk(s.id)!!.goals.flatten()) for (k in s.lines.indices) {
+            if (Gist.of(w).asks == false && !w.trim().endsWith("?")) continue
+            val t = GuidedTalk(factory.cast(s, adult, null), "Ana", Random(7), TestData.book.talk(s.id))
+            if ((0 until k).any { t.answer(chat[it % chat.size]).ends }) continue
+            asked++
+            if (admits.containsMatchIn(t.answer(w).text)) refused++
+        }
+        println("ANSWERS $refused of $asked goals said aloud were not answered")
+        assertTrue("$refused of $asked", asked > 900 && refused * 100 <= asked)
+    }
+
+    @Test
+    fun answeringAndAskingMovesTheTalkOn() {
+        val id = "travel-check-in-no-hotel"
+        val t = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        t.answer("Good evening. Yes, my name is Ana Souza.")
+        t.answer("Two nights. Is breakfast included?").text.let { assertTrue(it, "breakfast is included" in it && "How many nights" !in it) }
+        fun fresh() = GuidedTalk(scene(id), "Ana", Random(11), TestData.book.talk(id))
+        // A wish is accepted, thanks and hello answer nothing, and nobody is asked the same thing three times in a row.
+        fresh().answer("Could I have a room with a big bed, please?").text.let { assertTrue(it, "How many nights" in it && "not sure" !in it) }
+        fresh().answer("Hello! How much is it?").text.let { assertTrue(it, "ninety pounds" in it && "Did you ask for a room" in it || "did you ask for a room" in it) }
+        fresh().let { x -> x.answer("How much is it?"); x.answer("Is there a pool?") }.text.let { assertTrue(it, "no pool" in it && "ask for a room" !in it) }
+        fresh().answer("I'm fine, thank you. And you?").text.let { assertTrue(it, "don't know" !in it && "not sure" !in it) }
+        fresh().answer("Can I ask you a question?").text.let { assertEquals("Of course! Go ahead.", it) }
+        assertEquals("a price is a price, not a hard word", true, "ninety pounds" in fresh().answer("What's the price?").text)
+    }
+
+    @Test
+    fun ordersAndStoriesAreNotQuestions() {
+        for (s in listOf("Don't open the oven too early.", "Do one small thing every day.", "When you mix these two things, it makes bubbles.", "What scares me is that people will talk less.", "When I was a child I lived there.", "Have a nice day."))
+            assertEquals(s, false, Gist.of(s).asks)
+        for (s in listOf("Where is the bathroom", "What time do you close", "How much is it", "Do you have a pool", "Who broke the vase", "How about the blue one", "What happened"))
+            assertEquals(s, true, Gist.of(s).asks)
+        for (s in listOf("Can I have the fish?", "I'd like a quiet room.", "Could you help me with my bags")) assertEquals(s, null, Gist.of(s).asks)
+    }
+
     /** Every example, with itself hidden, against its own goal and those of other scenes. The numbers go to the report. */
     @Test
     fun howOftenGoalsAreFollowed() {

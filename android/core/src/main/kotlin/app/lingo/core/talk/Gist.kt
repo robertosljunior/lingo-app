@@ -24,6 +24,9 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
     }
 
     companion object {
+        /** Each sentence on its own: "Yes, for two nights. Is breakfast included?" does two things. */
+        fun sentences(text: String): List<String> = text.split(ends).map { it.trim() }.filter { it.isNotEmpty() }
+
         fun of(text: String): Gist {
             var s = " " + SpokenText.words(text).joinToString(" ") { it.lowercase() } + " "
             val asks = if (knowing.containsMatchIn(s)) true else if (request.containsMatchIn(s)) null else text.trim().endsWith("?") || question.containsMatchIn(s.trim())
@@ -34,10 +37,24 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
 
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }
 
+        private val ends = Regex("(?<=[.!?])\\s+")
         private val whitespace = Regex("\\s+")
-        // "When I was a child" and "what I like" tell something.
-        private val question = Regex("^((so|and|but|okay|sorry|hello|hi|excuse me|please) )*((what|where|how|who|which|why)(?! (i|we|my)\\b)|when(?! (i|we|my|the|he|she|it|they)\\b)|do|does|did|is|are|was|were|would|will|may|should|shall|can|could|has|have (you|they|we))\\b")
-        private val knowing = Regex("\\b(tell me|(want|like|need) to know|(can|could|may) i (know|ask))")
+        private const val HELPERS = "is|are|was|were|do|does|did|can|could|will|would|should|have|has|isn't|aren't|wasn't|don't|doesn't|didn't|can't|won't"
+        private const val PEOPLE = "i|me|we|us|you|they|he|she|it|my|your|the|people"
+
+        /**
+         * A question by the order of its words, for when the recogniser did not write the mark. "When I was a child",
+         * "what scares me is…" and "do one small thing every day" begin like questions and tell something.
+         */
+        private val question = Regex(
+            "^((so|and|but|okay|sorry|hello|hi|excuse me|please) )*(" +
+                "(how|what) about\\b|why not\\b|what happen(ed|s)\\b|who (?!($PEOPLE)\\b)\\w+|" +
+                "(what|where|when|how|which|why|who)('s|'re)\\b|" +
+                "(what|where|when|how|which|why|who) ((?!($PEOPLE|$HELPERS)\\b)[\\w']+ ){0,3}($HELPERS)\\b|" +
+                "(do|does|did) ($PEOPLE|his|her|their|this|that|these|those|any|anybody|anyone|somebody)\\b|" +
+                "(is|are|was|were|would|will|should|can|could) \\w+|(have|has|isn't|aren't|don't|doesn't|didn't|can't|won't) ($PEOPLE)\\b)",
+        )
+        private val knowing = Regex("\\b(tell me|(want|like|need) to know|(can|could|may) i (know|ask))\\b")
         private val request = Regex("\\b((can|could|may) (i|we|you)|(i'd|i would|we'd) like|i (want|need)|give me)\\b")
         private val denial = Regex("\\b(not|no|never|nothing|without|\\w+n't)\\b")
         private val same = listOf(
@@ -53,6 +70,6 @@ class Gist private constructor(val about: Set<String>, /** Null for a request, w
         private val empty = ("the a an and or but so to of in on at for with from by as is are was were be been am do does did have has had can could will would should shall may might must " +
             "i you he she it we they me him her us them my your his our their this that these those there here what where when why how who which not no yes very really just please thank thanks okay " +
             "i'm you're he's she's it's we're they're i've i'd i'll don't doesn't didn't can't won't isn't aren't wasn't let's that's there's what's want need like know think tell say get go some any much many " +
-            "lot too also well oh hello hi sorry if then than about something someone somebody ask explain describe give").split(' ').toSet()
+            "lot too also well oh hello hi hey sorry excuse if then than about something someone somebody ask explain describe give").split(' ').toSet()
     }
 }

@@ -45,6 +45,8 @@ words: booking, key card, floor, breakfast, quiet
 @ Is there a pool or a gym? | Do you have a swimming pool? => There's no pool, I'm afraid, but there's a small gym on the first floor.
 @ Where can I eat near here? | Is there a restaurant? => There's a nice little restaurant on the corner. Ask for the soup.
 @ Can you help me with my bags? | Where can I leave my luggage? => Of course. Leave them here and we'll bring them up.
+@ Is breakfast included? | What is included? => Yes, breakfast is included. The internet and the gym are free too.
+@ Could I have a quiet room, please? | Do you have a room without noise? => Of course. The rooms on the garden side are very quiet.
 = booking | a room that you asked for before you came | reserva
 = lift | the little room that takes you up and down in a building | elevador
 = key card | a plastic card that opens your door | cartão que abre a porta
@@ -83,6 +85,8 @@ words: suitcase, flight number, tag, deliver, describe
 @ Can I speak to the manager? | Who can I complain to? => Of course. There's a form for that, and I'll sign it with you.
 @ Does this happen often? | Do you lose many bags? => More often than we would like. But nearly all of them come home.
 @ What do I need to do now? | Do I have to fill in a form? => Just this form, please: your name, your address and the colour of the bag.
+@ When will I get my bag back? | How long does it take to find it? => Usually one day. Two, if it went to another country first.
+@ How will you send it to me? | Will you bring it to my hotel? => A driver takes it to your door. You only have to sign for it.
 = suitcase | a big bag with wheels for your clothes | mala
 = flight | a trip in a plane | voo
 = deliver | bring something to your door | entregar
@@ -124,6 +128,9 @@ words: turn left, straight on, corner, traffic lights, far
 @ What can I see there? | What is there to do in the square? => There's a big clock, an old church and a man who sings every afternoon.
 @ Is there a bathroom near here? | Where is the toilet? => Yes, in the library, on the first floor. It's clean and free.
 @ How long does it take? | Is it far? => Ten minutes on foot. Five if you run.
+@ Can you tell me the way to the old town? | How do I get there? => Go straight on and turn left at the bank. It's next to the big church.
+@ So I go straight on and then turn left? | Left at the bank, and it's next to the church, right? => Exactly! You've got it.
+@ How many minutes is it on foot? | How long is the walk? => About ten minutes. Five if you run.
 = straight on | in a line, without turning left or right | sempre em frente
 = corner | the place where two streets meet | esquina
 = bakery | a shop that makes bread and cakes | padaria
@@ -197,6 +204,7 @@ words: insurance, fuel, deposit, damage, unlimited
 @ Is it automatic? | Does it have GPS? => It's automatic, and it has GPS. It speaks four languages and gets lost in all of them.
 @ What if I bring it back late? | Can I return it in another city? => One hour late is fine. After that, you pay for another day.
 @ Which fuel does it take? | Where can I fill it up? => Petrol, not diesel, please. There's a station two minutes from here.
+@ Does it pay for damage to the tyres? | Are the tyres covered? => The basic insurance doesn't. The extra one covers tyres and windows.
 = insurance | money you pay so that somebody helps you if things go wrong | seguro
 = run out | have no more of something | ficar sem
 = deposit | money you give now and get back later | caução
@@ -238,6 +246,8 @@ words: window seat, land, trip, visit, nervous
 @ How long is the flight? | What time do we land? => About six hours, I think. That's two films and one bad sandwich.
 @ Do you want to change seats? | Would you like the window seat? => Oh, that's very kind, but I like the aisle. I walk a lot.
 @ What do you do? | What is your job? => I'll tell you, but only if you promise not to fall asleep.
+@ Are you travelling for work? | Are you on holiday? => No, this time it's for family. My sister has just had a baby.
+@ Do you live there? | Is that your home? => No, I only visit. My sister lives there, and her house is full of toys now.
 = heading | going to a place | indo para
 = neighbours | people who live, or sit, next to you | vizinhos
 = take off | when the plane leaves the ground | decolar
@@ -276,6 +286,10 @@ words: cancelled, delay, platform, connection, refund
 @ How long does the coach take? | Is the bus slower? => About an hour and a half. The train takes one hour, but it leaves later.
 @ How much is the bus? | Do I have to pay again? => Nothing. Your train ticket is good for the coach too.
 @ Where can I wait? | Is there a cafe here? => There's a warm cafe on platform one. Say that the train sent you.
+@ Is there another train? | What other way is there to get there? => There's a train in an hour, or a coach in twenty minutes.
+@ Can I take a bus instead? | Can I go by coach? => Of course. The coach leaves in twenty minutes, from the front of the station.
+@ Can I get my money back? | Will you give me a refund? => Yes, you can. You ask for it online, and it takes about five days.
+@ Do I have to buy a new ticket? | Is my ticket still good? => No, the same ticket is good for the next train and for the coach.
 = cancelled | not going to happen any more | cancelado
 = coach | a big, comfortable bus for long trips | ônibus de viagem
 = platform | the place in the station where you get on the train | plataforma
@@ -358,6 +372,8 @@ words: menu, starter, main course, still water, bill
 @ Where is the bathroom? | Where is the toilet? => At the back, on the left, next to the plant.
 @ How much is it? | Can I have the bill? => It's eighteen pounds in all. You can pay by card or in cash.
 @ Can I pay by card? | Do you take cards? => Of course. Card, phone or cash, as you like.
+@ What's in the pie? | What is the pie made of? => Apples, a little cinnamon, and butter. A lot of butter.
+@ Is this one spicy? | Is it very spicy? => Not at all. Even my grandmother eats it.
 = starter | a small dish that you eat first | entrada
 = main course | the big dish of the meal | prato principal
 = dessert | something sweet after the meal | sobremesa
@@ -481,6 +497,7 @@ words: small, large, with milk, to go, cake
 @ Is there Wi-Fi? | What is the password? => Yes, and the password is "one more coffee", all together.
 @ What do you recommend? | What is good here? => The carrot cake and a flat white. That's coffee with a little milk.
 @ Can I pay by card? | Do you take cards? => Sure, card is fine.
+@ Can I take it away? | Can I take it with me? => Of course. I'll put it in a paper cup for you.
 = barista | a person who makes coffee for a living | barista
 = medium | not small and not large | médio
 = to go | to take with you | para viagem
@@ -558,6 +575,10 @@ words: team, desk, meeting, lunch break, responsible for
 @ Can I work from home? | Is there home office? => Yes, two days a week. You choose the days with the team.
 @ How long have you worked here? | Do you like it here? => Six years! I came for a summer job and never left.
 @ Where is my desk? | Where do I sit? => Right there, by the window. You have the best view of the car park.
+@ Do you have meetings every day? | How many meetings do you have? => Just a short one every morning. Ten minutes, standing up.
+@ Who should I talk to when I have a question? | Who can help me? => Me, for anything in the first week. After that, everybody pretends to know.
+@ What do you like to do after work? | What do you do in your free time? => I walk, I read, and I try not to look at my email.
+@ Do you have children? | Are you married? => That's a long story for lunch! Ask me again with a coffee in your hand.
 = joined | started to work with us | entrou (na empresa)
 = noon | twelve o'clock in the day | meio-dia
 = colleague | a person who works with you | colega
@@ -596,6 +617,8 @@ words: experience, strengths, challenge, achieve, opportunity
 @ How big is the team? | Who would I work with? => There are eight of us, and we eat lunch together more often than we should.
 @ When will I hear from you? | What is the next step? => You'll hear from me by Friday, whatever the answer is.
 @ Why is this job open? | What happened to the last person? => She's now leading another team here. That's the kind of thing we like.
+@ How will you know that I'm doing well? | How do you measure good work? => We look at three things with you every month. No surprises.
+@ What is the biggest challenge for the team right now? | What is the hardest part of this job? => Time. We have more good ideas than hours in the day.
 = apply | ask for a job | candidatar-se
 = position | a job in a company | vaga, cargo
 = handled | took care of a problem | lidou com
@@ -635,6 +658,9 @@ words: raise, results, responsibilities, market, consider
 @ Can I have more holidays instead? | Is there another way? => Now that's an idea. Extra days off are easier for me than money.
 @ How much do the others earn? | What does the market pay? => I can't tell you what others earn. But I'll look at the market numbers with you.
 @ What do you need from me? | What should I do to get it? => One page with your results. Numbers, not adjectives.
+@ Could we talk about it again in three months? | Can we talk again later? => Yes, that's fair. I'll put it in my diary right now.
+@ What would you need to see from me? | What should I improve? => One project that you lead from start to end. That would make it easy for me.
+@ Can we agree on a date? | When can we meet again? => Good idea. Let's say the first Monday of next month.
 = raise | more money for the same job | aumento
 = proud of | happy because you did something well | orgulhoso de
 = budget | the money that a company can spend | orçamento
@@ -751,6 +777,8 @@ words: weekend, busy, plans, by the way, catch up
 @ What is the new place like? | Is the food good there? => It's small and always full. The sandwiches are huge.
 @ Do you want a coffee? | Can I get you a coffee? => Oh, yes, please! With milk. You've just made my morning.
 @ How is your team? | Are you busy? => We're always busy. But we laugh a lot, so it's fine.
+@ And you? How was yours? | What did you do on Saturday? => I stayed at home with my bike. The bike won.
+@ Did you fix the bike in the end? | Is the bike working now? => Not yet. Now it has one wheel and a bad temper.
 = quiet | without much noise or many things to do | tranquilo
 = fix | make something work again | consertar
 = by the way | I just remembered something else | a propósito
@@ -865,6 +893,8 @@ words: headache, fever, sore throat, since, medicine
 @ Can I eat normally? | What should I eat? => Soup, rice, bananas. Nothing fried for a few days.
 @ Can I do sports? | Can I go to the gym? => Not this week. Your body is already running.
 @ What do I have? | What is the problem? => It looks like a virus. There's a lot of it going around.
+@ What should I do? | What do you recommend? => Rest, drink a lot of water, and come back if it isn't better in three days.
+@ Can I go to work tomorrow? | Can I go back to school tomorrow? => Better not. Stay at home for two days, please.
 = fever | when your body is too hot | febre
 = sore throat | when it hurts to eat or to speak | dor de garganta
 = rest | sleep and do very little | descanso
@@ -904,6 +934,8 @@ words: cough, tablets, allergic, twice a day, side effects
 @ Do I need a prescription? | Do I need a paper from the doctor? => Not for this one. For the strong ones, yes.
 @ Before or after food? | Do I take it with food? => After food, always. Your stomach will thank you.
 @ Can I take it with coffee? | Can I drink with it? => Water is better. Coffee keeps the cough awake.
+@ Do you have anything for a headache? | Do you have something for a cold? => Yes, we do. These tablets work well, and they're quite gentle.
+@ How often should I take it? | How many tablets a day? => Two a day: one in the morning and one at night.
 = tablets | small, hard medicine that you swallow with water | comprimidos
 = syrup | thick, sweet medicine that you drink from a spoon | xarope
 = allergic | when something makes your body react badly | alérgico
@@ -989,6 +1021,7 @@ words: tooth, sensitive, brush, floss, numb
 @ Can I eat after this? | When can I eat? => In two hours. And please, no popcorn today.
 @ Do I need to come back? | Is there another visit? => Only in six months, to say hello and show me your teeth.
 @ How much will it cost? | Is it expensive? => The check is free. The filling is fifty.
+@ How long will it take? | Will it take long? => Ten minutes, and most of that is me talking.
 = bite | cut something with your teeth | morder
 = trouble | a problem | problema
 = numb | when you can't feel a part of your body | dormente
@@ -1069,6 +1102,8 @@ words: size, try on, fitting room, too small, cheaper
 @ Can I try it on? | Where is the fitting room? => Sure, the fitting rooms are next to the mirror.
 @ Can I bring it back? | Can I change it later? => Yes, you have thirty days. Just keep the receipt.
 @ Can I pay by card? | Do you take cards? => Yes, card or cash.
+@ Do you have this one in blue? | Is there a blue one? => Yes, we do. Blue, black and green.
+@ Is there a smaller one? | Do you have it in a small? => Let me look. Yes, here's a smaller one.
 = fitting rooms | the small rooms where you try on clothes | provadores
 = fit | be the right size for you | servir (tamanho)
 = wear | have clothes on your body | vestir, usar
@@ -1108,6 +1143,7 @@ words: receipt, faulty, exchange, refund, warranty
 @ Can I choose another model? | Do you have a better one? => Yes, this one here is stronger. It costs ten more.
 @ Is there a warranty? | How long is the warranty? => One year. You're well inside it, so don't worry.
 @ Can you fix it? | Can you repair it? => We could send it away, but that takes a month. A new one is quicker.
+@ Can I exchange them for new ones? | Can I get a new one? => Of course. I'll get you a new one from the back.
 = receipt | the paper that shows what you paid | nota fiscal, recibo
 = exchange | give this one back and take a new one | trocar
 = faulty | with something wrong inside | com defeito
@@ -1148,6 +1184,10 @@ words: antique, handmade, deal, bargain, how about
 @ How much is it? | What is the price? => Fifty pounds. But we're only starting to talk, aren't we?
 @ Can I pay by card? | Do you take cards? => Card? This is a market, my friend! Cash, please.
 @ Can I touch it? | Can I hold it? => Gently, please. It's older than both of us.
+@ What is it? | What is this for? => It's an old music box. You turn it here, and it plays.
+@ Is it handmade? | Who made it? => Every piece. You can see the marks of the knife here.
+@ How about thirty? | Would you take thirty? => Thirty? My children have to eat! Forty, and it's yours.
+@ Can you do it for less? | Can you give me a better price? => For you, forty-five. But don't tell the others.
 = antique | an old thing that is worth money | antiguidade
 = handmade | made by a person, not by a machine | feito à mão
 = bargain | something good for a low price | pechincha
@@ -1189,6 +1229,7 @@ words: aisle, shelf, fresh, on sale, basket
 @ Do you have anything cheaper? | Is there something on sale? => Yes, the one with the yellow label is half price today.
 @ Where do I pay? | Where is the checkout? => At the front. The machines are quicker, but the people are nicer.
 @ What time do you close? | Are you open tomorrow? => At nine tonight. And yes, tomorrow from eight.
+@ Does this one have sugar? | Is this one healthy? => A little. The one with the green label has no sugar at all.
 = aisle | the long way between the shelves | corredor
 = shelf | where the things stand in a shop | prateleira
 = similar | almost the same | parecido
@@ -1269,6 +1310,8 @@ words: rent, bills, furnished, deposit, move in
 @ Is it furnished? | Does the furniture stay? => The bed and the kitchen stay. The ugly sofa goes, I promise.
 @ Can I paint the walls? | Can I change something? => Paint, yes. But please, not black.
 @ Is there parking? | Where can I park my car? => In the street, for free. After six it gets a little hard.
+@ How much is the rent? | How much do I pay every month? => Nine hundred a month, with water.
+@ Who lives next door? | What are the neighbours like? => A young couple with a very quiet baby. So far.
 = rent | the money you pay every month to live there | aluguel
 = bills | what you pay for water, light and internet | contas
 = landlord | the person who owns the flat | proprietário
@@ -1307,6 +1350,8 @@ words: loud, wall, late, turn down, mind
 @ Can you use headphones? | Do you have electronic drums? => That's a brilliant idea. I'll look for them tonight.
 @ Do you live alone? | Who lives with you? => It's me and a very deaf cat.
 @ How long have you lived here? | Are you new in the building? => Two years. And this is the first time we talk. That's sad, isn't it?
+@ Could you stop at ten? | Can you stop earlier? => Ten o'clock? Yes, of course. That's only fair.
+@ Can we agree on a time? | What time can you play? => Good idea. How about from five to seven, and never on Sundays?
 = mind | feel that something is a problem | se importar
 = turn down | make the music less loud | abaixar (o som)
 = carpet | something soft that covers the floor | carpete, tapete
@@ -1347,6 +1392,7 @@ words: leak, pipe, sink, turn off, fix
 @ When can you come? | Can you come earlier? => At four. If the traffic is good, a little before.
 @ How long will it take? | Is it a big job? => One hour, more or less. I've seen much worse.
 @ Is it dangerous? | Should I turn off the electricity? => If the water is near a plug, yes, turn it off. Better safe than sorry.
+@ Can you come today at four? | Are you free today? => Four is fine. I'll be there, with my biggest tools.
 = leak | water that comes out where it shouldn't | vazamento
 = pipe | the long tube that carries water | cano
 = tap | what you turn to get water | torneira, registro
@@ -1465,6 +1511,7 @@ words: classroom, favourite, break, lunch, teacher
 @ What time is lunch? | Where do we eat? => At twelve. The pizza is good. Don't eat the green soup.
 @ Do you like football? | What do you like to do? => I like football, and I like snacks more.
 @ Where is the bathroom? | Where is the toilet? => Down there, next to the big fish picture.
+@ What games do you play? | What do you play at break? => Football, tag, and a game that we invented. Nobody knows the rules.
 = subject | what you study, like maths or art | matéria
 = break | the free time between classes | recreio
 = favourite | the one you like the most | favorito
@@ -1537,6 +1584,8 @@ words: behaviour, homework, improve, shy, confident
 @ What can I do at home? | How can I help him? => Ask him to tell you one story a day, any story, and just listen.
 @ Is there a problem? | Should I worry? => No problem at all. He's shy, that's all. It will change.
 @ When is the next meeting? | When can we talk again? => In March. But my door is always open.
+@ Is she paying attention? | Does he listen in class? => Yes, always. Sometimes to the window, but mostly to me.
+@ Are his marks good? | How are his grades? => Very good. Maths is the best, and reading is getting better.
 = shy | quiet and afraid to speak to people | tímido
 = behaviour | the way somebody acts | comportamento
 = confident | sure that you can do it | confiante
@@ -1577,6 +1626,8 @@ words: slides, research, divide, on time, chapter
 @ When can you meet? | Are you free tomorrow? => After four I'm free every day. Before four, I'm asleep. I mean, in class.
 @ What is the project about? | What is the topic? => It's about cities in the future. Flying cars, I hope!
 @ Do you have the book? | Can you bring your computer? => Yes, I'll bring it. It's old, and it makes the noise of a plane.
+@ Could you look for some pictures? | Can you do the pictures? => Pictures? Yes! That's what I'm good at.
+@ How about tomorrow at five? | Can we meet at five? => Five is perfect. I'll bring snacks.
 = on time | not late | no prazo
 = divide | give a part to each person | dividir
 = research | looking for information about something | pesquisa
@@ -1658,6 +1709,7 @@ words: lately, still, move, change, miss
 @ Do you still live there? | Are you still in the same house? => Same house, same noisy street, same cat. She's fatter now.
 @ Are you still working there? | How is your job? => I left in the summer! Now I work with nicer people and worse coffee.
 @ Did you miss me? | Why didn't you call me? => Of course I missed you! I'm terrible with phones, you know that.
+@ Why don't you come to my house in July? | Do you want to visit me? => July? Yes! I'll bring a cake and a hundred stories.
 = lately | in the last weeks | ultimamente
 = can't believe | when something is a big surprise | não acreditar
 = still | the same as before | ainda
@@ -1699,6 +1751,8 @@ words: party, bring, start, invite, address
 @ Can you bring some music? | Can you help me? => Yes! I have a list with two hundred songs.
 @ Do you want to bring a friend? | Will you come alone? => Can I bring my cousin? She dances like nobody I know.
 @ Can you keep a secret? | It's a surprise party, okay? => A surprise? My lips are closed. Mmm-hmm.
+@ Can you bring some ice? | Could you bring something to drink? => Ice and drinks. Done!
+@ Could you bring your guitar? | Can you play something? => My guitar and my three songs will be there.
 = up to | doing now | aprontando, fazendo
 = invite | ask somebody to come | convidar
 = else | other, more | mais
@@ -1740,6 +1794,8 @@ words: advice, should, upset, quit, deserve
 @ Who has the project now? | Who got it? => Mark. He's nice, and that makes it worse.
 @ How do you feel now? | Are you okay? => A bit better, now that I'm saying it out loud.
 @ What do you want? | What would make you happy? => I want somebody to tell me the truth. That's all.
+@ How long has this been going on? | When did this start? => About two months. At first I thought it was only in my head.
+@ What did your colleagues say? | Does anybody know about it? => They say "be patient". It's easy to say when it's not your project.
 = quitting | leaving your job | pedir demissão
 = advice | what you tell a friend to do | conselho
 = upset | sad and angry | chateado
@@ -2017,6 +2073,7 @@ words: account, fee, savings, transfer, ID
 @ Is there an app? | Can I do it on my phone? => Yes, there's an app. You can do nearly everything there.
 @ What documents do I need? | Do I need my passport? => Your passport and a letter with your address, like a bill.
 @ Where do I sign? | Do I have to sign something? => Here, and here. And one more time here. We love paper.
+@ Is there a monthly fee? | Does the card cost anything? => Three pounds a month, card included. It's free if your salary comes here.
 = account | where the bank keeps your money | conta
 = fee | money you pay for a service | taxa
 = savings | money that you keep for later | poupança
@@ -2061,6 +2118,7 @@ words: short, fringe, trim, sides, wash
 @ Do you live near here too? | Where do you live? => Upstairs! I come to work in my slippers.
 @ How long have you worked here? | Do you like your job? => Twelve years. I know all the secrets of this street.
 @ Can you wash it first? | Is the wash included? => Of course. Lean back, close your eyes, and don't fall asleep.
+@ Is it always this busy? | Do you have many customers? => Only when it rains. Everybody wants good hair and a dry seat.
 = haircut | when somebody cuts your hair | corte de cabelo
 = trim | a very small cut | aparar
 = fringe | the hair over your eyes | franja
@@ -2103,6 +2161,7 @@ words: parcel, fragile, stamp, abroad, weigh
 @ Can I follow it? | Is there a tracking number? => Yes, here's the number. You can see where it is every day.
 @ What if it gets lost? | Is there insurance? => For two pounds more, we pay you back if it gets lost. It almost never does.
 @ Do you sell boxes? | Can I buy an envelope? => Yes, they're next to the door. The big ones are a pound.
+@ Which one is cheaper? | What is the cheapest way? => By sea. It's nine pounds, but it takes three weeks.
 = parcel | a box that you send by post | encomenda
 = fragile | easy to break | frágil
 = abroad | in another country | no exterior
@@ -2263,6 +2322,7 @@ words: celebrate, costume, fireworks, midnight, family
 @ What are people eating? | What should I try? => The hot pies! And the apple drink. Be careful, it's hot.
 @ Can I dance too? | Can I join? => You have to! It's easy: two steps to the left, and one big shout.
 @ When does it finish? | How long is the party? => At midnight, with fireworks. Then the soup.
+@ Why do people wear those hats? | What are the hats for? => To scare the winter away. And because they look funny.
 = celebrate | do something special on a happy day | comemorar
 = costume | special clothes for a party | fantasia, traje
 = fireworks | lights and noise in the sky | fogos de artifício
@@ -2386,6 +2446,8 @@ words: path, steep, view, tired, storm
 @ Is it going to rain? | What about the weather? => Maybe at four. The wind smells like rain.
 @ Can we stop for a minute? | Can we rest? => Of course. Sit on that stone. It's the best chair in the world.
 @ How many times have you done this? | Do you do this every day? => More than three hundred times. And it's never the same.
+@ Are there any bears here? | Did you ever see a bear? => No bears, I promise. Only goats, and they want your sandwich.
+@ How cold does it get at night? | Is it cold at the top? => Close to zero. That's why we'll be home for dinner.
 = steep | when the path goes up very fast | íngreme
 = path | the small way where people walk | trilha, caminho
 = view | everything you can see from here | vista
@@ -2467,6 +2529,9 @@ words: wing, box, gentle, feed, release
 @ When can it fly again? | How long will it take? => In about three weeks. You can come and open the box with me.
 @ Can I take it home? | Can I keep it? => It's better here until it flies. But you can visit it every day.
 @ What kind of bird is it? | What bird is this? => It's a robin. It sings at five in the morning, so the nurses don't like it.
+@ What can I do to help? | How can I help? => Hold the box still and talk softly. It likes your voice.
+@ Should I give it water? | Can I give it some water? => Only a few drops, with your finger. Like this.
+@ Can I hold it for you? | Can I touch it? => Yes, but with two hands, like a cup of tea.
 = wing | what a bird uses to fly | asa
 = gentle | very careful and soft | delicado
 = release | let it go free | soltar
@@ -2509,6 +2574,7 @@ words: shark, teeth, deep, swim, safe
 @ How long can they live? | How old are they? => Some of them more than seventy years. One kind can reach four hundred!
 @ How deep is it here? | How far down do we go? => Only ten metres. You can still see the sun.
 @ What do I do if I'm scared? | What if I want to go up? => Show me your thumb, up, and we go up together. Slowly.
+@ How many teeth do they have? | Do they have many teeth? => About three hundred, in rows! They lose one and get a new one.
 = on board | on the boat | a bordo
 = shy | afraid of others | tímido
 = deep | far down in the water | fundo
@@ -2702,6 +2768,7 @@ words: clue, footprint, suspect, crumbs, because
 @ How many cookies were there? | How many are gone? => Twelve cookies. Now there are zero, and one very sad detective.
 @ Who was in the house? | Who are they? => The cat, the baby, the postman, and me. But I didn't do it! I like cake.
 @ Can I see the kitchen? | Where is the kitchen? => This way, detective. Don't step on the crumbs!
+@ Where were you last night? | What were you doing last night? => Me? In bed, detective! You can ask my pillow.
 = clue | something that helps you find the answer | pista
 = suspects | people who maybe did it | suspeitos
 = crumbs | very small pieces of bread or cookie | migalhas
@@ -2862,6 +2929,8 @@ words: soup, spicy, hungry, dessert, menu
 @ Are you still hungry? | Do you want more? => I'm always hungry. My stomach has three floors!
 @ Can you wait a minute? | Can you wait? => I can wait... one... two... three! Is it ready?
 @ What is your name? | Who are you? => I'm Grog! My mum calls me Groggy.
+@ Would you like some soup? | Do you want some juice? => Soup! Is there a sock in it?
+@ Can I bring you a sandwich? | Can I give you some bread? => A sandwich? Is that sand and a witch? I'll try it!
 = slimy | wet and soft, like a frog | gosmento
 = yummy | very good to eat | gostoso
 = human | a person | humano

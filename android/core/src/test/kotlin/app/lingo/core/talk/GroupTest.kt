@@ -109,6 +109,18 @@ class GroupTest {
         for (g in book.scenes) assertTrue(g.situation.id, g.goals.size == 3 && g.goals.all { it.size == 3 } && g.words.size >= 2)
     }
 
+    /** "Good question! I think so, yes" to a question nobody understood is what made the talk feel deaf. */
+    @Test
+    fun nobodyPretendsToKnow() {
+        val r = Random(3)
+        for (g in book.scenes) repeat(12) {
+            val t = GroupTalk(g, g.casts.random(r).map { People[it] }, "Ana", r)
+            t.open()
+            val a = t.answer(listOf("What time does the museum close on Mondays?", "Why is the sky green over there?", "Where did your cousin buy that?").random(r)).cues.joinToString(" ") { it.text }
+            assertFalse("${g.situation.id}: $a", Regex("I think so, yes|I'd say yes|Probably").containsMatchIn(a))
+        }
+    }
+
     @Test
     fun friendsExplainHardWords() {
         val g = book.scenes.first { it.situation.title == "Voo atrasado" }
