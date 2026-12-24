@@ -1,11 +1,7 @@
 package app.lingo.speak.ui
 
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
-import android.opengl.GLSurfaceView
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -38,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -76,10 +73,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +93,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -109,12 +111,16 @@ import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.names
 import app.lingo.core.scenario.tie
+import app.lingo.core.talk.Beat
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Pose
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.avatar.AvatarRenderer
 import app.lingo.speak.avatar.Cell
+import app.lingo.speak.avatar.FaceView
+import app.lingo.speak.avatar.Framing
+import app.lingo.speak.avatar.Photo
 import app.lingo.speak.avatar.Rig
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
@@ -122,21 +128,23 @@ import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
 import app.lingo.speak.talk.Caption
 import app.lingo.speak.talk.Manner
-import kotlinx.coroutines.flow.map
+import app.lingo.speak.talk.Seat
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-/** Portraits are decoded once and shared by every screen. */
+/** Portraits are decoded once and shared by every screen, at half their size: twenty whole ones would be fifty megabytes. */
 private val portraits = HashMap<String, ImageBitmap?>()
 
 @Composable
 fun rememberPortrait(id: String): ImageBitmap? {
     val context = LocalContext.current
-    return remember(id) { portraits.getOrPut(id) { runCatching { context.assets.open("people/$id/face.webp").use { BitmapFactory.decodeStream(it) }.asImageBitmap() }.getOrNull() } }
+    return remember(id) { portraits.getOrPut(id) { Photo.load(context, id, small = true)?.asImageBitmap() } }
 }
 
 @Composable
@@ -410,7 +418,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
 }
 
 /** Share of the screen that belongs to the face of a call with one person. */
-private const val FACE = 0.6f
+internal const val FACE = 0.6f
 
 /** In a group the captions are a little smaller: several people have to fit. */
 private const val GROUP_LETTERS = 0.88f
@@ -445,40 +453,66 @@ private fun Faces(session: CallSession, modifier: Modifier) {
     val rigs by produceState<List<Rig?>?>(null) {
         value = withContext(Dispatchers.IO) { seats.map { s -> runCatching { Rig.load(context, s.person.id) }.getOrNull() } }
     }
-    var pose by remember { mutableStateOf(Pose()) }
-    rigs?.takeIf { r -> r.any { it != null } }?.let { r ->
-        AndroidView(
-            factory = { c ->
-                GLSurfaceView(c).apply {
-                    setEGLContextClientVersion(3)
-                    setRenderer(AvatarRenderer(r, { w, h -> share(r.size, w, h, gap, radius) }) { i, dt -> seats[i].let { it.actor.step(dt, it.mouth()) } })
-                }
-            },
-            modifier = modifier, onRelease = { it.onPause() },
-        )
-        return
+    var alive by remember { mutableStateOf(false) }
+    var broken by remember { mutableStateOf(false) }
+    if (broken) return StillFaces(seats.map { it.person }, modifier)
+    if (seats.size == 1 && rigs?.first() == null && rememberPortrait(seats[0].person.id) == null) return Shape(seats[0], modifier)
+    Box(modifier) {
+        rigs?.takeIf { r -> r.any { it != null } }?.let { r ->
+            AndroidView(
+                factory = { c -> FaceView(c, r, { w, h -> share(r.size, w, h, gap, radius) }, { i, dt -> seats[i].let { it.actor.step(dt, it.mouth()) } }, { alive = it }) { broken = true } },
+                modifier = Modifier.fillMaxSize(), onRelease = { it.onPause() },
+            )
+        }
+        // The photo stands in front until the face behind it has been drawn, at the same place and size.
+        val veil by animateFloatAsState(if (alive) 0f else 1f, tween(if (alive) 220 else 0), label = "veil")
+        if (veil > 0f) StillFaces(seats.map { it.person }, Modifier.fillMaxSize().graphicsLayer { alpha = veil })
     }
-    if (seats.size > 1) return
+}
+
+/** Whoever has no face at all is a calm shape that moves. */
+@Composable
+private fun Shape(seat: Seat, modifier: Modifier) {
+    var pose by remember { mutableStateOf(Pose()) }
     LaunchedEffect(Unit) {
+        val beat = Beat()
         var last = withFrameNanos { it }
         // Thirty times a second, like a video call; the rest of the phone is busy listening and thinking.
         while (true) withFrameNanos { t ->
-            if (t - last >= 30_000_000L) {
-                pose = seats[0].actor.step(((t - last) / 1e9f).coerceIn(0f, 0.1f), seats[0].mouth())
+            if (beat.due(t)) {
+                pose = seat.actor.step(((t - last) / 1e9f).coerceIn(0f, 0.1f), seat.mouth())
                 last = t
             }
         }
     }
-    Presence(seats[0].person, pose, modifier)
+    Presence(seat.person, pose, modifier)
+}
+
+/** A photo that covers its place exactly as the moving face does, see [Framing]. */
+@Composable
+private fun CallPhoto(p: Person, tile: Boolean, modifier: Modifier) {
+    val context = LocalContext.current
+    val small = rememberPortrait(p.id)
+    val whole by produceState(small, p.id) { value = withContext(Dispatchers.IO) { Photo.load(context, p.id, small = false) }?.asImageBitmap() ?: small }
+    val chin = remember(p.id) { runCatching { Rig.info(context, p.id).chinInImage }.getOrDefault(0.6f) }
+    val face = whole ?: return PersonFace(p, modifier)
+    Canvas(modifier.background(Room).semantics { contentDescription = p.name }) {
+        // The small one is shown for a moment while the whole one is read: the same picture with half the points.
+        val f = Framing.of(size.width, size.height, face.width.toFloat(), face.height.toFloat(), tile, chin)
+        val to = IntSize((face.width * f.scale).roundToInt(), (face.height * f.scale).roundToInt())
+        drawImage(face, dstOffset = IntOffset((-f.left * f.scale).roundToInt(), (-f.top * f.scale).roundToInt()), dstSize = to, filterQuality = FilterQuality.Medium)
+        val point = face.width / 720f * f.scale
+        if (f.short) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Room), to.height - 90 * point, to.height - 6 * point))
+    }
 }
 
 /** The same places as [share], with pictures that do not move. */
 @Composable
 private fun StillFaces(people: List<Person>, modifier: Modifier) {
     @Composable
-    fun RowScope.Face(p: Person) = PersonFace(p, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)))
+    fun RowScope.Face(p: Person) = CallPhoto(p, true, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)))
     when (people.size) {
-        1 -> PersonFace(people[0], modifier)
+        1 -> CallPhoto(people[0], false, modifier)
         2 -> Row(modifier, Arrangement.spacedBy(8.dp)) { people.forEach { Face(it) } }
         else -> Column(modifier, Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Face(people[0]); Face(people[1]) }
@@ -488,7 +522,7 @@ private fun StillFaces(people: List<Person>, modifier: Modifier) {
 }
 
 /** One person has the whole screen, two sit side by side, three share a table with the learner. */
-private fun share(people: Int, w: Int, h: Int, gap: Int, radius: Float): List<Cell> {
+internal fun share(people: Int, w: Int, h: Int, gap: Int, radius: Float): List<Cell> {
     if (people == 1) return listOf(Cell(0, 0, w, h))
     val cw = (w - gap) / 2
     if (people == 2) return listOf(Cell(0, 0, cw, h, radius), Cell(cw + gap, 0, cw, h, radius))

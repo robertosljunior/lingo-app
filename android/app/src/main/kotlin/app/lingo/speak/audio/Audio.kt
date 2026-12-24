@@ -3,10 +3,13 @@ package app.lingo.speak.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.PlaybackParams
 import app.lingo.core.talk.LipSync
+import app.lingo.core.talk.LipTrack
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.PlayClock
 import app.lingo.core.talk.SpeakingUp
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.speech.MIC_RATE
@@ -168,22 +171,29 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
 class Speaker {
     @Volatile private var track: AudioTrack? = null
     private var lips = LipSync(24_000)
-    private val mouths = ArrayList<Mouth>()
     private var written = 0L
     @Volatile private var queued = 0L
-
-    @Volatile private var hop = 480
     @Volatile private var rate = 24_000
     @Volatile private var pace = 1f
+
+    /** The mouths of the sound that is open now, and which of its samples is heard. Read by the thread that draws. */
+    private class Playing(val lips: LipTrack, val clock: PlayClock, val rate: Int, val pace: Float) {
+        val stamp = AudioTimestamp()
+        var asked = 0L
+        var stamped = false
+        var head = -1L
+    }
+
+    @Volatile private var playing: Playing? = null
 
     fun open(sampleRate: Int, speed: Float = 1f) {
         close()
         lips = LipSync(sampleRate)
-        hop = lips.hopSamples
         written = 0
         queued = 0
         rate = sampleRate
         pace = speed
+        playing = Playing(LipTrack(lips.hopSamples), PlayClock(sampleRate, speed), sampleRate, speed)
         val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
         track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -208,8 +218,7 @@ class Speaker {
     fun write(pcm: FloatArray): Boolean {
         val t = track ?: return false
         queued += pcm.size
-        val m = lips.feed(pcm)
-        synchronized(mouths) { mouths += m }
+        playing?.lips?.add(lips.feed(pcm))
         var o = 0
         while (o < pcm.size) {
             val n = try {
@@ -227,8 +236,7 @@ class Speaker {
     /** Waits until the last sound has been heard. */
     suspend fun finish() {
         val t = track ?: return
-        val m = lips.finish()
-        synchronized(mouths) { mouths += m }
+        playing?.lips?.add(lips.finish())
         val end = written
         var last = -1L
         var still = 0
@@ -247,10 +255,33 @@ class Speaker {
         if (track === t) close()
     }
 
+    /**
+     * How the mouth looks at this moment, by the sound that has left the loudspeaker. What the player took is not heard yet:
+     * between the two lie some hundredths of a second, and more with wireless headphones. The system says so, though not at once
+     * and not on every phone; until then the way of the last sound counts.
+     */
     fun mouth(): Mouth {
         val t = track ?: return Mouth.CLOSED
-        val i = (t.heard() / hop).toInt()
-        return synchronized(mouths) { mouths.getOrNull(i) } ?: Mouth.CLOSED
+        val p = playing ?: return Mouth.CLOSED
+        val now = System.nanoTime()
+        // Asked rarely: the answer costs a trip through the system, and in between the clock goes on by itself.
+        if (now - p.asked > if (p.stamped) 500_000_000L else 40_000_000L) {
+            p.asked = now
+            if (runCatching { t.getTimestamp(p.stamp) }.getOrDefault(false) && p.stamp.framePosition > 0 && now - p.stamp.nanoTime < 1_000_000_000L) {
+                p.clock.told(p.stamp.framePosition.toDouble(), p.stamp.nanoTime)
+                p.stamped = true
+                val ahead = (t.heard() - p.stamp.framePosition) / (p.rate * p.pace) - (now - p.stamp.nanoTime) / 1e9f
+                if (ahead in 0f..0.6f) way = ahead
+            }
+        }
+        if (!p.stamped) {
+            val h = t.heard()
+            if (h > 0 && h != p.head) {
+                p.head = h
+                p.clock.told(h.toDouble() - way * p.rate * p.pace, now)
+            }
+        }
+        return p.lips.at(p.clock.at(now, queued))
     }
 
     fun close() {
@@ -260,7 +291,12 @@ class Speaker {
             runCatching { t.flush() }
             t.release()
         }
-        synchronized(mouths) { mouths.clear() }
+    }
+
+    companion object {
+        /** Seconds between what the player has taken and what is heard, as it was last measured on the present route. */
+        @Volatile var way = 0.05f
+            private set
     }
 }
 

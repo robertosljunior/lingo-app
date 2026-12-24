@@ -153,6 +153,28 @@ class Watch(threading.Thread):
             time.sleep(3)
 
 
+class Camera(threading.Thread):
+    """Films the calls: whether faces tear, flash or stop can only be seen in motion."""
+
+    def __init__(self, watch, most=8):
+        super().__init__(daemon=True)
+        self.watch, self.most, self.made = watch, most, []
+
+    def run(self):
+        while self.watch.go and len(self.made) < self.most:
+            stage = self.watch.stage.split(",")[0]
+            if stage not in ("own", "second", "group", "written") or self.made.count(stage) >= 3:
+                time.sleep(2)
+                continue
+            name = f"{stage}-{self.made.count(stage)}"
+            self.made.append(stage)
+            sh(f"screenrecord --time-limit 40 --bit-rate 8000000 /sdcard/{name}.mp4", timeout=70)
+            time.sleep(1)
+            adb("pull", f"/sdcard/{name}.mp4", os.path.join(OUT, f"film-{name}.mp4"), timeout=120)
+            sh(f"rm /sdcard/{name}.mp4")
+            note("filmed", name)
+
+
 def log():
     return adb("logcat", "-d", "-v", "time", "-s", "Lingo:V", "AndroidRuntime:E", timeout=60).stdout.decode("utf8", "replace")
 
@@ -522,6 +544,10 @@ def main():
     adb("logcat", "-c")
     watch = Watch()
     watch.start()
+    if "--faces" in sys.argv:
+        # Test phones are told to show no animations, and then the app shows photos. Here the faces have to move.
+        sh("settings put global animator_duration_scale 1")
+        Camera(watch).start()
 
     watch.stage = "profile"
     sh(f"am start -n {APP}/.MainActivity")

@@ -17,6 +17,8 @@ permissions:
 env:
   LP_COMMIT: 9b294b3d0536135442ea73cb01e6cb3ca7029dd3
   LP_WEIGHTS: https://huggingface.co/KwaiVGI/LivePortrait/resolve/82a4fa6735ca58432b6ce39301b4b9ee066dea47/liveportrait
+  CUT: https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model.onnx
+  WALL: https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx
   YUNET: https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
 
 jobs:
@@ -62,5 +64,17 @@ jobs:
           git init -q lp && cd lp && git remote add origin https://github.com/KwaiVGI/LivePortrait.git && git fetch -q --depth 1 origin "$LP_COMMIT" && git checkout -q FETCH_HEAD && cd ..
           mkdir -p lp/pretrained_weights && cp -r weights lp/pretrained_weights/liveportrait
           python android/tools/lab/avatars/animate.py lp weights/yunet.onnx android/tools/lab/avatars/portraits/${{ matrix.id }}.* rig
+      # The person is cut out, the wall behind them goes on, and both eyes look the same way.
+      - run: |
+          mkdir -p settle/people && cp -r rig settle/people/${{ matrix.id }}
+          curl -fsSL --retry 5 -o settle/cut.onnx "$CUT" && curl -fsSL --retry 5 -o settle/wall.onnx "$WALL"
+          echo "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333  settle/cut.onnx
+          1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6  settle/wall.onnx" | sed 's/^ *//' | sha256sum -c
+          S=android/tools/lab/avatars/settle.py
+          python $S cut settle/people settle/cut.onnx settle/masks
+          python $S eyes settle/people weights/landmark.onnx settle/marks
+          python $S write settle/people settle/masks settle/marks settle/wall.onnx settle/out
+          cp settle/out/${{ matrix.id }}/* rig/ && cp settle/marks/eyes.jpg rig/
+          python android/tools/lab/avatars/film.py close settle/out rig/close
       - uses: actions/upload-artifact@v4
         with: { name: "rig-${{ matrix.id }}", path: rig }

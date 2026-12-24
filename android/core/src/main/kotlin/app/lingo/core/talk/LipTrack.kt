@@ -1,0 +1,115 @@
+package app.lingo.core.talk
+
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The mouths of one sound, each for [hop] samples of it, in order. Written by who makes the sound and read by who draws it.
+ */
+class LipTrack(private val hop: Int) {
+    private val mouths = ArrayList<Mouth>()
+    private var last = 0.0
+
+    @Synchronized
+    fun add(m: List<Mouth>) {
+        mouths += m
+    }
+
+    /**
+     * The mouth at the sample that is heard at this moment, on the way between the two that were read from the sound. If the
+     * lips met since the last picture, they are shown meeting: at thirty pictures a second a "p" would fall in between.
+     */
+    @Synchronized
+    fun at(sample: Double): Mouth {
+        val x = sample / hop
+        val from = last
+        last = x
+        if (x < 0 || x >= mouths.size) return Mouth.CLOSED
+        val i = x.toInt()
+        val f = (x - i).toFloat()
+        val a = mouths[i]
+        val b = mouths.getOrElse(i + 1) { a }
+        val here = Mouth(a.open + (b.open - a.open) * f, a.shape + (b.shape - a.shape) * f, a.press + (b.press - a.press) * f)
+        if (here.press < 0.5f && x > from && x - from < 6) for (k in ceil(from).toInt()..i) if (mouths[k].press > 0.8f) return mouths[k]
+        return here
+    }
+}
+
+/**
+ * Which sample is being heard at this moment. The system tells it rarely and in steps, and between two answers the sound simply
+ * goes on. It never goes back, and never ahead of what was handed over.
+ *
+ * @param rate samples in a second of the recording; @param pace how fast it is played, 1 is as recorded
+ */
+class PlayClock(private val rate: Int, private val pace: Float = 1f) {
+    private var frames = 0.0
+    private var since = Long.MIN_VALUE
+    private var heard = 0.0
+
+    /** The system says that sample [f] was heard at [nanos]. */
+    @Synchronized
+    fun told(f: Double, nanos: Long) {
+        frames = f
+        since = nanos
+    }
+
+    /** @param end how many samples were handed over so far */
+    @Synchronized
+    fun at(nanos: Long, end: Long): Double {
+        if (since == Long.MIN_VALUE) return 0.0
+        val now = frames + (nanos - since) * 1e-9 * rate * pace
+        heard = max(heard, min(now, end.toDouble()))
+        return heard
+    }
+}
+
+/** Chooses the beats of the screen that get a new picture: every second one of a screen with sixty, every fourth of one with a hundred and twenty. */
+class Beat(private val every: Long = 1_000_000_000L / 30) {
+    private var next = Long.MIN_VALUE
+
+    fun due(nanos: Long): Boolean {
+        // Half a beat of the quickest screen early is on time.
+        if (next != Long.MIN_VALUE && nanos < next - 4_000_000) return false
+        next = if (next == Long.MIN_VALUE || nanos - next > every) nanos + every else next + every
+        return true
+    }
+}
+
+/** How evenly the pictures came: a count for every millisecond between two of them, without keeping each. */
+class Evenness {
+    private val counts = IntArray(301)
+    private var last = Long.MIN_VALUE
+    var pictures = 0
+        private set
+
+    @Synchronized
+    fun shown(nanos: Long) {
+        if (last != Long.MIN_VALUE) {
+            counts[((nanos - last) / 1_000_000).coerceIn(0, 300).toInt()]++
+            pictures++
+        }
+        last = nanos
+    }
+
+    /** The pictures stopped on purpose: what comes next is no delay. */
+    @Synchronized
+    fun rest() {
+        last = Long.MIN_VALUE
+    }
+
+    /** So many milliseconds or fewer, in the share [q] of all pictures. */
+    @Synchronized
+    fun within(q: Float): Int {
+        var left = (pictures * q).toInt().coerceAtLeast(1)
+        for (ms in counts.indices) {
+            left -= counts[ms]
+            if (left <= 0) return ms
+        }
+        return 0
+    }
+
+    /** Share of the pictures that came later than [ms] after the one before. */
+    @Synchronized
+    fun later(ms: Int): Float = if (pictures == 0) 0f else counts.drop(ms + 1).sum() / pictures.toFloat()
+}

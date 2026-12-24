@@ -26,7 +26,7 @@ jobs:
   apks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env: { PUBLISHED: android-v0.2.1 }
+    env: { PUBLISHED: android-v0.3.0 }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -60,6 +60,8 @@ jobs:
           - { name: free-6144, memory: 6144, letters: "1.0", how: "" }
           - { name: free-8192, memory: 8192, letters: "1.0", how: "" }
           - { name: guided-6144, memory: 6144, letters: "1.35", how: "--no-mind" }
+          # The only one that shows moving faces: the others are told, as test phones are, to show no animations.
+          - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces" }
           # Twenty minutes with the language model, for whoever asked for long days.
           - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:
@@ -95,6 +97,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: adb shell wm size 540x1200 && adb shell wm density 210 && adb shell settings put system font_scale ${{ matrix.letters }} && python drive/drive.py app.apk models.json mic "phone-${{ matrix.name }}" ${{ matrix.how }}
+      - name: Pictures of the films, one every fifth of a second, and thirty in a row
+        if: always() && contains(matrix.how, '--faces')
+        run: |
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          for f in phone-*/film-*.mp4; do
+            ffmpeg -v error -y -i "$f" -vf "fps=5,scale=180:-1,tile=20x10" -frames:v 1 "${f%.mp4}.jpg" || true
+            for at in 6 20; do ffmpeg -v error -y -ss $at -i "$f" -vf "scale=360:-1,crop=360:460:0:0,tile=10x3" -frames:v 1 "${f%.mp4}-row-$at.jpg" || true; done
+          done
+          ls -la phone-*
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "phone-${{ matrix.name }}", path: "phone-*", retention-days: 14 }
