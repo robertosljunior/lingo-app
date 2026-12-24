@@ -6,6 +6,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.opengl.GLSurfaceView
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -413,6 +415,11 @@ private val voices = listOf(Color(0xFF7FD6FF), Color(0xFFFFC46B), Color(0xFFFFA3
 private fun Faces(session: CallSession, modifier: Modifier) {
     val context = LocalContext.current
     val seats = session.stage.seats
+    val kit = LocalKit.current
+    // Whoever switched animations off in Android meant faces too.
+    val asked = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val still by remember { kit.settings.still }.collectAsStateWithLifecycle(asked)
+    if (still || asked) return StillFaces(seats.map { it.person }, modifier)
     val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
     val radius = with(LocalDensity.current) { 22.dp.toPx() }
     val rigs by produceState<List<Rig?>?>(null) {
@@ -443,6 +450,21 @@ private fun Faces(session: CallSession, modifier: Modifier) {
         }
     }
     Presence(seats[0].person, pose, modifier)
+}
+
+/** The same places as [share], with pictures that do not move. */
+@Composable
+private fun StillFaces(people: List<Person>, modifier: Modifier) {
+    @Composable
+    fun RowScope.Face(p: Person) = PersonFace(p, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)))
+    when (people.size) {
+        1 -> PersonFace(people[0], modifier)
+        2 -> Row(modifier, Arrangement.spacedBy(8.dp)) { people.forEach { Face(it) } }
+        else -> Column(modifier, Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Face(people[0]); Face(people[1]) }
+            Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Face(people[2]); Spacer(Modifier.weight(1f)) }
+        }
+    }
 }
 
 /** One person has the whole screen, two sit side by side, three share a table with the learner. */

@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Badges
+import app.lingo.core.learning.EarAndMouth
+import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.LearnerModel
 import app.lingo.core.learning.PlayerStats
 import app.lingo.core.learning.Rank
@@ -155,6 +157,14 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
             Text(s.problem, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
             Panel(Modifier.padding(top = 16.dp), color = L.c.accentSoft) { Text(s.howTo, style = T.strong) }
             if (s.examples.isNotEmpty()) Text(s.examples.joinToString("   "), style = T.speech, color = L.c.ink, modifier = Modifier.padding(top = 16.dp))
+            val both = remember(evidence) { EarAndMouth.of(evidence.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis) }) }
+            if (both.ear != null || both.mouth != null) {
+                Section("Como está")
+                Panel {
+                    both.mouth?.let { Dimension("Na sua fala", (it * 100).toInt()) }
+                    both.ear?.let { Box(Modifier.padding(top = if (both.mouth == null) 0.dp else 14.dp)) { Dimension("De ouvido", (it * 100).toInt()) } }
+                }
+            }
             val mine = evidence.filter { it.outcome < 0.5 && it.said != null }.distinctBy { it.said }.take(8)
             if (mine.isNotEmpty()) {
                 Section("Onde apareceu")
@@ -359,6 +369,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
             val time by remember(p.id) { kit.settings.patience(p.id) }.collectAsStateWithLifecycle(1.0)
             Toggle("Mais tempo para pensar", "Nas ligações e nas aulas, esperam mais por você antes de achar que terminou.", time > 1.0) { v -> scope.launch { kit.settings.setMoreTime(p.id, v) } }
+            val still by remember { kit.settings.still }.collectAsStateWithLifecycle(false)
+            Toggle("Rosto parado", "Nas ligações, a pessoa aparece numa foto que não se mexe. Gasta menos bateria.", still) { v -> scope.launch { kit.settings.setStill(v) } }
             Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))

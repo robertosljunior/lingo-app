@@ -47,4 +47,18 @@ class WeekReviewTest {
         assertEquals(1, w.better.size)
         assertTrue(w.again.isEmpty())
     }
+
+    /** Choosing between two sounds ten times proves an ear, not a mouth. */
+    @Test
+    fun hearingIsNotSaying() {
+        val slips = seen("snd.ih_iy", 5, 0.0, 6)
+        val heard = seen("snd.ih_iy", 1, 1.0, 10, setting = Setting.LISTENING)
+        fun model(e: List<Evidence>) = LearnerModel().apply { addAll(e) }
+        assertEquals(model(slips)["snd.ih_iy"].mastery, model(slips + heard)["snd.ih_iy"].mastery, 1e-9)
+        assertEquals("snd.ih_iy", model(slips + heard).needs(now).first().skill.id)
+        val both = EarAndMouth.of(slips + heard)
+        assertEquals(1.0, both.ear!!, 1e-9)
+        assertEquals(0.0, both.mouth!!, 1e-9)
+        assertEquals("three times is luck", null, EarAndMouth.of(heard.take(3)).ear)
+    }
 }

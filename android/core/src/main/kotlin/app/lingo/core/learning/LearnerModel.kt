@@ -85,8 +85,9 @@ class LearnerModel(states: Collection<SkillState> = emptyList()) {
     fun all(): Collection<SkillState> = states.values
     operator fun get(skillId: String): SkillState = states[skillId] ?: SkillState(skillId)
 
+    /** Only what was said counts here. Telling "ship" from "sheep" ten times does not prove that somebody can say them: see [EarAndMouth]. */
     fun add(e: Evidence) {
-        if (Skills[e.skillId] != null) states[e.skillId] = this[e.skillId].plus(e)
+        if (Skills[e.skillId] != null && e.setting != Setting.LISTENING) states[e.skillId] = this[e.skillId].plus(e)
     }
 
     fun addAll(es: List<Evidence>) = es.forEach(::add)
@@ -109,6 +110,19 @@ class LearnerModel(states: Collection<SkillState> = emptyList()) {
         if (s.sumOf { it.seen } < 5) return null
         val w = s.map { it.good + it.bad + 0.5 }
         return s.indices.sumOf { s[it].mastery * w[it] } / w.sum()
+    }
+}
+
+/** How often one skill went well when it was heard and when it was said, 0..1; null while there is too little to tell. */
+class EarAndMouth private constructor(val ear: Double?, val mouth: Double?) {
+    companion object {
+        private const val ENOUGH = 4
+
+        fun of(evidence: List<Evidence>): EarAndMouth {
+            fun share(e: List<Evidence>) = if (e.size < ENOUGH) null else e.sumOf { it.weight * it.outcome } / e.sumOf { it.weight }.coerceAtLeast(1e-6)
+            val (heard, said) = evidence.partition { it.setting == Setting.LISTENING }
+            return EarAndMouth(share(heard), share(said))
+        }
     }
 }
 

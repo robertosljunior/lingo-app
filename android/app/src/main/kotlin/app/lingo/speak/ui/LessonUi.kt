@@ -88,6 +88,7 @@ import app.lingo.core.people.Person
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.SpokenForm
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.speak.data.Profile
@@ -398,9 +399,15 @@ private fun teacherOf(p: Profile): Person = People.cast.filter { (p.isChild || !
 internal fun Sentence(kit: Kit, s: Step, profile: Long) {
     val melted by remember(profile) { kit.settings.melted(profile) }.collectAsStateWithLifecycle(true)
     val f = remember(s.text) { kit.knowledge.connected.of(s.text) }
-    Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
+    Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = f.aloud(s.text) })
     val sounds = f.voiced.takeIf { melted }
     if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+}
+
+/** For whoever listens to the screen: an arc and capitals say nothing to them, so the pairs that stick together are named. */
+internal fun SpokenForm.aloud(text: String): String {
+    val pairs = links.take(3).joinToString(", ") { "“${words[it.after]} ${words[it.after + 1]}”" }
+    return if (pairs.isEmpty()) text else "$text Ligue as palavras: $pairs."
 }
 
 /** One word with its strong syllable. */

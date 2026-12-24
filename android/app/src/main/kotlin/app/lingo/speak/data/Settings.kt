@@ -55,6 +55,10 @@ class Settings(private val context: Context) {
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
     private fun meltedKey(profile: Long) = stringPreferencesKey("melted-$profile")
 
+    /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
+    val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
+    suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
+
     /** How much longer than usual people wait for this learner before they answer. */
     fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()
     suspend fun setMoreTime(profile: Long, on: Boolean) = write(stringPreferencesKey("time-$profile"), if (on) "more" else "usual")
