@@ -2,6 +2,7 @@ package app.lingo.core.talk
 
 import app.lingo.core.scenario.Prompts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +73,38 @@ class GoalsTest {
         val t = GoalTracker(s.goals, s.ways)
         t.hear("Can we play Minecraft together?")
         assertEquals(listOf(false, true, false), t.achieved)
+    }
+
+    /** Two first lines from the lab, and some that are fine. */
+    @Test
+    fun nobodyGreetsThemselves() {
+        fun first(learner: String, partner: String, line: String) = Prompts.situation(Prompts.SceneDraft("T", "Falar.", "a house", learner, partner, listOf("a", "b", "c"), listOf("a", "b", "c", "d", "e"), line), 2.0, "custom-1", "x").let { it.lines.first() to it.leads }
+        assertTrue("what are we doing" in first("the grandchild who wants to teach", "the grandmother who needs help", "Hello, Grandma! Are you ready to learn how to use this new phone?").first)
+        assertTrue("what are we doing" in first("a child", "a friendly dragon", "Hello there! I see you are a dragon. Are you okay today?").first)
+        for ((l, p, line) in listOf(
+            Triple("a customer who needs medicine", "the pharmacist", "Hello! Can I help you with anything today?"), Triple("a student who forgot homework", "the teacher", "Hello, student! Are you okay today?"),
+            Triple("the neighbor complaining about noise", "the quiet neighbor", "Hello, neighbor! Are you okay?"), Triple("a child", "an astronaut", "Hello there! I see you look very excited. Where do you want to go today?"),
+        )) assertEquals(line, first(l, p, line).first)
+        assertTrue(first("the grandchild who wants to teach", "the grandmother", "Hi!").second)
+        assertFalse(first("a customer who needs medicine", "the pharmacist", "Hi!").second)
+    }
+
+    /** Telling about something does not do it, and a wish does, also without "I'd like". */
+    @Test
+    fun aWishIsNotAStory() {
+        fun reached(said: String) = GoalTracker(listOf("Order a coffee", "Buy a ticket", "Ask for help")).also { it.hear(said) }.achieved.indexOf(true)
+        for ((said, goal) in listOf("A coffee, please." to 0, "I'll take a coffee." to 0, "Yes, one coffee please." to 0, "I want to buy a ticket." to 1, "Could I get a ticket for tomorrow?" to 1, "I need help." to 2)) assertEquals(said, goal, reached(said))
+        for (said in listOf("I love coffee.", "My mother makes good coffee.", "I lost my ticket.", "Thank you for your help.", "It's a nice ticket.")) assertEquals(said, -1, reached(said))
+    }
+
+    /** The question that a child is not asked goes, and the scene stays. */
+    @Test
+    fun aPizzaWithoutAnAddress() {
+        fun d(first: String) = Prompts.SceneDraft("Pizza", "Pedir.", "a pizza shop", "a hungry child", "the cook", listOf("Order a pizza", "Say how many", "Say thank you"), listOf("a", "b", "c", "d", "e"), first)
+        assertEquals("Hello, Pizza House! What can I do for you?", d("Hello, Pizza House! What is your address?").forChild().firstLine)
+        assertEquals("What can I do for you?", d("What is your full name?").forChild().firstLine)
+        assertEquals("Hi! What would you like?", d("Hi! What would you like?").forChild().firstLine)
+        assertTrue(d("Hello, Pizza House! What is your address?").forChild().fits(child = true))
+        assertFalse(d("Hi! What would you like?").copy(goals = listOf("Order a pizza", "Give your address", "Say thank you")).fits(child = true))
     }
 }

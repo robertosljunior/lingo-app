@@ -41,7 +41,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun leaving(heard: String): Boolean = at >= minOf(3, scene.beats.size) && Talk.leaving(heard)
 
     /** The learner is lost or wants to hear it again: the scene waits for them. */
-    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || (if (scene.situation.leads) Talk.plea else Talk.slowDown).containsMatchIn(it) } }
+    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.asksAgain(it, scene.situation.leads, sure = scene.situation.leads) } }
 
     /** Hands the floor to the learner when nobody else did. */
     fun invite(not: Person?): Cue = Cue(cast.filter { it != not }.random(random), invitations.random(random).replace("{name}", learner))
@@ -57,7 +57,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
         val expected = parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {
-            Talk.plea.containsMatchIn(text) || echo == null && Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
+            Talk.asksAgain(text, scene.situation.leads, sure = echo != null) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         val word = Talk.wordAsked(text).takeIf { expected == null }

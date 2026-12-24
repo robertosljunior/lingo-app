@@ -532,6 +532,7 @@ B: And next year, the pony.
 A: {name}, please never talk to {B} about elephants. What's your favourite animal, by the way?
 
 ## tech | A vovó no celular | home | the patient helper | 2 | all | tom+dorothy, amina+dorothy, olivia+dorothy
+leads: yes
 mission: Ensinar a Dorothy a mandar uma foto sem que ninguém perca a paciência.
 goals: Explain what to tap | Check if it worked | Say something nice to her
 1 Touch the little camera on the screen. | Press the round button. | First open the photos, then choose one.

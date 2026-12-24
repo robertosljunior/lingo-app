@@ -167,8 +167,16 @@ object Prompts {
         /** For each goal, sentences that would reach it: without them nobody could tell that "a coffee, please" orders one. */
         val ways: List<List<String>> = emptyList(),
     ) {
-        /** Whatever the model invented is shown and said, so all of it has to be fit for this learner. */
-        fun fits(child: Boolean): Boolean = (listOf(title, mission, place, learnerRole, partnerRole, firstLine) + goals + words).all { Decency.fits(it, child) }
+        /** Whatever the model invented is shown and said, so all of it has to be fit for this learner. Nobody asks a child for an address, not even to bring a pizza. */
+        fun fits(child: Boolean): Boolean = (listOf(title, mission, place, learnerRole, partnerRole, firstLine) + goals + words + ways.flatten()).all { Decency.fits(it, child) } &&
+            !(child && (listOf(firstLine) + goals + goals.map { "Tell me: $it" }).any(Decency::pries))
+
+        /** The same scene without the question that a child is not asked: "Hello, Pizza House! What is your address?" goes on with something harmless. */
+        fun forChild(): SceneDraft {
+            if (!Decency.pries(firstLine)) return this
+            val left = firstLine.split(Regex("(?<=[.!?])\\s+")).filterNot(Decency::pries).joinToString(" ").trim()
+            return copy(firstLine = if ('?' in left) left else "$left What can I do for you?".trim())
+        }
     }
 
     val SCENE_SCHEMA = """
@@ -188,7 +196,7 @@ object Prompts {
         Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?","ways":[["These shoes are too small for me.","They hurt my feet."],["Do you have a bigger size?","Can I try them in size nine?"],["Can I get my money back?","I would like a refund, please."]]}
         goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
         ways: for each goal, in the same order, two different short sentences that the learner could say to do it, complete, without names or gaps like [name].
-        first_line: what the partner says first to the learner, in natural spoken English, ending with a question. The partner speaks as who they are; a lost robot would say "Hello, human! I am lost. Do you know where my home is?"${if (l.isChild) " Keep it playful and safe for a child." else ""}
+        first_line: what the partner says first to the learner, in natural spoken English, ending with a question. In the example the shop assistant speaks to the customer, never the other way round.${if (l.isChild) " Keep it playful and safe for a child." else ""}
     """.trimIndent()
 
     private val portuguese = "de da dos das o os um uma para com que em na e ao aos seu sua por se não sobre como pelo pela meu minha".split(' ').toSet()
@@ -200,12 +208,24 @@ object Prompts {
     /** "My name is [Your Name]" is nothing that somebody says. */
     private val gap = Regex("[\\[\\]{}<>_]|(?<![A-Za-z'])X(?![A-Za-z'])")
 
-    /** \\param wish what the learner had written: it says what the scene is about when the model said it in the wrong language */
+    /** The learner is the one who teaches, helps or serves: the other person is asked nothing that a customer is asked. */
+    private val leading = Regex("\\b(teach\\w*|explain\\w*|helping|waiter|waitress|seller|shop assistant|salesperson|doctor|nurse|guide|receptionist|interviewer|support|barista|clerk|agent|host)\\b", RegexOption.IGNORE_CASE)
+    private val called = Regex("^(?:hello|hi|hey|good morning|good afternoon|good evening|welcome|dear|excuse me)[,!]? (?:there[,!]? )?(\\w+)|\\byou(?: are|'re) (?:the|a|an) (?:\\w+ )?(\\w+)", RegexOption.IGNORE_CASE)
+
+    /** "Hello, Grandma!", says the grandmother; "I see you are a dragon", says the dragon. Then the model has mixed up who speaks. */
+    internal fun speaksToThemself(d: SceneDraft): Boolean {
+        fun roots(role: String) = SpokenText.words(role.substringBefore(" who ").substringBefore(" that ").substringBefore(" with ")).map { it.lowercase() }.filter { it.length >= 4 }.map { it.take(6) }
+        val mine = roots(d.partnerRole).takeLast(2) - roots(d.learnerRole).toSet()
+        return called.findAll(d.firstLine).flatMap { it.groupValues.drop(1) }.any { w -> w.isNotEmpty() && mine.any { w.lowercase().startsWith(it) } }
+    }
+
+    /** @param wish what the learner had written: it says what the scene is about when the model said it in the wrong language */
     fun situation(d: SceneDraft, level: Double, id: String, wish: String = ""): Situation = Situation(
         id = id, domain = Domain.CUSTOM, title = d.title.trim(), place = d.place.trim(), learnerRole = d.learnerRole.trim(), partnerRole = d.partnerRole.trim(),
         level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim().takeIf { wish.isBlank() || !inEnglish(it) } ?: wish.trim().replaceFirstChar(Char::uppercase), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
         ways = d.ways.takeIf { it.size == d.goals.size }.orEmpty().map { w -> w.map { it.trim() }.filter { it.isNotEmpty() && !gap.containsMatchIn(it) } },
-        lines = listOf(d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
+        leads = leading.containsMatchIn(d.learnerRole),
+        lines = listOf(if (speaksToThemself(d)) "Hello! It's so good to see you. So, tell me, what are we doing today?" else d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
     )
 
     // -- after the call ---------------------------------------------------------------------------

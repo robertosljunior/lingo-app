@@ -11,14 +11,17 @@ import kotlinx.coroutines.launch
  * What somebody is going to say in one turn. It goes on being written while nobody listens: whoever comes back after a real
  * phone call hears the rest of the answer, and the language model is not asked the same thing twice.
  */
-internal class Script<T : Any>(scope: CoroutineScope, lines: Flow<T>) {
+internal class Script<T : Any>(scope: CoroutineScope, source: Flow<T>) {
     private class Written<T>(val lines: List<T>, val over: Boolean)
 
     private val now = MutableStateFlow(Written<T>(emptyList(), false))
     private val writer = scope.launch {
-        lines.collect { now.value = Written(now.value.lines + it, false) }
+        source.collect { now.value = Written(now.value.lines + it, false) }
         now.value = Written(now.value.lines, true)
     }
+
+    /** What was written so far. */
+    val lines: List<T> get() = now.value.lines
 
     fun indexOf(line: T): Int = now.value.lines.indexOfFirst { it === line }
 

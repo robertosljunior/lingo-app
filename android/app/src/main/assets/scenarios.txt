@@ -19,6 +19,7 @@
 # * something unexpected, now and then, between the third line and the fourth: it may contradict neither
 #   *dish there is no more of that. What would you like instead?    forgets the dish and hears which one it is now
 # swap: the title of the scene that this one turns around, optional
+# leads: yes   the learner is the one who serves, teaches or knows the place; so it is wherever a swap is written
 
 
 ## travel | Check-in no hotel | the front desk of a small hotel | a guest who has just arrived | the receptionist | 2 | all
@@ -441,6 +442,7 @@ words: order, instead, undercooked, replace, apologise
 *dish Oh dear. The waiter says that we have no more of that dish tonight. Would you let me choose something special for you?
 
 ## food | Ensinando uma receita | a kitchen, on a video call | the cook who knows the recipe | a friend who wants to learn it | 3 | all
+leads: yes
 mission: Ensinar um prato brasileiro passo a passo.
 goals: Say what ingredients are needed | Explain the steps in order | Warn about a common mistake
 1 You need rice, beans and garlic. | Buy two eggs, some milk and a little flour. | We need chicken, onions and tomatoes.
@@ -741,6 +743,7 @@ words: deadline, on track, behind schedule, blocker, update
 * One second, I've just got a message. The client wants to see it tomorrow, not on Friday. What can we show them?
 
 ## work | Telefonema de um cliente bravo | a customer service desk | the person who answers the phone | an upset customer | 4 | adult
+leads: yes
 mission: Acalmar o cliente e oferecer uma solução.
 goals: Show that you understand | Ask questions to find the problem | Offer a solution with a date
 1 I understand how you feel. | I'm so sorry, that must be very frustrating. | You're right to be upset.
@@ -2271,6 +2274,7 @@ words: backpack, seat, zip, inside, belong
 * Hmm. Another person came this morning and was looking for one just like it. Can you tell me something that only you know about yours?
 
 ## culture | Guia por um dia | your own city | a local showing a visitor around | a curious tourist | 3 | all
+leads: yes
 mission: Mostrar o melhor da sua cidade.
 goals: Suggest places to see | Explain a local tradition | Recommend something to eat
 1 We should start at the old market. | You have to see the beach at sunrise. | I'd take you to the park first.
@@ -2958,6 +2962,7 @@ words: fly, strong, rescue, secret, cape
 * Oh no! It's Doctor Broccoli! He's throwing vegetables at everybody! What do you do, hero?
 
 ## adventure | Restaurante de monstros | a restaurant where the customers are monsters | the waiter | a very hungry monster | 1 | kid
+leads: yes
 mission: Servir o monstro sem virar o jantar.
 goals: Offer something to eat | Say what is not on the menu | Keep the monster happy
 1 Would you like some soup? | We have pizza with old socks. | Can I bring you a sandwich?

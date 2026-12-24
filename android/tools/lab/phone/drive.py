@@ -191,7 +191,7 @@ def step_away(name, during):
     for _ in range(60):
         after = phases(log().rpartition("ligação: PAUSED")[2])
         if "SPEAKING" in after:
-            again = "THINKING" in after[:after.index("SPEAKING")]
+            again = "LISTENING" in after[:after.index("SPEAKING")]
             fine = again == (during == "LISTENING")
             note(name, "left while", during, "and came back:", " ".join(after[:6]), "" if fine else "THE SENTENCE GOT LOST" if again else "IT DID NOT LISTEN AGAIN")
             shot(f"{name}-back")

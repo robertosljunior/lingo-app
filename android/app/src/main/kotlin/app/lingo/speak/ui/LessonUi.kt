@@ -366,7 +366,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = takes.lastOrNull()
-                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, read = hidden && (gaveUp || (told?.score ?: 0) < LessonFlow.CLOSE)), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, read = hidden && (gaveUp || told != null && (told.score ?: 0) < LessonFlow.CLOSE)), evidence())
             })
         }
     }

@@ -22,6 +22,9 @@ class AlikeTest {
         assertEquals("I need thirteen chairs for the party.", d.settled("Thirteen. One three."))
         assertEquals("I need thirty chairs for the party.", d.settled("three zero"))
         assertNull("this answers something else", d.settled("Yes, for the party."))
+        assertEquals("neither of the two", "I need forty chairs for the party.", d.settled("No, forty."))
+        assertEquals("I need forty five chairs for the party.", d.settled("Sorry, I said forty five."))
+        assertNull(d.settled("The first one."))
         assertNull(d.settled("thirteen or thirty, I don't know"))
     }
 

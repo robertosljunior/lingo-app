@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.speech.ConnectedSpeech
+import java.util.IdentityHashMap
 import kotlin.random.Random
 
 /** What happened in one step, as far as it could be measured. */
@@ -52,7 +53,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private val begun = plan.size - ahead.size - (if (current == null) 0 else 1)
 
     /** The first planned step that was not done: somebody who leaves now goes on there another day. What was added on the way is not planned again. */
-    val next: Int get() = (listOfNotNull(current) + ahead).map { s -> plan.indexOfFirst { it === s } }.firstOrNull { it >= 0 } ?: plan.size
+    val next: Int get() = (listOfNotNull(current) + ahead).map { s -> plan.indexOfFirst { it === s || it === instead[s] } }.firstOrNull { it >= 0 } ?: plan.size
+
+    /** Shorter steps that stand for a planned one. Who leaves before them has not done it. */
+    private val instead = IdentityHashMap<Step, Step>()
 
     /** Sentences that were forgotten or did not come out: what the lesson promises to bring back is to come back. */
     val owed: Set<String> get() = promised
@@ -96,8 +100,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     }
 
     private fun sentence(s: Step, r: StepResult) {
-        if (s.veil > 0 || s.kind == StepKind.RECALL && r.read) return remembered(s, r)
-        val n = tries.merge(s.text, 1, Int::plus)!!
+        // Noise says nothing about remembering: then it is asked again, once, as any other sentence.
+        val unheard = r.score == null && !r.read
+        if (!unheard && (s.veil > 0 || s.kind == StepKind.RECALL && r.read)) return remembered(s, r)
+        val n = tries.merge(if (s.veil > 0) "${s.veil} ${s.text}" else s.text, 1, Int::plus)!!
         val score = r.score
         if (score == null) {
             wins = 0
@@ -222,7 +228,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         if (i < 0) return
         val s = ahead.removeAt(i)
         val part = Chunks.split(s.text).maxBy { it.length }
-        ahead.add(i, Step(StepKind.CHUNK, part, focus = s.focus, words = s.words.filter { it in part.lowercase() }, slow = true))
+        ahead.add(i, Step(StepKind.CHUNK, part, focus = s.focus, words = s.words.filter { it in part.lowercase() }, slow = true).also { instead[it] = instead[s] ?: s })
         remark = pick("Hoje está puxado. Vou encurtar um pouco.", "Vamos com frases menores agora.")
     }
 

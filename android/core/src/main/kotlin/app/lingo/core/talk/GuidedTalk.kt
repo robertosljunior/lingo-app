@@ -18,19 +18,29 @@ internal object Talk {
     /** Saying goodbye. "I have to go to work", "it's so good to see you" and "can I see you on Friday?" are part of the talk. */
     fun leaving(heard: String): Boolean = SpokenText.words(heard).let { w -> w.size <= 7 && bye.containsMatchIn(w.joinToString(" ") { it.lowercase() }) } && Gist.of(heard).asks != true && !heard.trim().endsWith("?")
 
-    private const val AGAIN = "(again|once more|one more time|((a|one) (little |bit |little bit )?)?(more )?(slower|slowly)|more slow|slow please)"
+    private const val AGAIN = "((once )?again( (more )?(slowly|slower))?|once more|one more time|((a|one) (little |bit |little bit )?)?(more )?(slower|slowly)( again)?|more slow|slow please)"
     private const val WHAT = "( it| that| this| the question| your question| the last (word|part|sentence|thing|bit))?"
-    private const val KINDLY = "( that| it| me| again| the question| please| sorry| okay)*$"
+    private const val SAY = "(repeat$WHAT( $AGAIN)?|slow down|((say|read|explain)$WHAT|tell me|(speak|talk)( english| to me)?) $AGAIN)"
+    private const val ASK = "((can|could|would|will) you (please |just |maybe )*|(i need|i want|i'd like|i would like) you to )$SAY|(would|do) you mind (repeating|(saying|speaking|talking)$WHAT $AGAIN)"
+    private const val KINDLY = "( that| it| me| again| the question| for me| please| sorry| okay)*$"
+
+    /** In "did you hear that noise?" "I can't hear anything" is the answer: only who did not hear the other person asks for more. */
+    private const val DEAF = "\\b(didn't|did not|can't|cannot|couldn't) hear (you|what you said|the question|your question|the last (word|part|sentence))( well| very well| properly| at all| please| sorry)*$|" +
+        "^(sorry|pardon|excuse me) (but )?i (didn't|did not|can't|cannot|couldn't) hear( that| it| well| very well| properly)*$"
+    private const val OTHERS = "\\bwhat did you( just)? say$KINDLY|$DEAF|\\b(you|you're|you are) (speak|talk|speaking|talking) (too|very|so|really) (fast|quickly)$|^(sorry |oh |um |excuse me )*(pardon( me)?|i beg your pardon|come again|say again)( please| sorry)*$"
 
     /** Asked of whoever spoke, beyond doubt. "I eat more slowly than my sister" and "is the bus slower?" ask nothing. */
-    val plea = Regex(
-        "\\b(can|could|would|will) you (please |just |maybe )*(repeat|slow down|((say|read|explain)$WHAT|tell me|(speak|talk)( english| to me)?) $AGAIN)\\b|\\b(would|do) you mind (repeating|(saying|speaking|talking)$WHAT $AGAIN)\\b|" +
-            "\\bwhat did you( just)? say$KINDLY|\\b(didn't|did not|can't|cannot|couldn't) hear( you| that| it| what you said| well| very well| anything| properly| please| sorry)*$|" +
-            "\\b(you|you're|you are) (speak|talk|speaking|talking) (too|very|so|really) (fast|quickly)$|^(sorry |oh |um |excuse me )*(pardon( me)?|i beg your pardon|come again|say again)( please| sorry)*$",
-    )
+    val plea = Regex("\\b($ASK)\\b|$OTHERS")
 
-    /** The same without a "can you". A teacher says it to a pupil too, so a line that was written for these words goes first. */
-    val slowDown = Regex(plea.pattern + "|^(please |sorry |okay |no |hey )*(repeat|slow down|((say|read)$WHAT|tell me|(speak|talk)( english| to me)?) $AGAIN|$AGAIN)$KINDLY")
+    /** The same from somebody who teaches: "can you repeat after me? Up, up, up!" is what the pupil has to do, so nothing else may stand there. */
+    private val wholePlea = Regex("^(sorry |oh |um |okay |excuse me |please )*($ASK)$KINDLY|$OTHERS")
+
+    /** Without a "can you". A teacher says it to a pupil too, so a line that was written for these words goes first. */
+    private val bare = Regex("^(please |sorry |okay |no |hey )*($SAY|$AGAIN)$KINDLY")
+    val slowDown = Regex("${plea.pattern}|${bare.pattern}")
+
+    /** @param leads the learner teaches, helps or serves; @param sure only in so many words */
+    fun asksAgain(text: String, leads: Boolean, sure: Boolean): Boolean = (if (leads) wholePlea else plea).containsMatchIn(text) || !sure && bare.containsMatchIn(text)
 
     /** They did not follow. "I don't understand modern art" is an opinion. */
     val lost = Regex(
@@ -114,7 +124,14 @@ object Following {
      *
      * @param leads the learner teaches, helps or serves here: "say it again" is what the other person has to do
      */
-    fun wantsAgain(heard: String, leads: Boolean = false): Boolean = (if (leads) Talk.plea else Talk.slowDown).containsMatchIn(plain(heard))
+    fun wantsAgain(heard: String, leads: Boolean = false): Boolean = Talk.asksAgain(plain(heard), leads, sure = leads)
+
+    /** The microphone heard the others and not the learner: nearly every word is one that they had just said. */
+    fun isEcho(heard: String, said: List<String>): Boolean {
+        val theirs = said.flatMap { SpokenText.words(it) }.map { it.lowercase() }.toSet()
+        val words = SpokenText.words(heard).map { it.lowercase() }
+        return words.size >= 3 && words.count { it in theirs } * 10 >= words.size * 8
+    }
 
     /** "I don't understand": other words would help. */
     fun isLost(heard: String): Boolean = plain(heard).let { Talk.lost.containsMatchIn(it) || Talk.unclear.containsMatchIn(it) }
@@ -170,7 +187,7 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
         if (expected == null) {
             explain(text)?.let { return it }
             when {
-                Talk.plea.containsMatchIn(text) || woken == null && Talk.slowDown.containsMatchIn(text) -> return Reply("Of course. $last", slow = true)
+                Talk.asksAgain(text, scenario.situation.leads, sure = woken != null) -> return Reply("Of course. $last", slow = true)
                 Talk.lost.containsMatchIn(text) || Talk.unclear.containsMatchIn(text) -> return Reply(pick(again) + " " + easier(), slow = true)
                 mayIAsk.containsMatchIn(text) -> return Reply("Of course! Go ahead.")
             }
@@ -442,7 +459,9 @@ class GoalTracker(private val goals: List<String>, examples: List<List<String>> 
         // Each sentence on its own: "Hello, I have a booking. Is breakfast included?" does two things.
         for (s in Gist.sentences(text).flatMap { listOf(it) + Gist.parts(it) }.distinct()) {
             val g = Gist.of(s)
-            val best = goals.indices.filter { !done[it] }.map { i -> i to ways[i].maxOf { g.like(it) } }.maxByOrNull { it.second } ?: return
+            // "I love coffee" and "I lost my ticket" order and buy nothing.
+            val tells = g.asks == false && Gist.tells(s)
+            val best = goals.indices.filter { !done[it] }.map { i -> i to ways[i].maxOf { w -> if (tells && w.asks == null) 0.0 else g.like(w) } }.maxByOrNull { it.second } ?: return
             if (best.second >= ENOUGH) {
                 done[best.first] = true
             } else if (intention != null && g.about.isNotEmpty()) {

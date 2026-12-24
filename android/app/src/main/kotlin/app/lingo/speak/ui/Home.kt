@@ -285,7 +285,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                         scope.launch {
                             val l = Learner(p.name, p.isChild, p.level)
                             kit.engines.mind.current?.stopAsking()
-                            val draft = runCatching { kit.engines.mind.use { Prompts.decode(it.ask("You write short role-play scenes as JSON.", Prompts.scene(wish, l), Prompts.SCENE_SCHEMA, maxTokens = 640), Prompts.SceneDraft.serializer()) } }.getOrNull()?.takeIf { it.fits(p.isChild) }
+                            val draft = runCatching { kit.engines.mind.use { Prompts.decode(it.ask("You write short role-play scenes as JSON.", Prompts.scene(wish, l), Prompts.SCENE_SCHEMA, maxTokens = 640), Prompts.SceneDraft.serializer()) } }.getOrNull()?.let { if (p.isChild) it.forChild() else it }?.takeIf { it.fits(p.isChild) }
                             writing = false
                             if (draft == null) {
                                 problem = "Não consegui montar essa cena. Tente com outras palavras."

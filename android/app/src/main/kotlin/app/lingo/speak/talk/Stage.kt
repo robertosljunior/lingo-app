@@ -199,6 +199,20 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     private suspend fun CoroutineScope.play(run: Run, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
         var open = false
+        // Between two lines of one person there may be seconds, while the next one is thought of: nobody is speaking then.
+        val silences = launch {
+            var quiet = 0
+            while (true) {
+                delay(LOOK)
+                if (!open) continue
+                quiet = if (seat.voice.left() <= 0f) quiet + 1 else 0
+                val silent = quiet * LOOK >= SILENT
+                if (silent == (seat.person.id in speakingNow.value)) {
+                    speakingNow.update { if (silent) it - seat.person.id else it + seat.person.id }
+                    seat.actor.turn(if (silent) Mood.THINKING else Mood.SPEAKING)
+                }
+            }
+        }
         try {
             run.each { t ->
                 var started = false
@@ -221,6 +235,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             }
             if (open && !cut()) seat.voice.finish() else seat.voice.close()
         } finally {
+            silences.cancel()
             speakingNow.update { it - seat.person.id }
             if (open) seat.actor.turn(Mood.LISTENING)
         }
@@ -249,6 +264,10 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         /** Seconds of two people talking at once when somebody cuts in. */
         private const val OVERLAP = 0.42f
         private const val LAUGH_GAIN = 0.8f
+
+        /** How often it is looked whether somebody is still heard, and after how much silence they are not, in milliseconds. */
+        private const val LOOK = 60L
+        private const val SILENT = 240L
 
         /** Sounds that only exist inside games and scenes, read before the scene starts. */
         val SCENE_SOUNDS = listOf("pop", "dig", "hurt", "levelup", "beep", "coin", "win", "zip", "chime")

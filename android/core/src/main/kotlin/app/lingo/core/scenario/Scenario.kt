@@ -176,7 +176,7 @@ class ScenarioBook(val situations: List<Situation>, private val talks: Map<Strin
                     id = h[0] + "-" + h[1].lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").replace(Regex("-+"), "-").trim('-'),
                     domain = Domain.of(h[0]), title = h[1], place = h[2], learnerRole = h[3], partnerRole = h[4], level = h[5].toInt(),
                     audience = Audience.valueOf(h[6].uppercase()), mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","),
-                    lines = lines.toList(), leads = "swap" in fields,
+                    lines = lines.toList(), leads = "swap" in fields || fields["leads"] == "yes",
                 )
                 fields["swap"]?.let { swaps[out.last().id] = it }
                 if (easier.isNotEmpty()) {

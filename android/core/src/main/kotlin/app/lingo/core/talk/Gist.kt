@@ -60,6 +60,9 @@ class Gist private constructor(
             return things.mapIndexed { i, x -> if (i > 0 && clause.containsMatchIn(x)) x else m.value + " " + x }
         }
 
+        /** Somebody tells something with a verb of its own: "I had a coffee this morning", "thank you for your help". "A coffee, please" and "I'll take the soup" are wishes. */
+        fun tells(sentence: String): Boolean = SpokenText.words(sentence).joinToString(" ") { it.lowercase() }.let { telling.containsMatchIn(it) && !it.endsWith("please") } && !wish.containsMatchIn(sentence)
+
         fun of(text: String): Gist {
             var s = " " + SpokenText.words(text).joinToString(" ") { it.lowercase() } + " "
             val ordered = question.containsMatchIn(s.trim())
@@ -73,6 +76,7 @@ class Gist private constructor(
         fun stem(w: String): String = if (w.length <= 3 || w.startsWith("#")) w else w.removeSuffix("'s").removeSuffix("ing").removeSuffix("ed").removeSuffix("es").removeSuffix("s").removeSuffix("e").let { if (it.length < 3) w else it }
 
         private val wish = Regex("^.*?\\b((can|could|may) (i|we) (please )?(have|get|order)|(i|we)( would|'d) (also |really )?like( to have| to order)?|(i|we)('ll| will) (have|take)|(i|we) (want|need)|give (me|us)|do you have)\\b", RegexOption.IGNORE_CASE)
+        private val telling = Regex("^((yes|no|well|oh|and|but|so|sorry|okay|hello|hi) )*(i|i'm|i've|we|we're|we've|you|you're|he|he's|she|she's|it|it's|they|they're|my|his|her|our|their|this|that|that's|there|there's|thank|thanks)\\b")
         private val joint = Regex("\\s*,\\s*(?:and\\s+)?|\\s+and\\s+", RegexOption.IGNORE_CASE)
         private val polite = Regex("(please|thanks|thank you|sir|madam)[.!?]*", RegexOption.IGNORE_CASE)
         private val clause = Regex("^(i|you|we|they|he|she|it|that's|this|there|then|can|could|may|is|are|do|does|did|will|would|how|what|where|when|who|why|if|to)\\b", RegexOption.IGNORE_CASE)

@@ -14,6 +14,7 @@ import app.lingo.core.scenario.WordNote
 import app.lingo.core.scenario.names
 import app.lingo.core.talk.Alike
 import app.lingo.core.talk.Cue
+import app.lingo.core.talk.Following
 import app.lingo.core.talk.Gist
 import app.lingo.core.talk.GoalTracker
 import app.lingo.core.talk.GroupTalk
@@ -79,6 +80,8 @@ data class CallView(
     val turns: Int = 0,
     val sessionId: Long = 0,
     val problem: String? = null,
+    /** Something about the sound that the learner can do something about, shown for one turn. */
+    val notice: String? = null,
     /** Whether the language model answers or the written scene, and why. */
     val manner: Manner? = null,
 )
@@ -128,11 +131,14 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     @Volatile private var spokeAt = 0L
 
     /** A sentence with a number that may have been another one, until the learner says which. */
-    private class Open(val doubt: Alike.Doubt, val sound: FloatArray, val sure: Double)
+    private class Open(val doubt: Alike.Doubt, val sound: FloatArray, val sure: Double, /** How often it was asked. */ val times: Int = 1)
     private var number: Open? = null
 
     /** An answer is on its way and nobody has heard any of it: a second tap on "I'm done" may not throw it away. */
     @Volatile private var awaited = false
+
+    /** It is the turn of the others, from the last word of the learner to the last of theirs. */
+    @Volatile private var theirs = false
 
     /** How many answers were spoken, and whether the words of the others could be read in any part of the call. */
     private var spokenAnswers = 0
@@ -146,6 +152,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** The learner may interrupt by speaking: whether they want to, who listens for it, and what was heard until the others stopped. */
     @Volatile private var upright = false
+
+    /** The answer that was cut by a voice, until it is known whose voice it was. */
+    @Volatile private var overheard = false
+    private var cutShort: List<Cue> = emptyList()
     private var watching: Job? = null
     private var ear: Listener.Ear? = null
 
@@ -234,7 +244,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** For places where nobody can speak aloud: the talk goes on, but there are no sounds to judge. */
     fun write(on: Boolean) {
         writing = on
-        if (on) tapped = true
+        if (on && !theirs) tapped = true
     }
 
     /** The words of the others are on the screen or not, as the learner likes it in this call. Before the first of them nothing could be read. */
@@ -256,7 +266,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     fun resume() {
         if (view.value.phase != CallPhase.PAUSED) return
         ticket = quiet.ask(::pause)
-        view.update { it.copy(phase = CallPhase.LISTENING) }
+        // No microphone is open while they still think: the screen may not say "your turn".
+        view.update { it.copy(phase = if (theirs) CallPhase.THINKING else CallPhase.LISTENING) }
     }
 
     /** Nobody listens while others talk any more, and the microphone is free. */
@@ -270,11 +281,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     /** With headphones the others hear at once when the learner has something to say. */
     private fun watch() {
         if (!upright || watching != null || cut || !quiet.headphones()) return
+        ear?.close()
         val e = kit.listener.ear().also { ear = it }
         watching = scope.launch {
             try {
                 e.watch {
                     BlackBox.note("começou a falar por cima")
+                    overheard = true
                     tap()
                 }
             } catch (x: CancellationException) {
@@ -395,8 +408,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 read()?.let { text ->
                     silences = 0
                     writing = false
+                    val open = number
                     number = null
-                    reply(text, null, p)
+                    // "Thirty." in writing settles it as well, and the sentence it belongs to was said aloud.
+                    val settled = open?.doubt?.settled(text)
+                    if (settled != null) reply(settled, open.sound, p, 1.0) else reply(text, null, p)
                 }
                 continue
             }
@@ -455,6 +471,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private suspend fun think(pcm: FloatArray, p: Partner) {
         awaited = true
+        theirs = true
         stage.nod()
         stage.mood(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), portuguese = false, captions = emptyList()) }
@@ -467,6 +484,16 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             words.await()
         }
         val text = said.text
+        val whose = overheard
+        overheard = false
+        view.update { it.copy(notice = null) }
+        if (whose && Following.isEcho(text, cutShort.map { it.text })) {
+            // A car or a loudspeaker on the shelf: the microphone hears the others, and they would interrupt themselves for ever.
+            BlackBox.note("o que cortou a fala foi a própria voz: não é fone de ouvido")
+            upright = false
+            view.update { it.copy(notice = LOUDSPEAKER) }
+            return speak(cutShort.asFlow(), slow = false)
+        }
         // Nobody on the call speaks Portuguese, but nobody pretends not to have noticed either. Twice is enough: then it may be the ears.
         if (said.portuguese && strange < 2) {
             strange++
@@ -488,6 +515,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         number?.let { o ->
             number = null
             o.doubt.settled(text)?.let { return reply(it, o.sound, p, 1.0) }
+            // The doubt itself was not heard: it is asked once more, slowly.
+            if (o.times < 2 && (Following.wantsAgain(text, leads = true) || Following.isLost(text))) {
+                number = Open(o.doubt, o.sound, o.sure, o.times + 1)
+                return speak(flowOf(Cue(people.first(), o.doubt.question)), slow = true, asks = false)
+            }
             // "Sorry?" or "for the party" settle nothing, and the sentence was said all the same: the talk goes on with it.
             if (SpokenText.words(text).size <= 4) return reply(o.doubt.sentence, o.sound, p, o.sure)
         }
@@ -545,8 +577,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (slow) ambience.hush(true)
         val said = ArrayList<Caption>()
         awaited = true
+        theirs = true
+        // The microphone of an answer that nobody listened to, because the call had to end.
+        ear?.close()
+        ear = null
         perform(cues, slow, said)
         awaited = false
+        theirs = false
         ear?.handOver()
         watching?.join()
         watching = null
@@ -583,7 +620,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             tapped = false
             stage.perform(script.from(at.coerceAtLeast(0)), if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
-                if (c.text !in aloud) awaited = false
+                val answers = c.text !in aloud
+                if (answers) awaited = false
                 if (silentSince > 0) {
                     spokeAt = System.currentTimeMillis()
                     waits += spokeAt - silentSince
@@ -599,11 +637,12 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                     }
                     view.update { it.copy(captions = said.takeLast(if (scenario.isGroup) 2 else 1), note = partner?.note) }
                 }
-                watch()
+                if (answers) watch()
             }
             if (!away) break
         }
         pauses.cancel()
+        if (overheard) cutShort = script.lines
         script.close()
     }
 
@@ -703,6 +742,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
         const val EVERYDAY_FROM = 2.5
+        const val LOUDSPEAKER = "O som parece vir de uma caixa, e não de um fone. Nesta ligação, interrompa com um toque."
         const val NO_MEMORY = "O celular ficou sem memória livre, e a conversa terminou antes que o Android fechasse o app. Fechar outros apps antes de ligar costuma resolver."
     }
 }
