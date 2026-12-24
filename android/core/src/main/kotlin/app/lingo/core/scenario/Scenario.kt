@@ -176,6 +176,8 @@ data class PlayerContext(
     val recentSituations: List<String> = emptyList(),
     val recentPeople: List<String> = emptyList(),
     val weakSkills: List<String> = emptyList(),
+    /** Where the first of them went wrong. What was learned in a café is only learned when it works somewhere else. */
+    val slippedIn: Set<Domain> = emptySet(),
 )
 
 /**
@@ -244,12 +246,14 @@ class ScenarioFactory(private val book: ScenarioBook, private val random: Random
         val fresh = if (recent < 0) 1.0 else if (recent < 12) 0.01 else 0.3
         val liked = if (s.domain in player.favouriteDomains) 1.8 else 1.0
         val kid = if (player.isChild && s.audience == Audience.KID) 1.7 else 1.0
-        return level * fresh * liked * kid
+        val elsewhere = if (player.slippedIn.isEmpty() || s.domain in player.slippedIn) 1.0 else ELSEWHERE
+        return level * fresh * liked * kid * elsewhere
     }
 
     private fun <T> pick(items: List<T>, weight: (T) -> Double): T = weighted(items, random, weight)
 
     companion object {
+        private const val ELSEWHERE = 1.5
         private val friendly = Regex("friend|neighbour|cousin|uncle|aunt|brother|sister|grand|classmate|teammate|flatmate", RegexOption.IGNORE_CASE)
         private val greetingStart = Regex("^(good (morning|afternoon|evening)|hello|hi|hey|hiya|welcome|ahoy|morning|we're live|come in|oh\\b|ah\\b|yay|wow)", RegexOption.IGNORE_CASE)
 

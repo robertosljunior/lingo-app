@@ -231,6 +231,7 @@ interface LingoDao {
 
     @Insert suspend fun insertEvidence(e: List<EvidenceRow>)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill AND outcome < 0.5 AND said IS NOT NULL ORDER BY atMillis DESC LIMIT :n") suspend fun slips(p: Long, skill: String, n: Int): List<EvidenceRow>
+    @Query("SELECT DISTINCT s.situationId FROM evidence e JOIN session s ON e.sessionId = s.id WHERE e.profileId = :p AND e.skillId = :skill AND e.outcome < 0.5 AND s.situationId IS NOT NULL AND e.atMillis >= :since") suspend fun scenesOfSlips(p: Long, skill: String, since: Long): List<String>
     @Query("SELECT * FROM evidence WHERE sessionId = :s") suspend fun evidenceOf(s: Long): List<EvidenceRow>
     @Query("SELECT * FROM evidence WHERE profileId = :p AND atMillis >= :since") suspend fun evidenceSince(p: Long, since: Long): List<EvidenceRow>
     @Query("SELECT t.* FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.startedAt >= :since AND t.byLearner = 1") suspend fun turnsSince(p: Long, since: Long): List<TurnRow>

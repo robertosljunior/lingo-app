@@ -99,9 +99,11 @@ class Study(
 
     suspend fun player(p: Profile): PlayerContext {
         val calls = dao.recentCalls(p.id, 40)
+        val weak = needs(p).take(2).map { it.skill.id }
+        val slipped = weak.firstOrNull()?.let { id -> dao.scenesOfSlips(p.id, id, clock() - 60 * 86_400_000L) }.orEmpty().mapNotNull { (knowledge.situations[it] ?: knowledge.groups[it]?.situation)?.domain }.toSet()
         return PlayerContext(
             p.level, p.isChild, p.domains.split(',').filter { it.isNotEmpty() }.map(Domain::of).toSet(), calls.mapNotNull { it.situationId }, calls.mapNotNull { it.personId },
-            needs(p).take(2).map { it.skill.id },
+            weak, slipped,
         )
     }
 

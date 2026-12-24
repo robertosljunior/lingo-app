@@ -355,6 +355,18 @@ class HistoryTest {
         assertNull(kit.study.otherSide(ana, Scenario(kit.knowledge.situations.situations.first { it.title == "Colocando o papo em dia" }, "olivia", opener = "Hi!")))
     }
 
+    /** 78. The next suggestions know where the difficulty showed up. */
+    @Test
+    fun theNextCallsKnowWhereItWentWrong() = runBlocking {
+        val cafe = kit.knowledge.situations.situations.first { it.title == "No café" }
+        assertTrue(kit.study.player(ana).slippedIn.isEmpty())
+        val cut = "I think that the third thing on the menu is the best one for me and for my brother, who thinks about cake all day long."
+        repeat(2) { pretendCall(ana, cafe.id, "olivia", "What can I get for you?" to Said(cut, 80, cut = setOf("think", "third", "thing", "thinks"))) }
+        val p = kit.study.player(ana)
+        assertEquals(kit.study.needs(ana).first().skill.id, p.weakSkills.first())
+        assertEquals(setOf(cafe.domain), p.slippedIn)
+    }
+
     /** 82. The report tells how the ear did, and offers one small change that whoever studies may take or leave. */
     @Test
     fun theEarIsTrainedOneStepAtATime() {

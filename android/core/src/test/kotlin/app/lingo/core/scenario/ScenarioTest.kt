@@ -18,6 +18,16 @@ class ScenarioTest {
     private val book = TestData.book
     private val invites = Regex("(?i)\\b(tell|give) me\\b")
 
+    /** 78. What went wrong in a café is taken to school, to work or to a game: more often than chance would, and never by force. */
+    @Test
+    fun aDifficultyIsTakenToAnotherPlace() {
+        val f = ScenarioFactory(TestData.book, kotlin.random.Random(5))
+        fun share(slipped: Set<Domain>) = (1..3000).count { f.next(PlayerContext(2.5, false, weakSkills = listOf("snd.th"), slippedIn = slipped)).situation.domain == Domain.TRAVEL } / 3000.0
+        val usual = share(emptySet())
+        val less = share(setOf(Domain.TRAVEL))
+        org.junit.Assert.assertTrue("$usual -> $less", less < usual * 0.85 && less > usual * 0.5)
+    }
+
     @Test
     fun everySituationIsComplete() {
         assertTrue(book.situations.size >= 78)
