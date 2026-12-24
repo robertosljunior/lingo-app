@@ -174,11 +174,27 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
                     systemInstruction = Contents.of(instructions), samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3), thinkingConfig = ThinkingConfig(enableThinking = false),
                     maxOutputToken = maxTokens, enableResponseFormat = schema != null,
                 ),
-            ).use { textOf(it.sendMessage(question, responseFormat = schema?.let(ResponseFormat::json))) }
+            ).use { c ->
+                synchronized(asking) { asked = c }
+                try {
+                    textOf(c.sendMessage(question, responseFormat = schema?.let(ResponseFormat::json)))
+                } finally {
+                    synchronized(asking) { asked = null }
+                }
+            }
         } finally {
             guard.leave()
             BlackBox.note("modelo de linguagem: um pedido em ${(System.nanoTime() - began) / 1_000_000} ms")
         }
+    }
+
+    private val asking = Any()
+    private var asked: Conversation? = null
+
+    /** Somebody wants to talk: the answer to [ask], which nobody is waiting for, ends here. */
+    fun stopAsking() = synchronized(asking) {
+        asked?.let { c -> runCatching { c.cancelProcess() }.onFailure { BlackBox.note("ao interromper um pedido", it) } }
+        Unit
     }
 
     override fun close() {

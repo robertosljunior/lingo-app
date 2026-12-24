@@ -24,5 +24,5 @@ suspend fun Kit.rescue(p: Profile, s: SessionRow) {
             study.saveJudgement(s.id, t.position, speech, grammar)
         }
     }
-    study.finishCall(dao.profileNow(p.id) ?: p, s.id, goals.achieved, null)
+    study.finishCall(dao.profileNow(p.id) ?: p, s.id, goals.achieved)
 }

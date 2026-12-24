@@ -193,6 +193,7 @@ interface LingoDao {
     @Insert suspend fun insert(s: SessionRow): Long
     @Update suspend fun update(s: SessionRow)
     @Query("SELECT * FROM session WHERE id = :id") suspend fun session(id: Long): SessionRow?
+    @Query("SELECT * FROM session WHERE id = :id") fun watchSession(id: Long): Flow<SessionRow?>
     @Query("SELECT * FROM session WHERE id = :id") fun sessionFlow(id: Long): Flow<SessionRow?>
     @Query("DELETE FROM session WHERE id = :id") suspend fun deleteSession(id: Long)
     @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'CALL' AND endedAt = 0 ORDER BY startedAt DESC") suspend fun unfinishedCalls(p: Long): List<SessionRow>

@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -58,6 +59,7 @@ import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.message
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 private class ReportData(val session: SessionRow, val turns: List<TurnRow>, val modules: List<LearningModule>)
@@ -70,9 +72,12 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
     val booth = remember { Booth(kit, p) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
     val data by produceState<ReportData?>(null, r.session) {
-        val s = kit.dao.session(r.session) ?: return@produceState
-        value = ReportData(s, kit.dao.turns(r.session), s.notes().newModules.mapNotNull { kit.study.module(it) })
+        val turns = kit.dao.turns(r.session)
+        var modules: List<LearningModule>? = null
+        // What the language model finds comes in later.
+        kit.dao.watchSession(r.session).filterNotNull().collect { s -> value = ReportData(s, turns, modules ?: s.notes().newModules.mapNotNull { kit.study.module(it) }.also { modules = it }) }
     }
+    val reviewing by kit.reviewing.collectAsState()
     val d = data ?: return
     val s = d.session
     val notes = remember(s) { s.notes() }
@@ -91,7 +96,11 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         val silent = s.speakingMs == 0L
         val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
         Text("${if (r.fresh) s.title + " com " else "Com "}$everybody, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
-        if (notes.praise.isNotBlank()) Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
+        if (notes.praise.isNotBlank()) {
+            Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
+        } else if (reviewing == s.id) {
+            Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text("Relendo a conversa para achar jeitos mais naturais de dizer o que você disse. Eles aparecem aqui embaixo.", style = T.body, color = L.c.ink) }
+        }
 
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             ScoreRing(s.overall)

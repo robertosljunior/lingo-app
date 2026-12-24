@@ -282,6 +282,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     fun start() {
         if (main != null) return
         engines.busy = true
+        engines.mind.current?.stopAsking()
         quiet.ask(::pause)
         BlackBox.note("ligação: ${scenario.situation.id} com ${people.joinToString("+") { it.id }}, ${scenario.soundsLike.id}, ${BlackBox.memory()}")
         scope.launch { state.map { it.phase }.distinctUntilChanged().collect { BlackBox.note("ligação: $it${if (it == CallPhase.THINKING) ", ${BlackBox.memory()}" else ""}") } }
@@ -543,20 +544,32 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
             return
         }
-        val review = if (minded && spoke >= 2) {
-            runCatching {
-                engines.mind.use { m -> Prompts.decode(m.ask("You help a learner of English after a conversation. Reply with JSON only.", Prompts.review(turns, learner, people.names("and")), Prompts.REVIEW_SCHEMA), Prompts.CallReview.serializer()) }
-            }.onFailure { BlackBox.note("revisão da conversa", it) }.getOrNull()
-        } else {
-            null
-        }
-        if (!engines.roomy(minded)) engines.mind.free()
         later.forEach { it() }
         judging.joinAll()
-        study.finishCall(dao.profileNow(who.id) ?: who, view.value.sessionId, goals.achieved, review)
+        val id = view.value.sessionId
+        study.finishCall(dao.profileNow(who.id) ?: who, id, goals.achieved)
         if (minded && spoke >= 3) engines.guard.worked()
         BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
+        if (minded && spoke >= 2) review(id) else if (minded && !engines.roomy(true)) engines.mind.free()
         view.update { it.copy(phase = CallPhase.DONE) }
+    }
+
+    /** Better ways to say things take the language model a while: the report opens without them, and they come in when they are ready. */
+    private fun review(id: Long) {
+        val question = Prompts.review(turns.toList(), learner, people.names("and"))
+        kit.reviewing.value = id
+        kit.scope.launch {
+            try {
+                engines.mind.use { m -> Prompts.decode(m.ask("You help a learner of English after a conversation. Reply with JSON only.", question, Prompts.REVIEW_SCHEMA), Prompts.CallReview.serializer()) }
+                    ?.let { study.addReview(who, id, it) }
+            } catch (e: Exception) {
+                BlackBox.note("revisão da conversa", e)
+            } finally {
+                kit.reviewing.compareAndSet(id, 0L)
+                // Unless another call has begun, which needs it.
+                if (!engines.roomy(true) && !engines.busy) engines.mind.free()
+            }
+        }
     }
 
     fun close() {

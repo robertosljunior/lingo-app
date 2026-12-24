@@ -52,8 +52,11 @@ class Knowledge(private val context: Context) {
 /** A model that is loaded when first needed and used by one task at a time. */
 class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
     private val lock = Mutex()
-    private var value: T? = null
+    @Volatile private var value: T? = null
     val loaded: Boolean get() = value != null
+
+    /** For what can be done while somebody else is using it, such as asking it to hurry. */
+    val current: T? get() = value
 
     private fun get(): T = value ?: run {
         val t = System.nanoTime()

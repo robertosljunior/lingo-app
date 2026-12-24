@@ -4,10 +4,10 @@
 
 | Parte | Origem | Licença |
 |---|---|---|
-| Palavras | NVIDIA Parakeet TDT 0.6B v2, int8 para sherpa-onnx | CC BY 4.0 |
+| Palavras | NVIDIA Parakeet TDT 0.6B v2, int8 do projeto sherpa-onnx | CC BY 4.0 |
 | Sons | mouthfool/wav2vec2-xls-r-300m-english-phoneme, convertido para ONNX int8 | Apache-2.0 |
 | Gramática | Unbabel/gec-t5_small, convertido para ONNX int8 | Apache-2.0 |
-| Vozes de Grace e Marcus | Kyutai Pocket TTS, int8 para sherpa-onnx, com gravações do CSTR VCTK Corpus | CC BY 4.0 |
+| Vozes de Grace e Marcus | Kyutai Pocket TTS, int8 para sherpa-onnx, a partir de gravações do CSTR VCTK Corpus; o app leva só o que a rede tirou delas (`assets/slim/voices/pocket/people.slim`) | CC BY 4.0 |
 | Vozes de Mei, Sofia, Leila, Elena, Zoe, Noah e Camila | Piper en_US libritts_r (LibriTTS-R, 904 leitores) | CC BY 4.0 |
 | Vozes de Olivia, Priya, Lindiwe, Amina, Lily e Rohan | Piper en_GB vctk (CSTR VCTK Corpus, 109 falantes) | CC BY 4.0 |
 | Voz do Tom | Piper en_GB northern_english_male (dados OpenSLR 83) | CC BY-SA 4.0 |

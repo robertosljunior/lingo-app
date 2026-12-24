@@ -155,12 +155,22 @@ class Study(
     }
 
     /** Closes a call: numbers, evidence, level, new lessons, things to review, points and badges. */
-    suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?) = withContext(Dispatchers.Default) {
+    suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>) = withContext(Dispatchers.Default) {
         // Cut off in the middle, the call stays open and can be rescued without counting anything twice.
-        together { close(p, sessionId, goals, review) }
+        together { close(p, sessionId, goals) }
     }
 
-    private suspend fun close(p: Profile, sessionId: Long, goals: List<Boolean>, review: Prompts.CallReview?) {
+    /** What the language model has to say about a call whose report is already open. */
+    suspend fun addReview(p: Profile, sessionId: Long, review: Prompts.CallReview) = withContext(Dispatchers.Default) {
+        together {
+            dao.session(sessionId)?.let { row ->
+                review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = row.personId.orEmpty(), text = it.trim().trimEnd('.'), atMillis = clock()) }) }
+                dao.update(row.copy(notesJson = json.encodeToString(CallNotes.serializer(), row.notes().copy(praise = review.praise, better = review.betterWays))))
+            }
+        }
+    }
+
+    private suspend fun close(p: Profile, sessionId: Long, goals: List<Boolean>) {
         val now = clock()
         val row = dao.session(sessionId)!!
         val turns = dao.turns(sessionId).filter { it.byLearner }
@@ -172,7 +182,6 @@ class Study(
 
         val level = sum.level?.let { LevelEstimator.update(p.level, it, p.levelSamples) } ?: p.level
         dao.update(p.copy(level = level, levelSamples = p.levelSamples + if (sum.level != null) 1 else 0))
-        review?.memories?.filter { it.length in 4..90 }?.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = row.personId.orEmpty(), text = it.trim().trimEnd('.'), atMillis = now) }) }
         remember(p, spoken, now)
         val made = newLessons(p.copy(level = level), 2)
 
@@ -185,7 +194,7 @@ class Study(
         )
         dao.update(done)
         val badges = award(p)
-        val notes = CallNotes(review?.praise.orEmpty(), review?.betterWays.orEmpty(), made.map { it.id }, goals, badges.map { it.id }, p.level, level)
+        val notes = CallNotes(newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level)
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 

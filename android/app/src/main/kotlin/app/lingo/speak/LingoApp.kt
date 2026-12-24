@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -44,6 +45,9 @@ class Kit(val app: Application) {
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
+
+    /** The call the language model is still reading again, 0 when none. */
+    val reviewing = MutableStateFlow(0L)
 
     /** Whoever is studying now; null before the first profile exists. */
     @OptIn(ExperimentalCoroutinesApi::class)

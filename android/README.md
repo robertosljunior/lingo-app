@@ -9,7 +9,7 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 ## Instalar
 
 1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
-2. Na primeira vez o app baixa as partes essenciais (cerca de 1,5 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
+2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
 3. A parte **Conversa livre** (2,5 GB) é opcional e pede um celular com 8 GB de memória. Sem ela as
    ligações seguem um roteiro que reage ao que você diz.
 
@@ -41,6 +41,27 @@ a sua vez, a não ser que você use fones.
 A inteligência de conversa só faz o papel da outra pessoa e sugere frases mais naturais. Ela **não**
 dá nota e não decide o que você aprendeu. Quando algo não pode ser avaliado, o app diz isso em vez
 de inventar um número.
+
+## Memória
+
+Os modelos somam 4 GB no disco, e um celular não tem isso para dar a um app só. Do Android 17 em diante, o sistema fecha
+quem passa de uma cota (5 GB num aparelho de 8 GB). Por isso:
+
+- Os dois modelos maiores ficam no arquivo que foi baixado e são lidos de lá (`speech/Weights.kt`). O sistema pode esquecer
+  qualquer parte quando a memória aperta, e o app busca de volta, em blocos grandes, o que faltar antes de cada uso. Isso
+  pede um arquivo pequeno ao lado do grande, em `assets/slim`. **Se um desses modelos mudar em `models.json`, gere o
+  pequeno de novo** com `tools/lab/slim.py` (ou `slim_pocket.py`, para a voz expressiva); um teste avisa quando não combinam.
+- Com a Conversa livre em aparelhos de menos de 12 GB, as notas ficam para depois da ligação.
+- A memória é medida antes e depois de carregar tudo. Sem folga, a ligação segue o roteiro (`Engines.gasping`).
+
+## Quando o app fecha sozinho
+
+`diagnostics/BlackBox.kt` anota o que cada parte faz, pergunta ao Android por que o app foi fechado e mostra tudo em
+Opções, *Registro de falhas*, de onde o dono pode enviar. Nunca anota o que foi dito ou escrito. Se o modelo de conversa
+derrubar o app, `MindGuard` tenta de um jeito mais leve na vez seguinte e, se insistir, liga sem ele.
+
+Na versão de desenvolvimento dá para provocar cada tipo de queda e medir partes do app no próprio aparelho, ver
+`diagnostics/Lab.kt`. O fluxo `android-lab-phone.yml` usa o app como uma pessoa usaria, em emuladores de 6 e 8 GB.
 
 ## Montar e testar
 
