@@ -549,7 +549,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         ambience.hush(true)
         return try {
             val turn = TurnDetector(who.level, who.isChild, maxOf(kit.settings.patience(who.id).first(), if (cuts >= 2) 1.4 else 1.0))
-            kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { ahead.begin(it.answer) }) { heardNow.value = it }
+            kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { p ->
+                val words = ahead.begin(p.answer)
+                kit.scope.launch { engines.wait(p.pcm, { words?.await()?.getOrNull()?.text }) { turn.opinion(p.number, it) } }
+            }) { heardNow.value = it }
                 .also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }
         } finally {
             ambience.hush(false)

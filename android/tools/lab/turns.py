@@ -321,51 +321,61 @@ def decide(folder, out):
     weights, report = {}, {}
     for way, cols in ways.items():
         b = weights[way] = learn(cols)
-        sure = lambda rows: 1 / (1 + np.exp(-np.array([features(r) for r in rows], float)[:, cols] @ b))  # noqa: E731, B023
         for name, rows in sets.items():
-            for r, v in zip(rows, sure(rows)):
-                r[way] = float(v)
+            for r, v in zip(rows, 1 / (1 + np.exp(-np.array([features(r) for r in rows], float)[:, cols] @ b))):
+                r["by " + way] = float(v)
             line = []
             for kind in ("mid", "between"):
-                on, over = [r[way] for r in rows if r["kind"] == kind], [r[way] for r in rows if r["kind"] in ends]
+                on, over = [r["by " + way] for r in rows if r["kind"] == kind], [r["by " + way] for r in rows if r["kind"] in ends]
                 if len(on) >= 10 and len(over) >= 10:
                     line.append(f"{kind} {area(over, on):.3f}")
                     report[f"{name} {way} {kind}"] = round(float(area(over, on)), 4)
             print(f"AUC {way:7s} {name:10s}", ", ".join(line))
     print("weights", {k: np.round(v, 3).tolist() for k, v in weights.items()})
 
-    # The rule: over sooner when it sounds finished, later when it does not. Judged by what the learner feels.
-    def feel(rows, way, low, high, quick, slow, level):
+    # The rule, as the phone lives it. The melody is known 50 ms after half a second of silence: when it sounds finished, the
+    # wait is short. The words take most of a second more: when they and the melody say that something is missing, it is long.
+    def wait(r, rule, base):
+        if rule is None:
+            return base
+        high, quick, low, slow = rule
+        if r["by melody"] >= high:
+            return max(600, base * quick)
+        return base * slow if r["by both"] <= low else base
+
+    def feel(rows, rule, level):
         base = patience(level)
-        wait = lambda r: base if way is None else max(600, base * quick) if r[way] >= high else base * slow if r[way] <= low else base  # noqa: E731
-        cut = {k: np.mean([r["ms"] >= wait(r) for r in rows if r["kind"] == k]) for k in ("mid", "between") if any(r["kind"] == k for r in rows)}
-        return cut, float(np.mean([wait(r) for r in rows if r["kind"] in ends]))
+        cut = {k: float(np.mean([r["ms"] >= wait(r, rule, base) for r in rows if r["kind"] == k])) if any(r["kind"] == k for r in rows) else 0.0 for k in ("mid", "between")}
+        return cut["mid"], cut["between"], float(np.mean([wait(r, rule, base) for r in rows if r["kind"] in ends]))
+    # Chosen on the dev conversations at the level of most learners: a third less cut inside a sentence, no more cut between two
+    # sentences than today, and of all the rules that do that the one that waits least when somebody has finished.
+    mid0, between0, _ = feel(fit, None, 3)
     best = None
-    for low in (.05, .1, .15, .2, .25, .3, .35, .4):
-        for high in (.5, .55, .6, .65, .7, .75, .8, .85, .9):
-            for quick in (.45, .55, .65):
-                for slow in (1.4, 1.7, 2.0):
-                    cut, waits = feel(fit, "both", low, high, quick, slow, 3)
-                    cut0, wait0 = feel(fit, None, 0, 0, 0, 0, 3)
-                    if cut["mid"] > .7 * cut0["mid"]:
-                        continue
-                    if best is None or waits < best[0]:
-                        best = waits, (low, high, quick, slow)
+    for high in (.5, .55, .6, .65, .7, .75, .8, .85, .9, .95, 1.1):
+        for quick in (.45, .55, .65, .75, .85):
+            for low in (.05, .1, .15, .2, .25, .3, .35, .4, .5):
+                for slow in (1.3, 1.5, 1.8, 2.1):
+                    rule = high, quick, low, slow
+                    mid, between, waits = feel(fit, rule, 3)
+                    if mid <= .67 * mid0 and between <= between0 + .005 and (best is None or waits < best[0]):
+                        best = waits, rule
     if best is None:
-        print("NOT good enough for the app: no rule cuts a third less")
+        print("NOT good enough for the app: no rule cuts a third less without cutting more between sentences")
         return
     rule = best[1]
-    print("rule: over", rule)
+    print("rule: sounds finished from", rule[0], "waits", rule[1], "of the usual; sounds open under", rule[2], "waits", rule[3], "of the usual")
     good = True
     for name, rows in sets.items():
         for level in (2, 3, 4):
-            (c0, w0), (c1, w1) = feel(rows, None, 0, 0, 0, 0, level), feel(rows, "both", *rule, level)
-            print(f"  {name:10s} level {level}: cut off inside a sentence {c0.get('mid', 0):.1%} -> {c1.get('mid', 0):.1%}, between sentences {c0.get('between', 0):.1%} -> {c1.get('between', 0):.1%}; waiting at the end {w0:.0f} -> {w1:.0f} ms")
-            report[f"{name} level {level}"] = [round(float(v), 4) for v in (c0.get("mid", 0), c1.get("mid", 0), w0, w1)]
-            if name != "dev" and level == 3:
-                good &= c1.get("mid", 0) <= c0.get("mid", 0) and w1 < w0
+            (a0, b0, w0), (a1, b1, w1) = feel(rows, None, level), feel(rows, rule, level)
+            print(f"  {name:10s} level {level}: cut inside a sentence {a0:.1%} -> {a1:.1%}, between two {b0:.1%} -> {b1:.1%}; waiting at the end {w0:.0f} -> {w1:.0f} ms")
+            report[f"{name} level {level}"] = [round(v, 4) for v in (a0, a1, b0, b1, w0, w1)]
+            if name in ("test", "learners"):
+                # Judged on people the rule has never seen: a fifth fewer cuts inside a sentence, hardly more between two, and
+                # hardly a longer wait (set on 24 December 2026, before the conversations were heard).
+                good &= a1 <= .8 * a0 and b1 <= b0 + .01 and w1 <= 1.05 * w0
     print("GOOD ENOUGH for the app" if good else "NOT good enough for the app")
-    json.dump({"version": 1, "weights": [round(float(v), 5) for v in weights["both"]], "words": [round(float(v), 5) for v in weights["words"]], "low": rule[0], "high": rule[1], "quick": rule[2], "slow": rule[3], "report": report}, open(out, "w"), indent=1)
+    json.dump({"version": 1, "melody": [round(float(v), 5) for v in weights["melody"]], "both": [round(float(v), 5) for v in weights["both"]], "high": rule[0], "quick": rule[1], "low": rule[2], "slow": rule[3], "report": report}, open(out, "w"), indent=1)
 
 
 def golden(wav, out):

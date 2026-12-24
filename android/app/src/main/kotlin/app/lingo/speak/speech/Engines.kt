@@ -22,6 +22,7 @@ import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Tongue
+import app.lingo.core.talk.TurnRule
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
@@ -60,6 +61,9 @@ class Knowledge(private val context: Context) {
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/tongue.py): then everything counts as English. */
     val tongue: Tongue? by lazy { runCatching { Tongue(TongueNet(open("tongue.onnx").use { it.readBytes() }), text("tongue.json")) }.getOrNull() }
+
+    /** Null while the rule did not pass its exam (tools/lab/turns.py): then only the silence is counted. */
+    val turns: TurnRule? by lazy { runCatching { TurnRule(text("turns.json")) }.getOrNull() }
 
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
@@ -133,6 +137,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     private val net = Networks(context.assets, store::file)
     val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
     val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
+    private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
     val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
     val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
@@ -186,6 +191,18 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure, it.portuguese) }
 
     suspend fun transcribe(pcm: FloatArray): String = hear(pcm).text
+
+    /**
+     * How much longer than usual to wait for somebody who has just fallen silent; told once for the melody and once more when
+     * the [words] are known. Nothing is told while the rule or its network are not on the phone.
+     */
+    suspend fun wait(pcm: FloatArray, words: suspend () -> String?, tell: (Double) -> Unit) {
+        val rule = knowledge.turns ?: return
+        if (!store.file("ears/turn.onnx").exists()) return
+        val melody = turn.use { it.finished(pcm) }
+        tell(rule.stretch(melody))
+        words()?.let { tell(rule.stretch(melody, it)) }
+    }
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 

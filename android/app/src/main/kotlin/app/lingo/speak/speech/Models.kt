@@ -14,6 +14,7 @@ import app.lingo.core.speech.PhonePosteriors
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SecondEar
 import app.lingo.core.talk.Intention
+import app.lingo.core.talk.TurnPicture
 import app.lingo.core.talk.WordPieces
 import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
@@ -199,6 +200,19 @@ class LinkNet(model: ByteArray) : LinkEar, Closeable {
     }
 
     override fun close() = session.close()
+}
+
+/** Hears in the melody of the last eight seconds whether somebody has finished: Smart Turn by Daily, BSD 2-Clause. */
+class TurnNet(net: Networks) : Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val network = net.open("ears/turn.onnx", 1)
+    private val picture = TurnPicture()
+
+    /** 0 in the middle of a sentence, 1 at its end. @param pcm with the half second of silence after the last word */
+    fun finished(pcm: FloatArray): Float =
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(picture.draw(pcm)), longArrayOf(1, TurnPicture.BANDS.toLong(), TurnPicture.FRAMES.toLong())).use { t -> network.run(mapOf("input_features" to t)).use { (it[0] as OnnxTensor).floatBuffer.get(0) } }
+
+    override fun close() = network.close()
 }
 
 /** Tells Portuguese from English; made by tools/lab/tongue.py. */

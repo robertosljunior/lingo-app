@@ -180,6 +180,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
             val words = ahead.begin(p.answer)
             // Whoever reads has finished when the last words were said, and not before.
             if (target != null && words != null) kit.scope.launch { words.await().getOrNull()?.let { SpokenAnswer.arrived(target, it) }?.let { turn.opinion(p.number, if (it) 0.5 else 1.6) } }
+            // For an answer in the learner's own words the melody and the words tell, as on a call.
+            if (target == null) kit.scope.launch { kit.engines.wait(p.pcm, { words?.await()?.getOrNull() }) { turn.opinion(p.number, it) } }
         }) { if (current()) ear.value = it }
         if (pcm == null || !current()) return@alone null
         spokenMs += pcm.size * 1000L / MIC_RATE
