@@ -1,4 +1,4 @@
-"""Teaches a small network to hear whether two words touched. For a machine with a graphics card (Colab, T4: 20 minutes).
+"""Teaches a small network to hear whether two words touched. For a machine with a graphics card (Colab, T4: 45 minutes).
 
 usage: python links_gpu.py prepare <librispeech split> <its TextGrids> <out.npz> [hours]
        python links_gpu.py train <train.npz> <dev.npz> <out.onnx> <minutes>
@@ -172,13 +172,20 @@ class Speech:
             if change:
                 often = r.choice([0, .15, .5, .95])
                 for j in np.flatnonzero((natural < 3) & (r.random(len(q)) < often)):
-                    opened[j] = r.uniform(5, 50) if r.random() < .75 else r.uniform(50, 90)
+                    # The short ones are the hard ones, and the ones that a learner cannot hear alone.
+                    opened[j] = r.uniform(5, 22) if (u := r.random()) < .55 else r.uniform(22, 50) if u < .9 else r.uniform(50, 90)
             # Where each step of the new picture comes from: straight lines, with a stop at each opened boundary.
             cut = (e + s) / 2
             order = np.argsort(cut)
             src, dst, shift = [0.0], [0.0], 0.0
             holes = []
             for j in order[opened[order] > 0]:
+                # Whoever stops after a word holds its end: up to twice as long, over the last tenth of a second.
+                held = max(src[-1] + 1e-3, cut[j] - r.uniform(12, 30))
+                if r.random() < .6 and held < cut[j]:
+                    src.append(held)
+                    dst.append(held * slow + shift)
+                    shift += (cut[j] - held) * slow * r.uniform(.1, .9)
                 src += [cut[j], cut[j] + 1e-3]
                 dst += [cut[j] * slow + shift, cut[j] * slow + shift + opened[j]]
                 holes.append((dst[-2], dst[-1]))
@@ -191,12 +198,12 @@ class Speech:
             for h0, h1 in holes:
                 # A word ends over some 10 to 50 ms, and the next one begins faster.
                 down, up = r.uniform(2, 10), r.uniform(.7, 4)
-                g *= np.where(steps < h0, 1, np.where(steps < h1, np.maximum(np.exp(-(steps - h0) / down * 2.3), np.exp(-(h1 - steps) / up * 2.3)), 1))
+                g *= np.where((steps >= h0) & (steps < h1), np.maximum(np.exp(-np.maximum(steps - h0, 0) / down * 2.3), np.exp(-np.maximum(h1 - steps, 0) / up * 2.3)), 1)
             maps.append(m)
             gains.append(g)
             to = lambda v: np.interp(v, src, dst)  # noqa: E731
             a2, b2, gap = to(a), to(b), natural * slow + opened
-            jitter = r.uniform(-4, 4, (2, len(q))) if change else np.zeros((2, len(q)))
+            jitter = r.uniform(-6, 6, (2, len(q))) if change else np.zeros((2, len(q)))
             # The app knows the middles in steps of 20 ms, halved.
             a3, b3 = np.round((a2 + jitter[0]) / 2) * 2, np.round((b2 + jitter[1]) / 2) * 2
             b3 = np.maximum(b3, a3 + 2)
@@ -265,7 +272,7 @@ def train(data, dev, out, minutes):
     while (done := (time.time() - t0) / (minutes * 60)) < 1:
         for g in opt.param_groups:
             g["lr"] = 2e-3 * min(1, (step + 1) / 300) * (.5 + .5 * np.cos(np.pi * done)) + 1e-6
-        p, r, y = A.batch(net, 48)
+        p, r, y = A.batch(net, 64)
         net.train()
         z = net.judge(p, r[:, 0].long(), r[:, 1], r[:, 2], r[:, 3].long(), r[:, 4].long())
         # Both answers weigh the same.

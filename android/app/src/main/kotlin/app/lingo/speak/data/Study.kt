@@ -35,8 +35,10 @@ import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
 import app.lingo.core.scenario.Situation
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.diagnostics.BlackBox
@@ -132,7 +134,7 @@ class Study(
         ),
     )
 
-    suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000): Long = withContext(Dispatchers.IO) {
+    suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000, sure: Double? = null): Long = withContext(Dispatchers.IO) {
         // The same turn twice would count twice.
         if (dao.turnsAt(session, position) > 0) return@withContext 0L
         // The marks are given from this file, also to those who keep no recordings: for them it is gone right after.
@@ -141,7 +143,7 @@ class Study(
             val f = File(recordings, n)
             runCatching { Wav.write(f, pcm, rate) }.onFailure { BlackBox.note("gravação não coube", it); f.delete() }.isSuccess
         }
-        dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate))
+        dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate, sure = sure))
     }
 
     suspend fun saveJudgement(session: Long, position: Int, speech: SpeechAssessment?, grammar: GrammarResult?) {
@@ -229,12 +231,9 @@ class Study(
         // Once and for all: whoever comes second finds it closed, and counts nothing twice.
         val row = dao.session(sessionId)?.takeIf { it.endedAt == 0L } ?: return
         val turns = dao.turns(sessionId).filter { it.byLearner }
-        val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar(), aloud = it.audioMs > 0) }
+        val spoken = turns.map(::spoken)
         val sum = CallSummary.of(spoken, knowledge.lexicon)
-        val evidence = spoken.flatMap { t -> EvidenceMaker.fromSpeech(t.speech ?: return@flatMap emptyList(), Setting.CONVERSATION, now) } +
-            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() } +
-            spoken.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() }
-        learn(p, sessionId, EvidenceMaker.settle(evidence))
+        learn(p, sessionId, evidence(spoken, now))
 
         val level = sum.level?.let { LevelEstimator.update(p.level, it, p.levelSamples) } ?: p.level
         dao.update(p.copy(level = level, levelSamples = p.levelSamples + if (sum.level != null) 1 else 0))
@@ -257,9 +256,55 @@ class Study(
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 
+    /** A sentence that the ears were not sure of may hold mistakes that nobody made: its grammar says nothing. */
+    private fun spoken(t: TurnRow) = SpokenTurn(t.text, t.speech(), t.grammar()?.takeIf { (t.sure ?: 1.0) >= Heard.CLEAR }, aloud = t.audioMs > 0)
+
+    /** What a call teaches about somebody. Each slip keeps the sentence it was in, the way it should be said. */
+    private fun evidence(spoken: List<SpokenTurn>, now: Long): List<Evidence> = EvidenceMaker.settle(
+        spoken.flatMap { t ->
+            val right = t.grammar?.let { g -> if (g.isCorrect) t.text.takeIf { g.complete } else g.model }
+            val speech = t.speech ?: return@flatMap emptyList()
+            // A corrected sentence may have lost the very word.
+            EvidenceMaker.fromSpeech(speech, Setting.CONVERSATION, now).map { e -> e.copy(sentence = right?.takeIf { s -> e.said == null || SpokenText.words(s).any { it.equals(e.said, true) } }) }
+        } +
+            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() } +
+            spoken.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() },
+    )
+
+    /** "That is not what I said": the words are put right, and the sentence waits to be judged again. */
+    suspend fun putRight(session: Long, position: Int, text: String) = together {
+        dao.turns(session).firstOrNull { it.position == position && it.byLearner }?.let { t ->
+            dao.update(t.copy(text = text.trim(), heard = t.heard ?: t.text, sure = 1.0, assessmentJson = null, grammarJson = null))
+        }
+    }
+
+    /**
+     * A sentence of a finished call was put right and judged again: the marks of the call and everything that was
+     * learned from it are made anew. Points, days and lessons stay as they were.
+     */
+    suspend fun recount(p: Profile, sessionId: Long) = together {
+        val row = dao.session(sessionId)?.takeIf { it.endedAt > 0 } ?: return@together
+        val turns = dao.turns(sessionId).filter { it.byLearner }
+        val sum = CallSummary.of(turns.map(::spoken), knowledge.lexicon)
+        dao.update(
+            row.copy(
+                overall = sum.overall, pronunciation = sum.pronunciation, fluency = sum.fluency, melody = sum.melody, grammar = sum.grammar, wordsPerMinute = sum.wordsPerMinute,
+                notesJson = json.encodeToString(CallNotes.serializer(), row.notes().copy(spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild))),
+            ),
+        )
+        dao.deleteEvidenceOf(sessionId)
+        dao.insertEvidence(evidence(turns.map(::spoken), row.endedAt).map { it.row(p, sessionId) })
+        // What is believed about a learner is only a sum of the evidence: it is added up again.
+        dao.deleteSkills(p.id)
+        val m = LearnerModel().apply { addAll(dao.allEvidence(p.id).sortedBy { it.atMillis }.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }) }
+        dao.upsertSkills(m.all().map { SkillRow(p.id, it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) })
+    }
+
+    private fun Evidence.row(p: Profile, session: Long?) = EvidenceRow(profileId = p.id, sessionId = session, skillId = skillId, outcome = outcome, weight = weight, setting = setting, atMillis = atMillis, said = said, better = better, sentence = sentence)
+
     private suspend fun learn(p: Profile, session: Long?, evidence: List<Evidence>) {
         if (evidence.isEmpty()) return
-        dao.insertEvidence(evidence.map { EvidenceRow(profileId = p.id, sessionId = session, skillId = it.skillId, outcome = it.outcome, weight = it.weight, setting = it.setting, atMillis = it.atMillis, said = it.said, better = it.better) })
+        dao.insertEvidence(evidence.map { it.row(p, session) })
         val m = model(p).apply { addAll(evidence) }
         val touched = evidence.map { it.skillId }.toSet()
         dao.upsertSkills(m.all().filter { it.skillId in touched }.map { SkillRow(p.id, it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) })
@@ -291,7 +336,7 @@ class Study(
         val now = clock()
         val slips = known ?: model(p)[skill.id].slips
         val whole = settings.wholeSince(now)
-        val own = dao.slips(p.id, skill.id, 6).map { e -> OwnExample(e.said!!, e.better?.takeIf { e.atMillis >= whole }) }
+        val own = dao.slips(p.id, skill.id, 6).map { e -> OwnExample(e.said!!, e.better?.takeIf { e.atMillis >= whole }, e.sentence) }
         val previous = dao.allModules(p.id).filter { it.skillId == skill.id }.maxByOrNull { it.createdAt }?.let { decode(it).shape }
         val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous))
         dao.upsert(ModuleRow(m.id, p.id, skill.id, json.encodeToString(LearningModule.serializer(), m), now))

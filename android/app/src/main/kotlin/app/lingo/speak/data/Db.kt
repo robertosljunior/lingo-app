@@ -1,6 +1,7 @@
 package app.lingo.speak.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -94,6 +95,10 @@ data class TurnRow(
     val audioMs: Long = 0,
     val assessmentJson: String? = null,
     val grammarJson: String? = null,
+    /** How sure the ears were of the words, 0..1; null for what was typed and for older calls. */
+    val sure: Double? = null,
+    /** What the ears had understood, when the learner put it right. */
+    val heard: String? = null,
 )
 
 @Serializable
@@ -112,6 +117,8 @@ data class EvidenceRow(
     val atMillis: Long,
     val said: String?,
     val better: String?,
+    /** The sentence it happened in, as it should be said; null when nobody knows whether it is right. */
+    val sentence: String? = null,
 )
 
 @Serializable
@@ -225,6 +232,8 @@ interface LingoDao {
     @Insert suspend fun insertEvidence(e: List<EvidenceRow>)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill AND outcome < 0.5 AND said IS NOT NULL ORDER BY atMillis DESC LIMIT :n") suspend fun slips(p: Long, skill: String, n: Int): List<EvidenceRow>
     @Query("SELECT * FROM evidence WHERE sessionId = :s") suspend fun evidenceOf(s: Long): List<EvidenceRow>
+    @Query("DELETE FROM evidence WHERE sessionId = :s") suspend fun deleteEvidenceOf(s: Long)
+    @Query("DELETE FROM skill WHERE profileId = :p") suspend fun deleteSkills(p: Long)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill ORDER BY atMillis DESC LIMIT 60") fun evidence(p: Long, skill: String): Flow<List<EvidenceRow>>
 
     @Query("SELECT * FROM skill WHERE profileId = :p") suspend fun skills(p: Long): List<SkillRow>
@@ -289,7 +298,9 @@ interface LingoDao {
         Profile::class, SessionRow::class, TurnRow::class, EvidenceRow::class, SkillRow::class, ModuleRow::class, ReviewRow::class, DayRow::class, FactRow::class,
         BadgeRow::class, SeenRow::class, SceneRow::class,
     ],
-    version = 1, exportSchema = true,
+    version = 2, exportSchema = true,
+    // Only new columns, empty at first: nothing that was there changes.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class LingoDb : RoomDatabase() {
     abstract fun dao(): LingoDao

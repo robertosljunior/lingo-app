@@ -548,17 +548,17 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         }
         doubted = false
         if (text.isBlank()) return speak(flowOf(Cue(people.random(), "Sorry, I didn't catch that. Could you say it again?")), slow = false, asks = false)
-        reply(text, pcm, p)
+        reply(text, pcm, p, said.certainty.toDouble())
     }
 
-    private suspend fun reply(text: String, pcm: FloatArray?, p: Partner) {
+    private suspend fun reply(text: String, pcm: FloatArray?, p: Partner, sure: Double? = null) {
         stage.mood(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList(), note = null) }
         turns += Turn(true, text)
         withContext(Dispatchers.Default) { goals.hear(text) }
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
         val at = position++
-        study.addTurn(view.value.sessionId, at, true, text, pcm)
+        study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
         judge(at, text, pcm)
         speak(p.answer(text, turns.count { it.byLearner }), p.slow)
     }

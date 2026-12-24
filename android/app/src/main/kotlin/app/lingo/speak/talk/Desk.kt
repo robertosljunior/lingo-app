@@ -5,6 +5,7 @@ import app.lingo.speak.Kit
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study.Companion.scenario
+import app.lingo.speak.data.TurnRow
 import app.lingo.speak.diagnostics.BlackBox
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -53,6 +54,32 @@ class Desk(private val kit: Kit) {
         }
     }
 
+    /** The learner says what they really said, in a call whose report is open: that sentence is judged again, and the call counted anew. */
+    fun again(p: Profile, session: Long, position: Int, text: String): Job {
+        waiting.update { it + session }
+        return kit.scope.launch {
+            try {
+                one.withLock {
+                    kit.study.putRight(session, position, text)
+                    kit.dao.turns(session).firstOrNull { it.position == position }?.let { judge(p, it) }
+                    kit.study.recount(kit.dao.profileNow(p.id) ?: return@withLock, session)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                BlackBox.note("a frase corrigida", e)
+            } finally {
+                waiting.update { it - session }
+            }
+        }
+    }
+
+    private suspend fun judge(p: Profile, t: TurnRow) {
+        val grammar = if (t.grammarJson == null) attempt("gramática") { kit.senses.check(t.text) } else null
+        val speech = if (t.assessmentJson == null) t.audio?.let { f -> attempt("avaliação da fala") { kit.senses.judge(t.text, Wav.read(File(kit.recordings, f)).pcm, p) } } else null
+        kit.study.saveJudgement(t.sessionId, t.position, speech, grammar)
+    }
+
     private suspend fun judge(p: Profile, id: Long, goals: List<Boolean>?) {
         val row = kit.dao.session(id)?.takeIf { it.endedAt == 0L } ?: return
         val began = System.currentTimeMillis()
@@ -64,9 +91,7 @@ class Desk(private val kit: Kit) {
             if (t.grammarJson != null && (t.assessmentJson != null || t.audio == null)) continue
             // Whoever calls again right away needs the memory more than the marks of the last call do.
             while (kit.engines.busy && !kit.engines.roomy(kit.engines.mind.loaded)) delay(300)
-            val grammar = if (t.grammarJson == null) attempt("gramática") { kit.senses.check(t.text) } else null
-            val speech = if (t.assessmentJson == null) t.audio?.let { f -> attempt("avaliação da fala") { kit.senses.judge(t.text, Wav.read(File(kit.recordings, f)).pcm, p) } } else null
-            kit.study.saveJudgement(id, t.position, speech, grammar)
+            judge(p, t)
         }
         kit.study.finishCall(kit.dao.profileNow(p.id) ?: return, id, goals ?: tracker.achieved)
         attempt("revisões antigas") { kit.study.mendOldFixes(p) { t -> attempt("gramática") { kit.senses.check(t) } } }

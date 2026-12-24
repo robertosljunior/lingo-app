@@ -274,7 +274,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
                     val chips = s.chips.ifEmpty { s.words }
                     if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
-                    m.examples.firstOrNull()?.let { Text("Você disse: ${it.said}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
+                    m.examples.firstOrNull()?.let { e -> Text(if (e.sentence == null) "Você disse: ${e.said}" else "Escapou em “${e.said}”, quando você disse: ${e.sentence}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
                 }
                 StepKind.LISTEN_PICK -> {
                     if (place != null && noise != Noise.OFF) Text("Agora com barulho de verdade: ${place.title}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(bottom = 12.dp))

@@ -342,9 +342,28 @@ def load(files):
 
 
 def decide(out, folder):
+    kept = {}
+
     def of(part, what):
-        fs = sorted(glob.glob(os.path.join(folder, "**", f"{part}-{what}-*.npz"), recursive=True))
-        return load(fs) if fs else None
+        if (part, what) not in kept:
+            fs = sorted(glob.glob(os.path.join(folder, "**", f"{part}-{what}-*.npz"), recursive=True))
+            kept[part, what] = load(fs) if fs else None
+        return kept[part, what]
+
+    # A ready-made voice that is told to speak very slowly pauses between words by itself, also "in one breath". Where it
+    # stays quiet for longer, next to its pace, than 99 in 100 boundaries of natives without a silence do, nobody can say
+    # that it joined the words: those are neither joined nor apart. This looks at the sound alone, never at the network.
+    x, t, *_ = of("fit", "natives")
+    calm = lambda x: x[:, NAMES.index("quiet")] / np.maximum(x[:, NAMES.index("pace")], .4)  # noqa: E731
+    shut = lambda x: (x[:, NAMES.index("a_stop")] + x[:, NAMES.index("b_stop")]) > 0  # noqa: E731
+    most = {q: float(np.quantile(calm(x)[(t < 15) & (shut(x) == q)], .99)) for q in (False, True)}
+    for part in ("fit", "check"):
+        if of(part, "voices"):
+            x, t, *rest = of(part, "voices")
+            alone = (t == 0) & (calm(x) > np.where(shut(x), most[True], most[False]))
+            print(f"{part}: {alone.sum()} of {(t == 0).sum()} boundaries of voices in one breath are pauses of the voice itself: quiet for {np.median(x[alone, NAMES.index('quiet')]) * 100:.0f} ms, the others for {np.median(x[(t == 0) & ~alone, NAMES.index('quiet')]) * 100:.0f} ms")
+            kept[part, "voices"] = (x, np.where(alone, -2, t), *rest)
+    print("quieter than this, in sounds of that speaker, is a pause:", {("with a closed sound" if q else "without one"): round(v, 2) for q, v in most.items()})
     PACE = NAMES.index("pace")
     X, y, w = [], [], []
     for what in ("natives", "voices"):
@@ -404,7 +423,7 @@ def decide(out, folder):
         if got:
             x, t, k, *_ = got
             z = sure(x)
-            table(f"voices, {part}", z, [("in one breath", t == 0), ("word by word, no silence", t == -1)] + [(f"word by word, {g} ms", t == g) for g in (40, 80, 120, 200, 300)]
+            table(f"voices, {part}", z, [("in one breath", t == 0), ("pausing by themselves", t == -2), ("word by word, no silence", t == -1)] + [(f"word by word, {g} ms", t == g) for g in (40, 80, 120, 200, 300)]
                   + [(f"{q}", (k == q) & ((t == 0) | (t >= 40))) for q in sorted(set(k))])
             pace = x[:, PACE] * 100
             report[f"voices {part}: slow but joined, called apart"] = round(float(np.mean(z[(t == 0) & (pace >= SLOW)] > apart)), 4)

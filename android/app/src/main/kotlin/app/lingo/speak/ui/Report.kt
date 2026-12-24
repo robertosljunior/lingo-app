@@ -1,6 +1,7 @@
 package app.lingo.speak.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -176,6 +179,8 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                     onHearWord = { w -> scope.launch { booth.say(person, w) } },
                     onHearMe = { a, b -> t.audio?.let { f -> scope.launch { File(kit.recordings, f).takeIf { it.exists() }?.let { booth.playMine(Wav.read(it).pcm, a, b) } } } },
                     onHearBetter = { x -> scope.launch { booth.say(person, x) } },
+                    // Only what is finished can be counted anew, and only a recording can be heard again.
+                    onPutRight = if (!waiting && t.audio != null) ({ text -> kit.desk.again(p, s.id, t.position, text) }) else null,
                 )
             }
         }
@@ -300,7 +305,8 @@ fun ModuleCard(m: LearningModule, begun: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit) {
+private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit, onPutRight: ((String) -> Unit)? = null) {
+    var writing by remember(t.id) { mutableStateOf<String?>(null) }
     var open by remember(t.id) { mutableStateOf<Int?>(null) }
     val speech = remember(t.assessmentJson) { t.speech() }
     val grammar = remember(t.grammarJson) { t.grammar() }
@@ -322,6 +328,21 @@ private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, 
             null -> Text(t.text, style = T.speech)
         }
         if (t.audio != null) QuietButton("Ouvir minha fala", Modifier.padding(top = 10.dp), Icons.Play) { onHearMe(0, Int.MAX_VALUE) }
+        if (onPutRight != null) writing.let { w ->
+            if (w == null) {
+                Text("Não foi isso que eu disse", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { writing = t.text }.padding(vertical = 6.dp))
+            } else {
+                OutlinedTextField(w, { writing = it.take(300) }, Modifier.fillMaxWidth().padding(top = 10.dp), label = { Text("O que você disse, em inglês") }, textStyle = T.body, shape = RoundedCornerShape(16.dp))
+                Buttons(Modifier.padding(top = 8.dp)) {
+                    QuietButton("Avaliar de novo") {
+                        if (w.isNotBlank() && !w.trim().equals(t.text, true)) onPutRight(w)
+                        writing = null
+                    }
+                    QuietButton("Deixar assim") { writing = null }
+                }
+            }
+        }
+        if (t.heard != null) Text("O app tinha entendido: ${t.heard}", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
         if (grammar != null && !grammar.isCorrect) Correction(grammar, Modifier.padding(top = 14.dp)) { onHearBetter(grammar.corrected) }
     }
 }

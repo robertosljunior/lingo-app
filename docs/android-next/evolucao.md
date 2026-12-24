@@ -34,7 +34,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 05 | Crédito sem medir prosódia | **Defeito.** Sem curva de voz, `mel.expressive` ganha ponto | feito · `ee96031` |
 | 06 | Respostas escritas em ligações mistas | **Defeito.** O nível conta também o que foi digitado | feito · `ee96031` |
 | 07 | Gramática ausente no nível | **Defeito.** Sem corretor, a fala conta como sem erro | feito · `ee96031` |
-| 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | em parte · `c51a216`: quando ouve mal, a pessoa pede para repetir; corrigir o texto à mão ainda não |
+| 08 | O que o reconhecedor entendeu | **Falta.** Não há como corrigir o texto entendido | feito: quando ouve mal, a pessoa pede para repetir; e no relatório “Não foi isso que eu disse” corrige a frase, que é avaliada de novo, com as notas e o que foi aprendido refeitos |
 | 09 | Repetições da mesma tentativa | **Defeito.** Cada gravação acrescenta evidência antes de seguir | feito · `ee96031` |
 | 10 | Rigor e domínio | **Defeito.** A régua avançada muda a evidência e o nível, não só a tela | feito · `ee96031` |
 
@@ -110,7 +110,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 56 | Variantes legítimas | **Parte.** R, T entre vogais e formas fracas aceitos; sem tabela por sotaque | a fazer |
 | 57 | Certeza de cada aviso | **Falta** | a fazer |
 | 58 | Palavras desconhecidas | **Defeito.** Os sons adivinhados entram na média da frase | feito · `ee96031` |
-| 59 | Origem do erro | **Falta** | a fazer |
+| 59 | Origem do erro | **Falta** | em parte · uma frase que o reconhecedor não entendeu com certeza não conta como erro de gramática de quem falou |
 | 60 | Sílaba tônica | **Existe** como pedido: sem diagnóstico (AUC 0,73). Falta mostrar a referência | em parte · a referência aparece (103); continua sem diagnóstico (AUC 0,73) |
 
 ## G · Conversas que respondem ao que foi dito (P1)
@@ -133,11 +133,11 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | a fazer |
-| 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | a fazer |
+| 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | feito: guarda a frase, já corrigida, e a aula de som começa por ela (“Esta frase é sua. Capriche em “beach””) |
 | 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | feito · `ee96031` |
 | 74 | Receptivo e produção | **Parte.** Só muda o peso | a fazer |
 | 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | em parte · `ee96031`: acerto espontâneo conta para o que já foi errado |
-| 76 | Por que esta aula | **Parte.** Diz quantas vezes | a fazer |
+| 76 | Por que esta aula | **Parte.** Diz quantas vezes | feito: diz quantas vezes e em quais palavras |
 | 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
 | 78 | Variar contexto | **Falta** | a fazer |
 | 79 | Revisão sem cola | **Falta** | a fazer |
@@ -237,8 +237,8 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | a fazer, depois do ouvido novo |
 | 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | a fazer, depois do ouvido novo |
 | 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | a fazer: treino em preparação |
-| 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte | em treino. Critério: achar 80% e errar no máximo 3% com nativos, também em fala lenta |
-| 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tem essa regra | a fazer |
+| 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte. A primeira rede acha 76%, com 0,3% a 0,8% de engano em nativos (1,8% devagar) | **ainda fora do app**. Critério: achar 80% e errar no máximo 3%. Segundo treino, mais longo, na fila. O gabarito foi corrigido em 24/12: em 157 de 3.735 junções “ligadas” a própria voz sintética fazia pausa, de 105 ms em média |
+| 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tinha essa regra | em parte · `e465e9e`: conselho e aula prontos; o limite do alarme sai do laboratório de som |
 | 148 | Saber quando a pessoa terminou de falar pelo jeito da voz, não só pelo silêncio | não medido | a fazer |
 
 ## Entregas

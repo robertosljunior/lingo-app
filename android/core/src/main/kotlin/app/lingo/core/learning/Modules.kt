@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.content.BankSentence
+import app.lingo.core.content.Decency
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.speech.ConnectedSpeech
@@ -74,7 +75,7 @@ data class Step(
 )
 
 @Serializable
-data class OwnExample(val said: String, val better: String?)
+data class OwnExample(val said: String, val better: String?, /** For a word that slipped: the sentence it was in, as it should be said. */ val sentence: String? = null)
 
 /** A lesson built for one person from what that person did. */
 @Serializable
@@ -121,7 +122,10 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         val times = if (r.slips == 1) "uma vez" else "${r.slips} vezes"
         return when {
             r.slips <= 0 -> "Uma base que ajuda em qualquer conversa."
-            r.skill.area == SkillArea.SOUNDS -> "Esse som escapou $times nas suas falas."
+            r.skill.area == SkillArea.SOUNDS -> {
+                val where = r.examples.map { it.said.lowercase() }.filter { ' ' !in it }.distinct().take(3).map { "“$it”" }
+                "Esse som escapou $times nas suas falas" + (if (where.isEmpty()) "." else if (where.size == 1) ": em ${where[0]}." else ": em ${where.dropLast(1).joinToString(", ")} e ${where.last()}.")
+            }
             r.skill.area == SkillArea.GRAMMAR -> "Isso apareceu $times quando você falou livremente."
             else -> "Isso apareceu $times no seu jeito de falar."
         }
@@ -132,6 +136,8 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun steps(r: Request, shape: Shape): List<Step> {
         val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { fits(r.skill, it) })
         val fixes = ArrayDeque(fixes(r).take(3))
+        // The learner's own sentences, with the word that slipped: where a sound went wrong is where it is worth having.
+        val mine = ArrayDeque(if (r.skill.area == SkillArea.SOUNDS) r.examples.filter { e -> e.sentence != null && e.sentence.count { it == ' ' } in 2..12 && Decency.fits(e.sentence, r.isChild) }.distinctBy { it.sentence!!.lowercase() }.take(2) else emptyList())
         // Sentences the learner said right, only word by word: nothing is worth joining more.
         val own = ArrayDeque(if (r.skill.id == LINK) r.examples.map { it.said }.distinct().filter { speech.of(it).links.size >= 2 && it.count { c -> c == ' ' } in 3..12 }.take(2) else emptyList())
         val pairPool = ArrayDeque(r.skill.contrast?.let { pairs[it] }.orEmpty().filter { !r.isChild || it.first.length <= 7 }.take(26).shuffled(random))
@@ -156,7 +162,9 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
                     val options = listOf(p.first, p.second).map { frame.replace("*", it) }
                     options.random(random).let { Step(StepKind.LISTEN_PICK, it, options = options, answer = it, focus = target) }
                 } ?: sentence()
-                Beat.SENTENCE -> sentence()
+                Beat.SENTENCE -> mine.removeFirstOrNull()?.let { e ->
+                    Step(StepKind.SAY_SENTENCE, e.sentence!!, hint = "Esta frase é sua. Capriche em “${e.said.lowercase()}”.", focus = target, words = listOf(e.said.lowercase()))
+                } ?: sentence()
                 Beat.LINKED -> own.removeFirstOrNull()?.let { t ->
                     val f = speech.of(t)
                     Step(StepKind.LINKED, t, spoken = f.marked, everyday = f.everyday, hint = "Você disse esta frase palavra por palavra. Agora de uma vez só.")
