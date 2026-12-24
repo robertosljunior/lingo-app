@@ -30,7 +30,7 @@ jobs:
       - run: |
           pip install -q numpy scipy soundfile onnxruntime
           # The ear that the last release brought, to compare with; the same file twice tells nothing new.
-          git show android-v0.2.1:android/app/src/main/assets/ear.onnx > before.onnx
+          git show android-v0.3.0:android/app/src/main/assets/ear.onnx > before.onnx
           E=android/app/src/main/assets/ear.onnx
           if cmp -s before.onnx $E; then EARS=$E; else EARS="before.onnx $E"; fi
           python android/tools/lab/brazilians.py people $EARS --threads 4 | tee brazilians.txt
