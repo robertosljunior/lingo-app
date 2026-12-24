@@ -44,6 +44,7 @@ class FirstLotTest {
     private fun wait(text: String) = ui.waitUntil(20_000) { ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     private fun speak() {
         ui.waitUntil(20_000) { ui.onAllNodes(hasContentDescription("Falar")).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitForIdle()
         ui.onNodeWithContentDescription("Falar").performClick()
     }
 
@@ -131,12 +132,17 @@ class FirstLotTest {
     @Test
     fun recordingTenTimesIsOneOccasion() = runBlocking {
         val said = List(10) { Said("I think about it", 92) }
-        kit.senses = PretendSenses(kit, *said.toTypedArray())
-        val m = lesson(Step(StepKind.SAY_SENTENCE, "I think about it.", sentenceId = 9))
+        val senses = PretendSenses(kit, *said.toTypedArray())
+        kit.senses = senses
+        // A sentence that goes well may be followed by the same one linked, by chance; this kind of step never is.
+        val m = lesson(Step(StepKind.SHADOW, "I think about it.", sentenceId = 9))
         ui.show { LessonScreen(ana, m.id, rememberNavController()) }
-        wait("Diga a frase")
-        repeat(10) {
+        wait("Imite a melodia")
+        repeat(10) { i ->
             speak()
+            // The words of the try before are still on the screen for a moment: count, do not only read.
+            ui.waitUntil(20_000) { senses.judged == i + 1 }
+            ui.waitForIdle()
             wait("Quer tentar de novo?")
         }
         ui.onNodeWithText("Seguir").performClick()

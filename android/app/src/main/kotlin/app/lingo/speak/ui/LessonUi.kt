@@ -198,7 +198,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         job = scope.launch { booth.say(teacher, text, slow) }
     }
     fun listen() {
-        if (state == Booth.State.LISTENING) return booth.done()
+        if (booth.state.value == Booth.State.LISTENING) return booth.done() // what is, not what the screen still shows
         job?.cancel()
         booth.hush()
         job = scope.launch {

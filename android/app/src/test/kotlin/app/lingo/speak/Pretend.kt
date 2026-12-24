@@ -51,6 +51,10 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
     private val left = ArrayDeque(answers.toList())
     private var now: Said? = null
 
+    /** How many answers were heard and judged to the end. */
+    @Volatile var judged = 0
+        private set
+
     /** Everything the voices were asked to say. */
     val spoken = ArrayList<String>()
 
@@ -61,7 +65,7 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
 
     override suspend fun transcribe(pcm: FloatArray) = now!!.heard
     override suspend fun check(sentence: String) = now!!.grammar ?: GrammarResult(sentence, sentence, emptyList())
-    override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut) }
+    override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut) }.also { judged++ }
     override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
         spoken += text
         return Sound(FloatArray(0), 24_000)
