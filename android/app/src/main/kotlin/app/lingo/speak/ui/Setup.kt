@@ -120,7 +120,7 @@ fun NewProfileScreen(first: Boolean, onDone: () -> Unit, onBack: () -> Unit) {
                         Domain.entries.filter { it != Domain.CUSTOM }.forEach { d -> Choice(d.title, d.id in chosen) { domains = (if (d.id in chosen) chosen - d.id else chosen + d.id).joinToString(",") } }
                     }
                     Text("Quanto tempo por dia?", style = T.heading, color = L.c.ink, modifier = Modifier.padding(top = 26.dp, bottom = 10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { listOf(5, 10, 20, 30).forEach { m -> Choice("$m min", minutes == m) { minutes = m } } }
+                    Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m min", minutes == m) { minutes = m } } }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -209,7 +209,7 @@ fun PackRow(p: ModelPack, s: PackState, modifier: Modifier = Modifier, onGet: ()
     Panel(modifier, pad = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     Text(p.title, style = T.heading)
                     if (!p.required) Tag("opcional")
                 }

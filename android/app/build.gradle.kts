@@ -53,6 +53,16 @@ android {
     }
 }
 
+// Screens and database run on this computer, without an emulator: see src/test.
+android.testOptions.unitTests {
+    isIncludeAndroidResources = true
+    all {
+        it.maxHeapSize = "3g"
+        // Pictures of the screens, to be looked at by people.
+        it.systemProperty("lingo.shots", layout.buildDirectory.dir("reports/screens").get().asFile.path)
+    }
+}
+
 // Kept in Git so that a future version can move people's data instead of losing it.
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
@@ -81,4 +91,13 @@ dependencies {
     implementation(libs.onnxruntime.android)
     implementation(libs.litertlm.android)
     implementation(variantOf(libs.sherpa.onnx) { artifactType("aar") })
+
+    debugImplementation(libs.compose.ui.test.manifest)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

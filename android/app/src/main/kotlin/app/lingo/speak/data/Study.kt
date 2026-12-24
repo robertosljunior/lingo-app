@@ -1,6 +1,7 @@
 package app.lingo.speak.data
 
 import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Badge
 import app.lingo.core.learning.Badges
 import app.lingo.core.learning.CallSummary
@@ -15,7 +16,6 @@ import app.lingo.core.learning.ModuleFactory
 import app.lingo.core.learning.OwnExample
 import app.lingo.core.learning.PlanItem
 import app.lingo.core.learning.PlayerStats
-import app.lingo.core.learning.Recall
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Skill
 import app.lingo.core.learning.SkillArea
@@ -53,6 +53,10 @@ import kotlinx.serialization.json.Json
 data class CallNotes(
     val praise: String = "", val better: List<Prompts.BetterWay> = emptyList(), val newModules: List<String> = emptyList(), val goals: List<Boolean> = emptyList(),
     val newBadges: List<String> = emptyList(), val levelBefore: Double = 0.0, val levelAfter: Double = 0.0,
+    /** Said aloud, and how many of those words could be judged; 0 in reports of older versions. */
+    val spokenWords: Int = 0, val judgedWords: Int = 0,
+    /** How many points the marks may be off. */
+    val margin: Int = 0,
 )
 
 /** One review as it should be practised today. */
@@ -174,11 +178,11 @@ class Study(
         val now = clock()
         val row = dao.session(sessionId)!!
         val turns = dao.turns(sessionId).filter { it.byLearner }
-        val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar()) }
+        val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar(), aloud = it.audioMs > 0) }
         val sum = CallSummary.of(spoken, knowledge.lexicon)
         val evidence = spoken.flatMap { t -> EvidenceMaker.fromSpeech(t.speech ?: return@flatMap emptyList(), Setting.CONVERSATION, now) } +
             spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() }
-        learn(p, sessionId, evidence)
+        learn(p, sessionId, EvidenceMaker.settle(evidence))
 
         val level = sum.level?.let { LevelEstimator.update(p.level, it, p.levelSamples) } ?: p.level
         dao.update(p.copy(level = level, levelSamples = p.levelSamples + if (sum.level != null) 1 else 0))
@@ -194,7 +198,10 @@ class Study(
         )
         dao.update(done)
         val badges = award(p)
-        val notes = CallNotes(newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level)
+        val notes = CallNotes(
+            newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level,
+            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild),
+        )
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 
@@ -241,10 +248,11 @@ class Study(
     suspend fun module(id: String): LearningModule? = dao.module(id)?.let(::decode)
     fun decode(r: ModuleRow): LearningModule = json.decodeFromString(LearningModule.serializer(), r.json)
 
-    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long): Int {
+    /** @param said the sentences of the bank that were really said; the others are still new */
+    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>): Int {
         val now = clock()
-        learn(p, null, evidence)
-        dao.insertSeen(m.steps.mapNotNull { it.sentenceId }.distinct().map { SeenRow(p.id, it) })
+        learn(p, null, EvidenceMaker.settle(evidence))
+        dao.insertSeen(said.map { SeenRow(p.id, it) })
         dao.module(m.id)?.let { dao.upsert(it.copy(doneAt = now, score = scores.takeIf { s -> s.isNotEmpty() }?.average()?.toInt())) }
         val xp = Xp.forLesson(m.steps.size, if (scores.isEmpty()) 0 else scores.average().toInt())
         dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
@@ -264,13 +272,15 @@ class Study(
         }
     }
 
-    suspend fun reviewed(p: Profile, t: ReviewTask, score: Int?, speech: SpeechAssessment?) {
+    /** Only a mark says whether something was remembered. Without one the sentence stays exactly as it was, and in the queue. */
+    suspend fun reviewed(p: Profile, t: ReviewTask, attempt: Attempt, speech: SpeechAssessment?) {
+        val score = (attempt as? Attempt.Scored)?.score ?: return
         val now = clock()
         val r = t.row
-        val m = Memory(r.stability, r.difficulty, r.last, r.due, r.reviews, r.lapses).review(score?.let(Memory::recallFrom) ?: Recall.HARD, now)
+        val m = Memory(r.stability, r.difficulty, r.last, r.due, r.reviews, r.lapses).after(attempt, now)
         dao.update(r.copy(stability = m.stability, difficulty = m.difficulty, last = m.lastMillis, due = m.dueMillis, reviews = m.reviews, lapses = m.lapses))
         t.sentenceId?.let { dao.insertSeen(listOf(SeenRow(p.id, it))) }
-        val fix = r.skillId?.takeIf { r.kind == ReviewKind.FIX && score != null }?.let { listOf(Evidence(it, if (score!! >= 70) 1.0 else 0.3, 0.4, Setting.READING, now)) }.orEmpty()
+        val fix = r.skillId?.takeIf { r.kind == ReviewKind.FIX }?.let { listOf(Evidence(it, if (score >= 70) 1.0 else 0.3, 0.4, Setting.READING, now)) }.orEmpty()
         learn(p, null, EvidenceMaker.fromSpeech(speech ?: return, Setting.READING, now) + fix)
     }
 

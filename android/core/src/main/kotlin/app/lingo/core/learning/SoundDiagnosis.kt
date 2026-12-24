@@ -14,6 +14,7 @@ data class SoundIssue(val skill: Skill, val word: String, val sound: SoundResult
 /** Turns raw sound verdicts into causes a Brazilian learner recognises. */
 object SoundDiagnosis {
 
+    /** What to tell about a word, by the ruler the learner chose. What is remembered uses [WordResult.onNormalRuler]. */
     fun issues(word: WordResult): List<SoundIssue> = word.sounds.mapIndexedNotNull { i, s ->
         val skill = skillFor(word, i) ?: return@mapIndexedNotNull null
         SoundIssue(skill, word.word, s, message(word, i, skill))
@@ -28,7 +29,8 @@ object SoundDiagnosis {
         val next = word.sounds.getOrNull(i + 1)?.phone
         val id = when {
             isEdEnding(word, i) -> "ed"
-            s.verdict == SoundVerdict.MISSING && last && !s.phone.isVowel -> "final_cons"
+            // An M, an N, an NG or an L that is gone from the end has its own advice, see [Skills.forPhone].
+            s.verdict == SoundVerdict.MISSING && last && !s.phone.isVowel && s.phone !in ownEnding -> "final_cons"
             s.phone == Phone.T && s.heardAs == Phone.CH -> "ti"
             s.phone == Phone.D && s.heardAs == Phone.JH -> "di"
             (s.phone == Phone.T || s.phone == Phone.D) && last -> "final_cons"
@@ -38,6 +40,8 @@ object SoundDiagnosis {
         }
         return id?.let { Skills["snd.$it"] } ?: Skills.forPhone.getValue(s.phone)
     }
+
+    private val ownEnding = setOf(Phone.M, Phone.N, Phone.NG, Phone.L)
 
     private fun isEdEnding(word: WordResult, i: Int): Boolean {
         val s = word.sounds[i].phone
@@ -57,24 +61,38 @@ object SoundDiagnosis {
         }
     }
 
-    /** Rhythm and melody habits worth working on, judged on the whole sentence. */
-    fun melody(a: SpeechAssessment.Assessed): List<Skill> {
-        val out = ArrayList<Skill>()
-        fun add(id: String) = Skills["mel.$id"]?.let { out += it }
-        when (a.fluency.pace) {
-            Pace.VERY_SLOW -> add("slow")
-            Pace.VERY_FAST -> add("fast")
-            else -> Unit
+    /** What one sentence tells about a habit of rhythm or melody. Hearing nothing wrong is not the same as hearing it right. */
+    enum class Reading { RIGHT, OFF, UNKNOWN }
+
+    /**
+     * Reads rhythm and melody in a sentence. Each habit has its own condition to be read at all: a curve of
+     * the voice for the melody, enough words for the pauses. A habit that is not in the answer could not be read.
+     *
+     * @param written the learner was reading a sentence of ours. In free talk the question mark comes from the
+     *   recogniser, and only the words can tell a question; how a real talk ends is up to who is talking.
+     */
+    fun melody(a: SpeechAssessment.Assessed, written: Boolean = true): Map<String, Reading> {
+        val n = a.words.size
+        val out = LinkedHashMap<String, Reading>()
+        fun read(id: String, off: Boolean, right: Boolean) {
+            out["mel.$id"] = if (off) Reading.OFF else if (right) Reading.RIGHT else Reading.UNKNOWN
         }
-        if (a.fluency.pauses >= 2 || a.fluency.longestPauseMs >= 900) add("pauses")
-        if (a.words.any { it.stressCorrect == false }) add("stress")
+        if (n >= 4) {
+            read("slow", off = a.fluency.pace == Pace.VERY_SLOW, right = a.fluency.pace >= Pace.NATURAL)
+            read("fast", off = a.fluency.pace == Pace.VERY_FAST, right = a.fluency.pace <= Pace.NATURAL)
+        }
+        if (n >= 6) read("pauses", off = a.fluency.pauses >= 2 || a.fluency.longestPauseMs >= 900, right = a.fluency.pauses == 0)
+        if (a.words.any { it.stressCorrect != null }) read("stress", off = a.words.any { it.stressCorrect == false }, right = true)
         val i = a.intonation ?: return out
+        if (n >= 6) read("expressive", off = i.rangeSemitones < LIVELY, right = i.rangeSemitones >= LIVELY)
         val t = a.text.trim()
-        if (t.endsWith("?") && yesNo.containsMatchIn(t) && i.ending == Ending.FALLING) add("question")
-        if (t.endsWith(".") && i.ending == Ending.RISING && a.words.size >= 5) add("statement")
-        if (!i.expressive && a.words.size >= 6) add("expressive")
+        if (n >= 4 && yesNo.containsMatchIn(t) && (t.endsWith("?") || !written)) read("question", off = written && i.ending == Ending.FALLING, right = i.ending == Ending.RISING)
+        if (n >= 5 && written && t.endsWith(".")) read("statement", off = i.ending == Ending.RISING, right = i.ending == Ending.FALLING)
         return out
     }
+
+    /** Below this span, in semitones, a voice sounds flat. The advanced ruler asks for more on the screen, never here. */
+    private const val LIVELY = 4.5
 
     private val yesNo = Regex("^(do|does|did|is|are|was|were|am|can|could|will|would|should|have|has|had|may|might|shall)\\b", RegexOption.IGNORE_CASE)
 }

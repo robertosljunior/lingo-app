@@ -7,12 +7,24 @@ import kotlin.math.roundToInt
 
 enum class Recall { FORGOT, HARD, GOOD, EASY }
 
+/** What came of trying to say something again. Only a mark says anything about remembering it. */
+sealed interface Attempt {
+    data object Skipped : Attempt
+
+    /** Silence, noise, or a model that was not there: nobody knows whether it was remembered. */
+    data object NotAssessed : Attempt
+    data class Scored(val score: Int) : Attempt
+}
+
 /**
  * When to bring something back. FSRS-4.5 with its published default weights: every item has a
  * stability (days until the chance of remembering drops to 90%) and a difficulty.
  */
 @Serializable
 data class Memory(val stability: Double = 0.0, val difficulty: Double = 0.0, val lastMillis: Long = 0, val dueMillis: Long = 0, val reviews: Int = 0, val lapses: Int = 0) {
+
+    /** Without a mark nothing moves: neither the day it comes back, nor how hard it seems, nor how often it was seen. */
+    fun after(a: Attempt, now: Long): Memory = if (a is Attempt.Scored) review(recallFrom(a.score), now) else this
 
     fun recallChance(now: Long): Double = if (reviews == 0) 0.0 else (1 + FACTOR * days(now) / stability).pow(DECAY)
 

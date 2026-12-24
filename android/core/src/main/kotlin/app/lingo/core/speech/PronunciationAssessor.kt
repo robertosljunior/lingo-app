@@ -40,8 +40,9 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         AudioCheck.problem(pcm, pitch)?.let { return AssessedSpeech(SpeechAssessment.NotAssessed(it), null) }
 
         val flat = SpokenText.tokens(text).flatMap { t -> t.words.map { t to it } }
+        val sentence = flat.map { it.second }
         val units = flat.mapIndexedNotNull { i, (token, w) ->
-            val v = pronouncer.variants(w, flat.getOrNull(i + 1)?.second, accent, flat.getOrNull(i - 1)?.second)
+            val v = pronouncer.variants(sentence, i, accent)
             when {
                 v.isNotEmpty() -> Unit(token, w, v, true)
                 else -> LetterToSound.guess(w)?.let { Unit(token, w, listOf(Variant(it, Variant.Origin.DICTIONARY)), false) }
@@ -57,48 +58,58 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val ratios = CtcScorer.score(post, seq)
         val spans = CtcScorer.align(post, seq)
         if (ratios == null || spans == null) return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.TOO_SHORT), null)
-        if (freeGapPerSound(post, ratios, seq.size) > calibration.differentTextGap) {
+        // The sounds of a word that no dictionary has were guessed from its letters. They keep the neighbours in
+        // their place, and that is all: they neither lower nor raise the marks of the sentence.
+        val counted = BooleanArray(seq.size) { units[wordOf[it]].known }
+        val path = Path(post, seq, spans, counted, ratios.canonicalLogLik)
+        if (path.freeGapPerSound > calibration.differentTextGap) {
             return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null)
         }
 
-        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf)
+        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf, counted)
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
         val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
-        // Children get fewer marks, and only the ones both ears are sure of.
-        val careful = isChild && strictness == Strictness.NORMAL
+        // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
+        val careful = isChild
+        fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
         val slips = seq.indices.map { i ->
             val u = units[wordOf[i]]
-            val touching = i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150
-            val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), if (touching) sounds[i - 1].phone else null, ratios, opinions?.get(i), witness) else null
+            val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
             slip?.takeIf { it.certain || !careful }
         }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
-        val mean = phoneScores.average()
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
+        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known }) }
+        // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
+        val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
+        val judged = seq.indices.filter { counted[it] }
+        val mean = judged.map { weighed[it] }.average()
         val wordScores = byWord.map { idx ->
-            calibration.word.run(ScoringFeatures.word(idx.map { phoneScores[it] }, idx.map { ScoringFeatures.doubtOf(rows[it]) }, mean)).coerceIn(0.0, 10.0)
+            calibration.word.run(ScoringFeatures.word(idx.map { weighed[it] }, idx.map { ScoringFeatures.doubtOf(rows[it]) }, mean)).coerceIn(0.0, 10.0)
         }
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
-        val x = ScoringFeatures.sentence(phoneScores, wordScores, ratios.canonicalLogLik / post.frames, timing)
+        val x = ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.canonicalPerFrame, timing)
 
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], units, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, witness) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips) }
         val h = calibration.utterance
+        fun marks(s: Strictness) = SentenceScores(
+            overall = percent(calibration.spread.overall.at(h.overall.run(x)), s),
+            pronunciation = percent(calibration.spread.pronunciation.at(h.accuracy.run(x)), s),
+            fluency = percent(calibration.spread.fluency.at(h.fluency.run(x)), s),
+            rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(x)), s),
+        )
         val result = SpeechAssessment.Assessed(
             text = text,
             strictness = strictness,
             words = words,
-            scores = SentenceScores(
-                overall = percent(calibration.spread.overall.at(h.overall.run(x)), strictness),
-                pronunciation = percent(calibration.spread.pronunciation.at(h.accuracy.run(x)), strictness),
-                fluency = percent(calibration.spread.fluency.at(h.fluency.run(x)), strictness),
-                rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(x)), strictness),
-            ),
+            scores = marks(strictness),
             fluency = fluency(timing, units.size, strictness),
             intonation = Intonation.describe(pitch, strictness),
             coverage = units.count { it.known } / units.size.toDouble(),
             modelVersion = version,
+            normal = if (strictness == Strictness.ADVANCED) marks(Strictness.NORMAL) else null,
         )
         return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs))
     }
@@ -125,20 +136,46 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         }
     }
 
-    /** How much better unconstrained listening explains the audio: large when another text was said. */
-    private fun freeGapPerSound(post: PhonePosteriors, r: CtcRatios, n: Int): Double {
-        var free = 0.0
-        for (f in 0 until post.frames) {
-            var m = post.blank[f].toDouble()
-            for (q in 0 until Phone.COUNT) m = max(m, post[f, q])
-            free += m
+    /**
+     * How well the sentence explains the audio, leaving out the moments that belong to words nobody
+     * knows how to say. Without such words these are the numbers the scorer was fitted with.
+     */
+    private class Path(post: PhonePosteriors, seq: IntArray, spans: List<FrameSpan>, counted: BooleanArray, canonical: Double) {
+        /** How much better unconstrained listening explains the audio: large when another text was said. */
+        val freeGapPerSound: Double
+        val canonicalPerFrame: Double
+
+        init {
+            val skip = BooleanArray(post.frames)
+            val on = IntArray(post.frames) { -1 }
+            spans.forEachIndexed { i, s ->
+                if (s.isEmpty) return@forEachIndexed
+                for (f in s.start..s.end) on[f] = i
+                if (!counted[i]) for (f in s.start..s.end) skip[f] = true
+            }
+            // Between two sounds of the same unknown word there is nothing to judge either.
+            for (i in 1 until spans.size) if (!counted[i] && !counted[i - 1] && !spans[i].isEmpty && !spans[i - 1].isEmpty) for (f in spans[i - 1].end..spans[i].start) skip[f] = true
+            var free = 0.0
+            var forced = canonical
+            var frames = 0
+            for (f in 0 until post.frames) {
+                if (skip[f]) {
+                    forced -= if (on[f] < 0) post.blank[f].toDouble() else post[f, seq[on[f]]]
+                    continue
+                }
+                frames++
+                var m = post.blank[f].toDouble()
+                for (q in 0 until Phone.COUNT) m = max(m, post[f, q])
+                free += m
+            }
+            freeGapPerSound = (free - forced) / counted.count { it }
+            canonicalPerFrame = forced / max(frames, 1)
         }
-        return (free - r.canonicalLogLik) / n
     }
 
     private fun wordResult(
-        w: Int, u: Unit, idx: List<Int>, units: List<Unit>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, witness: Witness?,
+        w: Int, u: Unit, idx: List<Int>, added: List<SoundResult.ExtraVowel?>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -150,6 +187,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
                 strictness == Strictness.ADVANCED && score < limits.advanced -> SoundVerdict.ACCENTED
                 else -> SoundVerdict.GOOD
             }
+            val onlyHere = verdict == SoundVerdict.ACCENTED
             var heard: Phone? = null
             val slip = slips[i]
             val certain = slip?.certain ?: (score < limits.certain)
@@ -164,8 +202,10 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             val span = spans[i]
             SoundResult(
                 phone = s.phone, symbol = s.symbol, stress = s.stress, score = (score * 50).roundToInt().coerceIn(0, 100), verdict = verdict, certain = certain,
-                heardAs = heard, extraVowel = extraVowel(i, idx, u, units.getOrNull(w + 1), r, witness.takeIf { u.known }),
+                heardAs = heard, extraVowel = added[i],
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
+                // Only the advanced ruler calls it an accent, and nothing else was heard there.
+                normal = if (onlyHere && verdict == SoundVerdict.ACCENTED && slip == null) SoundVerdict.GOOD else null,
             )
         }
         val first = idx.map { spans[it] }.firstOrNull { !it.isEmpty }
@@ -181,11 +221,12 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
     }
 
     /** Support vowels are only reported where Portuguese speakers add them: s+consonant starts and final consonants. */
-    private fun extraVowel(i: Int, idx: List<Int>, u: Unit, next: Unit?, r: CtcRatios, witness: Witness?): SoundResult.ExtraVowel? {
+    private fun extraVowel(i: Int, idx: List<Int>, u: Unit, before: Phone?, next: Unit?, r: CtcRatios, witness: Witness?): SoundResult.ExtraVowel? {
         fun added(at: Int, limit: Double) = Phone.INSERTABLE.indices.maxOf { r.ins(at, it) }.also { witness?.vowel(i, at == i, it) } > limit
         val s = u.sounds
         val k = i - idx.first()
-        if (k == 0 && s.size > 1 && s[0].phone == Phone.S && !s[1].phone.isVowel && added(i, habits.vowelBefore.sure)) return SoundResult.ExtraVowel.BEFORE
+        // "By spoiling": the end of "by" is the very vowel that would be looked for.
+        if (k == 0 && s.size > 1 && s[0].phone == Phone.S && !s[1].phone.isVowel && added(i, habits.vowelBefore.sure) && before !in gliding) return SoundResult.ExtraVowel.BEFORE
         if (k == s.size - 1 && !s[k].phone.isVowel && next?.sounds?.first()?.phone?.isVowel != true && added(i + 1, habits.vowelAfter.sure)) return SoundResult.ExtraVowel.AFTER
         return null
     }
@@ -211,12 +252,17 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         /** Ceilings of the 0..2 sound score when a typical slip was heard, or perhaps heard. */
         private const val SURE_SLIP = 0.4
         private const val MAYBE_SLIP = 1.15
+        /** What a support vowel leaves of the sound it leans on, when the word is marked. */
+        private const val EXTRA_VOWEL = 0.8
+        internal const val HARDER = 1.5
+        /** Sounds that end where a support vowel would begin. */
+        private val gliding = setOf(Phone.IY, Phone.IH, Phone.EY, Phone.AY, Phone.OY, Phone.EH)
         private const val VARIANT_COST = 0.4
 
         /** Experts' 0..10 to percent; the advanced scale is deliberately harsher for the same evidence. */
         fun percent(score: Double, strictness: Strictness): Int {
             val s = min(10.0, max(0.0, score)) / 10
-            return ((if (strictness == Strictness.ADVANCED) s.pow(1.5) else s) * 100).roundToInt()
+            return ((if (strictness == Strictness.ADVANCED) s.pow(HARDER) else s) * 100).roundToInt()
         }
     }
 }

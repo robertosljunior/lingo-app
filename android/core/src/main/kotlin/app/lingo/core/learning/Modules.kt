@@ -7,6 +7,7 @@ import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkKind
 import app.lingo.core.speech.Phone
+import app.lingo.core.speech.Sound
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -59,6 +60,8 @@ data class Step(
     val focus: List<Phone> = emptyList(),
     /** Words to notice inside [text]. */
     val words: List<String> = emptyList(),
+    /** Words to hear one by one, next to the idea they explain. */
+    val chips: List<String> = emptyList(),
     /** [text] with the marks of connected speech, e.g. "pick‿it‿up". */
     val spoken: String? = null,
     /** Relaxed form heard every day, e.g. "I wanna go". */
@@ -88,13 +91,18 @@ data class LearningModule(
 class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPairs, private val lexicon: Lexicon, private val random: Random = Random.Default) {
     private val speech = ConnectedSpeech(lexicon)
 
+    /** How each word of the bank sounds, looked up once: choosing sentences by where a sound is asks for thousands. */
+    private val sounds = HashMap<String, List<Sound>>()
+    private fun sounds(w: String): List<Sound> = sounds.getOrPut(w) { lexicon.find(w)?.pronunciations?.first()?.sounds.orEmpty() }
+
     class Request(
         val skill: Skill, val level: Double, val isChild: Boolean, val now: Long,
         /** Newest first: what this learner said that led here. */
         val examples: List<OwnExample> = emptyList(), val slips: Int = 0, val seenSentences: Set<Int> = emptySet(), val previousShape: String? = null,
     )
 
-    private enum class Beat { LEARN, PICK, WORDS, SENTENCE, LINKED, SHADOW, FIX, GAP, RECALL, ANSWER }
+    /** A word alone is not on the list: only [LessonFlow] isolates one, after the learner tripped on it. */
+    private enum class Beat { LEARN, PICK, SENTENCE, LINKED, SHADOW, FIX, GAP, RECALL, ANSWER }
 
     private class Shape(val id: String, vararg val beats: Beat)
 
@@ -128,7 +136,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         val target = r.skill.phones
         fun take(where: (BankSentence) -> Boolean = { true }): BankSentence? = pool.firstOrNull(where)?.also { pool.remove(it) }
         fun say(s: BankSentence, kind: StepKind = StepKind.SAY_SENTENCE) =
-            Step(kind, s.english, translation = s.portuguese, focus = target, words = noticed(s, r.skill), sentenceId = s.id).also { last = s }
+            Step(kind, s.english, translation = s.portuguese, focus = target, words = noticed(s.english, r.skill), sentenceId = s.id).also { last = s }
 
         fun sentence(): Step? = take()?.let { say(it) } ?: r.skill.examples.filter { ' ' in it }.randomOrNull(random)?.let { Step(StepKind.SAY_SENTENCE, it) }
 
@@ -136,14 +144,13 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             val step: Step? = when (b) {
                 Beat.LEARN -> {
                     val real = pool.firstOrNull()?.english ?: r.skill.examples.firstOrNull() ?: r.skill.howTo
-                    Step(StepKind.LEARN, real, hint = r.skill.howTo, words = if (target.isEmpty()) emptyList() else r.skill.examples)
+                    Step(StepKind.LEARN, real, hint = r.skill.howTo, words = noticed(real, r.skill), chips = if (target.isEmpty()) emptyList() else r.skill.examples)
                 }
                 Beat.PICK -> pairPool.removeFirstOrNull()?.let { p ->
                     val frame = frames.random(random)
                     val options = listOf(p.first, p.second).map { frame.replace("*", it) }
                     options.random(random).let { Step(StepKind.LISTEN_PICK, it, options = options, answer = it, focus = target) }
                 } ?: sentence()
-                Beat.WORDS -> pool.take(3).flatMap { noticed(it, r.skill) }.distinct().take(3).takeIf { it.size >= 2 }?.let { Step(StepKind.WORDS, it.joinToString(", "), focus = target, words = it) }
                 Beat.SENTENCE -> sentence()
                 Beat.LINKED -> {
                     // Usually the sentence just practised, now the way it really sounds.
@@ -165,24 +172,24 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         return out
     }
 
-    /** Words of a sentence that carry what is being trained. */
-    private fun noticed(s: BankSentence, skill: Skill): List<String> {
-        val p = skill.phones.takeIf { it.isNotEmpty() } ?: return emptyList()
-        return SentenceBank.WORD.findAll(s.english.lowercase()).map { it.value }.distinct().filter { w ->
-            w.length >= 3 && w !in tooSmall && lexicon.find(w)?.pronunciations?.first()?.sounds?.any { it.phone in p.take(3) && (it.stress > 0 || !it.phone.isVowel) } == true
-        }.take(3).toList()
-    }
+    /** Words of a sentence that carry what is being trained, in the very place where it is hard. */
+    private fun noticed(text: String, skill: Skill): List<String> = if (skill.phones.isEmpty()) emptyList() else carrying(text, skill).take(3)
+
+    private fun carrying(text: String, skill: Skill): List<String> =
+        SentenceBank.WORD.findAll(text.lowercase()).map { it.value }.distinct().filter { w -> w.length >= 3 && w !in tooSmall && skill.places(w, sounds(w)).isNotEmpty() }.toList()
 
     /** Which real sentences train a skill. */
     private fun fits(skill: Skill, s: BankSentence): Boolean {
-        val low = s.english.lowercase()
         return when (skill.area) {
-            SkillArea.SOUNDS -> when (skill.id) {
-                "snd.extra_vowel" -> clusters.containsMatchIn(low)
-                "snd.ed" -> "past_ed" in s.tags
-                "snd.final_cons" -> finals.findAll(low).count() >= 3
-                "snd.ih_iy", "snd.oo" -> skill.phones.all(s::has)
-                else -> s.hasTwice(skill.phones.first()) || skill.phones.size > 2 && skill.phones.count(s::has) >= 3
+            SkillArea.SOUNDS -> skill.phones.any(s::has) && carrying(s.english, skill).let { words ->
+                when (skill.id) {
+                    // Both vowels in one sentence, or nobody hears the difference.
+                    "snd.ih_iy", "snd.oo" -> skill.phones.all { p -> words.any { w -> skill.places(w, sounds(w)).any { sounds(w)[it].phone == p } } }
+                    // The start of "school" is the hard part; an ending alone is not enough.
+                    "snd.extra_vowel" -> words.any { w -> clusters.containsMatchIn(w) }
+                    "snd.ed" -> words.isNotEmpty()
+                    else -> words.size >= 2
+                }
             }
             SkillArea.GRAMMAR -> skill.tag?.let { it in s.tags && gapPatterns[skill.id]?.containsMatchIn(s.english) != false } ?: structures[skill.id]?.containsMatchIn(s.english) ?: (s.words in 5..9)
             SkillArea.MELODY -> when (skill.id) {
@@ -210,7 +217,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             SkillArea.SOUNDS to listOf(
                 Shape("frase", Beat.LEARN, Beat.SENTENCE, Beat.SENTENCE, Beat.LINKED, Beat.PICK, Beat.SENTENCE, Beat.ANSWER),
                 Shape("ouvido", Beat.PICK, Beat.PICK, Beat.LEARN, Beat.SENTENCE, Beat.LINKED, Beat.SENTENCE, Beat.RECALL, Beat.ANSWER),
-                Shape("palavras", Beat.LEARN, Beat.WORDS, Beat.SENTENCE, Beat.SENTENCE, Beat.LINKED, Beat.SENTENCE, Beat.ANSWER),
+                Shape("contexto", Beat.SENTENCE, Beat.SENTENCE, Beat.LEARN, Beat.LINKED, Beat.SENTENCE, Beat.RECALL, Beat.ANSWER),
                 Shape("conversa", Beat.ANSWER, Beat.LEARN, Beat.SENTENCE, Beat.LINKED, Beat.PICK, Beat.SENTENCE, Beat.ANSWER),
                 Shape("imitar", Beat.SHADOW, Beat.LEARN, Beat.SHADOW, Beat.SENTENCE, Beat.LINKED, Beat.ANSWER),
             ),
@@ -246,7 +253,6 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         ).mapValues { Regex(it.value, RegexOption.IGNORE_CASE) }
 
         private val clusters = Regex("\\bs(?:t|p|k|c[^eihy]|m|n|l)[a-z]+")
-        private val finals = Regex("\\b[a-z]+(?:t|d|k|p|b|g|ck|ld|nd|st|ft|ct|pt)\\b")
         private val wh = Regex("^(what|where|when|why|how|who|which)", RegexOption.IGNORE_CASE)
 
         private val gapPatterns = mapOf(
@@ -305,33 +311,5 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         )
 
         fun questions(skillId: String): List<String> = eliciting[skillId] ?: openQuestions
-    }
-}
-
-/** Did the learner say what the exercise asked for? Judged on the transcript, separately from how it sounded. */
-object SpokenAnswer {
-    data class Check(val matched: Double, val missing: List<String>, val extra: List<String>, val hasKey: Boolean) {
-        val ok: Boolean get() = hasKey && matched >= 0.75
-    }
-
-    fun compare(target: String, heard: String, key: String? = null): Check {
-        val t = app.lingo.core.speech.SpokenText.words(target).flatMap(app.lingo.core.grammar.SpokenGrammar::canonical)
-        val h = app.lingo.core.speech.SpokenText.words(heard).flatMap(app.lingo.core.grammar.SpokenGrammar::canonical)
-        val n = t.size
-        val m = h.size
-        val d = Array(n + 1) { IntArray(m + 1) }
-        for (i in 1..n) for (j in 1..m) d[i][j] = if (t[i - 1] == h[j - 1]) d[i - 1][j - 1] + 1 else maxOf(d[i - 1][j], d[i][j - 1])
-        val missing = ArrayList<String>()
-        val extra = ArrayList<String>()
-        var i = n
-        var j = m
-        while (i > 0 || j > 0) when {
-            i > 0 && j > 0 && t[i - 1] == h[j - 1] -> { i--; j-- }
-            j == 0 || i > 0 && d[i - 1][j] >= d[i][j - 1] -> missing += t[--i]
-            else -> extra += h[--j]
-        }
-        val k = key?.let { app.lingo.core.speech.SpokenText.words(it).flatMap(app.lingo.core.grammar.SpokenGrammar::canonical) }.orEmpty()
-        val hasKey = k.isEmpty() || k.all { it in h }
-        return Check(if (n == 0) 0.0 else d[n][m] / maxOf(n, m).toDouble(), missing.reversed(), extra.reversed(), hasKey)
     }
 }

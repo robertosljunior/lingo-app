@@ -24,7 +24,8 @@ internal object ScoringFeatures {
         return hi + ln1p(exp(min(a, b) - hi))
     }
 
-    fun phoneRows(r: CtcRatios, spans: List<FrameSpan>, post: PhonePosteriors, seq: IntArray, wordOf: IntArray): Array<FloatArray> {
+    /** @param counted false for the sounds of a word that is not judged: how the sentence went is measured without them */
+    fun phoneRows(r: CtcRatios, spans: List<FrameSpan>, post: PhonePosteriors, seq: IntArray, wordOf: IntArray, counted: BooleanArray? = null): Array<FloatArray> {
         val l = seq.size
         val o = 2 * P
         val insMax = DoubleArray(l + 1) { i -> clip(Phone.INSERTABLE.indices.maxOf { clip(r.ins(i, it)) }) }
@@ -77,8 +78,9 @@ internal object ScoringFeatures {
         }
         // How the whole sentence and the whole word went: one slip among clear sounds is not the
         // same as one more unclear sound.
-        val top = rows.map { it[o + 1].toDouble() }.average().toFloat()
-        val doubt = rows.map { it[o + 2].toDouble() }.average().toFloat()
+        val whole = rows.filterIndexed { i, _ -> counted?.get(i) != false }
+        val top = whole.map { it[o + 1].toDouble() }.average().toFloat()
+        val doubt = whole.map { it[o + 2].toDouble() }.average().toFloat()
         for (w in wordOf.distinct()) {
             val idx = (0 until l).filter { wordOf[it] == w }
             val mean = idx.map { rows[it][o + 2].toDouble() }.average().toFloat()

@@ -40,6 +40,7 @@ import androidx.navigation.NavHostController
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.SpokenGrammar
 import app.lingo.core.learning.Badges
+import app.lingo.core.learning.Fairness
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
@@ -92,8 +93,10 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.popBackStack()) nav.navigate(Today) }
             Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
         }
-        Text(if (r.fresh) "Que conversa!" else s.title, style = T.hero, color = L.c.ink)
         val silent = s.speakingMs == 0L
+        // Reports of older versions do not know how much was judged; what they show was decided then.
+        val short = s.overall == null && !silent
+        Text(if (!r.fresh) s.title else if (short) "Conversa curtinha" else "Que conversa!", style = T.hero, color = L.c.ink)
         val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
         Text("${if (r.fresh) s.title + " com " else "Com "}$everybody, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         if (notes.praise.isNotBlank()) {
@@ -102,16 +105,27 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text("Relendo a conversa para achar jeitos mais naturais de dizer o que você disse. Eles aparecem aqui embaixo.", style = T.body, color = L.c.ink) }
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            ScoreRing(s.overall)
-            Column(Modifier.weight(1f).padding(start = 20.dp), Arrangement.spacedBy(12.dp)) {
+        if (short) {
+            TooShort(notes.judgedWords, Modifier.padding(top = 20.dp))
+        } else {
+            val parts = @Composable {
                 Dimension("Pronúncia", s.pronunciation)
                 Dimension("Fluência", s.fluency)
                 Dimension("Ritmo e melodia", s.melody)
                 Dimension("Gramática", s.grammar)
             }
+            if (tight()) {
+                ScoreRing(s.overall, Modifier.padding(top = 20.dp).align(Alignment.CenterHorizontally))
+                Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) { parts() }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ScoreRing(s.overall)
+                    Column(Modifier.weight(1f).padding(start = 20.dp), Arrangement.spacedBy(12.dp)) { parts() }
+                }
+            }
+            if (silent) Text("Escrevendo não há sons para avaliar. Quando puder, responda em voz alta.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+            else if (notes.margin > 0) Text("Uma ligação deste tamanho pode errar uns ${notes.margin} pontos para mais ou para menos. O que vale é a soma de várias.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         }
-        if (s.overall == null) Text(if (silent) "Escrevendo não há sons para avaliar. Quando puder, responda em voz alta." else "Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
         if (s.wordsPerMinute != null) Pace(mine)
 
         val goals = scenario?.situation?.goals.orEmpty()
@@ -163,7 +177,8 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         val local = (scenario?.cast ?: listOf(person)).flatMap { it.localWords }.let { if (group) it.shuffled(Random(s.id)).take(4) else it }
         if (local.isNotEmpty()) {
             Section(if (group) "Expressões deles" else "Palavras de ${person.city}")
-            Panel { local.forEach { w -> Row(Modifier.padding(vertical = 4.dp)) { Text(w.word, style = T.strong); Text("  ${w.meaning}", style = T.body, color = L.c.soft) } } }
+            val soft = L.c.soft
+            Panel { local.forEach { w -> Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.word) }; withStyle(SpanStyle(color = soft)) { append("  ${w.meaning}") } }, style = T.body, modifier = Modifier.padding(vertical = 4.dp)) } }
         }
         if (notes.newBadges.isNotEmpty()) {
             Section("Conquista nova")
@@ -179,11 +194,24 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
 
 fun duration(ms: Long): String = (ms / 1000).let { if (it < 60) "$it s" else "${it / 60} min ${it % 60} s" }
 
+/** Marks from a handful of words change with luck more than with the learner, so there are none; there is how much is missing. */
+@Composable
+private fun TooShort(judged: Int, modifier: Modifier = Modifier) {
+    Panel(modifier, color = L.c.accentSoft) {
+        Text("Ainda sem nota", style = T.heading)
+        Meter(judged / Fairness.WORDS.toFloat(), Modifier.padding(vertical = 10.dp))
+        Text(
+            "Deu para avaliar ${if (judged == 1) "1 palavra" else "$judged palavras"}. A partir de ${Fairness.WORDS} a nota passa a dizer mais sobre você do que sobre a sorte. O que já apareceu está aqui embaixo.",
+            style = T.body, color = L.c.soft,
+        )
+    }
+}
+
 @Composable
 fun Dimension(name: String, score: Int?) {
     Column {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(name, style = T.label, color = L.c.ink)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            Text(name, style = T.label, color = L.c.ink, modifier = Modifier.weight(1f))
             Text(score?.toString() ?: "sem nota", style = T.label, color = scoreColor(score))
         }
         Meter((score ?: 0) / 100f, Modifier.padding(top = 4.dp), scoreColor(score), 7.dp)
@@ -245,7 +273,7 @@ private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, 
             }
             is SpeechAssessment.NotAssessed -> {
                 Text(t.text, style = T.speech)
-                Text(speech.reason.message(), style = T.small, color = L.c.soft)
+                Text(speech.reason.message(talk = true), style = T.small, color = L.c.soft)
             }
             null -> Text(t.text, style = T.speech)
         }
@@ -259,6 +287,22 @@ private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, 
 fun Correction(g: GrammarResult, modifier: Modifier = Modifier, onHear: (() -> Unit)? = null) {
     val c = L.c
     Column(modifier) {
+        if (g.model == null) {
+            // Only part of the sentence was read: what was found is shown, and nothing is offered as the right sentence.
+            Text("Um ajuste nesta frase", style = T.small, color = c.soft)
+            g.issues.take(2).forEach { i ->
+                Text(
+                    buildAnnotatedString {
+                        if (i.said.isNotBlank()) append("“${i.said}” → ")
+                        withStyle(SpanStyle(color = c.good, fontWeight = FontWeight.Bold)) { append(if (i.better.isBlank()) "sem isso" else "“${i.better}”") }
+                    },
+                    style = T.speech, color = c.ink, modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(i.skill.howTo, style = T.body, color = c.soft)
+            }
+            Text("Pode haver mais alguma coisa para acertar nela.", style = T.small, color = c.soft, modifier = Modifier.padding(top = 8.dp))
+            return@Column
+        }
         Text("Melhor assim", style = T.small, color = c.soft)
         val said = remember(g) { SpokenGrammar.words(g.original).map { it.lowercase() }.toSet() }
         Text(

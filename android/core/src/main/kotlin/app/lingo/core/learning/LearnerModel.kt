@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.speech.Phone.*
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.WordResult
@@ -29,6 +30,8 @@ data class Evidence(
     /** What was said and what was better, for "your own examples". */
     val said: String? = null,
     val better: String? = null,
+    /** The sentence it happened in. */
+    val sentence: String? = null,
 )
 
 @Serializable
@@ -114,8 +117,10 @@ object EvidenceMaker {
     fun fromSpeech(a: SpeechAssessment, setting: Setting, now: Long): List<Evidence> {
         if (a !is SpeechAssessment.Assessed) return emptyList()
         val out = ArrayList<Evidence>()
-        for (w in a.words) {
-            if (w.score == null) continue
+        for (heard in a.words) {
+            if (heard.score == null) continue
+            // What is learned does not depend on how strict the learner wants the screen to be.
+            val w = heard.onNormalRuler()
             val issues = SoundDiagnosis.issues(w)
             issues.distinctBy { it.skill.id }.forEach { i ->
                 val sure = when (i.sound.verdict) {
@@ -123,39 +128,79 @@ object EvidenceMaker {
                     SoundVerdict.ACCENTED -> 0.4
                     SoundVerdict.GOOD -> 0.6 // extra vowel around a well-made sound
                 }
-                out += Evidence(i.skill.id, if (i.sound.verdict == SoundVerdict.ACCENTED) 0.4 else 0.0, sure, setting, now, w.word, w.ipa)
+                out += Evidence(i.skill.id, if (i.sound.verdict == SoundVerdict.ACCENTED) 0.4 else 0.0, sure, setting, now, w.word, w.ipa, a.text)
             }
-            // Success only counts for sounds known to be hard, once per word and skill.
-            w.sounds.filter { it.verdict == SoundVerdict.GOOD && it.extraVowel == null }.mapNotNull { hardSkill(w, it.phone.name) }
-                .distinct().filter { id -> issues.none { it.skill.id == id } }.forEach { out += Evidence(it, 1.0, 0.35, setting, now) }
+            // What came out well counts too, once per word: otherwise a difficulty could only ever grow.
+            w.sounds.indices.filter { w.sounds[it].verdict == SoundVerdict.GOOD && w.sounds[it].extraVowel == null }.mapNotNull { overcome(w, it) }
+                .distinct().filter { id -> issues.none { it.skill.id == id } }.forEach { out += Evidence(it, 1.0, 0.35, setting, now, sentence = a.text) }
         }
-        val melody = SoundDiagnosis.melody(a).map { it.id }.toSet()
-        if (a.words.size >= 4) {
-            melody.forEach { out += Evidence(it, 0.0, 0.5, setting, now, a.text) }
-            listOf("mel.slow", "mel.pauses", "mel.expressive").filter { it !in melody }.forEach { out += Evidence(it, 1.0, 0.3, setting, now) }
-            if (a.text.trim().endsWith("?") && "mel.question" !in melody && a.intonation != null) out += Evidence("mel.question", 1.0, 0.4, setting, now)
+        for ((id, reading) in SoundDiagnosis.melody(a, written = setting != Setting.CONVERSATION)) when (reading) {
+            // Questions may fall and statements may rise for good reasons: these two are only hints.
+            SoundDiagnosis.Reading.OFF -> out += Evidence(id, 0.0, if (id in optional) 0.25 else 0.5, setting, now, a.text, sentence = a.text)
+            SoundDiagnosis.Reading.RIGHT -> out += Evidence(id, 1.0, 0.3, setting, now, sentence = a.text)
+            SoundDiagnosis.Reading.UNKNOWN -> Unit
         }
         return out
     }
 
-    private val alwaysHard = setOf("TH", "DH", "IH", "IY", "AE", "AH", "ER", "R", "HH", "UH", "UW")
-    private fun hardSkill(w: WordResult, phone: String): String? {
-        val p = app.lingo.core.speech.Phone.valueOf(phone)
-        if (phone in alwaysHard) return Skills.forPhone.getValue(p).id
-        val last = w.sounds.last().phone == p
+    private val optional = setOf("mel.question", "mel.statement")
+
+    /**
+     * Evidence from one call or lesson, ready to be kept. The same slip in the same word, over and over,
+     * is one difficulty seen well, not many: what counts is meeting it in different words.
+     */
+    fun settle(all: List<Evidence>): List<Evidence> = all.groupBy { Triple(it.skillId, it.said?.lowercase(), it.outcome < 0.5) }.flatMap { (key, same) ->
+        if (!key.third || key.second == null || same.size == 1) same else listOf(same.maxBy { it.weight }.let { it.copy(weight = minOf(1.0, it.weight * (1 + 0.15 * (same.size - 1)))) })
+    }
+
+    private val everywhere = setOf(TH, DH, IH, IY, AE, AH, ER, R, HH, UH, UW, SH, CH, JH, Y, W, OW, EY, AY, AW, OY, AA, EH)
+
+    /** The difficulty that a well-made sound speaks against, the same one it would be blamed on; null for sounds nobody struggles with. */
+    private fun overcome(w: WordResult, i: Int): String? {
+        val p = w.sounds[i].phone
+        val next = w.sounds.getOrNull(i + 1)?.phone
+        val last = next == null
         return when {
-            !last || p.isVowel -> null
-            w.word.endsWith("ed") && w.word.length > 4 -> "snd.ed"
-            phone == "L" -> "snd.final_l"
-            phone in setOf("M", "N", "NG") -> "snd.nasal_end"
-            phone == "Z" -> "snd.z"
+            i == 0 && p == S && next?.isVowel == false -> "snd.extra_vowel"
+            last && (p == T || p == D) && w.word.endsWith("ed") && w.word.length > 4 -> "snd.ed"
+            p == T && (next == IY || next == IH) -> "snd.ti"
+            p == D && (next == IY || next == IH) -> "snd.di"
+            p in everywhere -> Skills.forPhone.getValue(p).id
+            !last -> null
+            p == L -> "snd.final_l"
+            p == M || p == N || p == NG -> "snd.nasal_end"
+            p == Z -> "snd.z"
             else -> "snd.final_cons"
         }
     }
 
+    /**
+     * Several recordings of the same sentence are one occasion. The first one shows what the learner
+     * could do alone, the last one what practice did; what lies between was rehearsal.
+     */
+    fun occasion(tries: List<List<Evidence>>): List<Evidence> = when (tries.size) {
+        0 -> emptyList()
+        1 -> tries.single()
+        else -> tries.first() + tries.last().map { it.copy(weight = it.weight * REHEARSED) }
+    }
+
+    private const val REHEARSED = 0.35
+
+    /**
+     * Whether the learner found the form an exercise asked for. When the app could not tell, there is nothing to say.
+     *
+     * @param confirmed the learner told which word it was: it counts, for less
+     */
+    fun fromKey(skillId: String, key: KeyWord.Verdict?, heard: String, right: String, setting: Setting, now: Long, confirmed: Boolean = false): List<Evidence> = when (key) {
+        KeyWord.Verdict.SAID -> listOf(Evidence(skillId, 1.0, if (confirmed) 0.3 else 0.6, setting, now, sentence = right))
+        KeyWord.Verdict.MISSED -> listOf(Evidence(skillId, 0.0, if (confirmed) 0.5 else 0.7, setting, now, heard, right, right))
+        KeyWord.Verdict.UNSURE, null -> emptyList()
+    }
+
     /** Grammar shows in what went wrong and, more weakly, in sentences that came out right. */
     fun fromGrammar(g: GrammarResult, setting: Setting, now: Long, usedStructures: Set<String> = emptySet()): List<Evidence> {
-        val bad = g.issues.map { Evidence(it.skillId, 0.0, 0.8, setting, now, g.original, g.corrected) }
+        // What our own rules found is wrong for sure, but without the whole sentence read there is no right one to show.
+        val bad = g.issues.map { Evidence(it.skillId, 0.0, 0.8, setting, now, g.original, g.model, g.original) }
         val wrong = bad.map { it.skillId }.toSet()
         return bad + usedStructures.filter { it !in wrong }.map { Evidence(it, 1.0, 0.5, setting, now) }
     }
@@ -164,16 +209,23 @@ object EvidenceMaker {
 /** Learner level from 1.0 (A1) to 5.9 (C1): an app estimate, never presented as a certificate. */
 object LevelEstimator {
     data class Sample(
-        val words: Int, val wordsPerMinute: Int, val grammarSlips: Int, val pronunciation: Int, val fluency: Int,
+        /** Said aloud. What was typed shows other abilities. */
+        val words: Int,
+        val wordsPerMinute: Int, val grammarSlips: Int, val pronunciation: Int, val fluency: Int,
         /** Share of the words that are less common (Zipf below 5). */
         val richness: Double,
         val meanSentenceWords: Double,
+        /** Of [words], how many were in sentences whose grammar was fully looked at; [grammarSlips] were found there. */
+        val checkedWords: Int = words,
     )
 
-    /** Null when there is too little speech to say anything. */
+    /** How many words, spoken and checked, a level needs. */
+    const val LEAST = 40
+
+    /** Null when there is too little speech to say anything, or when nobody looked at the grammar of most of it. */
     fun fromConversation(s: Sample): Double? {
-        if (s.words < 25) return null
-        val slips = s.grammarSlips * 100.0 / s.words
+        if (s.words < LEAST || s.checkedWords < maxOf(LEAST / 2, s.words * 6 / 10)) return null
+        val slips = s.grammarSlips * 100.0 / s.checkedWords
         val grammar = 5.6 - 1.15 * ln(1 + slips * 1.6)
         val length = 1.2 + 4.2 * (1 - exp(-s.meanSentenceWords / 8))
         val rich = 1.2 + 4.4 * min(1.0, s.richness / 0.32)

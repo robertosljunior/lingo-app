@@ -24,6 +24,9 @@ data class GrammarIssue(
 @Serializable
 data class GrammarResult(val original: String, val corrected: String, val issues: List<GrammarIssue>, val complete: Boolean = true) {
     val isCorrect: Boolean get() = issues.isEmpty()
+
+    /** The sentence as it should have been said, when it may be shown and practised as right. A half corrected one may not. */
+    val model: String? get() = corrected.takeIf { complete && !isCorrect }
 }
 
 class GrammarChecker(private val corrector: SentenceCorrector?) {

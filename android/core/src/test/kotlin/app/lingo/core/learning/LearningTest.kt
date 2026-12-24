@@ -44,6 +44,8 @@ class LearningTest {
         assertEquals("snd.ti", id(word("tea", sound(Phone.T, SoundVerdict.WRONG, Phone.CH), sound(Phone.IY)), 0))
         assertEquals("snd.extra_vowel", id(word("school", sound(Phone.S, extra = SoundResult.ExtraVowel.BEFORE), sound(Phone.K), sound(Phone.UW), sound(Phone.L)), 0))
         assertEquals("snd.final_cons", id(word("cold", sound(Phone.K), sound(Phone.OW), sound(Phone.L), sound(Phone.D, SoundVerdict.MISSING)), 3))
+        assertEquals("snd.nasal_end", id(word("song", sound(Phone.S), sound(Phone.AA), sound(Phone.NG, SoundVerdict.MISSING)), 2))
+        assertEquals("snd.final_l", id(word("feel", sound(Phone.F), sound(Phone.IY), sound(Phone.L, SoundVerdict.MISSING)), 2))
         assertEquals("snd.ed", id(word("worked", sound(Phone.W), sound(Phone.ER), sound(Phone.K), sound(Phone.T, SoundVerdict.MISSING)), 3))
         assertEquals("snd.r", id(word("red", sound(Phone.R, SoundVerdict.WRONG, Phone.HH), sound(Phone.EH), sound(Phone.D)), 0))
         assertNull(id(word("red", sound(Phone.R), sound(Phone.EH), sound(Phone.D)), 0))
@@ -60,7 +62,7 @@ class LearningTest {
     @Test
     fun yesNoQuestionsShouldRise() {
         val w = Array(4) { word("you", sound(Phone.Y), sound(Phone.UW)) }
-        fun ids(text: String, e: IntonationResult.Ending) = SoundDiagnosis.melody(assessed(*w, text = text, ending = e)).map { it.id }
+        fun ids(text: String, e: IntonationResult.Ending) = SoundDiagnosis.melody(assessed(*w, text = text, ending = e)).filter { it.value == SoundDiagnosis.Reading.OFF }.keys
         assertTrue("mel.question" in ids("Are you coming home?", IntonationResult.Ending.FALLING))
         assertFalse("mel.question" in ids("Where are you going?", IntonationResult.Ending.FALLING))
         assertFalse("mel.question" in ids("Are you coming home?", IntonationResult.Ending.RISING))

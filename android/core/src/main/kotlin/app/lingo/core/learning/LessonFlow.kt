@@ -9,10 +9,12 @@ data class StepResult(
     val score: Int? = null,
     /** Words of the sentence that did not come out well, worst first. */
     val weakWords: List<String> = emptyList(),
-    /** For free answers: the same sentence said right, when something was off. */
+    /** For free answers: the same sentence said right, when something was off and all of it was read. */
     val better: String? = null,
     val said: String? = null,
     val skipped: Boolean = false,
+    /** For a sentence with a gap: whether the word that solves it was said. How it sounded is [score], another matter. */
+    val key: KeyWord.Verdict? = null,
 )
 
 /**
@@ -28,6 +30,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private val used = HashSet<String>()
     private var added = 0
     private var finished = 0
+    private val practised = LinkedHashSet<Int>()
+
+    /** Sentences of the bank that were really said. What was skipped, or only planned, is still new. */
+    val sentencesSaid: Set<Int> get() = practised
 
     var current: Step? = ahead.removeFirstOrNull()
         private set
@@ -42,7 +48,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         val s = current ?: return null
         finished++
         remark = null
-        if (!r.skipped) react(s, r)
+        if (!r.skipped) {
+            if (r.score != null || r.key != null) s.sentenceId?.let { practised += it }
+            react(s, r)
+        }
         current = ahead.removeFirstOrNull()
         return current
     }
@@ -53,9 +62,21 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
                 add(Step(StepKind.FIX_SENTENCE, it, answer = r.said, hint = "Foi o que você quis dizer, do jeito que um nativo diria."))
                 remark = pick("Boa resposta! Só um ajuste.", "Deu para entender tudo. Um nativo diria assim:", "Isso! Olha como fica redondo:")
             }
-            StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW, StepKind.RECALL, StepKind.GAP, StepKind.FIX_SENTENCE -> sentence(s, r)
+            StepKind.GAP -> if (r.key == KeyWord.Verdict.MISSED) missedKey(s) else sentence(s, r)
+            StepKind.SAY_SENTENCE, StepKind.LINKED, StepKind.SHADOW, StepKind.RECALL, StepKind.FIX_SENTENCE -> sentence(s, r)
             else -> Unit
         }
+    }
+
+    /** The sounds may have been perfect: without the word that was asked for, the exercise is not done. */
+    private fun missedKey(s: Step) {
+        wins = 0
+        if (tries.merge(s.text, 1, Int::plus)!! >= MAX_TRIES || !room()) {
+            remark = pick("Essa forma volta outro dia, em outra frase.", "Guarda essa: ela aparece de novo.")
+            return
+        }
+        add(s)
+        remark = "Faltou “${s.answer}”. Diga a frase inteira outra vez."
     }
 
     private fun sentence(s: Step, r: StepResult) {

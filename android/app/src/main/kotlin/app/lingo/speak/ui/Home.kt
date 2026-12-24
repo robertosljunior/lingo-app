@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -117,7 +118,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
                 Text("O Lingo fechou sozinho", style = T.strong, color = L.c.ink)
                 Text("${last?.kind?.plain.orEmpty()} Guardei um registro técnico que ajuda a consertar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Buttons {
                     QuietButton("Ver e enviar") { BlackBox.seen(); nav.navigate(Failures) }
                     QuietButton("Agora não") { BlackBox.seen() }
                 }
@@ -245,9 +246,9 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
                 People.cast.filter { p.isChild || !it.child }.forEach { q ->
                     val on = person == q.id
-                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(20.dp)).background(if (on) L.c.accentSoft else L.c.bg).clickable(role = Role.RadioButton) { person = if (on) null else q.id }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.widthIn(min = 92.dp).clip(RoundedCornerShape(20.dp)).background(if (on) L.c.accentSoft else L.c.bg).clickable(role = Role.RadioButton) { person = if (on) null else q.id }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(68.dp).clip(CircleShape).background(Brush.verticalGradient(q.skyNow()))) { PersonFace(q, Modifier.fillMaxSize()) }
-                        Text(q.name, style = T.strong, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
+                        Text(q.name, style = T.strong, color = L.c.ink, softWrap = false, modifier = Modifier.padding(top = 6.dp))
                         Text(q.now().format(clock), style = T.small, color = L.c.soft)
                     }
                 }
@@ -267,7 +268,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                         wish, { wish = it.take(240) }, Modifier.fillMaxWidth(), placeholder = { Text(if (p.isChild) "conversar com um dragão que perdeu o fogo" else "pedir desconto numa oficina", style = T.body, color = L.c.soft) }, textStyle = T.body, shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 3,
                     )
-                    Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { listOf("Uma pessoa", "Duas", "Três").forEachIndexed { i, n -> Choice(n, company == i + 1) { company = i + 1 } } }
+                    Buttons(Modifier.padding(top = 12.dp)) { listOf("Uma pessoa", "Duas", "Três").forEachIndexed { i, n -> Choice(n, company == i + 1) { company = i + 1 } } }
                     problem?.let { Text(it, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp)) }
                     BigButton(if (writing) "Inventando…" else "Criar e ligar", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
                         writing = true

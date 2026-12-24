@@ -86,11 +86,11 @@ class LessonFlowTest {
         var zooms = 0
         for (seed in 0 until 60) {
             val (steps, _) = play(lesson(Skills["snd.ih_iy"]!!, seed), seed) { _, r -> 45 + r.nextInt(40) }
-            val planned = lesson(Skills["snd.ih_iy"]!!, seed).steps.count { it.kind == StepKind.WORDS }
-            var plannedLeft = planned
+            // Nobody plans to say a word alone: it happens only after somebody tripped on it.
+            assertTrue(lesson(Skills["snd.ih_iy"]!!, seed).steps.none { it.kind == StepKind.WORDS })
             steps.forEachIndexed { i, s ->
                 // A slow chunk is a sentence shortened on purpose for somebody who is struggling.
-                if (s.kind == StepKind.CHUNK && !s.slow || s.kind == StepKind.WORDS && plannedLeft-- <= 0) {
+                if (s.kind == StepKind.CHUNK && !s.slow || s.kind == StepKind.WORDS) {
                     zooms++
                     val rest = steps.drop(i + 1).firstOrNull { it.kind != StepKind.CHUNK && it.kind != StepKind.WORDS }
                     val piece = s.text.lowercase()
@@ -169,6 +169,15 @@ class LessonFlowTest {
         assertEquals("I wanna go out.", speech.of("I want to go out.").everyday)
         assertEquals("I'm gonna eat.", speech.of("I'm going to eat.").everyday)
         assertNull(speech.of("I'm going to the beach.").everyday)
+        // The word that follows decides, wherever it is in the sentence.
+        assertEquals("I hafta go because I wanna eat and I'm going to the store.", speech.of("I have to go because I want to eat and I'm going to the store.").everyday)
+        for (x in listOf("I'm going to Lisbon.", "We are going to school.", "He got to the station late.", "What kind of music is it?", "They don't know.")) assertNull(x, speech.of(x).everyday)
+        assertNull("nobody can tell a place from a plan here", speech.of("I'm going to work.").everyday)
+        assertEquals("I'm gonna work on it.", speech.of("I'm going to work on it.").everyday)
+        assertEquals("I’m gonna call her.", speech.of("I’m going to call her.").everyday)
+        assertEquals("Didja see it? I dunno.", speech.of("Did you see it? I don't know.").sounding)
+        assertEquals("Doncha like it?", speech.of("Don't you like it?").sounding)
+        assertEquals("I mishya, and I wanna see you.", speech.of("I miss you, and I want to see you.").sounding)
         assertEquals(LinkKind.BLEND, speech.of("Did you see that?").links.first().kind)
         assertTrue("a pause breaks the link", speech.of("No, it isn't.").links.none { it.after == 0 })
         val linked = TestData.bank.sentences.count { speech.of(it.english).links.size >= 2 }
@@ -185,6 +194,12 @@ class LessonFlowTest {
         assertTrue("D IH JH" in said("did", "you", null))
         assertTrue("UW" in said("you", "see", "did"))
         assertTrue("B IH" in said("big", "game", "a"))
+        assertTrue("M IH SH" in said("miss", "you", "I"))
+        assertTrue("a quick D between vowels", "G EH D" in said("get", "it", null))
+        // "Going to" melts only when a plan follows.
+        fun going(x: String) = x.split(' ').let { w -> p.variants(w, w.indexOf("going"), AccentTarget.ANY) }.map { v -> v.pronunciation.sounds.joinToString(" ") { it.phone.name } }
+        assertTrue("G AH N" in going("i'm going to call her"))
+        assertFalse("G AH N" in going("i'm going to lisbon"))
         // Linking is no excuse for the sounds people came to train.
         assertFalse(said("think", "about", "I").any { it.startsWith("S") || it.startsWith("T ") })
         assertFalse(said("tea", "is", "the").any { it.startsWith("CH") })

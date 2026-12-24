@@ -17,9 +17,14 @@ data class Variant(val pronunciation: Pronunciation, val origin: Origin) {
  */
 class Pronouncer(private val lexicon: Lexicon) {
 
-    /** Empty when the word is unknown: the caller must then leave it out of the assessment. */
-    fun variants(word: String, next: String?, accent: AccentTarget, previous: String? = null): List<Variant> {
-        val key = word.lowercase().replace('’', '\'')
+    /** One word with only its neighbours known. */
+    fun variants(word: String, next: String?, accent: AccentTarget, previous: String? = null): List<Variant> = listOfNotNull(previous, word, next).let { variants(it, if (previous == null) 0 else 1, accent) }
+
+    /** Everything word [i] of a sentence may sound like. Empty when it is unknown: the caller must then leave it out of the assessment. */
+    fun variants(sentence: List<String>, i: Int, accent: AccentTarget): List<Variant> {
+        val words = sentence.map(ConnectedSpeech::plain)
+        val key = words[i]
+        val next = words.getOrNull(i + 1)
         val base = lexicon.find(key)?.pronunciations ?: possessive(key) ?: return emptyList()
         val out = LinkedHashMap<Pronunciation, Variant>()
         fun add(p: Pronunciation, o: Variant.Origin) {
@@ -27,7 +32,7 @@ class Pronouncer(private val lexicon: Lexicon) {
         }
         base.forEach { add(it, Variant.Origin.DICTIONARY) }
         weak[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
-        linked(key, next?.lowercase()?.replace('’', '\''), previous?.lowercase()?.replace('’', '\''), base).forEach { add(it, Variant.Origin.LINKED) }
+        linked(words, i, base).forEach { add(it, Variant.Origin.LINKED) }
 
         if (accent != AccentTarget.AMERICAN) {
             if (key in bath) out.keys.toList().forEach { p -> add(replaceStressed(p, Phone.AE, "AA"), Variant.Origin.BRITISH_VOWEL) }
@@ -43,7 +48,8 @@ class Pronouncer(private val lexicon: Lexicon) {
             }
         }
         // American flap: a T between vowels before an unstressed one sounds like a quick D ("water").
-        if (accent != AccentTarget.BRITISH) out.keys.toList().forEach { p -> flap(p)?.let { add(it, Variant.Origin.FLAP) } }
+        val nextStartsWithVowel = next?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone?.isVowel } ?: false
+        if (accent != AccentTarget.BRITISH) out.keys.toList().forEach { p -> flap(p, nextStartsWithVowel)?.let { add(it, Variant.Origin.FLAP) } }
         // Final T or D is often unreleased or lost before another consonant ("last week", "and then").
         val nextConsonant = next?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone?.isVowel == false } ?: false
         if (nextConsonant) {
@@ -61,21 +67,20 @@ class Pronouncer(private val lexicon: Lexicon) {
      * What words turn into when they touch their neighbours: "want to" as wanna, "did you" as didja,
      * "big game" with a single G. This is how English is spoken, so it is never marked as a mistake.
      */
-    private fun linked(key: String, next: String?, previous: String?, base: List<Pronunciation>): List<Pronunciation> {
+    private fun linked(words: List<String>, i: Int, base: List<Pronunciation>): List<Pronunciation> {
         val out = ArrayList<Pronunciation>()
-        pairs["$key ${next ?: ""}"]?.first?.let { out += it }
-        pairs["${previous ?: ""} $key"]?.second?.let { out += it }
-        val starts = next?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone }
-        val ends = previous?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.last()?.phone }
+        Reduction.at(words, i)?.let { out += it.first }
+        if (i > 0) Reduction.at(words, i - 1)?.let { out += it.second }
+        val starts = words.getOrNull(i + 1)?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone }
+        val ends = words.getOrNull(i - 1)?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.last()?.phone }
         for (p in base) {
             val s = p.sounds
             val last = s.last().phone
-            if (starts == Phone.Y && last == Phone.T) out += Pronunciation(s.dropLast(1) + Lexicon.sound("CH"))
-            if (starts == Phone.Y && last == Phone.D) out += Pronunciation(s.dropLast(1) + Lexicon.sound("JH"))
-            if ((ends == Phone.T || ends == Phone.D) && s.first().phone == Phone.Y && s.size > 1) out += Pronunciation(s.drop(1))
+            if (starts == Phone.Y) blends[last]?.let { out += Pronunciation(s.dropLast(1) + Lexicon.sound(it)) }
+            if (ends in blends && s.first().phone == Phone.Y && s.size > 1) out += Pronunciation(s.drop(1))
             if (starts == last && !last.isVowel && s.size > 2) out += Pronunciation(s.dropLast(1))
         }
-        if (key == "you" && (ends == Phone.T || ends == Phone.D)) out += p("AH0")
+        if (words[i] == "you" && ends in blends) out += p("AH0")
         return out
     }
 
@@ -125,11 +130,13 @@ class Pronouncer(private val lexicon: Lexicon) {
         return res.ifEmpty { null }
     }
 
-    private fun flap(p: Pronunciation): Pronunciation? {
+    /** @param nextVowel the following word begins with a vowel: "get it" has the same quick D as "water" */
+    private fun flap(p: Pronunciation, nextVowel: Boolean): Pronunciation? {
         val s = p.sounds
         var changed = false
         val out = s.mapIndexed { i, x ->
-            val between = i > 0 && i + 1 < s.size && (s[i - 1].phone.isVowel || s[i - 1].phone == Phone.R) && s[i + 1].phone.isVowel && s[i + 1].stress <= 0
+            val after = i > 0 && (s[i - 1].phone.isVowel || s[i - 1].phone == Phone.R)
+            val between = after && if (i + 1 < s.size) s[i + 1].phone.isVowel && s[i + 1].stress <= 0 else nextVowel
             if (x.phone == Phone.T && between) {
                 changed = true
                 Lexicon.sound("D")
@@ -144,13 +151,8 @@ class Pronouncer(private val lexicon: Lexicon) {
         private const val MAX_VARIANTS = 14
         private fun p(vararg s: String) = s.map(Lexicon::pronunciation)
 
-        /** Two words that melt into one: what the first and the second become. */
-        private val pairs: Map<String, Pair<List<Pronunciation>, List<Pronunciation>>> = mapOf(
-            "want to" to (p("W AA1 N", "W AH1 N") to p("AH0", "T AH0")), "going to" to (p("G AH0 N", "G AO1 N", "G OW1 N") to p("AH0", "T AH0")),
-            "got to" to (p("G AA1 D", "G AA1 T") to p("AH0")), "have to" to (p("HH AE1 F") to p("T AH0", "AH0")), "has to" to (p("HH AE1 S") to p("T AH0", "AH0")),
-            "let me" to (p("L EH1") to p("M IY0")), "give me" to (p("G IH1") to p("M IY0")), "kind of" to (p("K AY1 N", "K AY1 N D") to p("AH0")),
-            "out of" to (p("AW1 D", "AW1 T") to p("AH0")), "lot of" to (p("L AA1 D", "L AA1 T") to p("AH0")), "don't know" to (p("D AH0", "D OW1 N") to p("N OW1")),
-        )
+        /** What these sounds become before a Y: "did you", "don't you", "miss you", "as you". */
+        private val blends = mapOf(Phone.T to "CH", Phone.D to "JH", Phone.S to "SH", Phone.Z to "ZH")
 
         /** How function words are said inside a sentence. */
         private val weak = mapOf(

@@ -39,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,7 +62,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import app.lingo.core.grammar.Verbs
+import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.EvidenceMaker
+import app.lingo.core.learning.KeyWord
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.LessonFlow
 import app.lingo.core.learning.Setting
@@ -74,6 +79,7 @@ import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpokenText
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewTask
@@ -123,12 +129,14 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
     LaunchedEffect(Unit) { kit.scope.launch { kit.engines.ears.warm(); kit.engines.phones.warm() } }
 
-    fun advance(r: StepResult) {
+    // A step leaves its evidence when the learner moves on, not at each recording: trying ten times is one occasion.
+    fun advance(r: StepResult, found: List<Evidence>) {
         booth.hush()
+        evidence += found
         r.score?.let { scores += it }
         step = flow.next(r)
         count++
-        if (step == null) scope.launch { points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs) }
+        if (step == null) scope.launch { points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid) }
     }
     BackHandler { nav.popBackStack() }
 
@@ -143,10 +151,10 @@ private fun Running(p: Profile, m: LearningModule, nav: NavHostController) {
             return@Column
         }
         AnimatedContent(count to s, Modifier.weight(1f), transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(120)) }, label = "step") { (_, now) ->
-            StepView(now, flow.remark, m, p, teacher, booth, onEvidence = { evidence += it }, onNext = ::advance, onCall = {
+            StepView(now, flow.remark, m, p, teacher, booth, onNext = ::advance, onCall = {
                 scope.launch {
                     val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                    points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs)
+                    points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid)
                     nav.popBackStack()
                     nav.call(call)
                 }
@@ -167,12 +175,14 @@ private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, onClo
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, teacher: Person, booth: Booth, onEvidence: (List<Evidence>) -> Unit, onNext: (StepResult) -> Unit, onCall: () -> Unit) {
+private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, teacher: Person, booth: Booth, onNext: (StepResult, List<Evidence>) -> Unit, onCall: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by booth.state.collectAsStateWithLifecycle()
     val hearing by booth.hearing.collectAsStateWithLifecycle()
     val problem by booth.problem.collectAsStateWithLifecycle()
-    var take by remember { mutableStateOf<Take?>(null) }
+    val takes = remember { mutableStateListOf<Take>() }
+    val take = takes.lastOrNull()
+    var confirmed by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val setting = if (s.kind == StepKind.WORDS || s.kind == StepKind.CHUNK) Setting.DRILL else if (s.kind == StepKind.ANSWER) Setting.CONVERSATION else Setting.READING
@@ -187,10 +197,19 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         job?.cancel()
         booth.hush()
         job = scope.launch {
-            val t = booth.take(if (s.kind == StepKind.ANSWER) null else s.text.replace(",", ""), if (s.kind == StepKind.GAP) s.answer else null)
-            take = t ?: take
-            if (t != null) onEvidence(booth.evidence(t, setting))
+            val gap = s.options.firstOrNull()?.takeIf { s.kind == StepKind.GAP }
+            val t = booth.take(if (s.kind == StepKind.ANSWER) null else s.text.replace(",", ""), s.answer.takeIf { gap != null }, gap?.let { SpokenText.words(it.substringBefore("____")).size })
+            if (t != null) {
+                takes += t
+                confirmed = false
+            }
         }
+    }
+    /** What all the tries at this step say together: the sounds of each one, and whether the form asked for was found. */
+    fun evidence(): List<Evidence> {
+        val now = System.currentTimeMillis()
+        val keys = takes.mapIndexed { i, t -> EvidenceMaker.fromKey(m.skillId, t.key, t.heard, s.text, setting, now, confirmed && i == takes.lastIndex) }
+        return EvidenceMaker.occasion(takes.map { booth.evidence(it, setting) }.filter { it.isNotEmpty() }) + EvidenceMaker.occasion(keys.filter { it.isNotEmpty() })
     }
     // Whoever understands well in silence trains the ear where people really talk.
     val kit = LocalKit.current
@@ -214,8 +233,9 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     Panel(Modifier.padding(vertical = 14.dp), color = L.c.accentSoft) { Text(m.skill.howTo, style = T.strong) }
                     Text(highlighted(s.text, s.words), style = T.speech, color = L.c.ink)
                     QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
-                    if (s.words.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { s.words.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
-                    if (m.examples.any { it.better != null }) m.examples.first { it.better != null }.let { Text("Você disse: ${it.said}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
+                    val chips = s.chips.ifEmpty { s.words }
+                    if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
+                    m.examples.firstOrNull()?.let { Text("Você disse: ${it.said}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
                 }
                 StepKind.LISTEN_PICK -> {
                     if (place != null && noise != Noise.OFF) Text("Agora com barulho de verdade: ${place.title}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(bottom = 12.dp))
@@ -263,29 +283,29 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                 }
             }
             if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
-                Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+                Buttons(Modifier.padding(top = 14.dp)) {
                     if (s.kind != StepKind.RECALL && s.kind != StepKind.GAP || take != null) {
                         QuietButton("Ouvir", icon = Icons.Sound) { say(slow = false) }
                         QuietButton("Devagar") { say(slow = true) }
                     }
                 }
+                take?.let { t -> if (t.key != null) FormFound(t, s, Modifier.padding(top = 18.dp)) { said -> takes[takes.lastIndex] = t.confirmed(said); confirmed = true } }
                 take?.let { t -> Outcome(t, s, Modifier.padding(top = 18.dp), onHearWord = { say(it) }, onHearMe = { a, b -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm, a, b) } }) }
             }
             Spacer(Modifier.height(20.dp))
         }
         when (s.kind) {
-            StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { onNext(StepResult()) }
+            StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { onNext(StepResult(), emptyList()) }
             StepKind.LISTEN_PICK -> BigButton("Continuar", Modifier.fillMaxWidth().padding(vertical = 14.dp), enabled = picked != null) {
-                m.skill.let { onEvidence(listOf(Evidence(it.id, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis()))) }
-                onNext(StepResult())
+                onNext(StepResult(), listOf(Evidence(m.skillId, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis(), sentence = s.answer)))
             }
             StepKind.MINI_CALL -> Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
                 BigButton("Ligar agora", Modifier.fillMaxWidth(), Icons.Call, onClick = onCall)
-                QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { onNext(StepResult(skipped = true)) }
+                QuietButton("Terminar por aqui", Modifier.fillMaxWidth()) { onNext(StepResult(skipped = true), emptyList()) }
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
-                val t = take
-                if (t == null) onNext(StepResult(skipped = true)) else onNext(StepResult(t.score, t.weak, t.grammar?.takeIf { !it.isCorrect }?.corrected, t.heard))
+                val t = takes.lastOrNull()
+                if (t == null) onNext(StepResult(skipped = true), emptyList()) else onNext(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key), evidence())
             })
         }
     }
@@ -331,6 +351,31 @@ private fun highlighted(text: String, words: List<String>) = buildAnnotatedStrin
     append(text.substring(at))
 }
 
+/** Whether the form the exercise asked for came out. When the app cannot tell, it asks instead of deciding. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FormFound(t: Take, s: Step, modifier: Modifier = Modifier, onSaid: (Boolean) -> Unit) {
+    val right = s.answer.orEmpty()
+    when (t.key) {
+        KeyWord.Verdict.SAID -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Check, null, Modifier.size(24.dp), L.c.good)
+            Text("Forma certa: “$right”.", style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 8.dp))
+        }
+        KeyWord.Verdict.MISSED -> Column(modifier) {
+            Text(t.instead?.let { "Ouvi “$it” no lugar de “$right”." } ?: "Faltou “$right”.", style = T.heading, color = L.c.miss)
+            Text("O resto da frase não muda isso: tente de novo com “$right”.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp))
+        }
+        KeyWord.Verdict.UNSURE -> Panel(modifier, color = L.c.closeSoft) {
+            Text("Fiquei na dúvida. O que você disse?", style = T.strong)
+            FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                Choice(right, false) { onSaid(true) }
+                Choice((t.instead ?: Verbs.base(right)).takeIf { !it.equals(right, true) } ?: "Outra coisa", false) { onSaid(false) }
+            }
+        }
+        null -> Unit
+    }
+}
+
 /** The result of one try: the sentence itself carries the marks. */
 @Composable
 private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit) {
@@ -342,8 +387,13 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
             if (t.heard.isNotBlank()) Text("Ouvi: ${t.heard}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${t.score}", style = T.number, color = scoreColor(t.score))
-                Text(verdict(t.score!!), style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                // Good sounds do not make up for the wrong form: a big green number would say that they do.
+                if (t.key == null || t.key == KeyWord.Verdict.SAID) {
+                    Text("${t.score}", style = T.number, color = scoreColor(t.score))
+                    Text(verdict(t.score!!), style = T.heading, color = L.c.ink, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                } else {
+                    Text("Sons da frase: ${a.scores.overall}", style = T.strong, color = L.c.soft, modifier = Modifier.weight(1f))
+                }
                 RoundButton(Icons.Play, "Ouvir minha voz", size = 48.dp) { onHearMe(0, Int.MAX_VALUE) }
             }
             SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open) { open = if (open == it) null else it }
@@ -386,6 +436,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
     val teacher = remember { People.cast.filter { p.isChild || !it.child }.random() }
     val tasks by produceState<List<ReviewTask>?>(null) { value = kit.study.reviews(p) }
     var i by remember { mutableIntStateOf(0) }
+    var counted by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     DisposableEffect(Unit) { onDispose { booth.close() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
@@ -399,10 +450,11 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
         when {
             list == null -> Unit
             i >= list.size -> {
-                LaunchedEffect(Unit) { points = if (list.isEmpty()) 0 else kit.study.finishReviews(p, list.size, booth.spokenMs) }
+                LaunchedEffect(Unit) { points = if (counted == 0) 0 else kit.study.finishReviews(p, counted, booth.spokenMs) }
                 Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                    Text(if (list.isEmpty()) "Nada para hoje" else "Tudo em dia", style = T.hero, color = L.c.ink)
-                    Text("As frases voltam sozinhas quando você estiver quase esquecendo.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
+                    val left = list.size - counted
+                    Text(if (list.isEmpty()) "Nada para hoje" else if (left == 0) "Tudo em dia" else "Por hoje é isso", style = T.hero, color = L.c.ink, textAlign = TextAlign.Center)
+                    Text(if (left > 0) (if (left == 1) "Uma frase ficou sem avaliação e continua na fila, como estava." else "$left frases ficaram sem avaliação e continuam na fila, como estavam.") else "As frases voltam sozinhas quando você estiver quase esquecendo.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
                     BigButton("Fechar", Modifier.fillMaxWidth()) { nav.popBackStack() }
                 }
             }
@@ -430,7 +482,10 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.popBackStac
                 }, onNext = {
                     val x = take
                     scope.launch {
-                        if (x != null) kit.study.reviewed(p, t, x.score, x.speech)
+                        val mark = x?.score
+                        // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
+                        kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech)
+                        if (mark != null) counted++
                         i++
                     }
                 })
