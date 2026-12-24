@@ -284,7 +284,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             StressPlace.THIRD_LAST to "Nas palavras de hoje a força vem cedo, na antepenúltima sílaba. Depois dela tudo sai curto e fraco.",
         )
         /** In every other sentence, and hardly ever strong in it: no words to learn the strong syllable from. */
-        private val linking = setOf("about", "above", "across", "after", "again", "against", "along", "already", "although", "among", "another", "around", "because", "before", "behind", "below", "between", "during", "however", "myself", "himself", "herself", "itself", "yourself", "ourselves", "themselves", "until", "without", "within", "together", "whatever", "everything", "everybody", "everyone")
+        private val linking = setOf("about", "above", "across", "after", "again", "against", "along", "already", "although", "among", "another", "around", "because", "before", "behind", "below", "between", "during", "however", "myself", "himself", "herself", "itself", "yourself", "ourselves", "themselves", "until", "without", "within", "together", "whatever", "everything", "everybody", "everyone", "whoever", "wherever", "whenever")
         private const val STRESS = "mel.stress"
         private const val LINK = "mel.link"
         private val linkShapes = listOf(

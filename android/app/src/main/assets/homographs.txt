@@ -241,3 +241,28 @@ discharge = D IH0 S CH AA1 R JH
 elena = EH1 L AH0 N AA0 ; AH0 L EY1 N AH0
 instagram = IH1 N S T AH0 G R AE2 M
 okay = OW2 K EY1
+
+# --- the dictionary puts their force where nobody says it, or says only the rarer way. Found by comparing it with the word
+# lists of the voices, tools/lab/voice_check.py, and settled by hand (V05-20)
+aluminium = AE2 L Y AH0 M IH1 N IY0 AH0 M
+celebratory = S EH1 L AH0 B R AH0 T AO2 R IY0 ; S AH0 L EH1 B R AH0 T AO2 R IY0
+circulation = S ER2 K Y AH0 L EY1 SH AH0 N
+cyclone = S AY1 K L OW2 N
+interpreting = IH0 N T ER1 P R AH0 T IH0 NG
+overcome = OW2 V ER0 K AH1 M
+overcoming = OW2 V ER0 K AH1 M IH0 NG
+overheating = OW2 V ER0 HH IY1 T IH0 NG
+overrun = OW2 V ER0 R AH1 N
+overtake = OW2 V ER0 T EY1 K
+overturned = OW2 V ER0 T ER1 N D
+pomegranate = P AA1 M AH0 G R AE2 N AH0 T
+portuguese = P AO2 R CH AH0 G IY1 Z ; P AO1 R CH AH0 G IY2 Z
+recognizable = R EH1 K AH0 G N AY2 Z AH0 B AH0 L ; R EH2 K AH0 G N AY1 Z AH0 B AH0 L
+superhero = S UW1 P ER0 HH IH2 R OW0
+superpower = S UW1 P ER0 P AW2 ER0
+underage = AH2 N D ER0 EY1 JH
+underwater = AH2 N D ER0 W AO1 T ER0
+wikipedia = W IH2 K IH0 P IY1 D IY0 AH0
+indoors = IH2 N D AO1 R Z
+outdated = AW2 T D EY1 T IH0 D
+nevermind = N EH2 V ER0 M AY1 N D

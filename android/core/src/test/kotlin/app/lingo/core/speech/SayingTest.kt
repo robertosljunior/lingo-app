@@ -87,6 +87,30 @@ class SayingTest {
         assertTrue("$tips", tips > 3500)
     }
 
+    /** The dictionary alone taught "CIRculation" and "OVERcome". The word lists of the voices disagreed, and it was settled by hand. */
+    @Test
+    fun whatTheDictionaryHadWrong() {
+        for ((w, shown) in mapOf("Portuguese" to "por·tu·GUESE", "circulation" to "cir·cu·LA·tion", "overcome" to "o·ver·COME", "underwater" to "un·der·WA·ter", "superhero" to "SU·per·he·ro", "aluminium" to "a·lu·MI·nium", "interpreting" to "in·TER·pre·ting")) {
+            val s = (stress.of(w) as StressReading.Known).stress
+            assertEquals(w, shown.replace("·", ""), s.shown!!.replace("·", ""))
+            assertNotNull(w, StressTip.of(s))
+        }
+    }
+
+    /** "Re·QUIR·e", with a silent letter for a syllable, was on the first picture of the screen. */
+    @Test
+    fun aSilentLetterIsNoSyllable() {
+        assertEquals("re·QUIRE", (stress.of("require") as StressReading.Known).stress.shown)
+        assertEquals(StressPlace.LAST, (stress.of("require") as StressReading.Known).stress.place)
+        for (w in listOf("fire", "hour", "tired", "our")) assertTrue(w, stress.of(w) is StressReading.OneSyllable)
+        assertEquals("these write a second vowel", 0, (stress.of("flower") as StressReading.Known).stress.strong)
+        assertEquals(3, (stress.of("diary") as StressReading.Known).stress.syllables)
+        for (w in TestData.bank.sentences.flatMap { ConnectedSpeech.word.findAll(it.english.lowercase()).map { m -> m.value } }.toSet()) {
+            val t = (stress.of(w) as? StressReading.Known)?.let { StressTip.of(it.stress) } ?: continue
+            assertFalse("$w ${t.pieces.map { it.text }}", t.pieces.last().text == "e" && t.stress.cuts != null)
+        }
+    }
+
     /** An arc between two words is how they are said, and no pause: the word after it still knows its sentence. */
     @Test
     fun marksOnTheScreenChangeNothing() {

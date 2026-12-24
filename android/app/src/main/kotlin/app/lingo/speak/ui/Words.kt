@@ -42,6 +42,7 @@ import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.Booth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,9 +106,11 @@ fun WordSheet(word: String, note: String?, p: Profile, voice: Person, close: Str
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 val m = found
                 val told = m != null && (m.reading as? StressReading.Known)?.let { StressTip.of(it.stress) } != null
-                if (!told) Text(word, style = T.title)
-                if (m != null) StrongCard(m.reading, voice, p.isChild, Modifier.padding(top = if (told) 0.dp else 10.dp), sentence, onSay = ::say)
-                if (m?.ipa != null) Text("/${m.ipa}/", style = T.ipa, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+                if (!told) {
+                    Text(word, style = T.title)
+                    if (m?.ipa != null) Text("/${m.ipa}/", style = T.ipa, color = L.c.soft)
+                }
+                if (m != null) StrongCard(m.reading, voice, p.isChild, Modifier.padding(top = if (told) 0.dp else 10.dp), sentence, m.ipa, onSay = ::say)
                 if (note != null) Text(note, style = T.strong, modifier = Modifier.padding(top = 8.dp))
                 when {
                     m == null || m.reading is StressReading.Several -> Unit
@@ -122,7 +125,8 @@ fun WordSheet(word: String, note: String?, p: Profile, voice: Person, close: Str
                         if (m.examples.any { it.second != null }) Text("Toque numa frase para ouvir.", style = T.small, color = L.c.soft)
                         when (kept) {
                             // Whoever asks for a word is given it back in another sentence, and nothing is marked as wrong.
-                            null -> QuietButton("Rever outro dia") { kit.scope.launch { kept = kit.study.again(p, word) } }
+                            // It is kept even if the sheet is closed at this very moment.
+                            null -> QuietButton("Rever outro dia") { scope.launch { kept = kit.scope.async { kit.study.again(p, word) }.await() } }
                             true -> Text("Combinado: ela volta amanhã na revisão, em outra frase.", style = T.label, color = L.c.soft)
                             false -> Text("Ainda não tenho frases bastantes com ela para a revisão.", style = T.label, color = L.c.soft)
                         }

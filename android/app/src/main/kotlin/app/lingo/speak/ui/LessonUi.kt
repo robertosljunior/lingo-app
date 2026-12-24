@@ -307,7 +307,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     else StrongCard(remember(word, s.text) { kit.saying.reading(word, s.text) }, teacher, p.isChild, Modifier.padding(top = 18.dp), s.text) { who, text, slow -> say(text, slow, who) }
                     if (m.skillId == "mel.expressive") FocusCard(remember { FocusPair.all.random() }, Modifier.padding(top = 18.dp))
                     val chips = s.chips.ifEmpty { s.words }
-                    if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
+                    if (chips.isNotEmpty() && word == null) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
                     m.examples.firstOrNull()?.let { e -> Text(if (e.sentence == null) "Você disse: ${e.said}" else "Escapou em “${e.said}”, quando você disse: ${e.sentence}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
                 }
                 StepKind.LISTEN_PICK -> {

@@ -53,7 +53,8 @@ class StressTip private constructor(val stress: WordStress, val pieces: List<Pie
                 faint == 0 -> "Em inglês nenhum acento escrito avisa onde ela está."
                 s.syllables == 2 -> "A outra sílaba sai curta e apagada."
                 faint == s.syllables - 1 -> "As outras sílabas saem curtas e apagadas."
-                else -> "Uma das outras sílabas sai curta, quase apagada."
+                faint == 1 -> "Uma das outras sílabas sai curta, quase apagada."
+                else -> "Algumas das outras sílabas saem curtas, quase apagadas."
             }
         }
 

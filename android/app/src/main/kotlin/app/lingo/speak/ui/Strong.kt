@@ -61,12 +61,12 @@ fun Syllables(tip: StressTip, modifier: Modifier = Modifier, style: TextStyle = 
  * All about the strong syllable of a word: where it is, what is different in Portuguese, and how it sounds, in a sentence before
  * alone. For what is not certain nothing is shown.
  *
- * @param sentence where the word was met; it is what one should listen to first
+ * @param sentence where the word was met; it is what one should listen to first. @param ipa its sounds, for who reads them
  * @param voice who says it. Somebody else does, when this voice was caught saying it wrongly, and nobody when all were
  * @param onSay says a text as that person, slowly if wanted; @param onMine plays what the learner said there, when there is a recording
  */
 @Composable
-fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: Modifier = Modifier, sentence: String? = null, onMine: (() -> Unit)? = null, onSay: (Person, String, Boolean) -> Unit) {
+fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: Modifier = Modifier, sentence: String? = null, ipa: String? = null, onMine: (() -> Unit)? = null, onSay: (Person, String, Boolean) -> Unit) {
     val saying = LocalKit.current.saying
     var slow by remember { mutableStateOf(false) }
     @Composable
@@ -79,6 +79,7 @@ fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: 
             val whole = remember(reading, sentence) { sentence?.let { saying.example(voice, it, child) } }
             Column(modifier) {
                 Syllables(tip)
+                if (ipa != null) Text("/$ipa/", style = T.ipa, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
                 Text(tip.where, style = T.strong, modifier = Modifier.padding(top = 10.dp))
                 Text(tip.unlike, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 3.dp))
                 if (alone != null || whole != null || onMine != null) Buttons(Modifier.padding(top = 12.dp)) {
