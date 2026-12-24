@@ -3,8 +3,8 @@
 usage: python drive.py <debug apk> <models.json of that version> <recordings> <out dir> [--no-mind]
 
 It puts the models where the app looks for them, makes a profile, asks for a scene of its own ("order a
-coffee and a cake in a bakery"), talks through it with ready-made recordings, hangs up, reads the report
-and answers a second call. Meanwhile it notes every few seconds how much memory the app and the phone
+coffee and a cake in a bakery"), talks through it with ready-made recordings, hangs up, reads the report,
+answers a second call and plans a barbecue with two people at once. Meanwhile it notes every few seconds how much memory the app and the phone
 have left, whom the system closes, and whether the app itself is still the same process.
 """
 from __future__ import annotations
@@ -201,6 +201,25 @@ def talk(watch, name, turns, wait=420):
     return True
 
 
+def own_scene(wish, people=None):
+    """Asks for a scene in Portuguese; False when this version cannot do it."""
+    tap("Conversar")
+    for _ in range(8):
+        if find("Criar e ligar") is not None:
+            break
+        scroll()
+    if people and not tap(people, wait=8):
+        return False
+    tap(kind="EditText")
+    for w in wish.split():
+        sh(f"input text {w}%s")
+        time.sleep(.4)
+    sh("input keyevent BACK")
+    time.sleep(1)
+    shot("wish-" + (people or "one"))
+    return tap("Criar e ligar")
+
+
 def main():
     global OUT
     apk, catalog, recordings, OUT = sys.argv[1:5]
@@ -244,19 +263,7 @@ def main():
     ok = []
     if mind:
         watch.stage = "own scene"
-        tap("Conversar")
-        for _ in range(8):
-            if find("Criar e ligar") is not None:
-                break
-            scroll()
-        tap(kind="EditText")
-        for w in "pedir um cafe e um bolo numa padaria".split():
-            sh(f"input text {w}%s")
-            time.sleep(.4)
-        sh("input keyevent BACK")
-        time.sleep(1)
-        shot("own-scene")
-        tap("Criar e ligar")
+        own_scene("pedir um cafe e um bolo numa padaria")
         ok.append(talk(watch, "own", 7))
         tap("Fechar")
         time.sleep(3)
@@ -280,13 +287,18 @@ def main():
                 break
             scroll()
         shot("second-better")
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        watch.stage = "group scene"
+        if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
+            ok.append(talk(watch, "group", 4))
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())
     kills = [l for l in adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90).stdout.decode("utf8", "replace").splitlines() if re.search(r"lowmemorykiller.*[Kk]ill|lmkd.*[Kk]ill", l)]
     open(os.path.join(OUT, "kills.log"), "w", encoding="utf8").write("\n".join(kills))
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
-    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second")]
+    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
     r = {"calls that ended well": ok, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)

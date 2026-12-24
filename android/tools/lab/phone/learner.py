@@ -26,6 +26,10 @@ SAID = [
     "Sorry, can you say that again, please?",
     "That sounds like a very good idea. I will try it tomorrow.",
     "See you soon. Have a nice day!",
+    "Hi everybody! Can you hear me?",
+    "I can bring the meat and some cold drinks.",
+    "Saturday is better for me. Is six o'clock okay for you?",
+    "Great idea! See you there. Bye!",
 ]
 
 

@@ -53,6 +53,14 @@ class HearingTest {
     }
 
     @Test
+    fun tomorrowIsOneWord() {
+        val pieces = listOf("▁To", "▁to", "▁m", "orrow", "▁day", "nothing")
+        fun say(vararg script: Int) = Transducer(pieces).read<Int>(script.size, { p, _ -> p }) { at, _ -> FloatArray(pieces.size + 2) { if (it == script[at] || it == pieces.size + 1) 1f else 0f } }
+        assertEquals("Tomorrow", say(0, 2, 3))
+        assertEquals("day to day", say(4, 1, 4))
+    }
+
+    @Test
     fun aStubbornNetworkCannotStopTheCall() {
         val pieces = listOf("▁ha", "nothing")
         val always = Transducer(pieces).read<Int>(3, { p, _ -> p }) { _, _ -> floatArrayOf(1f, 0f, 1f, 0f) }

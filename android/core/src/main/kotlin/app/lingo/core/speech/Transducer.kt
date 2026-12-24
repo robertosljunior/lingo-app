@@ -34,7 +34,7 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
             }
             at += jump
         }
-        return said.toString().replace('▁', ' ').trim()
+        return apart.replace(said.toString().replace('▁', ' ').trim()) { it.value.replace(" ", "") }
     }
 
     private fun best(v: FloatArray, from: Int, to: Int): Int {
@@ -45,6 +45,9 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
 
     companion object {
         private const val MOST_AT_ONCE = 10
+
+        /** It learned from old books too, where this was still two words. */
+        private val apart = Regex("\bto morrow\b", RegexOption.IGNORE_CASE)
 
         /** Reads tokens.txt: a piece and its number on each line. */
         fun pieces(text: String): List<String> = text.lineSequence().filter { it.isNotBlank() }.map { it.substringBeforeLast(' ') }.toList()
