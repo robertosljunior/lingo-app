@@ -112,8 +112,12 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     /** It is on the phone but was put to rest after taking the app down. */
     val mindResting: Boolean get() = mindFile(store) != null && !guard.allowed
 
-    /** Asked right before a call: other apps may have taken the memory the language model needs. After a fall it asks for more. */
-    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
+    /**
+     * Asked right before a call: other apps may have taken the memory the language model needs. A call with it takes
+     * 0.5 to 0.6 GB since the weights are read from the file. After a fall it asks for some more, but never so much
+     * that one old fall keeps the phone on the script for ever; [gasping] still looks once everything is awake.
+     */
+    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_100_000_000L + minOf(guard.falls, 2) * 300_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
 
     /**
      * Asked when everything a call needs is awake and nobody has spoken yet. Close to the limit the

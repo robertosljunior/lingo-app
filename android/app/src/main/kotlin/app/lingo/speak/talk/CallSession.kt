@@ -68,7 +68,11 @@ data class CallView(
     val turns: Int = 0,
     val sessionId: Long = 0,
     val problem: String? = null,
+    /** Whether the language model answers or the written scene, and why. */
+    val manner: Manner? = null,
 )
+
+enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), RESTING("guiada: a livre está em repouso") }
 
 data class Caption(val who: String, val text: String)
 
@@ -388,6 +392,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id))
         }
         minded = engines.hasMind && engines.roomForMind()
+        val wanted = engines.hasMind
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (minded) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }
                 .onFailure { BlackBox.note("sem modelo de linguagem, sigo o roteiro", it); minded = false }.getOrNull()
@@ -401,6 +406,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             minded = false
             partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene)
         }
+        view.update { it.copy(manner = if (minded) Manner.FREE else if (wanted) Manner.NO_ROOM else if (engines.mindResting) Manner.RESTING else Manner.GUIDED) }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
     }
 

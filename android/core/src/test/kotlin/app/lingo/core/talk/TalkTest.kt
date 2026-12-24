@@ -119,7 +119,7 @@ class TalkTest {
         val p = w.pair("Ask the price", "How much?")
         assertEquals(listOf(2L, 4L, 5L, 6L, 3L, 7L, 8L, 11L, 3L), p.ids.toList())
         assertEquals(listOf(0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L), p.types.toList())
-        assertEquals(96, w.pair("price", "much ".repeat(300)).ids.size)
+        assertEquals(128, w.pair("price", "much ".repeat(300)).ids.size)
     }
 
     @Test

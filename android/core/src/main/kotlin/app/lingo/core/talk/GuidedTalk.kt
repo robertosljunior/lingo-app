@@ -207,6 +207,7 @@ object Starters {
  */
 class GoalTracker(private val goals: List<String>, examples: List<List<String>> = emptyList(), private val intention: Intention? = null) {
     private val done = BooleanArray(goals.size)
+    private val asked = goals.mapIndexed { i, g -> Intention.shown(g, examples.getOrNull(i).orEmpty()) }
     private val ways = goals.mapIndexed { i, g -> examples.getOrNull(i)?.map(Gist::of) ?: listOf(Gist.of(g + if (g.startsWith("Ask", true)) "?" else "")) }
 
     val achieved: List<Boolean> get() = done.toList()
@@ -220,7 +221,7 @@ class GoalTracker(private val goals: List<String>, examples: List<List<String>> 
                 done[best.first] = true
             } else if (intention != null && g.about.isNotEmpty()) {
                 // One sentence does one thing: the likeliest goal, if it is likely at all.
-                goals.indices.filter { !done[it] }.map { it to intention.of(goals[it], s) }.maxByOrNull { it.second }?.takeIf { it.second >= SURE }?.let { done[it.first] = true }
+                goals.indices.filter { !done[it] }.map { it to intention.of(asked[it], s) }.maxByOrNull { it.second }?.takeIf { it.second >= SURE }?.let { done[it.first] = true }
             }
         }
     }

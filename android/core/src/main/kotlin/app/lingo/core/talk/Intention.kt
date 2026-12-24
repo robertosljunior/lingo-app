@@ -5,6 +5,11 @@ import java.text.Normalizer
 /** Tells how surely [said] does what [goal] asks, 0..1. The network that ships in the app, or a test. */
 fun interface Intention {
     fun of(goal: String, said: String): Float
+
+    companion object {
+        /** A goal and up to three ways to reach it, written as in the training (tools/lab/intent/train.py). */
+        fun shown(goal: String, ways: List<String>): String = if (ways.isEmpty()) goal else goal + ". " + ways.take(3).joinToString(" / ")
+    }
 }
 
 /** Cuts text into the pieces the network knows (WordPiece, lower case), as its training did. */
@@ -17,7 +22,7 @@ class WordPieces(vocabulary: List<String>) {
     class Pair(val ids: LongArray, /** 0 for the first text, 1 for the second. */ val types: LongArray)
 
     /** [CLS] a [SEP] b [SEP], never longer than [longest]: the end of the longer one is lost first. */
-    fun pair(a: String, b: String, longest: Int = 96): Pair {
+    fun pair(a: String, b: String, longest: Int = 128): Pair {
         val x = pieces(a).toMutableList()
         val y = pieces(b).toMutableList()
         while (x.size + y.size > longest - 3) (if (x.size > y.size) x else y).removeAt((if (x.size > y.size) x else y).lastIndex)
