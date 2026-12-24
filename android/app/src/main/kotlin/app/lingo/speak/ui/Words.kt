@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -38,12 +40,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Words that can be touched look like the words around them: the usual blue of a link cannot be read on the dark of a call. */
+private val plainLink = TextLinkStyles(style = SpanStyle(), pressedStyle = SpanStyle(background = Color(0x40FFFFFF)))
+
 /** [text] in which every word can be touched. */
 fun touchable(text: String, onWord: (String) -> Unit): AnnotatedString = buildAnnotatedString {
     var at = 0
     for (m in ConnectedSpeech.word.findAll(text)) {
         append(text.substring(at, m.range.first))
-        withLink(LinkAnnotation.Clickable(m.value) { onWord(m.value) }) { append(m.value) }
+        withLink(LinkAnnotation.Clickable(m.value, plainLink) { onWord(m.value) }) { append(m.value) }
         at = m.range.last + 1
     }
     append(text.substring(at))

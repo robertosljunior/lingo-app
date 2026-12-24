@@ -1,12 +1,18 @@
 package app.lingo.speak
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import app.lingo.core.people.People
 import app.lingo.speak.data.Profile
@@ -48,6 +54,24 @@ class WordsTest {
         assertEquals("Don't worry, it's a quiet room!", t.text)
         val links = t.getLinkAnnotations(0, t.length)
         assertEquals(listOf("Don't", "worry", "it's", "a", "quiet", "room"), links.map { t.text.substring(it.start, it.end) })
+    }
+
+    /** On the emulator the captions came out in dark blue on black, underlined word by word: the style of a link. */
+    @Test
+    fun aCaptionIsWhiteOnTheDark() {
+        val dark = androidx.compose.ui.graphics.Color(0xFF070B1E)
+        ui.show {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(dark).padding(20.dp)) {
+                androidx.compose.material3.Text(touchable("Come in, have a seat. You said you wanted to talk about something?") { }, color = androidx.compose.ui.graphics.Color.White)
+            }
+        }
+        val picture = ui.onRoot().captureToImage().toPixelMap()
+        var bright = 0
+        for (x in 0 until picture.width) for (y in 0 until picture.height) picture[x, y].let { c ->
+            if (c.red > 0.9f && c.blue > 0.9f) bright++
+            assertTrue("a coloured letter at $x $y: $c", c.blue - c.red < 0.25f)
+        }
+        assertTrue("$bright bright points", bright > 500)
     }
 
     @Test
