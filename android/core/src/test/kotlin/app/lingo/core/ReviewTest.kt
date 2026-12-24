@@ -238,4 +238,32 @@ class ReviewTest {
         val d = SpokenAnswer.compare("You must stop here.", "You can stop here.", "must", 1)
         assertEquals(KeyWord.Verdict.MISSED, KeyWord(TestData.lexicon).judge("must", d, null))
     }
+
+    /** A better way of saying something needs something that was said. */
+    @Test
+    fun suggestionsQuoteTheLearner() {
+        val said = listOf("I am agree with you", "Yesterday I go to the beach with my son", "It was very good")
+        fun way(a: String, b: String) = Prompts.BetterWay(a, b, "porque sim")
+        val r = Prompts.CallReview(
+            "Boa!",
+            listOf(
+                way("I'm agree with you.", "I agree with you."), way("Yesterday I go to beach with my son", "Yesterday I went to the beach with my son."),
+                way("I like very much pizza", "I like pizza a lot."), way("It was very good", "It was very good."),
+            ),
+        ).grounded(said)
+        assertEquals(listOf("I am agree with you", "Yesterday I go to the beach with my son"), r.betterWays.map { it.said })
+        assertEquals("Boa!", r.praise)
+    }
+
+    /** "Tom, are you sure?" is for Tom. */
+    @Test
+    fun whoIsCalledAnswers() {
+        val s = Prompts.situation(Prompts.SceneDraft("Churrasco", "Combinar.", "a garden", "a friend", "two friends", listOf("a", "b", "c"), listOf("x"), "Hi! Who brings the drinks?"), 2.0, "custom-1")
+        val own = Scenario(s, "olivia", opener = "", others = listOf("tom", "priya"))
+        for (name in listOf("Tom", "Priya", "Olivia")) repeat(12) { seed ->
+            val g = GroupTalk(GroupScene.improvised(own), own.cast, "Ana", Random(seed)).apply { open() }
+            val first = g.answer("$name, I think you always bring the wrong drinks to the party").cues.first { it.who != null && it.text.isNotEmpty() }
+            assertEquals("$seed: ${first.text}", name, first.who!!.name)
+        }
+    }
 }

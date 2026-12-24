@@ -29,6 +29,9 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     private var question = ""
     private var asker: Person = cast.first()
 
+    /** Whom the learner has just called by name: that person answers, as people do. */
+    private var called: Person? = null
+
     fun open(): List<Cue> = beat()
 
     /** The next written moment, for a language model to play in its own words; empty when the scene is over. */
@@ -46,6 +49,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun answer(heard: String): Answer {
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
+        called = cast.firstOrNull { p -> words.any { it == p.name.lowercase() } }
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
         if (leaving(heard)) return finish(emptyList())
         when {
@@ -131,12 +135,15 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         }
     }
 
-    /** Ready-made lines: A is whoever asked the question, B is one of the others. */
+    /** Ready-made lines: A is whoever asked the question, B is one of the others. Whoever was called by name speaks first. */
     private fun say(options: List<String>): List<Cue> {
         val o = options.filter { it !in used }.ifEmpty { options.also { used.removeAll(it.toSet()) } }.random(random)
         used += o
-        val people = listOf(asker) + cast.filter { it != asker }.shuffled(random)
-        return o.split(" | ").flatMap { perform(ScriptLine.parse(it), people) }
+        val lines = o.split(" | ")
+        val others = cast.filter { it != asker }.shuffled(random)
+        // The letter of the first line goes to the one who was called.
+        val people = called?.let { c -> if (lines.first().startsWith("B")) listOf((cast - c).random(random), c) + cast.filter { it != c } else listOf(c) + (cast - c).shuffled(random) } ?: (listOf(asker) + others)
+        return lines.flatMap { perform(ScriptLine.parse(it), people.distinct()) }
     }
 
     /** The question inside a line, with the few words before it when they are needed to understand it. */

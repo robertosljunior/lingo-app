@@ -1,7 +1,9 @@
 package app.lingo.core.scenario
 
 import app.lingo.core.content.Decency
+import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.People
+import app.lingo.core.speech.SpokenText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -192,7 +194,18 @@ object Prompts {
         @SerialName("praise_pt") val praise: String = "",
         @SerialName("better_ways") val betterWays: List<BetterWay> = emptyList(),
         val memories: List<String> = emptyList(),
-    )
+    ) {
+        /**
+         * Only what can be shown to be true. A small model likes to correct sentences that nobody said: a better way needs
+         * a sentence of the learner behind it, which is then quoted as it was, and has to be a different one.
+         */
+        fun grounded(said: List<String>): CallReview = copy(
+            betterWays = betterWays.mapNotNull { b ->
+                val real = said.maxByOrNull { SpokenAnswer.compare(it, b.said).matched }?.takeIf { SpokenAnswer.compare(it, b.said).matched >= 0.7 } ?: return@mapNotNull null
+                b.copy(said = real).takeIf { SpokenText.words(real).map(String::lowercase) != SpokenText.words(b.natural).map(String::lowercase) && b.natural.isNotBlank() }
+            }.distinctBy { it.said },
+        )
+    }
 
     @Serializable
     data class BetterWay(val said: String, val natural: String, @SerialName("why_pt") val why: String)

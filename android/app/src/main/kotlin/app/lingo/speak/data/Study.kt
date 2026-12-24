@@ -210,7 +210,8 @@ class Study(
     }
 
     /** What the language model has to say about a call whose report is already open. */
-    suspend fun addReview(p: Profile, sessionId: Long, review: Prompts.CallReview) = withContext(Dispatchers.Default) {
+    suspend fun addReview(p: Profile, sessionId: Long, written: Prompts.CallReview) = withContext(Dispatchers.Default) {
+        val review = written.grounded(dao.turns(sessionId).filter { it.byLearner }.map { it.text })
         together {
             dao.session(sessionId)?.let { row ->
                 review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = (row.scenario()?.cast?.map { c -> c.id } ?: listOfNotNull(row.personId)).joinToString(FactRow.AND), text = it.trim().trimEnd('.'), atMillis = clock()) }) }

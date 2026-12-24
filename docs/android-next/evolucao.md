@@ -122,10 +122,10 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 63 | Pedir esclarecimento | **Falta** | feito · `105a247`: explica a palavra, refaz a pergunta em inglês mais fácil e admite quando não sabe |
 | 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
 | 65 | Conversa longa | **Parte.** Só com o modelo | a fazer |
-| 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | a fazer |
+| 66 | Participar de um grupo | **Parte.** Quem responde é sorteado | em parte · quem você chama pelo nome responde primeiro |
 | 67 | Interrupção natural | **Parte.** Por toque | a fazer |
 | 68 | Tempo para pensar | **Parte.** Depende do nível; corta em 24 s | a fazer |
-| 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | a fazer |
+| 69 | Sugestões com origem | **Falta.** Nada confere se a frase foi dita | feito: uma sugestão só aparece se houver uma fala sua por trás, e cita a fala como ela foi |
 | 70 | Criador de cenários | **Parte.** Sem prévia e sem opção sem modelo | a fazer |
 
 ## H · Aulas a partir das minhas dificuldades (P1)
@@ -188,7 +188,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 109 | Legenda que não cobre o rosto | celular do dono | feito · `e6c2097`: visto em emulador, rosto em cima e legenda embaixo |
 | 110 | Dizer se a conversa é livre ou guiada e por quê; não prender o app no roteiro por uma queda antiga | celular do dono | feito · `e6c2097`, `bd8c891`: diz qual é e por quê; uma queda antiga é perdoada uma vez, depois de uma semana |
 | 111 | Certeza do reconhecedor em cada palavra: o personagem pede para repetir em vez de seguir como se tivesse entendido | leitura do código | feito · `c51a216`: limite de 0,7 medido em 500 frases de alunos |
-| 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | a fazer |
+| 112 | Perceber fala em português e convidar a dizer em inglês | leitura do código | em parte · pronto no app, desligado até o laboratório (`tongue.py`) mostrar que não confunde sotaque brasileiro com português |
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | a fazer |
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | feito: a ligação espera, e a palavra aparece em até três frases de verdade, com tradução e som |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
