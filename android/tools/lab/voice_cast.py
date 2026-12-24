@@ -1,6 +1,6 @@
 """Which of the ready-made voices of Phonon suits which person of the app, and how each keeps the pace of a conversation (V05-08).
 
-usage: python voice_cast.py say <folder of the model> <part> <of parts> <out folder>
+usage: python voice_cast.py say <folder of the model> <part, or boys> <of parts> <out folder>
        python voice_audit.py score <out folder> <parakeet folder> <scores.json>
        python voice_cast.py table <folder with scores>
 
@@ -26,6 +26,8 @@ from phonon import Phonon, fetch  # noqa: E402
 NOBODY = ("Captain Silas Blackwater", "Morwenna of the Deep", "Old Mortlake", "Azgorath", "The Thing Under the Stairs", "Vyrmathrax the Ancient", "Grub the Ogre")
 YOUNG = ("Freya", "Elodie-Rose", "Lottie", "Zoey", "Marlowe", "Brooklyn", "Juniper", "Tilly", "Maeve")
 PACES = (0.0, .3, .6, 1.0, 1.6)
+# Boys of eleven and twelve: young men with a smaller throat, or, as in films, a woman's voice that is hardly changed.
+BOYS = {"Teddy": (1.22, 1.32), "Fennick the Young Elf": (1.32, 1.45), "Toby": (1.32,), "Alfie": (1.32,), "Juniper": (1.12,), "Tilly": (1.12,), "Elodie-Rose": (1.22,), "Marlowe": (1.22,), "Brooklyn": (1.22,)}
 
 
 def cast(folder):
@@ -40,12 +42,13 @@ def say(folder, part, parts, out):
     from scipy.signal import resample_poly
     from voice_rivals import lines
     os.makedirs(out, exist_ok=True)
-    mine = cast(folder)[int(part)::int(parts)]
+    boys = part == "boys"
+    mine = [r for r in cast(folder) if r["name"] in BOYS] if boys else cast(folder)[int(part)::int(parts)]
     fetch(folder, [r["voice_id"] for r in mine])
     p = Phonon(folder, "fp32")
     clips = []
     for r in mine:
-        some = [(d, 1.0) for d in PACES] + ([(.6, 1.12), (.6, 1.22)] if r["name"] in YOUNG else [])
+        some = [(1.6, q) for q in BOYS[r["name"]]] if boys else [(d, 1.0) for d in PACES] + ([(.6, 1.12), (.6, 1.22)] if r["name"] in YOUNG else [])
         for delta, pitch in some:
             rng = np.random.default_rng(1)
             for q in lines("dev")[::2]:
@@ -63,7 +66,7 @@ def say(folder, part, parts, out):
 
 def table(folder):
     rows = [c for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for c in json.load(open(f))]
-    base = {w: np.mean([c["natural"] for c in rows if c["who"] == w and c["arm"] == "0.3/1.0"]) for w in {c["who"] for c in rows}}
+    base = {w: np.mean([c["natural"] for c in rows if c["who"] == w and c["arm"] in ("0.3/1.0",) or c["who"] == w and c["arm"].startswith("1.6/") and c["arm"] != "1.6/1.0"]) for w in {c["who"] for c in rows}}
     print("natural: a guess of a network, 1 to 5. wpm: words a minute, pauses included. loud: of the spoken parts, dB. hz: middle of the melody\n")
     for w in sorted(base, key=lambda w: -base[w]):
         some = [c for c in rows if c["who"] == w]

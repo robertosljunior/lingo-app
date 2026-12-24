@@ -9,16 +9,16 @@ import kotlinx.coroutines.launch
 
 /** What has to be known at the moment of a line. It is asked every time: memory, files and options change during a call. */
 interface VoiceFacts {
-    /** The learner has turned the experiment on. */
-    fun wanted(owner: Long): Boolean
+    /** What this learner asked for instead of the usual voices, the favourite first. */
+    fun wanted(owner: Long): List<Engine>
 
-    /** What stands in the way of the experiment here and now, in this order: files, phone, memory, speed, rest. */
-    fun obstacle(line: Line): Reason?
+    /** What stands in the way of [engine] here and now, in this order: files, phone, memory, speed, rest, the part of the app. */
+    fun obstacle(engine: Engine, line: Line): Reason?
 
-    /** What the voice of [person] can do with [engine]; null when there is none that passed. */
+    /** What the voice of [person] can do with [engine]; null when this person has none there. */
     fun ability(engine: Engine, person: String): Ability?
 
-    /** Who speaks for this person when nothing else was asked for. */
+    /** Who speaks for this person when nothing else was asked for, and when nothing else works. */
     fun usual(person: String): Engine
 }
 
@@ -39,76 +39,71 @@ class Choice(val ability: Ability, val asked: Engine, val because: Reason?) {
 
 /**
  * The one place where it is decided who speaks. The wish of the learner first, then the files, the phone, the voice of this
- * person, and what the line is for: if any of them says no, the usual voice speaks and the reason is kept.
+ * person, and what the line is for: if any of them says no, the next wish is looked at, and at the end the usual voice speaks. Why
+ * it was not the favourite is kept.
  */
 class Router(private val facts: VoiceFacts) {
-    fun choose(line: Line): Choice {
-        val usual = checkNotNull(facts.ability(facts.usual(line.person), line.person)) { "${line.person} has no voice" }
-        if (!facts.wanted(line.owner)) return Choice(usual, usual.engine, null)
-        val reason = facts.obstacle(line)
-        val ability = facts.ability(Engine.QWEN, line.person)
-        return if (reason != null) Choice(usual, Engine.QWEN, reason) else if (ability == null) Choice(usual, Engine.QWEN, Reason.NO_VOICE) else Choice(ability, Engine.QWEN, null)
+    /** @param tired engines that failed for this person in this call, and why */
+    fun choose(line: Line, tired: Map<Engine, Reason> = emptyMap()): Choice {
+        val usual = facts.usual(line.person)
+        val wishes = facts.wanted(line.owner).filter { it != usual }
+        var why: Reason? = null
+        for (e in wishes) {
+            val reason = tired[e] ?: facts.obstacle(e, line)
+            val ability = if (reason == null) facts.ability(e, line.person) else null
+            if (ability != null) return Choice(ability, wishes.first(), why)
+            why = why ?: reason ?: Reason.NO_VOICE
+        }
+        return Choice(checkNotNull(facts.ability(usual, line.person)) { "${line.person} has no voice" }, wishes.firstOrNull() ?: usual, why)
     }
 }
 
 /**
- * Says lines with whoever the [router] names, keeps what was said, and helps out once with the usual voice when the
- * experiment fails before anybody has heard anything. After the first sound nobody begins again: half a sentence twice, in
- * two voices, is worse than half a sentence.
+ * Says lines with whoever the [router] names, keeps what was said, and helps out with the next voice when one fails before anybody
+ * has heard anything. After the first sound nobody begins again: half a sentence twice, in two voices, is worse than half a sentence.
  *
- * @param patience how long the experiment may take to its first sound, in milliseconds
- * @param failed told about every failure of the experiment, which has a guard of its own
+ * @param usual who speaks for a person when everything else fails
+ * @param patience how long a voice that somebody asked for may take to its first sound, in milliseconds
+ * @param failed told about every failure of such a voice; each has a guard of its own
  */
 class Speaking(
-    private val router: Router, private val usual: (String) -> Ability, private val makers: Map<Engine, Maker>, private val kept: Kept,
-    private val patience: Long = 6000, private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val failed: (Reason) -> Unit = {}, private val note: (Said) -> Unit = {},
+    private val router: Router, private val usual: (String) -> Engine, private val makers: Map<Engine, Maker>, private val kept: Kept,
+    private val patience: (Engine) -> Long = { 6000 }, private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val failed: (Engine, Reason) -> Unit = { _, _ -> }, private val note: (Said) -> Unit = {},
 ) {
-    private val turned = HashMap<String, Reason>()
+    private val tired = HashMap<String, Map<Engine, Reason>>()
 
-    /** A new call, lesson or switch: whoever had to help out may be asked again. */
+    /** A new call, lesson or switch: whoever failed may be asked again. */
     @Synchronized
-    fun begin() = turned.clear()
+    fun begin() = tired.clear()
 
-    /** Within one call a person keeps the voice they have: after a failure they stay with the usual one. */
-    @Synchronized
-    private fun choice(line: Line): Choice {
-        val c = router.choose(line)
-        val why = turned[line.person] ?: return c
-        return if (c.engine == Engine.QWEN) Choice(usual(line.person), Engine.QWEN, why) else c
-    }
-
-    /** What would be done with the pace and the melted words, for who has to prepare the player or the screen. */
-    fun choose(line: Line): Choice = choice(line)
+    /** Within one call a person keeps the voice they have: after a failure they stay with the one that helped out. */
+    fun choose(line: Line): Choice = router.choose(line, synchronized(this) { tired[line.person].orEmpty() })
 
     /** Whether this line can be heard at once. */
-    fun ready(line: Line): Boolean = kept.has(Kept.name(line, choice(line).ability))
+    fun ready(line: Line): Boolean = kept.has(Kept.name(line, choose(line).ability))
 
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said {
-        val c = choice(line)
         val began = clock()
-        val name = Kept.name(line, c.ability)
-        kept.find(name)?.let { clip ->
-            val went = onChunk(clip.chunk())
-            return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
+        while (true) {
+            val c = choose(line)
+            val name = Kept.name(line, c.ability)
+            kept.find(name)?.let { clip ->
+                val went = onChunk(clip.chunk())
+                return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
+            }
+            val last = c.engine == usual(line.person)
+            val said = attempt(line, c, name, began, last, onChunk).also(note)
+            val end = said.ending as? Ending.Failed ?: return said
+            if (last) return said
+            val why = if (end.why == LATE) Reason.TOO_SLOW else Reason.RESTING
+            failed(c.engine, why)
+            synchronized(this) { tired[line.person] = tired[line.person].orEmpty() + (c.engine to why) }
+            if (end.heard) return said
+            // Nothing was heard yet: the next one says it. Each is asked once, and the usual voice is the last.
         }
-        val first = attempt(line, c, name, began, onChunk)
-        val end = first.ending
-        if (end !is Ending.Failed || c.engine != Engine.QWEN) return first.also(note)
-        failed(if (end.why == LATE) Reason.TOO_SLOW else Reason.RESTING)
-        synchronized(this) { turned[line.person] = if (end.why == LATE) Reason.TOO_SLOW else Reason.RESTING }
-        note(first)
-        if (end.heard) return first
-        // Nothing was heard yet: the usual voice says it, once.
-        val help = Choice(usual(line.person), Engine.QWEN, if (end.why == LATE) Reason.TOO_SLOW else Reason.RESTING)
-        val again = Kept.name(line, help.ability)
-        kept.find(again)?.let { clip ->
-            val went = onChunk(clip.chunk())
-            return Said(Engine.QWEN, help.engine, help.because, help.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
-        }
-        return attempt(line, help, again, began, onChunk).also(note)
     }
 
-    private suspend fun attempt(line: Line, c: Choice, name: Kept.Name, began: Long, onChunk: (Chunk) -> Boolean): Said {
+    private suspend fun attempt(line: Line, c: Choice, name: Kept.Name, began: Long, last: Boolean, onChunk: (Chunk) -> Boolean): Said {
         val parts = ArrayList<Chunk>()
         var first = -1L
         var stopped = false
@@ -119,8 +114,8 @@ class Speaking(
         fun wanted() = !stopped && !late && broken == null
         val ending = try {
             coroutineScope {
-                val watch: Job? = if (c.engine == Engine.QWEN) launch {
-                    delay(patience)
+                val watch: Job? = if (!last) launch {
+                    delay(patience(c.engine))
                     if (!sounded.isCompleted) late = true
                 } else null
                 try {
@@ -157,8 +152,8 @@ class Speaking(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            // An OutOfMemoryError of the experiment is a failure like any other: the call goes on with the usual voice.
-            if (c.engine != Engine.QWEN) throw e
+            // Also when there is no memory left for it: the call goes on with another voice. Behind the usual one there is nobody.
+            if (last) throw e
             Ending.Failed(e.javaClass.simpleName + (e.message?.let { ": ${it.take(80)}" } ?: ""), parts.isNotEmpty())
         }
         val clip = Clip.of(parts)

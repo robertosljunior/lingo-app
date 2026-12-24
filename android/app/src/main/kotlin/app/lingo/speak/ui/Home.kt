@@ -150,7 +150,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
         }
         // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
         val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(NEWS)
-        if (news < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
+        if (news < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, news, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
         plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.let { c ->
             CallCard(c.scenario, Modifier.padding(top = 20.dp), onCall = { nav.call(c.scenario) }, onOther = { turn++ })
         }
@@ -175,25 +175,34 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
 }
 
 /** Goes up when a version brings something that nobody would find alone. */
-const val NEWS = 1
+const val NEWS = 2
 
 /** Told once, only to whoever knew the app before, and only as much as they want: the call below is what they came for. */
 @Composable
-private fun News(child: Boolean, modifier: Modifier = Modifier, onSeen: () -> Unit) {
+private fun News(child: Boolean, seen: Int, modifier: Modifier = Modifier, onSeen: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Panel(modifier) {
         Text("Novo no Lingo", style = T.strong, color = L.c.ink)
-        val told = listOf(
-            "Na ligação, toque numa palavra da legenda para ver o que ela quer dizer.",
-            "Pergunte do seu jeito: as pessoas lembram do que você escolheu, e esperam quando você para para pensar.",
-            "Se escapar português, alguém ajuda você a dizer em inglês.",
-            "Em Progresso, veja como saem os seus dois sons de “i”, como em ship e sheep.",
-        ) + if (child) emptyList() else listOf("Em Opções: notas em palavras no lugar de números, e interromper falando, para quem usa fone.")
-        if (open) told.forEach { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+        if (open) newsSince(seen, child).forEach { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
         Buttons(Modifier.padding(top = 12.dp)) {
             if (!open) QuietButton("Ver") { open = true }
             QuietButton(if (open) "Entendi" else "Agora não", onClick = onSeen)
         }
+    }
+}
+
+/** What came after the news number [seen], the latest first: nobody is told the same twice. */
+internal fun newsSince(seen: Int, child: Boolean): List<String> = buildList {
+    if (seen < 2) {
+        add("Quem fala inglês emenda as palavras: “not at all” sai quase como uma palavra só. Agora o Lingo ouve se você emendou, e mostra onde.")
+        add("Quando não dá para ter certeza, ele não diz nada. E isso não muda a sua nota.")
+    }
+    if (seen < 1) {
+        add("Na ligação, toque numa palavra da legenda para ver o que ela quer dizer.")
+        add("Pergunte do seu jeito: as pessoas lembram do que você escolheu, e esperam quando você para para pensar.")
+        add("Se escapar português, alguém ajuda você a dizer em inglês.")
+        add("Em Progresso, veja como saem os seus dois sons de “i”, como em ship e sheep.")
+        if (!child) add("Em Opções: notas em palavras no lugar de números, e interromper falando, para quem usa fone.")
     }
 }
 

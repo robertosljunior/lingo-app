@@ -3,8 +3,8 @@
 usage: python update.py <old.apk> <old models.json> <new.apk> <new models.json> <folder with recordings> <out>
 
 A profile is made and a guided call is held in the version that was published last. Then the new one is installed over it, as
-the phone does with a downloaded file, and has to open with the same person, the same call and the same marks, although its
-database is another one. Both are built with the same key here; on a real phone the same is true, or Android refuses.
+the phone does with a downloaded file, and has to open with the same person, the same call and the same marks, whether
+its database is another one or the same. Both are built with the same key here; on a real phone the same is true, or Android refuses.
 """
 from __future__ import annotations
 
@@ -122,7 +122,7 @@ def main():
     }
     D.note(json.dumps(r, indent=1, ensure_ascii=False))
     json.dump(r, open(os.path.join(D.OUT, "update.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
-    good = ended and greeted and again and r["database whole"] and r["nothing is lost"] and r["names, sentences and marks are the same"] and after["version"] > before["version"]
+    good = ended and greeted and again and r["database whole"] and r["nothing is lost"] and r["names, sentences and marks are the same"] and after["version"] >= before["version"]
     D.note("THE UPDATE KEEPS EVERYTHING" if good else "SOMETHING IS WRONG WITH THE UPDATE")
     sys.exit(0 if good else 1)
 

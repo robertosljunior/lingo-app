@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+      matrix: { part: [boys] } # and 0 to 7 for everybody: done on 24/12/2026, run 51670126754
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

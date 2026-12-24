@@ -45,6 +45,7 @@ import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.ui.LessonScreen
 import app.lingo.speak.ui.NEWS
+import app.lingo.speak.ui.newsSince
 import app.lingo.speak.ui.HomeScreen
 import app.lingo.speak.ui.ProgressScreen
 import app.lingo.speak.ui.Report
@@ -422,6 +423,18 @@ class HistoryTest {
         ui.onNodeWithText("Entendi").performScrollTo().performClick()
         ui.waitUntil(20_000) { !seen("Novo no Lingo") }
         assertEquals(NEWS, runBlocking { kit.settings.news(ana.id).first() })
+    }
+
+    /** Whoever read the news of the version before is only told what came after it. */
+    @Test
+    fun nobodyIsToldTheSameTwice() {
+        runBlocking { kit.dao.addToDay(ana.id, kit.study.today() - 1, 10, 60_000, 1, 0); kit.settings.setNews(ana.id, 1) }
+        ui.show { HomeScreen(ana, rememberNavController()) }
+        wait("Novo no Lingo")
+        ui.onNodeWithText("Ver").performScrollTo().performClick()
+        wait("emenda as palavras")
+        assertFalse(seen("toque numa palavra"))
+        assertTrue(newsSince(NEWS, false).isEmpty() && newsSince(0, true).size == 6)
     }
 
     @Test
