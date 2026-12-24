@@ -31,8 +31,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+      # The Java of Ubuntu itself: on 24 December 2026 the makers of Temurin took their download service offline because of a security
+      # incident, and asked not to be tried again by machines.
+      - run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q openjdk-21-jdk-headless > /dev/null && echo "JAVA_HOME=$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/javac)")")" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
       - run: cd android && ./gradlew :core:test --tests '*QwenTest' :core:bench --console=plain -q
       - uses: actions/upload-artifact@v4
@@ -57,7 +58,7 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install -q qwen-tts==0.1.1 sherpa-onnx==2.0.4 soundfile scipy numpy tokenizers
+          pip install -q qwen-tts==0.1.1 sherpa-onnx==2.0.4 soundfile scipy numpy
           python -c "from huggingface_hub import snapshot_download as d; d('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', revision='5ecdb67327fd37bb2e042aab12ff7391903235d3', local_dir='design')"
           python android/tools/lab/qwen.py design design tries ${{ matrix.people }}
           rm -rf design
@@ -71,8 +72,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "voices-${{ strategy.job-index }}", path: voices, retention-days: 60 }
 
-  # The official programme with its ready-made speakers: which of its parameters do anything.
+  # The official programme with its ready-made speakers: which of its parameters do anything. Answered once (run 51674728620), and only
+  # asked again on purpose.
   official:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -112,8 +115,7 @@ jobs:
     env: { LINGO_QWEN: "${{ github.workspace }}/pack", LINES: android/tools/lab/data/voice_lines.tsv, ON: "${{ matrix.on == 'ubuntu-latest' && 'x86' || 'arm' }}" }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+      - run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q openjdk-21-jre-headless > /dev/null && echo "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/java)")" >> "$GITHUB_PATH"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - uses: actions/download-artifact@v4
@@ -122,7 +124,7 @@ jobs:
         with: { pattern: "voices-*", path: pack/voices, merge-multiple: true }
       - name: The converted model, every file checked
         run: |
-          pip install -q onnxruntime==1.32.0 tokenizers numpy soundfile
+          pip install -q onnxruntime==1.32.0 tokenizers==0.23.3 numpy soundfile
           python android/tools/lab/qwen.py fetch pack int4 int8
           lscpu | grep -E "Model name|^CPU\(s\)"; free -g | head -2
       - name: Two programmes, the same codes
