@@ -1,6 +1,7 @@
 # Calls with several people. Format:
 # ## domain | title (pt) | place id | who the learner is | level 1-5 | kid or adult or all | who can play it: a+b, c+d+e
 # mission, goals, words: as in scenarios.txt
+# 1 2 3 and = word   as in scenarios.txt
 # x: one / two / three     something that changes every time, used as {x}
 # A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
 # [laugh] laughs   ! sound, played by the game or the place
@@ -13,7 +14,13 @@
 ## friends | O mundo de blocos | game | a player on the team | 1 | kid | mei+noah, zoe+noah, marcus+zoe, noah+rohan, noah+camila
 mission: Construir um abrigo com o time antes que a noite chegue.
 goals: Say what you want to build | Tell the team what you need | Decide what to do about the zombies
+1 I want to build a castle with a big door. | Let's make a tree house! | Can we do a tall tower?
+2 I need more wood. | Give me some stone, please. | We don't have a light. Can somebody bring one?
+3 Let's close the door and stay inside. | I will fight them with my sword! | Run! Go up the tree!
 words: build, dig, wood, night, careful
+= stone | hard grey rock from the ground | pedra
+= share | when everybody can have some | dividir
+= strange | not normal, a bit funny | estranho
 thing: a castle / a tree house / a tall tower / a house under the water
 find: a cave full of gold / a lost treasure map / a baby dragon / a secret door
 A: Okay, we are all in! {name}, can you hear us?
@@ -62,7 +69,14 @@ B: {name}, what is the first thing you want in our city?
 ## friends | Corrida de kart | game | a driver in the race | 2 | all | sofia+camila, mei+noah, lily+rohan, marcus+zoe, tom+rohan
 mission: Disputar a corrida e tirar sarro (de leve) dos adversários.
 goals: Say which driver you choose | Say what is happening in the race | Say how you feel after the race
+1 I'm the blue dragon! | I'll take the cat. | Can I be the robot?
+2 I'm behind you, and I'm going very fast! | I hit the banana! | You are first and I'm last.
+3 I'm so happy, I won! | I'm a bit angry, because I lost. | That was fun, my hands are still shaking.
 words: fast, turn, behind, win, slow down
+= polite | nice to other people, always says please | educado
+= shortcut | a shorter road that gets you there first | atalho
+= lap | one time around the road | volta da corrida
+= threw | sent it through the air with a hand | jogou
 track: the ice road / the jungle road / the moon road / the candy road
 A: Everybody ready? I'm choosing the turtle. He's slow, but he's polite.
 B~ I'm the monkey! The monkey always wins!
@@ -106,7 +120,13 @@ A: {name}, what do you play with your friends or your family?
 ## adventure | A torre impossível | game | a player trying to reach the top | 2 | kid | zoe+noah, lily+rohan, noah+rohan, zoe+camila
 mission: Chegar ao topo da torre ajudando os amigos.
 goals: Tell a friend where to jump | Ask for help | Say what you will do at the top
+1 Jump to the left! | Go on the red box now. | Not that one! The next one is safe.
+2 Can you hold the door for me? | I fell. Please wait for me! | Help me, I can't get up there.
+3 I'm going to dance when we get there. | I'll write my name on the wall. | We will take a photo together.
 words: jump, left, right, careful, wait
+= stuck | when you can't move or get out | preso
+= scariest | the thing that makes you most afraid | mais assustador
+= hold | keep it with your hand, don't let it go | segurar
 floor: made of jelly / full of lava / made of ice / covered with moving boxes
 A: This is the hardest tower in the game. I tried it fifty times.
 B~ Fifty? I tried it a hundred times!
@@ -150,7 +170,14 @@ A: {name}, what do you usually eat when you play?
 ## friends | Quem é o espião? | party | one of the players | 3 | all | olivia+aoife+tom, mei+marcus+priya, grace+leila+sofia, amina+lindiwe+olivia
 mission: Descobrir quem não sabe o lugar secreto, só fazendo perguntas.
 goals: Ask a question to find the spy | Defend yourself | Say who you think the spy is and why
+1 Do you wear a uniform there? | How often do you go to this place? | Can you eat in there?
+2 It's not me! I have the same card as you. | I'm not the spy, I just talk slowly. | Why me? I answered every question.
+3 I think it's you, because you didn't answer my question. | It's Tom. He looks nervous. | My vote is for you, you drank all your water.
 words: secret, suspicious, clue, guess, pretend
+= pretend | act like something is true when it isn't | fingir
+= spy | a person who looks for secrets | espião
+= thirsty | when you need to drink water | com sede
+= vote | choose one person, everybody together | votar
 A: Right, the rules. We all have a card with the same place on it. But one of us is the spy, and the spy's card is empty.
 B: So the spy has to pretend.
 C~ I'm not the spy, by the way.
@@ -192,7 +219,12 @@ B: {name}, are you good at lying, or does your face tell everything?
 ## friends | Que bicho eu sou? | home | the one who guesses | 2 | all | lindiwe+amina, lily+rohan, olivia+lily, marcus+zoe, dorothy+tom, isla+lindiwe
 mission: Adivinhar os animais e inventar um para eles adivinharem.
 goals: Ask yes or no questions | Make a guess | Describe an animal without saying its name
+1 Does it live in the water? | Is it bigger than a horse? | Can it fly?
+2 Is it an elephant? | I think it's a penguin! | It must be a snake.
+3 It's small, it has long ears and it jumps. | It lives in Africa and it has a very long neck. | It sleeps all day and eats mice.
 words: wild, heavy, feathers, dangerous, guess
+= guess | say what you think it is, without knowing | adivinhar
+= most like you | the one that is nearly the same as you | mais parecido com você
 animal: a penguin / an owl / a hippo / an octopus / a camel
 A: I'm thinking of an animal. You two can ask me questions, but I only say yes or no.
 B~ Is it a dog?
@@ -227,7 +259,13 @@ A: {name}, which animal is most like you? Tell us why.
 ## home | Domingo em família | kitchen | a guest at the family lunch | 2 | all | tom+dorothy, sofia+camila, priya+rohan, marcus+zoe, arjun+priya
 mission: Participar do almoço de domingo sem tomar partido (ou tomando).
 goals: Talk about a dish from your family | Say who cooks best at home | Offer to help
+1 At home we eat rice and beans with meat. | My family makes a cake with corn. | On Sundays we have barbecue.
+2 My grandmother cooks best. | My dad, he makes great pasta. | Nobody is better than my mum in the kitchen.
+3 I can cut the vegetables. | Let me set the table. | Do you want me to wash the dishes?
 words: recipe, salt, taste, set the table, dessert
+= set the table | put the plates, knives and forks on it | pôr a mesa
+= burned | cooked too much, until it was black | queimou
+= dessert | the sweet thing after lunch | sobremesa
 dish: soup / chicken / rice / potatoes
 ! dishes
 A: {name}, you're just in time! We're making {dish}.
@@ -273,7 +311,13 @@ A: What do you think, {name}? What would you cook for us, and how do you make it
 ## friends | Festa surpresa | home | the third member of the secret team | 2 | all | olivia+aoife, marcus+zoe, grace+leila, mei+noah, amina+lindiwe, isla+aoife
 mission: Planejar a festa sem que o aniversariante descubra.
 goals: Suggest a place or a day | Offer to bring something | Help to keep the secret
+1 We can do it at my house. | What about Saturday night? | The park is good, if it doesn't rain.
+2 I'll bring the drinks. | I can make some sandwiches. | Let me take care of the music.
+3 Say you are at the dentist. | I'm not going to tell anybody. | We can tell her that it's just a normal dinner.
 words: surprise, cake, invite, hide, keep a secret
+= surprise party | a party that the person doesn't know about | festa surpresa
+= candles | little lights made of wax, on a cake | velas
+= shout | say something very loudly | gritar
 who: Tom / Priya / Elena / Sofia
 A: Are you alone, {name}? Nobody can hear this.
 B: It's {who}'s birthday next week, and we're planning a surprise party!
@@ -318,7 +362,14 @@ A: {name}, one last thing. What do we all shout when the door opens?
 ## home | Quem quebrou o vaso? | home | the judge of the family | 3 | all | priya+rohan, olivia+lily, sofia+camila, mei+noah, marcus+zoe
 mission: Ouvir os dois lados e decidir quem conta a verdade.
 goals: Ask what happened | Ask for details | Say what you decided and why
+1 What happened here? | Who broke the vase? | What did you do this morning?
+2 What time was it? | Was the window open? | Which book were you reading, and where?
+3 I think you did it, because the story is impossible. | You have to buy a new vase, because you broke it. | I believe you, there was hair on the floor.
 words: broke, happened, fell, truth, promise
+= vase | a glass or pot for flowers | vaso
+= judge | the person who decides what is right | juiz
+= upside down | when the top is at the bottom | de cabeça para baixo
+= noise | a sound you don't like | barulho
 animal: the cat / the wind / a very small bird / the neighbour's dog
 ! glass
 A: Good, {name} is here. We need a judge. Somebody broke my favourite vase.
@@ -364,7 +415,13 @@ A: {name}, is there something in your house that you secretly don't like?
 ## friends | Que filme vamos ver? | home | a friend on the sofa | 1 | all | grace+leila, marcus+zoe, tom+dorothy, olivia+aoife, sofia+camila, isla+olivia
 mission: Fazer todo mundo concordar com um filme.
 goals: Say what kind of film you like | Say why you don't like one | Help them choose
+1 I like funny films. | Something with action and cars. | My favourite ones are about space.
+2 I don't like scary films, because I can't sleep after. | Love stories are too slow for me. | Not that one, it's boring.
+3 Let's watch the first one. | You can see one today and the other tomorrow. | I think the film about the fridge is better for everybody.
 words: funny, scary, boring, actor, popcorn
+= fall asleep | start to sleep | pegar no sono
+= moustache | hair between the nose and the mouth | bigode
+= fridge | the cold box for food in the kitchen | geladeira
 A: Okay, film night! What do we want? Something funny?
 B: Something with dinosaurs!
 A~ We watched dinosaurs last week.
@@ -411,7 +468,13 @@ A: So, {name}, what did you think? And what do we watch next week?
 ## home | Um bichinho novo | home | the friend who helps to decide | 1 | all | sofia+camila, olivia+lily, marcus+zoe, priya+rohan
 mission: Ajudar a família a escolher um animal de estimação.
 goals: Say which pet is best | Say what the pet needs | Choose a name
+1 A cat is better, because the flat is small. | I think you should get a fish. | A dog is the best friend.
+2 It needs food and water every day. | You have to walk him in the morning. | Somebody must clean its box.
+3 Call him Max. | I like the name Luna. | What about Biscuit?
 words: pet, feed, walk, cute, noisy
+= take care of | give it food, water and love | cuidar de
+= flat | a home in a building, with other homes | apartamento
+= pony | a very small horse | pônei
 A: {name}, help me, please. {B} wants a pet.
 B~ I want a pony!
 A: We live in a flat.
@@ -458,7 +521,13 @@ A: {name}, please never talk to {B} about elephants. What's your favourite anima
 ## tech | A vovó no celular | home | the patient helper | 2 | all | tom+dorothy, amina+dorothy, olivia+dorothy
 mission: Ensinar a Dorothy a mandar uma foto sem que ninguém perca a paciência.
 goals: Explain what to tap | Check if it worked | Say something nice to her
+1 Touch the little camera on the screen. | Press the round button. | First open the photos, then choose one.
+2 Did it work? | Can you see the picture now? | What is on your screen?
+3 You are learning very fast! | What a beautiful photo! | You did it, well done.
 words: tap, screen, send, button, camera
+= thumb | the short, fat finger | polegar
+= stamp | the small paper you put on a letter | selo
+= makes no sense | nobody can understand it | não faz sentido
 A: {name}, thank goodness. {B} wants to send a photo, and I've explained it four times.
 B: You explained it very fast, love.
 A~ I didn't!
@@ -498,7 +567,13 @@ B: {name}, is there anything you find difficult to learn? Maybe I can help you.
 ## travel | Arrumando a mala | home | the friend with the list | 2 | all | leila+grace, priya+rohan, sofia+camila, aoife+olivia
 mission: Ajudar a fechar uma mala que não fecha.
 goals: Say what they really need | Say what they can leave at home | Ask about the trip
+1 You need a warm coat and a toothbrush. | Take your passports and some money. | Two shirts and one pair of trousers is enough.
+2 Leave the frying pan here. | You don't need six pairs of shoes. | The big books can stay at home.
+3 When are you coming back? | How are you going there? | What will you do on the first day?
 words: pack, suitcase, need, heavy, leave
+= frying pan | what you use to cook eggs | frigideira
+= pair | two things that go together | par
+= elegant | beautiful and with style | elegante
 place: a beach in Portugal / the mountains / New York / a small island
 A: We leave in one hour, and the suitcase doesn't close.
 B~ I'm sitting on it! It still doesn't close!
@@ -541,7 +616,14 @@ A: {name}, we'll bring you something. What would you like from {place}?
 ## work | O projeto atrasado | meeting | the person in charge of the website | 3 | adult | priya+mei, priya+marcus+mei, leila+priya, mei+grace+priya, arjun+mei+priya
 mission: Explicar o atraso e sair da reunião com um plano.
 goals: Explain why the work is late | Ask the team for something you need | Agree on a new date
+1 It's late because the design changed three times. | One person was sick for two weeks. | We had a big problem with the payments page.
+2 I need one more person to test it. | Could you send me the final pictures? | We need the texts from the client before Wednesday.
+3 The fifteenth works for me. | Can we say the end of next month? | I can finish by Friday, if nothing changes.
 words: deadline, delay, finish, priority, on track
+= to be fair | if we look at both sides | para ser justo
+= realistic | something that can really happen | realista
+= sum up | say the important things in a few words | resumir
+= client | the person who pays for the work | cliente
 A: Good morning, everyone. Can you all see my screen?
 B: We can see your holiday photos, {A}.
 A= Oh! Sorry! One second.
@@ -581,7 +663,14 @@ A: {name}, would you do it? Just two or three sentences.
 ## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus, arjun+leila
 mission: Convencer a pessoa séria e a pessoa simpática ao mesmo tempo.
 goals: Introduce yourself | Give a real example of something you solved | Ask them a good question
+1 I'm Paulo, I'm an engineer and I live in Campinas. | My name is Ana and I have worked in schools for ten years. | I studied design, and now I lead a small team.
+2 In my last job the system stopped, and I fixed it during the night. | We were losing clients, so I called each one of them. | Once the truck didn't arrive, and I found another one in an hour.
+3 What does a normal day look like here? | How big is the team? | Why did the last person leave this job?
 words: experience, strength, challenge, team, opportunity
+= gap | a time with nothing in it | intervalo
+= went wrong | did not happen as you wanted | deu errado
+= résumé | the paper about your work and studies | currículo
+= no pressure | relax, it's not so serious | sem pressão
 A: Thank you for joining us, {name}. I'm {A}, and this is {B}.
 B: Hello! Don't be nervous. {A} looks serious, but it's only the face.
 A~ It is a professional face.
@@ -616,7 +705,13 @@ A: [laugh] All right. {name}, do you have any questions for us?
 ## work | Clientes que não concordam | cafe | the designer they hired | 3 | adult | tom+dorothy, tom+priya, aoife+olivia, elena+grace
 mission: Entender o que os dois querem e propor algo que agrade a ambos.
 goals: Ask what each one wants | Suggest an idea that works for both | Agree on the next step
+1 What do you want people to feel here? | Which style do you like, sir? | And you, what is most important for you?
+2 We can paint three walls white and put your old pictures on the other one. | What about modern tables and a big old clock? | One side can be warm and the other side full of light.
+3 I'll send you a drawing next week. | Let's meet on Monday to choose the colours. | I need the size of the room, and then we can start.
 words: wall, colour, cosy, modern, budget
+= both | the two things together | os dois
+= regulars | people who come here every day | clientes de sempre
+= spend | use money to buy things | gastar
 colour: green / dark blue / yellow / orange
 A: So, {name}, this is the place. We want it to look new for the summer.
 B: But not too new.
@@ -658,7 +753,14 @@ A: {name}, what happens next? What do you need from us?
 ## work | Primeiro dia no time | office | the new person on the team | 2 | adult | mei+priya, grace+leila, marcus+elena, priya+amina, arjun+priya
 mission: Se apresentar e descobrir como tudo funciona.
 goals: Say what you did before | Ask how something works | Accept an invitation
+1 I worked in a bank for five years. | Before this I was a teacher. | I was a student, this is my first job.
+2 How does the coffee machine work? | Where do I put my password? | How can I print something?
+3 I'd love to come! | Sure, what time is the dinner? | Thank you, count me in.
 words: desk, password, lunch, break, colleague
+= fair fight | when both are equally strong | briga justa
+= smell fear | know that you are afraid | sentir o cheiro do medo
+= warned | told about a danger before it happens | avisado
+= nothing fancy | something simple | nada chique
 ! typing
 A: Welcome, {name}! This is your desk, that's the kitchen, and that's {B}.
 B~ Hi! I'm more important than the kitchen.
@@ -697,7 +799,14 @@ B: Be honest!
 ## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace, isla+aoife, arjun+priya
 mission: Escolher um presente que agrade a todos, dentro do orçamento.
 goals: Ask who the present is for | Give your opinion about each option | Choose one and say why
+1 Who are you buying it for? | Is it for a man or a woman? | How old is she?
+2 The duck is funny, I like it. | A book is boring for a child. | I think the candle smells bad.
+3 Take the duck, because it will make her laugh. | I choose the book, she reads every night. | The lamp, because it's useful.
 words: present, expensive, useful, wrap, receipt
+= candle | a light made of wax | vela
+= receipt | the paper that shows what you paid | nota, recibo
+= returns | takes it back to the shop | devolve
+= just in case | because we may need it later | por via das dúvidas
 who: my mother / our teacher / a neighbour / our boss
 A: {name}, look at us on the camera. We're in the shop, and we need help.
 B: We need a present for {who}, and we have ten minutes!
@@ -739,7 +848,13 @@ A: {name}, what would you like for your next birthday? We're here anyway.
 ## shopping | A lista do mercado | supermarket | the one who has the list | 1 | all | marcus+zoe, elena+grace, sofia+camila, aoife+priya, mei+noah
 mission: Ditar a lista por vídeo e não deixar que esqueçam nada.
 goals: Say what they need to buy | Say how many or how much | Answer their questions about the food
+1 We need milk and bread. | Get some eggs, please. | First on the list is rice.
+2 Six, please. | Two bottles. | Just one kilo is enough.
+3 I like bananas. | My mum goes shopping on Saturdays. | I'm going to make a soup with it.
 words: milk, eggs, a bag of, how many, cheap
+= trolley | the big basket with wheels | carrinho
+= a bit expensive | it costs a little too much | um pouco caro
+= line | people waiting, one after the other | fila
 fruit: mangoes / strawberries / oranges / bananas
 ! beep
 A: Okay, we're in the supermarket. {name}, you have the list. What do we need?
@@ -781,7 +896,13 @@ A: Of course you do. {name}, your turn. And what are you going to cook with all 
 ## food | Uma pizza para todos | restaurant | the hungry friend | 1 | all | mei+noah, priya+rohan, leila+grace, marcus+zoe, amina+lindiwe
 mission: Fazer um pedido que agrade a mesa inteira.
 goals: Say what you like on a pizza | Say what you can't eat | Order for everybody
+1 I like it with a lot of cheese. | Pepperoni, for me. | Mushrooms and tomatoes are my favourite.
+2 I can't eat nuts. | No milk for me, it makes me sick. | I don't eat meat.
+3 We'd like one big pizza and three juices, please. | Can we have two pizzas, one without cheese, and some water? | For us, a large one with ham, and a cola for each of us.
 words: cheese, slice, without, thirsty, share
+= pineapple | a big yellow fruit with green leaves on top | abacaxi
+= pea | a very small, round, green vegetable | ervilha
+= waiter | the man who brings the food | garçom
 ! dishes
 A: I'm so hungry. Let's get one big pizza for all of us.
 B~ With pineapple!
@@ -819,7 +940,14 @@ A: {name}, what's the best thing you ate this week?
 ## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe, isla+aoife, arjun+leila
 mission: Passar o tempo, resolver o que fazer e não perder o portão.
 goals: Ask what is happening | Suggest something to do while you wait | Decide where to sleep if the flight is cancelled
+1 Why is the flight late? | What did they say? | Is our plane here yet?
+2 Let's play cards. | We could get something to eat. | How about looking at the shops?
+3 I'd find a hotel near here. | We can sleep at my cousin's house. | Let's go back home and try again tomorrow.
 words: delayed, gate, boarding, cancelled, luggage
+= delayed | later than it should be | atrasado
+= gate | the door where you get on the plane | portão
+= cancel | say that it will not happen | cancelar
+= land | when the plane comes down | pousar
 A: {name}, over here! Did you hear? The flight is delayed.
 B: Again! First one hour, now three!
 A~ Three hours is nothing. I once waited eleven.
@@ -861,7 +989,14 @@ A: {name}, tell us when we land: what's the first thing you want to do there?
 ## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia, isla+lindiwe
 mission: Guiar o carro até o lugar certo sem brigas.
 goals: Give directions | Say what you can see on the map | Choose a place to stop
+1 Turn left at the corner. | Go straight and then right. | Take the next road.
+2 There is a river near here. | I can see a small town and a church. | The map says we are on road ten.
+3 Let's stop at the gas station. | Stop there, I need the toilet. | We can eat at the next restaurant.
 words: turn, left, right, straight, stop
+= corner | where two roads meet | esquina
+= on purpose | because you want to, not by mistake | de propósito
+= waved | moved a hand to say hello | acenou
+= bored | when you have nothing fun to do | entediado
 A: We are not lost.
 B: We passed that cow twenty minutes ago.
 A~ All cows look the same!
@@ -904,7 +1039,13 @@ A: {name}, that was a great trip. Where do you want to go next, and who sits in 
 ## travel | Praia ou montanha? | home | the friend who breaks the tie | 3 | all | grace+sofia+leila, olivia+aoife+priya, marcus+mei+leila, amina+lindiwe+olivia, isla+aoife+olivia
 mission: Decidir a viagem do grupo quando ninguém concorda.
 goals: Say which one you prefer and why | Compare two places | Convince somebody to change their mind
+1 I'd rather go to the beach, because I love the sea. | Mountains for me, I hate the heat. | I prefer the beach, it's easier with children.
+2 The mountains are cheaper than the beach. | It's quieter up there, but the sea is more fun. | The beach is more crowded in summer.
+3 You can swim in a lake there too, think about it. | Come on, you will sleep better with fresh air. | If you say yes, I will cook for everybody.
 words: rather, cheaper, crowded, relax, adventure
+= corridor | the long, narrow place between the rooms | corredor
+= settles it | now it is decided | está decidido
+= calm | quiet, not nervous | calmo
 A: Right, we need to decide today. Beach or mountains?
 B= Beach!
 C= Mountains!
@@ -945,7 +1086,13 @@ A: So, {name}, tell us the plan. Where are we going, when, and what do we do fir
 ## health | Treino em grupo | gym | the new person in the class | 2 | all | sofia+grace, sofia+marcus, sofia+camila, sofia+tom
 mission: Sobreviver ao primeiro treino e fazer amigos.
 goals: Say how you feel | Say what exercise you like or hate | Set a small goal
+1 I'm a little tired today. | I feel great, let's go! | My legs hurt from yesterday.
+2 I love running. | I hate push-ups. | I like swimming more than the gym.
+3 I want to run five kilometres in one month. | I'd like to come here three times a week. | My plan is to walk every morning.
 words: warm up, breathe, stretch, tired, stronger
+= breathe in | take air into your body | inspirar
+= that's the spirit | that is a good way to think | é assim que se fala
+= set a small goal | choose something to reach | definir uma meta
 ! whistle
 A: Good morning, team! Are we ready to move?
 B: No.
@@ -987,7 +1134,14 @@ A: {name}, let's set a small goal together. What do you want to be able to do in
 ## sports | Vendo o jogo juntos | stadium | a fan on the sofa | 2 | all | tom+rohan, marcus+zoe, amina+tom, priya+rohan, arjun+rohan
 mission: Torcer, discutir o lance e aceitar o resultado.
 goals: Say which team you support | Say what just happened | Say what you think of the referee
+1 I support Santos. | My team is the blue one. | I want Brazil to win.
+2 He scored! | The keeper stopped the ball. | Number ten fell and the other team has it now.
+3 He's blind! That was not a foul. | I think the referee is right. | The referee is terrible today.
 words: goal, score, referee, miss, team
+= referee | the person who says who breaks the rules | juiz, árbitro
+= foul | something that is against the rules | falta
+= half-time | the break in the middle of the game | intervalo
+= crisps | thin potatoes in a bag | batatinhas
 A: Quiet, quiet, it's starting! Who has the crisps?
 B~ I have them. They're mine now.
 A: {name}, sit down, sit down. Which team do you support at home?
@@ -1030,7 +1184,14 @@ A: {name}, next time, who else should we invite? And what do we eat?
 ## school | Trabalho de ciências | school | a member of the group | 2 | kid | lily+rohan, zoe+noah, zoe+camila, lily+zoe
 mission: Decidir o experimento e quem faz o quê.
 goals: Suggest an experiment | Say which part you will do | Practise what to say to the class
+1 We can make a volcano. | Let's see how plants grow without light. | What about mixing oil and water?
+2 I'll do the drawings. | I can talk to the class. | I want to mix everything.
+3 Good morning, today we will show you a volcano. | Our project is about plants and the sun. | Hello, everybody, this is how it works.
 words: volcano, experiment, plant, mix, explain
+= explodes | goes boom, into many pieces | explode
+= prize | what you get when you win | prêmio
+= press | push with your finger | apertar
+= subject | something you study, like music or maths | matéria
 A: Okay, group meeting! The project is for Friday. Today is Thursday.
 B: Friday? Tomorrow Friday?
 A~ I told you last week!
@@ -1071,7 +1232,13 @@ A: {name}, what prize would you like?
 ## school | Aluno novo no recreio | school | the new kid | 1 | kid | zoe+camila, lily+rohan, zoe+noah, lily+camila
 mission: Fazer dois amigos antes de o sinal tocar.
 goals: Say your name and where you are from | Ask them a question | Choose a game to play
+1 I'm Leo, and I'm from Brazil. | My name is Bia. I come from São Paulo. | Hi, I'm Davi, I moved here from Recife.
+2 What are your names? | Do you like football? | Where is the bathroom?
+3 Let's play hide and seek! | I want football. | Can we play tag?
 words: new, play, game, friend, lunch
+= hide and seek | one looks for the others, who are in secret places | esconde-esconde
+= bell | the sound that says the break is over | sinal, campainha
+= hat | what you wear on your head | chapéu, boné
 ! ball
 A: Hi! You're new, right? What's your name?
 B~ I'm {B}! This is {A}!
@@ -1111,7 +1278,14 @@ A: {name}, what do you want to play tomorrow?
 ## stories | História em roda | night | one of the storytellers | 3 | all | olivia+lily, aoife+priya, dorothy+tom, olivia+aoife+lindiwe, lily+rohan, isla+aoife
 mission: Inventar juntos uma história, uma frase de cada vez.
 goals: Add something surprising to the story | Describe a character | Invent the ending
+1 Suddenly, a talking cat came in. | In the box there was a tiny moon. | Then the door disappeared!
+2 It was an old man with a green coat. | She was very tall and had no shadow. | He had one eye and a kind voice.
+3 In the end, they opened the box and the sun came back. | They all lived in that house forever. | And then she woke up. It was only a dream.
 words: suddenly, once, meanwhile, door, ending
+= knocked | hit the door with a hand, to come in | bateu na porta
+= goosebumps | when your skin gets little points, from cold or fear | arrepio
+= suddenly | very fast, when nobody expects it | de repente
+= clap | hit your hands together, because it was good | bater palmas
 place: an empty hotel / a lighthouse / an old train / a library with no doors
 A: Let's tell a story together. Everybody adds a little bit. I'll start.
 A: Once, on a very cold night, somebody knocked on the door of {place}.
@@ -1150,7 +1324,13 @@ A: {name}, do you prefer happy endings, or strange ones? Why?
 ## friends | Duas verdades e uma mentira | cafe | one of the players | 3 | all | aoife+olivia, leila+grace, amina+lindiwe, tom+priya, mei+marcus, isla+lindiwe
 mission: Descobrir as mentiras e enganar os outros.
 goals: Say which one is the lie and why | Tell two true things and one lie about you | Ask for more details
+1 The second one is the lie, because you eat everything. | I think it's number three. You never met a queen. | You're lying about the dolphins, your ears are red.
+2 One: I have a twin brother. Two: I hate chocolate. Three: I broke my arm in a football game. | I speak three languages, I have two cats, and I was born on a plane. | I've been to Japan, I can't swim, and my father is a singer.
+3 When did that happen? | Who was with you? | How did you learn to play?
 words: truth, lie, believe, actually, trick
+= lie | something that is not true | mentira
+= pigeons | the grey birds you see in every city | pombos
+= terrible at it | very, very bad at doing it | péssimo nisso
 A: Do you know this game? I say three things about me, and one is a lie.
 B: {A} is terrible at it.
 A~ I am not!
@@ -1187,7 +1367,14 @@ A: Okay, {name}, tell us. Which one was the lie?
 ## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia, elena+isla, arjun+priya
 mission: Defender a sua opinião num debate entre amigos.
 goals: Give your opinion with a reason | Disagree politely | Change somebody's mind, or change yours
+1 I prefer the city, because there is more work. | A small town is better for children, since it's safer. | For me the countryside is too quiet, I need people around.
+2 I'm not sure I agree with you. | That's true, but hospitals are far away. | I see what you mean, but noise isn't everything.
+3 Think about it: no traffic, and you can hear the birds. | You're right, maybe I could live there for a year. | Try it for one month, and you'll never come back.
 words: on the other hand, noisy, quality of life, neighbour, I see your point
+= countryside | the places outside the city, with farms and trees | interior, campo
+= I see your point | I understand why you think so | entendo seu argumento
+= convince | make somebody agree with you | convencer
+= final offer | I will not give you more than this | última oferta
 A: I could never live in the countryside. What would I do there? Talk to the trees?
 B: The trees listen, {A}. That's more than some people do.
 A~ Oh, very funny.
@@ -1228,7 +1415,14 @@ B: {name}, did we change your mind about anything today?
 ## friends | Segredos engraçados | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila, isla+aoife
 mission: Descobrir os segredos engraçados dos dois.
 goals: Ask for the end of a story | Tell a funny story about somebody you know | Say who you believe
+1 And then what happened? | How did it end? | Don't stop there! What did she say?
+2 My brother went to school in his pyjamas once. | My aunt called a stranger "honey" on the phone. | A friend of mine lost his shoes at a wedding.
+3 I believe Olivia, she looks honest. | I think you are both lying! | He's telling the truth, I'm sure.
 words: embarrassing, promise, actually, remember, secret
+= don't you dare | I will be angry if you do it | nem se atreva
+= complain | say that you don't like something | reclamar
+= battery | what gives power to a phone | bateria
+= mistake | something you did wrong | erro
 story: got locked in a museum / sang at the wrong wedding / got on the wrong bus and ended up at the sea / waved at a stranger for five minutes
 A: {name}, has {B} ever told you about the time {she B} {story}?
 B: Don't. Don't you dare.
@@ -1270,7 +1464,14 @@ B: {name}, last question. Who's funnier, {A} or me? Choose carefully.
 ## friends | Colegas de apartamento | kitchen | the new flatmate | 2 | adult | olivia+aoife, amina+lindiwe, grace+leila, mei+sofia
 mission: Conhecer as regras da casa e propor uma nova.
 goals: Ask about the rules | Say what bothers you | Suggest a rule of your own
+1 Can I have friends here at night? | Who cleans the kitchen? | What time do I have to be quiet?
+2 I don't like dirty dishes in the sink. | Loud music in the morning makes me angry. | It bothers me when people take my food.
+3 No phones at dinner. | Everybody washes their own plate. | Whoever finishes the coffee makes more.
 words: rent, rubbish, quiet, share, turn
+= tidy | when you put everything in its place | organizado
+= lock | close it so that nobody can open it | trancar
+= freezer | the very cold part for ice | congelador
+= sock | what you wear inside your shoe | meia
 ! doorbell
 A: You're here! Come in! That's your room, and that's the bathroom.
 B~ The door of the bathroom doesn't lock. So we sing.

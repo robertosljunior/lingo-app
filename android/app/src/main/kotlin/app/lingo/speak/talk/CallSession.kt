@@ -112,6 +112,7 @@ private class GuidedPartner(private val scenario: Scenario, name: String, scene:
 private class GroupPartner(private val talk: GroupTalk) : Partner {
     override var finished = false
     override var slow = false
+    override var note: WordNote? = null
 
     override fun open() = talk.open()
     override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play { talk.silence(times) }
@@ -123,6 +124,7 @@ private class GroupPartner(private val talk: GroupTalk) : Partner {
         val a = next()
         finished = a.ends
         slow = a.slow
+        note = a.note
         a.cues.forEach { emit(it) }
     }
 }
@@ -377,7 +379,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
         )
         ambience.prepare(Stage.SCENE_SOUNDS)
-        scene = withContext(Dispatchers.Default) { engines.knowledge.situations.talk(scenario.situation.id) }?.also { goals = GoalTracker(scenario.situation.goals, it.goals) }
+        withContext(Dispatchers.Default) {
+            scene = engines.knowledge.situations.talk(scenario.situation.id)
+            goals = GoalTracker(scenario.situation.goals, engines.knowledge.waysToReachGoals(scenario.situation.id))
+        }
         minded = engines.hasMind && engines.roomForMind()
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else if (minded) {
             runCatching { MindPartner(engines.mind.use { it.call(Prompts.persona(scenario, learner), scenario.opener) }, scenario, learner) }

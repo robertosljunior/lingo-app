@@ -478,7 +478,7 @@ words: small, large, with milk, to go, cake
 @ How much is it? | What is the total? => That's five fifty, please.
 @ What kinds of cake do you have? | What cakes are there? => Carrot, chocolate, and one with lemon that I made myself.
 @ Do you have milk without lactose? | Do you have oat milk? => Yes, oat, soy and almond.
-@ Is there Wi-Fi? | What is the password? => Yes, and the password is "onemorecoffee", all together.
+@ Is there Wi-Fi? | What is the password? => Yes, and the password is "one more coffee", all together.
 @ What do you recommend? | What is good here? => The carrot cake and a flat white. That's coffee with a little milk.
 @ Can I pay by card? | Do you take cards? => Sure, card is fine.
 = barista | a person who makes coffee for a living | barista
@@ -1375,7 +1375,7 @@ words: bed, wall, lamp, next to, under
 ? window => Then you can see the stars at night.
 - You can have one crazy thing in your room. What is it?
 ~ Choose one crazy thing for your room!
-? slide => A slide! From the bed to the floor. Wheee!
+? slide => A slide! From the bed to the floor. Woo-hoo!
 ? dinosaur|robot|spaceship|rocket => I love it! Will it fit in the door?
 ? pool|swimming => A pool? Your bed will need to swim!
 - And what about your toys and books?
@@ -2614,7 +2614,7 @@ words: planet, land, button, stars, alien
 ? red|sand|rock|rocks|mountain => It looks like a very big beach with no sea!
 - Look! Something small and green is waving at us. What do you say to it?
 ~ Look! A small green thing is saying hello. What do you say?
-? hello|hi => It says "Blip blop!" I think that means hello.
+? hello|hi => It says "Beep boop!" I think that means hello.
 ? run|scared|help => Captain, it's only as big as a cat!
 - It wants to give us a present. What do you think it is?
 ~ It has a present for us. What is it, do you think?
@@ -3090,4 +3090,4 @@ words: dream, one day, hope, afraid, goal
 = step | one small part of the way | passo
 = dream | something you want very much | sonho
 = goal | what you want to reach | meta
-* Look, a shooting star! Quick, make a wish. Can you tell me what it was, or is it a secret?
+* Look, a star is falling! Quick, make a wish. Can you tell me what it was, or is it a secret?

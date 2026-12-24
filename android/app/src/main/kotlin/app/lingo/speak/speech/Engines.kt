@@ -41,6 +41,9 @@ class Knowledge(private val context: Context) {
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
+
+    /** Examples of what reaches each goal of a scene; empty for the ones the learner invented. */
+    fun waysToReachGoals(id: String): List<List<String>> = situations.talk(id)?.goals ?: groups[id]?.goals.orEmpty()
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
     val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }

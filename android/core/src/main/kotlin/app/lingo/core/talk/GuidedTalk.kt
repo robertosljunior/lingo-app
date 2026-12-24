@@ -25,6 +25,12 @@ internal object Talk {
     /** The word somebody wants explained; null when they ask for something else. */
     fun wordAsked(text: String): String? = asked.firstNotNullOfOrNull { r -> r.findAll(text).lastOrNull()?.groupValues?.get(1)?.trim()?.removePrefix("the word ")?.takeIf { it !in nothing && it.count { c -> c == ' ' } < 4 } }
 
+    fun sameWord(a: String, b: String): Boolean {
+        fun stems(s: String) = SpokenText.words(s).map { Gist.stem(it.lowercase()) }.filter { it !in setOf("a", "an", "the", "to", "of", "by") }
+        val (x, y) = stems(a) to stems(b)
+        return x.isNotEmpty() && y.isNotEmpty() && (x.all { it in y } || y.all { it in x })
+    }
+
     val yesNo = Regex("(?i)(^|[.!?] )(do|does|did|is|are|was|were|can|could|will|would|should|have|has)\\b[^.?!]*\\?\\s*$")
     val asksSomething = Regex("^(what|where|when|why|how|who|which|can|could|do|does|did|is|are|would|will|may)\\b")
     val sad = Regex("\\b(sad|bad|terrible|awful|sick|ill|died|death|lost|problem|hurt|pain|worried|afraid|angry|hate|difficult|horrible|tired|broken)\\b")
@@ -112,18 +118,12 @@ class GuidedTalk(private val scenario: Scenario, private val learnerName: String
     /** "What do you mean by spoiling?" gets an explanation, and then the question again, without the hard word. */
     private fun explain(text: String): Reply? {
         val about = Talk.wordAsked(text) ?: return null
-        val note = talk?.words?.firstOrNull { sameWord(it.word, about) }
+        val note = talk?.words?.firstOrNull { Talk.sameWord(it.word, about) }
         if (note != null) return Reply("${note.word.replaceFirstChar { it.uppercase() }}? It means ${note.simple}. " + easier(), slow = true, note = note)
-        person.localWords.firstOrNull { sameWord(it.word, about) }?.let { return Reply("Ah, that's a word we use here. You can see it on your screen. " + easier(), slow = true, note = WordNote(it.word, "", it.meaning)) }
+        person.localWords.firstOrNull { Talk.sameWord(it.word, about) }?.let { return Reply("Ah, that's a word we use here. You can see it on your screen. " + easier(), slow = true, note = WordNote(it.word, "", it.meaning)) }
         // Only a word of ours can be explained by saying the same thing without it.
-        val ours = SpokenText.words(last).any { sameWord(it, about) }
+        val ours = SpokenText.words(last).any { Talk.sameWord(it, about) }
         return if (ours) Reply("Let me say it without that word. " + easier(), slow = true) else null
-    }
-
-    private fun sameWord(a: String, b: String): Boolean {
-        fun stems(s: String) = SpokenText.words(s).map { Gist.stem(it.lowercase()) }.filter { it !in setOf("a", "an", "the", "to", "of", "by") }
-        val (x, y) = stems(a) to stems(b)
-        return x.isNotEmpty() && y.isNotEmpty() && (x.all { it in y } || y.all { it in x })
     }
 
     private fun fact(heard: String): String? {

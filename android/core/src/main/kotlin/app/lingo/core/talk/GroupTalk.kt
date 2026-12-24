@@ -6,6 +6,7 @@ import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Join
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.ScriptLine
+import app.lingo.core.scenario.WordNote
 import app.lingo.core.speech.SpokenText
 import kotlin.random.Random
 
@@ -18,7 +19,7 @@ data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, 
  * the others go on by themselves when they are silent.
  */
 class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default) {
-    class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false)
+    class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false, /** The word that was explained. */ val note: WordNote? = null)
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }
     private val used = HashSet<String>()
@@ -50,7 +51,13 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
             Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
             Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
-        if (Talk.unclear.containsMatchIn(text) || Talk.wordAsked(text)?.let { w -> SpokenText.words(question).any { Gist.stem(it.lowercase()) == Gist.stem(w) } } == true) {
+        val word = Talk.wordAsked(text)
+        scene.words.firstOrNull { word != null && Talk.sameWord(it.word, word) }?.let { n ->
+            // Friends help: whoever did not ask explains, and the question comes back.
+            val helper = cast.filter { it != asker }.random(random)
+            return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), Cue(asker, question)), slow = true, note = n)
+        }
+        if (Talk.unclear.containsMatchIn(text) || word != null && SpokenText.words(question).any { Talk.sameWord(it, word) }) {
             return Answer(say(lostOnes) + Cue(asker, question), slow = true)
         }
         val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
