@@ -4,7 +4,6 @@ import app.lingo.core.TestData
 import app.lingo.core.talk.Names
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,31 +18,36 @@ class MeltedTest {
         assertEquals("W UH JH ER", sounds("wouldjer"))
         assertEquals("D OW N CH AH", sounds("doncha"))
         assertEquals("G AA CH AH", sounds("gotcha"))
-        assertEquals("Didja see it?", speech.of("Did you see it?").voiced)
-        assertEquals("What are you gonna do?", speech.of("What are you going to do?").voiced)
-        // Nobody wrote down how "knitcha" sounds: the voice says both words.
-        assertNull(speech.of("I knit you a hat.").voiced)
-        assertNull(speech.of("I'm going to Lisbon.").voiced)
+        assertEquals("D IH JH UW", speech.melted(full = true).getValue("didja").sounds.joinToString(" ") { it.phone.name })
+        // Weak words stay weak, the others keep their strength.
+        assertEquals("d ɪ d ʒ ɐ", Names.symbols(speech.melted.getValue("didja"), british = true))
+        assertEquals("d ˈ o ʊ n t ʃ ə", Names.symbols(speech.melted.getValue("doncha"), british = false))
     }
 
     /** Whatever is given to a voice is either a word of the dictionary or on the list. */
     @Test
     fun noVoiceGetsAWordItDoesNotKnow() {
-        val unknown = TestData.bank.sentences.mapNotNull { speech.of(it.english).voiced }.flatMap { t -> ConnectedSpeech.word.findAll(t).map { it.value.lowercase().replace('’', '\'') } }
-            .filter { it !in TestData.lexicon && it !in speech.melted }.toSet()
-        val before = TestData.bank.sentences.flatMap { t -> ConnectedSpeech.word.findAll(t.english).map { it.value.lowercase().replace('’', '\'') } }.filter { it !in TestData.lexicon }.toSet()
-        assertEquals(emptySet<String>(), unknown - before)
+        fun words(t: String) = ConnectedSpeech.word.findAll(t).map { it.value.lowercase().replace('’', '\'') }.toList()
+        val given = TestData.bank.sentences.flatMap { s -> speech.of(s.english).voiced?.let(::words).orEmpty() }.filter { it !in TestData.lexicon && it !in speech.melted }.toSet()
+        assertEquals(emptySet<String>(), given - TestData.bank.sentences.flatMap { words(it.english) }.toSet())
     }
 
-    /** For tools/lab/everyday.py: the sentences in both forms, and the words as each pack reads them. */
+    /** For tools/lab/everyday.py: the sentences in both forms, and the made-up words as each pack reads them, in two ways. */
     @Test
     fun dump() {
         val dir = File("build/everyday").apply { mkdirs() }
-        val pairs = TestData.bank.sentences.mapNotNull { s -> speech.of(s.english).let { f -> f.voiced?.let { v -> Triple(s.english, v, f.links.filter { it.sounds != null }.joinToString(",") { it.sounds!! }) } } }
-        assertTrue("${pairs.size} sentences", pairs.size > 500)
-        File(dir, "sentences.tsv").writeText(pairs.joinToString("\n", postfix = "\n") { "${it.first}\t${it.second}\t${it.third}" })
-        for (british in listOf(true, false)) File(dir, if (british) "words-british.txt" else "words-american.txt").writeText(
-            (speech.melted + Reduction.shorts.keys.associateWith { TestData.lexicon.find(it)!!.pronunciations.first() }).entries.joinToString("\n", postfix = "\n") { (w, p) -> "$w || ${Names.symbols(p, british)}" },
-        )
+        val lines = TestData.bank.sentences.mapNotNull { s ->
+            val f = speech.of(s.english)
+            f.sounding?.let { all ->
+                val melts = f.links.filter { it.sounds != null }
+                // Only sentences where every form can be given to a voice.
+                if (melts.any { it.kind != LinkKind.REDUCTION && it.sounds !in speech.melted }) null
+                else "${s.english}\t$all\t" + melts.joinToString(",") { "${it.sounds}=${f.words[it.after].lowercase()} ${f.words[it.after + 1].lowercase()}" }
+            }
+        }
+        assertTrue("${lines.size} sentences", lines.size > 500)
+        File(dir, "sentences.tsv").writeText(lines.joinToString("\n", postfix = "\n"))
+        for (british in listOf(true, false)) for (full in listOf(false, true)) File(dir, "words-${if (british) "british" else "american"}-${if (full) "didju" else "didja"}.txt")
+            .writeText(speech.melted(full).filterKeys { it !in TestData.lexicon }.entries.joinToString("\n", postfix = "\n") { (w, p) -> "$w || ${Names.symbols(p, british)}" })
     }
 }

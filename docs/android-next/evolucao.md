@@ -88,7 +88,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
 | 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
-| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `caab51b`: “Ouvir” fala como no dia a dia (“didja”), “Devagar” diz cada palavra; nas ligações, a partir do B1. Um laboratório confere se o reconhecedor entende a forma curta tão bem quanto a longa. **Falta gente ouvir** |
+| 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | em parte · pronto no app, **desligado**: “Ouvir” falaria como no dia a dia (“didja”) e “Devagar” diria cada palavra. No primeiro exame as formas curtas se perderam três vezes mais que as longas (8,8% contra 2,9% das palavras), então nenhuma é usada até provar que é entendida (`everyday.py`) |
 | 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | a fazer |
@@ -232,11 +232,12 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 
 | Nº | Melhoria | Medido | Situação |
 |---|---|---|---|
-| 143 | Prova com **brasileiros de verdade**: 58 pessoas no Speech Accent Archive, 33 com transcrição feita à mão (CC BY-NC-SA, só para prova) | Z final vira S em 48% das vezes, DH vira D em 42%, “ship” vira “sheep” em 34%, TH vira T, F ou S em 28%, “bad” vira “bed” em 5% | a fazer |
+| 143 | Prova com **brasileiros de verdade**: 58 pessoas no Speech Accent Archive, 33 com transcrição feita à mão (CC BY-NC-SA, só para prova) | Z final vira S em 48% das vezes, DH vira D em 42%, “ship” vira “sheep” em 34%, TH vira T, F ou S em 28%, “bad” vira “bed” em 5% | feito · `c5f5a78`: exame permanente. Ouvido atual: 0,77 em média (0,5 é chute, 1 é perfeito); melhor em “they/day” (0,85) e Z final (0,82), pior em “ship/sheep” (0,65) |
 | 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | a fazer, depois do ouvido novo |
 | 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | a fazer, depois do ouvido novo |
 | 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | a fazer: treino em preparação |
 | 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte | em treino. Critério: achar 80% e errar no máximo 3% com nativos, também em fala lenta |
+| 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tem essa regra | a fazer |
 | 148 | Saber quando a pessoa terminou de falar pelo jeito da voz, não só pelo silêncio | não medido | a fazer |
 
 ## Entregas

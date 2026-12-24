@@ -128,8 +128,10 @@ object Names {
     ).filter { it != w }
 
     /** The marks the voices learned from: one symbol at a time, with the stress just before its vowel. */
-    fun symbols(p: Pronunciation, british: Boolean): String = p.sounds.joinToString("") { s ->
+    fun symbols(p: Pronunciation, british: Boolean): String = p.sounds.withIndex().joinToString("") { (i, s) ->
         val strong = s.stress > 0
+        // The end of "Anna" and "gonna", as the British voices learned it.
+        if (british && i == p.sounds.lastIndex && s.phone == Phone.AH && !strong && i > 0 && !p.sounds[i - 1].phone.isVowel) return@joinToString "ɐ"
         // The dictionary keeps "caught" and the "s" of "measure" in the symbol only: they are marked like their neighbours.
         val v = if (s.symbol == "ɔː" || s.symbol == "ʒ") s.symbol else when (s.phone) {
             Phone.AA -> "ɑː"

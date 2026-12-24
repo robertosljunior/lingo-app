@@ -51,7 +51,7 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
         }
         val ranges = at.map { it.range }
         val short = links.filter { it.kind == LinkKind.REDUCTION && it.sounds != null }
-        val sayable = links.filter { it.sounds != null && (it.kind == LinkKind.REDUCTION || it.sounds in melted) }
+        val sayable = links.filter { it.sounds in PROVEN }
         return SpokenForm(words, ranges, links, marked, rewrite(text, ranges, short), rewrite(text, ranges, links.filter { it.sounds != null }), rewrite(text, ranges, sayable))
     }
 
@@ -59,12 +59,17 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
      * "Didja", "gotcha", "wouldjer": made-up words and how they sound, for voices that read a word list. Only after words
      * so common that everybody melts them; for the others a voice says both words, which is right too.
      */
-    val melted: Map<String, Pronunciation> by lazy {
+    val melted: Map<String, Pronunciation> by lazy { melted(full = false) }
+
+    /** @param full "didju", with the whole vowel of "you", instead of "didja" */
+    internal fun melted(full: Boolean): Map<String, Pronunciation> {
         val out = HashMap<String, Pronunciation>()
         for (a in beforeYou) {
             val x = lexicon.find(a)?.pronunciations?.first()?.sounds ?: continue
+            // "Did", "what" and "that" are weak inside a sentence: said with force they sound like another word.
+            val word = if (a in weak) x.map { Sound(it.phone, if (it.phone.isVowel) 0 else -1, it.symbol) } else x
             for ((b, tail) in tails) {
-                val word = blend(0, a, b, x.last().phone).sounds ?: continue
+                val name = blend(0, a, b, x.last().phone).sounds ?: continue
                 val meets = when (x.last().phone) {
                     Phone.D -> "JH"
                     Phone.T -> "CH"
@@ -72,10 +77,10 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
                     else -> continue
                 }
                 // "Don't you" is "dontcha": the T is inside the CH already.
-                out[word] = Pronunciation(x.dropLast(1) + Lexicon.pronunciation("$meets $tail").sounds)
+                out[name] = Pronunciation(word.dropLast(1) + Lexicon.pronunciation("$meets ${if (full && b == "you") "UW0" else tail}").sounds)
             }
         }
-        out
+        return out
     }
 
     private fun link(i: Int, w: List<String>): Link? {
@@ -142,12 +147,19 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
 
     companion object {
         const val JOIN = '‿'
+
+        /**
+         * What the voices may melt: only what the ears of the app understood as well as the two words, with every voice
+         * (tools/lab/everyday.py). The others are shown on the screen and said word by word.
+         */
+        private val PROVEN = emptySet<String>()
         val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
         private val roundEnds = setOf(Phone.UW, Phone.OW, Phone.AW)
         private val frontEnds = setOf(Phone.IY, Phone.EY, Phone.AY, Phone.OY)
         private val blends = setOf(Phone.T, Phone.D, Phone.S, Phone.Z)
         private val beforeYou = ("did would could should had need want told found and hold send find bad good mind behind made said what that get got let put meet met last just must best can't don't won't aren't " +
             "didn't doesn't isn't wasn't wouldn't couldn't shouldn't haven't hasn't about without at miss this yes guess bless").split(' ')
+        private val weak = "did would could should had that what and at about without just must this".split(' ').toSet()
         private val tails = mapOf("you" to "AH0", "your" to "ER0", "you're" to "ER0", "yourself" to "ER0 S EH1 L F")
 
         internal fun plain(w: String) = w.lowercase().replace('’', '\'')

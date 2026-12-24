@@ -3,9 +3,10 @@
 usage: python everyday.py <models.json of the app> <folder written by MeltedTest> <out.json> <shard> <shards> [pocket folder]
        python everyday.py report <folder with out.json files>
 
-Every speaker of the app reads sentences twice, as they are written ("did you") and as people say them ("didja"). The
-ears of the app write down what they hear, and long and short forms count as the same words. A form that is understood
-less often than its two words has no place in the mouth of a teacher. The files are the ones that the app downloads.
+Every speaker of the app reads sentences as they are written ("did you") and as people say them, in two ways ("didja" and
+"didju"). The ears of the app write down what they hear, long and short forms count as the same words, and the question is
+whether those two words were understood. A form that is lost more often than its two words has no place in the mouth of a
+teacher: ConnectedSpeech.PROVEN holds the others. The files are the ones that the app downloads.
 """
 from __future__ import annotations
 
@@ -23,12 +24,13 @@ import urllib.request
 import numpy as np
 
 LONG = {"gonna": "going to", "wanna": "want to", "gotta": "got to", "hafta": "have to", "hasta": "has to", "lemme": "let me", "gimme": "give me", "kinda": "kind of", "outta": "out of", "lotta": "lot of", "dunno": "don't know",
-        "gotcha": "got you", "whatcha": "what you", "didja": "did you", "betcha": "bet you", "alright": "all right", "ok": "okay", "'cause": "because", "cause": "because", "til": "until"}
+        "gotcha": "got you", "whatcha": "what you", "didja": "did you", "didju": "did you", "betcha": "bet you", "ya": "you", "alright": "all right", "ok": "okay", "'cause": "because", "cause": "because", "til": "until"}
 # As in Voices.CAST: who speaks with which voice, how fast and how high.
 CAST = {"olivia": ("british/england", 85, 1, 1), "priya": ("british/england", 68, 1, 1), "lindiwe": ("british/england", 73, 1, 1), "amina": ("british/england", 89, 1.05, 1), "lily": ("british/england", 43, 1, 1.27),
         "tom": ("british/tom", 0, 1, .96), "dorothy": ("british/elder", 0, .88, .9), "aoife": ("british/ireland", 0, 1, 1), "isla": ("british/scotland", 0, 1, 1), "arjun": ("american/world", 3, 1, 1), "mei": ("american/america", 281, 1.05, 1),
         "sofia": ("american/america", 310, 1.05, 1), "leila": ("american/america", 711, .97, 1), "elena": ("american/america", 379, .97, 1), "zoe": ("american/america", 179, 1.05, 1.2)}
-EACH = 70
+EACH = 130
+WAYS = ("written", "didja", "didju")
 
 
 def words(s):
@@ -84,9 +86,9 @@ def main():
     by = collections.defaultdict(list)
     for p in pairs:
         for f in p[2].split(","):
-            by[f].append(p)
+            by[f.split("=")[0]].append(p)
     rng = random.Random(3)
-    chosen = {p[0]: p for f in by.values() for p in rng.sample(f, min(6, len(f))) if len(p[0].split()) <= 14}
+    chosen = {p[0]: p for f in by.values() for p in rng.sample(f, min(9, len(f))) if len(p[0].split()) <= 14}
     chosen = list(chosen.values())
     print(len(pairs), "sentences,", len(by), "forms,", len(chosen), "chosen", flush=True)
     voices, rows = {}, []
@@ -99,57 +101,71 @@ def main():
             import soundfile as sf
             ref, rate = sf.read(sorted(glob.glob(os.path.join(pocket, "**", "*.wav"), recursive=True))[0], dtype="float32")
 
-            def say(t):
+            def say(t, way):
                 g = so.GenerationConfig()
                 g.reference_audio, g.reference_sample_rate = ref, rate
                 return tts.generate(t, g)
         else:
-            if pack not in voices:
+            for way in ("didja", "didju"):
+                if (pack, way) in voices:
+                    continue
                 side = pack.split("/")[0]
-                lex = f"words-{pack.replace('/', '-')}.txt"
+                lex = f"words-{pack.replace('/', '-')}-{way}.txt"
                 with open(lex, "w", encoding="utf8") as f:
+                    # As the app does it: what is on the list of the pack already keeps the form it has there.
                     f.write(open(f"voices/{side}/lexicon.txt", encoding="utf8").read())
-                    f.write(open(os.path.join(dump, f"words-{side}.txt"), encoding="utf8").read())
-                voices[pack] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=os.cpu_count() or 2, vits=so.OfflineTtsVitsModelConfig(
+                    f.write(open(os.path.join(dump, f"words-{side}-{way}.txt"), encoding="utf8").read())
+                voices[pack, way] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=os.cpu_count() or 2, vits=so.OfflineTtsVitsModelConfig(
                     model=f"voices/{pack}.onnx", lexicon=lex, tokens=f"voices/{pack}.tokens.txt", noise_scale=.6, noise_scale_w=.75))))
-            say = lambda t, tts=voices[pack], sid=sid, speed=pace / pitch: tts.generate(t, sid=sid, speed=speed)  # noqa: E731
+            say = lambda t, way, pack=pack, sid=sid, speed=pace / pitch: voices[pack, "didju" if way == "didju" else "didja"].generate(t, sid=sid, speed=speed)  # noqa: E731
         for written, voiced, forms in rng.sample(chosen, min(EACH, len(chosen))):
-            row = {"who": name, "forms": forms.split(","), "text": written}
-            for way, t in (("written", written), ("voiced", voiced)):
-                o = say(t)
+            pairs_ = [f.split("=") for f in forms.split(",")]
+            row = {"who": name, "forms": [f for f, _ in pairs_], "text": written}
+            for way in WAYS:
+                if pack == "pocket" and way == "didju":
+                    continue  # it reads letters, not a word list
+                o = say(written if way == "written" else voiced, way)
                 # Spoken slower and played faster by the same amount, as the app does.
                 got = hear(o.samples, int(o.sample_rate * pitch))
-                row[way] = {"heard": got, "wrong": edits(words(written), words(got)), "seconds": round(len(o.samples) / o.sample_rate, 2)}
+                flat = f" {' '.join(words(got))} "
+                row[way] = {"heard": got, "wrong": edits(words(written), words(got)), "seconds": round(len(o.samples) / o.sample_rate, 2), "kept": [f" {' '.join(words(long))} " in flat for _, long in pairs_]}
             row["words"] = len(words(written))
             rows.append(row)
         mine = [r for r in rows if r["who"] == name]
-        print(name, "words wrong: written {:.1%}, as people say it {:.1%}".format(*(sum(r[w]["wrong"] for r in mine) / sum(r["words"] for r in mine) for w in ("written", "voiced"))), flush=True)
+        print(name, "words wrong:", ", ".join("{} {:.1%}".format(w, sum(r[w]["wrong"] for r in mine) / sum(r["words"] for r in mine)) for w in WAYS if w in mine[0]), flush=True)
     json.dump(rows, open(out, "w", encoding="utf8"), ensure_ascii=False, indent=0)
 
 
 def report(folder):
-    rows = [r for f in glob.glob(os.path.join(folder, "**", "*.json"), recursive=True) for r in json.load(open(f, encoding="utf8"))]
-    n = sum(r["words"] for r in rows)
-    print(f"{len(rows)} readings, {n} words; wrong when written {sum(r['written']['wrong'] for r in rows) / n:.2%}, as people say it {sum(r['voiced']['wrong'] for r in rows) / n:.2%}; "
-          f"length {sum(r['voiced']['seconds'] for r in rows) / sum(r['written']['seconds'] for r in rows):.0%} of the written")
-    for name in sorted({r["who"] for r in rows}):
-        m = [r for r in rows if r["who"] == name]
-        k = sum(r["words"] for r in m)
-        print(f"  {name:8s} written {sum(r['written']['wrong'] for r in m) / k:.1%}  voiced {sum(r['voiced']['wrong'] for r in m) / k:.1%}")
-    by = collections.defaultdict(list)
-    for r in rows:
-        for f in r["forms"]:
-            by[f].append(r)
-    print("form: readings, sentences that lost something when written / as people say it")
-    weak = []
-    for f, m in sorted(by.items(), key=lambda q: -len(q[1])):
-        a, b = (sum(r[w]["wrong"] > 0 for r in m) / len(m) for w in ("written", "voiced"))
-        if len(m) >= 8 and b > a + .15:
-            weak.append(f)
-        print(f"  {f:12s} {len(m):4d}  {a:.0%} / {b:.0%}" + ("   WEAK" if f in weak else ""))
-    for r in [r for r in rows if r["voiced"]["wrong"] > r["written"]["wrong"]][:40]:
-        print("   ", r["who"], "|", r["text"], "|", r["voiced"]["heard"])
-    print("not to be used:", " ".join(weak) or "none")
+    every = [r for f in glob.glob(os.path.join(folder, "**", "*.json"), recursive=True) for r in json.load(open(f, encoding="utf8"))]
+    for title, rows in (("voices with a word list", [r for r in every if r["who"] != "pocket"]), ("voices that read letters", [r for r in every if r["who"] == "pocket"])):
+        if not rows:
+            continue
+        ways = [w for w in WAYS if w in rows[0]]
+        n = sum(r["words"] for r in rows)
+        print(f"== {title}: {len(rows)} readings, {n} words; words wrong: " + ", ".join(f"{w} {sum(r[w]['wrong'] for r in rows) / n:.2%}" for w in ways)
+              + "; length " + ", ".join(f"{w} {sum(r[w]['seconds'] for r in rows) / sum(r['written']['seconds'] for r in rows):.0%}" for w in ways[1:]))
+        for name in sorted({r["who"] for r in rows}):
+            m = [r for r in rows if r["who"] == name]
+            print(f"  {name:8s} " + "  ".join(f"{w} {sum(r[w]['wrong'] for r in m) / sum(r['words'] for r in m):.1%}" for w in ways))
+        by = collections.defaultdict(list)
+        for r in rows:
+            for k, f in enumerate(r["forms"]):
+                by[f].append({w: r[w]["kept"][k] for w in ways} | {"row": r})
+        good = {w: [] for w in ways[1:]}
+        print("form: readings, how often its two words were understood")
+        for f, m in sorted(by.items(), key=lambda q: -len(q[1])):
+            kept = {w: sum(x[w] for x in m) / len(m) for w in ways}
+            # As well as the two words, give or take three in a hundred, and never less than nine times in ten.
+            fine = [w for w in ways[1:] if len(m) >= 12 and kept[w] >= max(.9, kept["written"] - .03)]
+            if fine:
+                good[max(fine, key=lambda w: kept[w])].append(f)
+            print(f"  {f:12s} {len(m):4d}  " + "  ".join(f"{w} {kept[w]:.0%}" for w in ways) + ("   " + max(fine, key=lambda w: kept[w]) if fine else ""))
+        lost = [(w, x["row"]) for m in by.values() for x in m for w in ways[1:] if x["written"] and not x[w]]
+        for w, r in random.Random(1).sample(lost, min(30, len(lost))):
+            print("   ", r["who"], w, "|", r["text"], "|", r[w]["heard"])
+        for w, f in good.items():
+            print(f"PROVEN as {w}:", " ".join(sorted(f)) or "none")
 
 
 if __name__ == "__main__":
