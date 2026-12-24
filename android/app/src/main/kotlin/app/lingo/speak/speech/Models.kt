@@ -9,6 +9,7 @@ import app.lingo.core.grammar.GreedyCorrector
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.PhonePosteriors
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SecondEar
 import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
@@ -161,9 +162,9 @@ class Ears(net: Networks, tokens: File, threads: Int) : Closeable {
     private val picture = SoundPicture()
     private val words = Transducer(Transducer.pieces(tokens.readText()))
 
-    fun transcribe(pcm: FloatArray): String {
+    fun transcribe(pcm: FloatArray): Heard {
         val seen = picture.draw(pcm)
-        if (seen.frames < SHORTEST) return ""
+        if (seen.frames < SHORTEST) return Heard("", emptyList())
         val heard: FloatArray
         val moments: Int
         floats(seen.values, 1, seen.values.size / seen.frames, seen.frames).use { x ->

@@ -13,6 +13,7 @@ import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.NotAssessedReason
@@ -125,7 +126,10 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 
-    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
+    /** The words, and how sure the network is of them. */
+    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure) }
+
+    suspend fun transcribe(pcm: FloatArray): String = hear(pcm).text
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 

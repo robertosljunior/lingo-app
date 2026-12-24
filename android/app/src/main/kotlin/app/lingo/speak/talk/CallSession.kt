@@ -20,6 +20,7 @@ import app.lingo.core.talk.GuidedTalk
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.SentenceSplitter
 import app.lingo.core.talk.Starters
+import app.lingo.core.speech.Heard
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
@@ -270,6 +271,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val later = ArrayList<suspend () -> Unit>()
     private var partner: Partner? = null
 
+    /** The last sentence was not understood well, and the learner was asked to say it again. */
+    private var doubted = false
+
     /** The language model takes part in this call. */
     @Volatile private var minded = false
     private var learner = Learner(who.name, who.isChild, who.level)
@@ -479,14 +483,23 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         stage.nod()
         stage.mood(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList()) }
-        val text = coroutineScope {
-            val words = async { engines.transcribe(pcm) }
+        val said = coroutineScope {
+            val words = async { engines.hear(pcm) }
             // People make a little sound while they think; here it also hides the time of the model.
             if (minded && Random.nextFloat() < 0.6f) fillers.random().let { f ->
                 if (engines.voices.use { it.ready(people.first(), f) } != null) stage.perform(flowOf(Cue(people.first(), f)), who.voiceSpeed, { cut }) { }
             }
             words.await()
         }
+        val text = said.text
+        // Going on as if a badly heard sentence had been understood is what makes a talk feel deaf. Once is enough: twice would be a wall.
+        if (text.isNotBlank() && !doubted && said.certainty < Heard.CLEAR) {
+            doubted = true
+            BlackBox.note("não entendi bem: certeza ${(said.certainty * 100).toInt()}%")
+            view.update { it.copy(heard = text) }
+            return speak(flowOf(Cue(people.first(), unsure.random())), slow = false)
+        }
+        doubted = false
         if (text.isBlank()) return speak(flowOf(Cue(people.random(), "Sorry, I didn't catch that. Could you say it again?")), slow = false)
         reply(text, pcm, p)
     }
@@ -595,6 +608,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private companion object {
         val fillers = GuidedTalk.fillers
+        val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
     }
 }
