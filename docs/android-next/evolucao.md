@@ -42,7 +42,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | a fazer |
+| 11 | Reproduzir as quedas | **Parte.** `android-lab-phone.yml` faz cena própria e duas ligações; falta a versão atualizada por cima da 0.1.0 e comparar com e sem modelo | em parte · os emuladores fazem cena própria, ligação e grupo com e sem o modelo; a versão nova instalada por cima da 0.2.1 entrou no laboratório (`update.py`). As quedas do celular do dono dependem do registro dele |
 | 12 | Fila de áudio adiado | **Defeito.** `CallSession.later` segura o som de todas as falas (64 KB por segundo) até desligar | feito: cada fala é lida do seu arquivo na hora de avaliar; quem não guarda gravações as tem só até a nota sair |
 | 13 | Relatório progressivo | **Parte.** As sugestões do modelo já chegam depois, mas o relatório espera todas as notas | feito: abre ao desligar, com a conversa e os objetivos, e as notas chegam uma a uma |
 | 14 | Perfil pela capacidade real | **Defeito.** O pacote anuncia 8 GB, `hasMind` pede 5 GB e `roomForMind` pede memória livre que cresce com quedas antigas; ninguém é avisado | feito: o pacote e o app pedem a mesma coisa (6 GB), e a ligação diz se é livre ou guiada e por quê |
@@ -75,7 +75,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 31 | Resultado por fronteira | **Falta** | em parte · pronto no app, **desligado** até a medida passar no critério (147) |
 | 32 | Possível e observado | **Falta.** Só há a regra do texto | em parte · `79987d0`: o texto diz onde pode ligar, o som diz se ligou, e a dúvida não conta. Desligado até a medida passar |
 | 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | em parte · medida em laboratório com nativos, vozes e alunos; ainda não passa (147) |
-| 34 | Pausa pelo contexto | **Falta** | a fazer |
+| 34 | Pausa pelo contexto | **Falta** | feito: uma pausa entre duas ideias (“… | because it was raining”) não conta como ligação perdida nem como pausa errada; no meio de uma ideia, conta |
 | 35 | Consoante e vogal | **Parte.** Marcada no texto | a fazer |
 | 36 | Vogal e vogal | **Parte.** Marcada no texto | a fazer |
 | 37 | Consoantes iguais | **Parte.** Um som só já é aceito | a fazer |
@@ -93,10 +93,10 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | em parte · uma frase que sai bem volta com parte das palavras escondida e depois só com o começo; “falar junto” depende de fone e de um aparelho real |
 | 46 | Uma dica de cada vez | **Falta** | em parte · nas ligações: só o primeiro par separado, e o próximo passo treina aquele pedaço |
-| 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | a fazer |
+| 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | feito: frases longas mostram onde respirar, com uma barra diferente do arco; se quase todas as pausas quebram uma ideia, o relatório diz, com um exemplo |
 | 48 | Ênfase que muda a mensagem | **Falta** | a fazer |
-| 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | a fazer |
-| 50 | Provar transferência | **Falta** | a fazer |
+| 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | feito · numa conversa o final da frase nunca é erro; lendo, pergunta que desce e afirmação que sobe são só pistas fracas |
+| 50 | Provar transferência | **Falta** | em parte · a página de cada habilidade separa “Conversando”, “Lendo em voz alta” e “De ouvido”; medir a ligação entre palavras numa conversa depende da rede nova (147) |
 
 ## F · Avaliação confiável para brasileiros (P1)
 
@@ -117,7 +117,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 61 | Estado da situação | **Falta** | em parte · `bd8c891`: sabe quando a pessoa respondeu e perguntou junto, e não repete o que já foi respondido; não guarda o que foi combinado |
+| 61 | Estado da situação | **Falta** | em parte · `bd8c891`: não repete o que já foi respondido; e quem muda de ideia (“Two. Actually, just one.”) é entendido pelo que disse por último. Não guarda ainda uma lista do que foi combinado |
 | 62 | Negação e papéis | **Falta** | em parte · `105a247`: negação sim; papéis e correções não |
 | 63 | Pedir esclarecimento | **Falta** | feito · `105a247` e agora também “Thirteen or thirty?”: na dúvida entre dois números parecidos a pessoa pergunta, e a resposta corrige a frase antes de a conversa seguir |
 | 64 | Roteiro responsivo | **Parte.** Reage ao tom, não ao conteúdo | em parte · `bd8c891`, `ea65536`: responde ao que a própria cena manda perguntar (1.124 de 1.128) e aceita pedidos; as falas seguem uma ordem fixa |
@@ -132,14 +132,14 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | a fazer |
+| 71 | Da conversa para a prática | **Parte.** O relatório traz aulas | feito: o relatório começa pela melhor frase da pessoa e, logo depois das notas, até duas aulas feitas com o que ela disse |
 | 72 | Contexto original | **Falta.** A evidência de som guarda só a palavra | feito: guarda a frase, já corrigida, e a aula de som começa por ela (“Esta frase é sua. Capriche em “beach””) |
 | 73 | Palavra isolada só depois do tropeço | **Defeito.** O formato “palavras” programa palavras soltas | feito · `ee96031` |
 | 74 | Receptivo e produção | **Parte.** Só muda o peso | feito: acertar de ouvido não conta como saber falar; a página de cada habilidade mostra as duas coisas |
 | 75 | Recuperar gramática | **Defeito.** `usedStructures` nunca é informado: acerto espontâneo não conta | em parte · `ee96031`: acerto espontâneo conta para o que já foi errado |
 | 76 | Por que esta aula | **Parte.** Diz quantas vezes | feito: diz quantas vezes e em quais palavras |
 | 77 | O que revisar | **Parte.** Repetir a mesma palavra conta como vários erros | em parte · `ee96031`: a mesma palavra repetida não vira vários erros |
-| 78 | Variar contexto | **Falta** | a fazer |
+| 78 | Variar contexto | **Falta** | em parte · a revisão de uma palavra traz outra frase a cada vez, e as aulas não repetem frases já ditas (`JourneyTest`); falta levar o alvo para outro ambiente de propósito |
 | 79 | Revisão sem cola | **Falta** | feito: primeiro o português; a frase em inglês só aparece depois de dita, ou se a pessoa pedir, e aí conta menos |
 | 80 | Tempo real | **Defeito.** Frases só planejadas são marcadas como vistas | feito · `ee96031` |
 
@@ -168,7 +168,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 94 | Validação da fala conectada | **Falta** | em parte · `2cbc675`: laboratório automático, com a nota de fluência dos professores como prova independente |
 | 95 | Variedade real | **Parte.** 223 textos em 240 atividades montadas; sem jornada com histórico | feito · 20 dias, 240 interações, com histórico no banco: 97% (adulto) e 96% (criança) nunca vistas antes daquele dia, 14 repetições planejadas em cada. O teste antigo dos 240 textos continua à parte |
 | 96 | Aparelhos e orçamento | **Falta** celular físico | depende de aparelho |
-| 97 | Uso offline | **Parte.** Funciona, sem teste | a fazer |
+| 97 | Uso offline | **Parte.** Funciona, sem teste | feito · nos emuladores tudo acontece em modo avião, do primeiro toque ao relatório: conversa livre, guiada e em grupo (execução 51555382733) |
 | 98 | Experiência infantil | **Parte** | a fazer |
 | 99 | Integração contínua e migrações | **Parte.** Sem teste do banco nem das telas | feito · telas, banco e migração da versão 1 para a 2 testados a cada envio, com lint e APK |
 | 100 | Relatório por lote | **Falta** | em andamento: um relatório por lote, abaixo |
@@ -192,7 +192,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 113 | Mapa das vogais de cada pessoa, para medir “bad/bed” pelo conjunto das falas e não por uma palavra | resultado de 12% no item 55 | a fazer |
 | 114 | Tocar numa palavra da legenda e ver o que significa | pedido “explicar palavras” | feito: a ligação espera, e a palavra aparece em até três frases de verdade, com tradução e som |
 | 115 | A pessoa não pode recusar o que a própria cena manda pedir | revisão do lote 2: 64 de 128 perguntas e 23 de 25 pedidos ouviam “não sei” | feito · `bd8c891` |
-| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | a fazer |
+| 116 | Achar a resposta certa quando a pergunta vem de outro jeito, com a rede de intenção | medido: 14% certas, 2,7% erradas, 83% admitidas | medido, ainda não: a rede de intenção acha 19% das perguntas feitas de outro jeito, redes prontas de semelhança 30 a 32% (2% erradas), só com palavras 16%. O próximo passo é ensinar a rede de intenção com perguntas (`QuestionBench`) |
 | 117 | Nas cenas em grupo, saber responder sobre a cena, como nas individuais | leitura do código | feito · `65ce6f8` |
 | 118 | Medir a memória da conversa livre na placa de vídeo de um celular de verdade | o limite foi afrouxado com base em emulador e voltou atrás | depende de aparelho |
 
