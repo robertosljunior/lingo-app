@@ -29,6 +29,12 @@ import kotlin.math.min
 /** What the microphone hears right now, for the drawing on the screen. */
 data class Hearing(val level: Float, val speaking: Boolean, val quietMs: Int)
 
+/** Everything recorded until a silence in the middle of an answer, which may turn out to be its end. */
+class Pause(/** As in [TurnDetector.pause]. */ val number: Int, val pcm: FloatArray, private val end: Int) {
+    /** What the whole answer would be if nothing followed, sample by sample. */
+    val answer: FloatArray get() = pcm.copyOf(end)
+}
+
 /** Records one answer: starts by itself when a voice begins and ends when the learner is done. */
 class Listener(private val context: Context) {
     private val vad = Vad(
@@ -38,14 +44,18 @@ class Listener(private val context: Context) {
 
     /**
      * Returns the answer with a little silence around it, or null when nobody spoke for [giveUpMs].
-     * [finishNow] lets the learner end the turn with a tap.
+     * [finishNow] lets the learner end the turn with a tap. [onPause] is told once about every longer silence and may not
+     * take long: the microphone does not wait.
      */
-    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit = {}, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
         val mic = microphone(context)
         vad.reset()
         val kept = ArrayDeque<FloatArray>()
         var spoke = false
         var waited = 0
+        // What remains when the silence at the end is cut.
+        fun kept() = max(0, kept.size - max(0, turn.quietMs * MIC_RATE / 1000 / WINDOW - POST_ROLL))
+        fun sound(frames: Int) = FloatArray(frames * WINDOW).also { out -> for (i in 0 until frames) kept[i].copyInto(out, i * WINDOW) }
         try {
             mic.open()
             val frame = FloatArray(WINDOW)
@@ -63,16 +73,14 @@ class Listener(private val context: Context) {
                 } else {
                     spoke = true
                 }
+                if (turn.asks) onPause(Pause(turn.pause, sound(kept.size), kept() * WINDOW))
                 if (state == TurnDetector.State.ENDED || spoke && finishNow()) break
                 if (!spoke && finishNow()) return@withContext null
             }
         } finally {
             mic.close()
         }
-        val extra = max(0, turn.quietMs * MIC_RATE / 1000 / WINDOW - POST_ROLL)
-        val out = FloatArray(max(0, kept.size - extra) * WINDOW)
-        for (i in 0 until out.size / WINDOW) kept[i].copyInto(out, i * WINDOW)
-        out
+        sound(kept())
     }
 
     fun close() = vad.release()

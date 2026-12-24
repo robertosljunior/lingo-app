@@ -13,12 +13,15 @@ import kotlinx.serialization.json.Json
  */
 class Tongue private constructor(private val numbers: Numbers) {
     @Serializable
-    private class Numbers(val version: Int, val limit: Double, val bias: Double, val weights: List<Double>)
+    private class Numbers(val version: Int, val limit: Double, val bias: Double, val weights: List<Double>, val certainty: Double = 0.0)
 
-    /** @param mean what the listener wrote for every 80 ms, averaged */
-    fun isPortuguese(mean: FloatArray): Boolean {
+    /**
+     * @param mean what the listener wrote for every 80 ms, averaged
+     * @param certainty how sure it was of the English words it made of that: of Portuguese it hardly ever is
+     */
+    fun isPortuguese(mean: FloatArray, certainty: Float): Boolean {
         require(mean.size == numbers.weights.size) { "made for another recogniser: ${mean.size}" }
-        return mean.indices.sumOf { mean[it] * numbers.weights[it] } + numbers.bias > numbers.limit
+        return mean.indices.sumOf { mean[it] * numbers.weights[it] } + certainty * numbers.certainty + numbers.bias > numbers.limit
     }
 
     companion object {

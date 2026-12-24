@@ -15,6 +15,7 @@ import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
+import app.lingo.speak.audio.Pause
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -26,12 +27,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What a booth needs from the phone. Tests bring their own. */
 interface Senses {
     /** One answer, or null when nobody spoke. */
-    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray?
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit): FloatArray?
     suspend fun transcribe(pcm: FloatArray): String
     suspend fun check(sentence: String): GrammarResult
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
@@ -40,7 +42,7 @@ interface Senses {
 
 /** The microphone, the ears and the voices of this phone. */
 class PhoneSenses(private val kit: Kit) : Senses {
-    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onHear)
+    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onPause, onHear)
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
@@ -171,11 +173,17 @@ class Booth(private val kit: Kit, private val who: Profile) {
      * @param key the word that solves an exercise, and [place] how many words come before it
      */
     suspend fun take(target: String?, key: String? = null, place: Int? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
-        val pcm = kit.senses.listen(TurnDetector(who.level, who.isChild), 8000, { enough || !current() }) { if (current()) ear.value = it }
+        val turn = TurnDetector(who.level, who.isChild)
+        val ahead = Ahead(kit.scope) { kit.senses.transcribe(it) }
+        val pcm = kit.senses.listen(turn, 8000, { enough || !current() }, { p ->
+            val words = ahead.begin(p.answer)
+            // Whoever reads has finished when the last words were said, and not before.
+            if (target != null && words != null) kit.scope.launch { words.await().getOrNull()?.let { SpokenAnswer.arrived(target, it) }?.let { turn.opinion(p.number, if (it) 0.5 else 1.6) } }
+        }) { if (current()) ear.value = it }
         if (pcm == null || !current()) return@alone null
         spokenMs += pcm.size * 1000L / MIC_RATE
         now.value = State.JUDGING
-        val heard = kit.senses.transcribe(pcm)
+        val heard = ahead.of(pcm)
         if (target == null) {
             val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
             return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.senses.judge(heard, pcm, who), grammar, null)

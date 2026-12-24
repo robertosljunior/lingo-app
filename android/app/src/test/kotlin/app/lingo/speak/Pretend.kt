@@ -27,6 +27,7 @@ import app.lingo.core.speech.Touch
 import app.lingo.core.speech.WordResult
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.audio.Hearing
+import app.lingo.speak.audio.Pause
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.speech.Sound
@@ -61,7 +62,7 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
     /** Everything the voices were asked to say. */
     val spoken = ArrayList<String>()
 
-    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray? {
+    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit): FloatArray? {
         now = left.removeFirstOrNull()
         return now?.let { FloatArray(16_000) }
     }

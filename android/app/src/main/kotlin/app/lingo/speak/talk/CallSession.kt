@@ -278,6 +278,13 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val judging = ArrayList<Job>()
     private var partner: Partner? = null
 
+    /** When the learner said their last word, until somebody answers; and how long each answer took, as the learner feels it. */
+    private var silentSince = 0L
+    private val waits = Collections.synchronizedList(ArrayList<Long>())
+
+    /** The words are looked for while the learner is still silent. */
+    private val ahead = Ahead(kit.scope) { engines.hear(it) }
+
     /** How often in a row somebody had to ask for English. */
     private var strange = 0
 
@@ -380,6 +387,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     }
 
     private suspend fun hold() {
+        silentSince = 0
         view.update { it.copy(phase = CallPhase.PAUSED) }
         ambience.stop()
         while (view.value.phase == CallPhase.PAUSED && !hangUp) delay(120)
@@ -525,7 +533,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         view.update { it.copy(phase = CallPhase.LISTENING) }
         ambience.hush(true)
         return try {
-            kit.listener.listen(TurnDetector(who.level, who.isChild), if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }) { heardNow.value = it }
+            val turn = TurnDetector(who.level, who.isChild)
+            kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { ahead.begin(it.answer) }) { heardNow.value = it }
+                .also { silentSince = System.currentTimeMillis() - turn.quietMs }
         } finally {
             ambience.hush(false)
         }
@@ -536,7 +546,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         stage.mood(Mood.THINKING)
         view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), portuguese = false, captions = emptyList()) }
         val said = coroutineScope {
-            val words = async { engines.hear(pcm) }
+            val words = async { ahead.of(pcm) }
             // People make a little sound while they think; here it also hides the time of the model.
             if (minded && Random.nextFloat() < 0.6f) fillers.random().let { f ->
                 if (engines.voices.use { it.ready(people.first(), f) } != null) stage.perform(flowOf(Cue(people.first(), f)), who.voiceSpeed, { cut }) { }
@@ -610,6 +620,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             tapped = false
             stage.perform(next, if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
+                if (silentSince > 0) waits += System.currentTimeMillis() - silentSince
+                silentSince = 0
                 synchronized(said) {
                     val i = synchronized(made) { made.indexOfFirst { it === c } }
                     view.update { it.copy(phase = CallPhase.SPEAKING) }
@@ -659,6 +671,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val roomy = engines.roomy(mind)
         if (mind && spoke >= 3) engines.guard.worked()
         BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
+        waits.sorted().takeIf { it.isNotEmpty() }?.let { w -> BlackBox.note("espera pela resposta: metade em até ${w[w.size / 2]} ms, 95% em até ${w[(w.size * 95 / 100).coerceAtMost(w.lastIndex)]} ms, ${w.size} respostas") }
         if (!roomy) {
             // This phone cannot hold everybody at once: who spoke and who listened leaves before the judges come in.
             engines.voices.free()

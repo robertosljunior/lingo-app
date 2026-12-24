@@ -24,6 +24,21 @@ object SpokenAnswer {
 
     private fun pieces(words: List<String>) = words.flatMapIndexed { i, w -> SpokenGrammar.canonical(w).map { Piece(it, i) } }
 
+    /**
+     * Whether somebody who reads [target] has come to its end. Null when that cannot be told: the last words may have been
+     * misunderstood, or left out.
+     */
+    fun arrived(target: String, heard: String): Boolean? {
+        val t = pieces(SpokenText.words(target)).map { it.text }
+        val h = pieces(SpokenText.words(heard)).map { it.text }
+        return when {
+            h.isEmpty() || t.isEmpty() -> null
+            h.takeLast(2) == t.takeLast(2) && h.size >= t.size * 0.6 -> true
+            compare(target, heard).matched < 0.6 && h.last() != t.last() -> false
+            else -> null
+        }
+    }
+
     /** @param place how many spoken words come before the [key], for a sentence that says the same word twice */
     fun compare(target: String, heard: String, key: String? = null, place: Int? = null): Check {
         val said = SpokenText.words(target)
