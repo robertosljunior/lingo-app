@@ -9,6 +9,7 @@ import app.lingo.core.speech.SentencePlanner
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressReading
 import app.lingo.core.speech.VoiceBlocks
+import app.lingo.core.voice.Timbre
 
 /**
  * How words and sentences are said, for the screens that explain it: the strong syllable, the rhythm, and whose voice may be the
@@ -47,8 +48,9 @@ class Saying(private val context: Context, private val knowledge: Knowledge) {
          */
         fun voicesOf(p: Person): List<String> = when (val t = Voices.CAST[p.id] ?: Throat.Speaker(Pack.ENGLAND, 58)) {
             is Throat.Recording -> listOf("pocket ${t.number}")
-            // Whoever reads a list of words says what the list says: its faults are those of everybody who reads it.
-            is Throat.Speaker -> listOf("piper ${t.pack.name.lowercase()} ${t.id}", if (t.pack.british) "words british" else "words american")
-        }
+            // Whoever reads a list of words says what the list says: its faults are those of everybody who reads it. The "bare" ones
+            // are words with two readings. They go away on the day when Voices writes its text with core/voice/WordList.kt.
+            is Throat.Speaker -> (if (t.pack.british) "british" else "american").let { listOf("piper ${t.pack.name.lowercase()} ${t.id}", "words $it", "bare $it") }
+        } + listOfNotNull(Timbre.CAST[p.id]?.let { "phonon ${it.voice}" })
     }
 }

@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -11,8 +13,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -86,6 +90,20 @@ class StrongWordsTest {
         ui.waitUntil(5_000) { ui.onAllNodes(hasStateDescription("ligado")).fetchSemanticsNodes().size == 1 }
         assertFalse("there is no recording of the learner here", seen("Minha tentativa"))
         ui.shot("silaba-forte-hotel")
+    }
+
+    /** A finger on a line is somebody who reads; a finger beside the sheet is somebody who leaves. */
+    @Test
+    fun theSheetIsClosedBesideItAndNotOnIt() {
+        var closed = 0
+        ui.show { WordSheet("hotel", null, ana, People["olivia"], "Voltar à ligação", "The hotel is open.") { closed++ } }
+        wait("A força cai")
+        ui.onNodeWithText("A força cai no final", substring = true).performTouchInput { click() }
+        ui.waitForIdle()
+        assertEquals(0, closed)
+        ui.onRoot().performTouchInput { click(Offset(centerX, 12f)) }
+        ui.waitForIdle()
+        assertEquals(1, closed)
     }
 
     /** "Record" is two words. The sentence tells which one, and by itself both are shown with what they mean. */

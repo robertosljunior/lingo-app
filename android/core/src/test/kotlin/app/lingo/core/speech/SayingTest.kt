@@ -254,7 +254,7 @@ class SayingTest {
     fun theListOfTheAppCanBeRead() {
         val b = VoiceBlocks.parse(TestData.asset("voice-blocks.txt").readText())
         println("${b.size} faults of ${b.voices.size} voices")
-        assertTrue("every voice has a name the app knows: ${b.voices}", b.voices.all { Regex("piper [a-z]+ \\d+|pocket \\d|phonon [\\w-]+|words (british|american)").matches(it) })
+        assertTrue("every voice has a name the app knows: ${b.voices}", b.voices.all { Regex("piper [a-z]+ \\d+|pocket \\d|phonon [\\w-]+|(words|bare) (british|american)").matches(it) })
     }
 
     @Test

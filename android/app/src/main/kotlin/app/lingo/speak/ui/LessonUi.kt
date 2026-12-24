@@ -244,9 +244,10 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     fun say(text: String = s.text, slow: Boolean = s.slow, by: Person? = null) {
         job?.cancel()
         booth.hush()
-        val natural = melted && !slow && s.kind != StepKind.LISTEN_PICK && s.kind != StepKind.WORDS
         // The teacher gives way to somebody whose voice reads this very sentence right; it has to be heard in any case.
         val who = by ?: kit.saying.example(teacher, text, p.isChild) ?: teacher
+        // Whoever reads letters makes something else of "didja", and says the full words.
+        val natural = melted && !slow && Voices.melts(who) && s.kind != StepKind.LISTEN_PICK && s.kind != StepKind.WORDS
         job = scope.launch { booth.say(who, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, slow) }
     }
     fun mine(t: Take, from: Int = 0, to: Int = Int.MAX_VALUE) {
