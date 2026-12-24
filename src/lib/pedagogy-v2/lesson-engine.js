@@ -533,6 +533,12 @@ export function selectNextActivityV2({ session, scope = null, pack = null, learn
           && !(exemplar.eligible_recipes || []).includes(recipe.recipe)) {
           exclude('recipe_requires_context', recipe.recipe); continue
         }
+        // A construction that fixes no words has nothing to hide. Offering it as a
+        // completion would show a sentence without a gap, and no way to go on.
+        if (recipe.recipe === 'fixed_element_completion'
+          && !resolveConstruction(exemplar.construction_id)?.fixed_elements?.length) {
+          exclude('completion_without_gap', recipe.recipe); continue
+        }
         // Presentation-only variants (Slice V2.19 context_recognition) are never
         // scored as independent candidates — they only ever REPLACE a chosen
         // activity's presentation, so they can't change the trained focus.
