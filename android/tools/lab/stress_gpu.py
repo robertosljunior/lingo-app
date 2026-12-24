@@ -1,6 +1,6 @@
 """Teaches a small network to hear which syllable of a word is the strong one. For a machine with a graphics card (Colab, T4).
 
-usage: python stress_gpu.py natives <librispeech split> <its TextGrids> <out.npz>
+usage: python stress_gpu.py natives <librispeech split> <its TextGrids> <out.npz> [hours]
        python stress_gpu.py voices <librispeech split, for its texts> <out.npz> <hours> <seed> <voice.onnx> [...]
        python stress_gpu.py train <out.onnx> <minutes> --teach a.npz:share ... --check name=b.npz ...
 
@@ -38,20 +38,23 @@ def tier(text, name):
     return [(w, float(a), float(b)) for a, b, w in re.findall(r'xmin = ([\d.]+)\s+xmax = ([\d.]+)\s+text = "([^"]*)"', t)]
 
 
-def keep(out, speech, where, words, vowels):
-    np.concatenate(speech).tofile(out.replace(".npz", ".i16"))
+def keep(out, where, words, vowels):
     np.savez(out, where=np.array(where), words=np.array(words), vowels=np.array(vowels, np.float32))
     w = np.array(words)
     print(out, len(where), "sentences", len(words), "words", f"{(w[:, 3] != w[:, 4]).mean():.1%} with the force elsewhere,", round(sum(n for _, n in where) / SR / 3600, 1), "hours", flush=True)
 
 
-def natives(root, marks, out):
+def natives(root, marks, out, hours=35.0):
     import soundfile as sf
     grids = {os.path.basename(f)[:-9]: f for f in glob.glob(os.path.join(marks, "**", "*.TextGrid"), recursive=True)}
-    speech, where, words, vowels, at, t0 = [], [], [], [], 0, time.time()
-    for f in sorted(glob.glob(os.path.join(root, "**", "*.flac"), recursive=True)):
+    where, words, vowels, at, t0 = [], [], [], 0, time.time()
+    files = sorted(glob.glob(os.path.join(root, "**", "*.flac"), recursive=True))
+    # A part of everybody rather than everything of a few.
+    random.Random(5).shuffle(files)
+    sound = open(out.replace(".npz", ".i16"), "wb")
+    for f in files:
         u = os.path.basename(f)[:-5]
-        if u not in grids:
+        if u not in grids or at > float(hours) * 3600 * SR:
             continue
         text = open(grids[u], encoding="utf8").read()
         sounds = [(p, a, b) for p, a, b in tier(text, "phones") if p]
@@ -75,11 +78,12 @@ def natives(root, marks, out):
             words.append((len(where), len(vowels), len(v), strong, strong))
             vowels += [m for _, m in v]
         where.append((at, len(x)))
-        speech.append(x)
+        x.tofile(sound)
         at += len(x)
         if len(where) % 3000 == 0:
             print(len(where), "sentences", round(time.time() - t0), "s", flush=True)
-    keep(out, speech, where, words, vowels)
+    sound.close()
+    keep(out, where, words, vowels)
 
 
 NUCLEUS = re.compile("aɪ|aʊ|eɪ|oʊ|əʊ|ɔɪ|[iuɑɔɜoeaæɛɪʊʌəɐɒᵻɚ]ː?")
@@ -172,7 +176,8 @@ def voices(root, out, hours, seed, files):
                     texts.append(" ".join(part).lower())
                 k += n
     r.shuffle(texts)
-    speech, where, words, vowels, at, t0, k = [], [], [], [], 0, time.time(), 0
+    where, words, vowels, at, t0, k = [], [], [], 0, time.time(), 0
+    sound = open(out.replace(".npz", ".i16"), "wb")
     while at < float(hours) * 3600 * SR:
         s, c, accent = r.choice(speakers)
         some = texts[k:k + 64]
@@ -216,11 +221,12 @@ def voices(root, out, hours, seed, files):
                 vowels += [(edge[2 + 2 * a] + edge[2 + 2 * b]) * 100 for a, b in spans]
             x = np.clip(np.round(x * 32767), -32768, 32767).astype(np.int16)
             where.append((at, len(x)))
-            speech.append(x)
+            x.tofile(sound)
             at += len(x)
         if k % 1280 == 0:
             print(len(where), "sentences", round(at / SR / 3600, 2), "hours", round(time.time() - t0), "s", flush=True)
-    keep(out, speech, where, words, vowels)
+    sound.close()
+    keep(out, where, words, vowels)
 
 
 def network():
@@ -432,7 +438,7 @@ def train(out, minutes, teach, check):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "natives":
-        natives(*a[1:4])
+        natives(*a[1:5])
     elif a[0] == "voices":
         voices(a[1], a[2], a[3], a[4], a[5:])
     else:
