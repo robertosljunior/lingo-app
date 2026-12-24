@@ -162,7 +162,7 @@ class ThirdReviewedTest {
         World.withMind()
         val c = ring()
         assertTrue("${c.view}", c.until(CallPhase.LISTENING))
-        assertEquals(Manner.FREE, c.view.manner)
+        assertEquals(World.notes(), Manner.FREE, c.view.manner)
         return c
     }
 
@@ -414,7 +414,10 @@ class ThirdReviewedTest {
         assertTrue(c.until(CallPhase.LISTENING))
         c.session.end()
         assertTrue(c.until(CallPhase.DONE))
-        val heard = runBlocking { kit.dao.session(c.view.sessionId)!!.notes().listening }!!
+        // The report is written a moment after the call is over.
+        fun listening() = runBlocking { kit.dao.session(c.view.sessionId)!!.notes().listening }
+        assertTrue(World.notes(), c.soon { listening() != null })
+        val heard = listening()!!
         assertEquals("the opener and one question; the slow one was the same", 2, heard.lines)
         assertEquals(1, heard.again)
         assertEquals("the words were switched off on the call", Listening.Captions.OFF, heard.captions)
@@ -434,6 +437,7 @@ class ThirdReviewedTest {
         }
         c.session.end()
         assertTrue(c.until(CallPhase.DONE))
+        assertTrue(c.soon { runBlocking { kit.dao.session(c.view.sessionId)!!.endedAt > 0 } })
         assertEquals(null, runBlocking { kit.dao.session(c.view.sessionId)!!.notes().listening })
     }
 }
