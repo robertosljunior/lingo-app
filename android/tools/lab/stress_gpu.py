@@ -101,10 +101,10 @@ def moved(word, r, accent):
             else:
                 plain += t
     if len(belongs) != 1 or not 2 <= len(spans) <= MOST or belongs[0] >= len(spans):
-        return word, [], -1, -1
+        return word, 0, -1, -1
     home = belongs[0]
     if r.random() < .45:
-        return build(plain, spans, home, r.random() < .5 and "ˌ" in word, word), None, home, home
+        return build(plain, spans, home, word), len(spans), home, home
     to = r.choice([k for k in range(len(spans)) if k != home])
     if spans[to][0] in WEAK and r.random() < .75:
         spans[to] = r.choice(FULL[accent])
@@ -114,10 +114,10 @@ def moved(word, r, accent):
     for k in range(len(spans)):
         if k != to and spans[k] in WEAK and r.random() < .2:
             spans[k] = r.choice(FULL[accent])
-    return build(plain, spans, to, False, None), None, to, home
+    return build(plain, spans, to), len(spans), to, home
 
 
-def build(plain, spans, strong, second, original):
+def build(plain, spans, strong, original=None):
     if original is not None:
         return original
     out, k = "", 0
@@ -185,12 +185,14 @@ def voices(root, out, hours, seed, files):
         for text in say[accent].phonemize(some, separator=Separator(phone="", word=" ", syllable=""), strip=True):
             line, here = "", []
             for w in text.split():
-                w, _, strong, home = moved(w, r, accent)
+                w, many, strong, home = moved(w, r, accent)
                 if strong >= 0:
                     begin = len(line)
                     spans, chars = [], w.replace("ˈ", "\1").replace("ˌ", "\1")
                     spans = [(begin + m.start(), begin + m.end()) for m in NUCLEUS.finditer(chars)]
-                    here.append((spans, strong, home))
+                    # Two vowels that came to stand side by side may read as one.
+                    if len(spans) == many:
+                        here.append((spans, strong, home))
                 line += w + " "
             line = line.strip() + r.choice([".", ".", "?", ",", "!"])
             if not here or any(q not in table for q in line):
