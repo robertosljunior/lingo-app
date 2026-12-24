@@ -55,4 +55,22 @@ class GoalsTest {
         assertEquals(3, Prompts.situation(Prompts.decode(new, Prompts.SceneDraft.serializer())!!, 2.0, "custom-2").ways.size)
         assertTrue("two lists for three goals belong to nobody", Prompts.situation(Prompts.decode(old.dropLast(1) + ""","ways":[["a"],["b"]]}""", Prompts.SceneDraft.serializer())!!, 2.0, "custom-3").ways.isEmpty())
     }
+
+    /** What the language model of the phone wrote in the lab: a mission in English, and sentences with a hole where a name belongs. */
+    @Test
+    fun whatTheModelForgetsIsNotShown() {
+        val goals = listOf("Say your name", "Ask about the game", "Suggest playing together")
+        fun draft(mission: String) = Prompts.SceneDraft(
+            "Jogar", mission, "a room", "a child", "a friend", goals, listOf("a", "b", "c", "d", "e"), "Hello! Are you having a good day?",
+            listOf(listOf("My name is [Your Name].", "The reason for the delay is X."), listOf("Can we play Minecraft together?", " "), listOf("Do you want to play now?", "Max wants to play too.")),
+        )
+        val s = Prompts.situation(draft("Prepare and conduct a job interview for a programmer."), 2.0, "custom-1", "entrevista de emprego para programador")
+        assertEquals("Entrevista de emprego para programador", s.mission)
+        assertEquals(listOf(emptyList(), listOf("Can we play Minecraft together?"), listOf("Do you want to play now?", "Max wants to play too.")), s.ways)
+        for (m in listOf("Comprar o remédio para dor de garganta na farmácia.", "Falar com o dragão sobre o fogo que ele perdeu.", "Jogar Minecraft.")) assertEquals(m, Prompts.situation(draft(m), 2.0, "custom-1", "x").mission)
+        // A goal without sentences of its own is still reached by its own words.
+        val t = GoalTracker(s.goals, s.ways)
+        t.hear("Can we play Minecraft together?")
+        assertEquals(listOf(false, true, false), t.achieved)
+    }
 }

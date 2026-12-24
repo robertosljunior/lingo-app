@@ -184,14 +184,24 @@ object Prompts {
         place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who wrote the wish and wants something; the partner is the other one.
         Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?","ways":[["These shoes are too small for me.","They hurt my feet."],["Do you have a bigger size?","Can I try them in size nine?"],["Can I get my money back?","I would like a refund, please."]]}
         goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
-        ways: for each goal, in the same order, two different short sentences that the learner could say to do it.
-        first_line: what the partner says first, in natural spoken English, ending with a question.${if (l.isChild) " Keep it playful and safe for a child." else ""}
+        ways: for each goal, in the same order, two different short sentences that the learner could say to do it, complete, without names or gaps like [name].
+        first_line: what the partner says first to the learner, in natural spoken English, ending with a question. The partner speaks as who they are; a lost robot would say "Hello, human! I am lost. Do you know where my home is?"${if (l.isChild) " Keep it playful and safe for a child." else ""}
     """.trimIndent()
 
-    fun situation(d: SceneDraft, level: Double, id: String): Situation = Situation(
+    private val portuguese = "de da dos das o os um uma para com que em na e ao aos seu sua por se não sobre como pelo pela meu minha".split(' ').toSet()
+    private val english = "the of and to with for an your in on is are at from about how you their his her this that my".split(' ').toSet()
+
+    /** The small model forgets at times in which language the learner reads. */
+    internal fun inEnglish(text: String): Boolean = SpokenText.words(text).map { it.lowercase() }.let { w -> w.count { it in english } > w.count { it in portuguese } }
+
+    /** "My name is [Your Name]" is nothing that somebody says. */
+    private val gap = Regex("[\\[\\]{}<>_]|(?<![A-Za-z'])X(?![A-Za-z'])")
+
+    /** \\param wish what the learner had written: it says what the scene is about when the model said it in the wrong language */
+    fun situation(d: SceneDraft, level: Double, id: String, wish: String = ""): Situation = Situation(
         id = id, domain = Domain.CUSTOM, title = d.title.trim(), place = d.place.trim(), learnerRole = d.learnerRole.trim(), partnerRole = d.partnerRole.trim(),
-        level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim(), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
-        ways = d.ways.takeIf { it.size == d.goals.size }.orEmpty().map { w -> w.map { it.trim() }.filter { it.isNotEmpty() } },
+        level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim().takeIf { wish.isBlank() || !inEnglish(it) } ?: wish.trim().replaceFirstChar(Char::uppercase), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
+        ways = d.ways.takeIf { it.size == d.goals.size }.orEmpty().map { w -> w.map { it.trim() }.filter { it.isNotEmpty() && !gap.containsMatchIn(it) } },
         lines = listOf(d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
     )
 

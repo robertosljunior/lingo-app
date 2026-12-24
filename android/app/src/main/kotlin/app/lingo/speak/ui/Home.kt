@@ -290,7 +290,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                             if (draft == null) {
                                 problem = "Não consegui montar essa cena. Tente com outras palavras."
                             } else {
-                                invented = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}")
+                                invented = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}", wish)
                             }
                         }
                     }

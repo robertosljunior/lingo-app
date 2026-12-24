@@ -61,6 +61,8 @@ class PromptDump {
         val scenes = listOf(
             "Quero treinar uma reunião com um cliente americano que está atrasando o pagamento" to adult, "comprar remédio para dor de garganta na farmácia" to adult,
             "conversar com um dragão que perdeu o fogo" to child, "jogar minecraft com um amigo gringo" to child, "entrevista de emprego para programador" to adult,
+            "reclamar do barulho do vizinho de cima" to adult, "perdi meu voo no aeroporto e preciso remarcar" to adult, "trocar dinheiro numa casa de câmbio" to adult, "visitar um planeta feito de doces" to child,
+            "pedir desculpas para a professora porque esqueci o dever de casa" to child, "ensinar minha avó a usar o celular" to adult,
         ).map { (w, l) -> Scene(w, l.isChild, Prompts.scene(w, l)) }
         val turns = listOf(
             Turn(false, "Hey! How was your weekend?"), Turn(true, "It was good. I go to the beach with my wife and we have a picnic."),
