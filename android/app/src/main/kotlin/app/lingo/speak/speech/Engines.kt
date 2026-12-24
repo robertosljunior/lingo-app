@@ -11,15 +11,20 @@ import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
+import app.lingo.core.scenario.Situation
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.Linking
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Tongue
+import app.lingo.core.talk.Meaning
+import app.lingo.core.talk.TurnRule
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
@@ -27,14 +32,25 @@ import app.lingo.speak.talk.Mind
 import app.lingo.speak.talk.MindGuard
 import app.lingo.speak.talk.mindFile
 import java.io.Closeable
+import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.float
+import kotlinx.serialization.json.Json
 
-/** Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use. */
-class Knowledge(private val context: Context) {
+/**
+ * Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use.
+ *
+ * @param stored where a file of the models is, once it was downloaded
+ */
+class Knowledge(private val context: Context, private val stored: (String) -> File = { File(context.filesDir, "nowhere/$it") }) {
     private fun open(name: String) = context.assets.open(name)
     private fun text(name: String) = open(name).bufferedReader().use { it.readText() }
 
@@ -43,22 +59,49 @@ class Knowledge(private val context: Context) {
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
 
-    /** Examples of what reaches each goal of a scene; empty for the ones the learner invented. */
-    fun waysToReachGoals(id: String): List<List<String>> = situations.talk(id)?.goals ?: groups[id]?.goals.orEmpty()
+    /** Examples of what reaches each goal of a scene. */
+    fun waysToReachGoals(s: Situation): List<List<String>> = situations.talk(s.id)?.goals ?: groups[s.id]?.goals ?: s.ways
     val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
+
+    /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
+    val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
+
+    /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
+    private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
+    /** Null while its network is not in the app, because it did not pass its exam (tools/lab/tongue.py): then everything counts as English. */
+    val tongue: Tongue? by lazy { runCatching { Tongue(TongueNet(open("tongue.onnx").use { it.readBytes() }), text("tongue.json")) }.getOrNull() }
+
+    /** Null while the rule did not pass its exam (tools/lab/turns.py): then only the silence is counted. */
+    val turns: TurnRule? by lazy { runCatching { TurnRule(text("turns.json")) }.getOrNull() }
+
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
-    /** Null while the network is not in the app: goals then follow the words alone. */
-    val intention: IntentionNet? by lazy { runCatching { IntentionNet(open("intent.onnx").use { it.readBytes() }, text("intent-words.txt").trimEnd().lines()) }.getOrNull() }
+    @Volatile private var intent: IntentionNet? = null
+
+    /** Null until its network has come, after the app itself and only if somebody put it in models.json: goals then follow the words alone. */
+    val intention: IntentionNet?
+        get() = intent ?: synchronized(this) {
+            intent ?: stored("grammar/intent.onnx").takeIf { it.isFile }?.let { f ->
+                runCatching { IntentionNet(f, text("intent-words.txt").trimEnd().lines(), Json.parseToJsonElement(text("intent.json")).jsonObject.getValue("sure").jsonPrimitive.float) }
+                    .onFailure { BlackBox.note("rede de intenção", it) }.getOrNull()
+            }?.also { intent = it }
+        }
     val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
 }
 
-/** A model that is loaded when first needed and used by one task at a time. */
-class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
+/**
+ * A model that is loaded when first needed and used by one task at a time.
+ *
+ * @param refused told when it could not be opened: one of its files may be damaged
+ */
+class Slot<T : Closeable>(private val name: String, private val refused: () -> Unit = {}, private val load: () -> T) {
     private val lock = Mutex()
     @Volatile private var value: T? = null
+
+    /** The files were looked at already: a phone that cannot open an intact model is not asked to read it all again at every sentence. */
+    private var doubted = false
     val loaded: Boolean get() = value != null
 
     /** For what can be done while somebody else is using it, such as asking it to hurry. */
@@ -66,10 +109,17 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
 
     private fun get(): T = value ?: run {
         val t = System.nanoTime()
-        BlackBox.note("carregando $name, ${BlackBox.memory()}")
-        load().also {
+        BlackBox.note("$LOADING$name, ${BlackBox.memory()}")
+        try {
+            load()
+        } catch (e: Exception) {
+            if (!doubted) refused()
+            doubted = true
+            throw e
+        }.also {
             value = it
-            BlackBox.note("$name pronto em ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
+            doubted = false
+            BlackBox.note("$name$LOADED ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
         }
     }
 
@@ -79,26 +129,46 @@ class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
 
     suspend fun warm() = use { }
 
+    /** Forgotten first and closed to the end, even if whoever asked has left: a model closed halfway must never be used again. */
     suspend fun free() = lock.withLock {
-        value?.let {
-            withContext(Dispatchers.Default) { it.close() }
-            BlackBox.note("$name solto, ${BlackBox.memory()}")
-        }
+        val old = value ?: return@withLock
         value = null
+        withContext(NonCancellable + Dispatchers.Default) { runCatching { old.close() }.onFailure { BlackBox.note("$name não fechou bem", it) } }
+        BlackBox.note("$name solto, ${BlackBox.memory()}")
+    }
+
+    companion object {
+        private const val LOADING = "carregando "
+        private const val LOADED = " pronto em"
+
+        /** The model that was being opened when these notes end: whoever ends the app there has a file that deserves a look. */
+        fun opening(notes: String): String? {
+            val at = notes.lastIndexOf(LOADING).takeIf { it >= 0 } ?: return null
+            val name = notes.substring(at + LOADING.length).substringBefore(',').substringBefore('\n')
+            return name.takeIf { "$it$LOADED" !in notes.substring(at) }
+        }
     }
 }
 
-/** Everything that listens, judges, speaks and thinks, all on the phone. */
-class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge) {
+/**
+ * Everything that listens, judges, speaks and thinks, all on the phone.
+ *
+ * @param doubt asked to look at the files of a pack, because its model could not be opened
+ */
+class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, private val doubt: (pack: String) -> Unit = {}) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
-    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads) }
-    val phones = Slot("fonética") { PhoneModel(net, threads) }
-    val voices = Slot("vozes") { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
-    val grammar = Slot("gramática") { GrammarModel(net, knowledge.pieces, 2) }
+    val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
+    val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
+    private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
+    val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
-    val mind = Slot("modelo de linguagem") { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
+    val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
+
+    /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
@@ -118,8 +188,14 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      * Asked right before a call: other apps may have taken the memory the language model needs. On the processor a
      * whole call takes 0.5 to 0.6 GB (measured on emulators). On the graphics chip of a real phone nobody has measured
      * it, so there one fall asks for much more room the next time; see [MindGuard] for when that is forgiven.
+     *
+     * A model that is awake already (it may have just invented a scene) has taken its part, and says nothing about the
+     * rest: the ears and the voices still have to come in.
      */
-    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
+    fun roomForMind(): Boolean = memory().let { m ->
+        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !voices.loaded) 700_000_000L else 0L
+        !m.lowMemory && m.availMem > asked
+    }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem; ${BlackBox.memory()}") }
 
     /**
      * Asked when everything a call needs is awake and nobody has spoken yet. Close to the limit the
@@ -127,15 +203,48 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      */
     fun gasping(): Boolean = BlackBox.gasping().also { if (it) BlackBox.note("pouca memória com tudo carregado; ${BlackBox.memory()}") }
 
+    /** The system says that the phone has run out of memory: from here on it closes apps, the largest first. */
+    fun starving(): Boolean = memory().lowMemory.also { if (it) BlackBox.note("o celular ficou sem memória; ${BlackBox.memory()}") }
+
     private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
         val t = System.nanoTime()
         return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 
     /** The words, and how sure the network is of them. */
-    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure) }
+    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure, it.portuguese) }
 
     suspend fun transcribe(pcm: FloatArray): String = hear(pcm).text
+
+    /**
+     * How much longer than usual to wait for somebody who has just fallen silent; told once for the melody and once more when
+     * the [words] are known. Nothing is told while the rule or its network are not on the phone.
+     */
+    suspend fun wait(pcm: FloatArray, words: suspend () -> String?, tell: (Double) -> Unit) {
+        val rule = knowledge.turns?.takeIf { hearsEnds } ?: return
+        val melody = runCatching { timed("fim da fala", pcm.size / 16000f) { turn.use { it.finished(pcm) } } }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            // Without it the silence is counted, as always.
+            BlackBox.note("fim da fala", e)
+            return
+        }
+        tell(rule.stretch(melody))
+        words()?.let { tell(rule.stretch(melody, it)) }
+    }
+
+    /** The rule passed its exam, and the network it needs has arrived. */
+    private val hearsEnds: Boolean get() = knowledge.turns != null && store.file("ears/turn.onnx").exists()
+
+    /** Everything that listens to an answer, awake before the first one comes. */
+    suspend fun warmEars() {
+        ears.warm()
+        if (hearsEnds) runCatching { turn.warm() }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    suspend fun freeEars() {
+        ears.free()
+        turn.free()
+    }
 
     suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
 
@@ -160,15 +269,24 @@ class Engines(private val context: Context, private val store: ModelStore, val k
 
     private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
 
+    @Volatile private var caller: Any? = null
+
     /** A call is going on, perhaps paused behind another app: its models must stay. */
-    @Volatile var busy = false
+    val busy: Boolean get() = caller != null
+
+    @Synchronized fun engage(who: Any) {
+        caller = who
+    }
+
+    /** False when another call has begun meanwhile: then nothing that both share may be touched. */
+    @Synchronized fun release(who: Any): Boolean = (caller === who).also { if (it) caller = null }
 
     /** Called when the app goes to the background: the largest models are given back to the phone. */
     suspend fun rest() {
         if (busy) return
         mind.free()
         phones.free()
-        ears.free()
+        freeEars()
         voices.free()
         grammar.free()
     }

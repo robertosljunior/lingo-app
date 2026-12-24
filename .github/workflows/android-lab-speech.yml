@@ -89,14 +89,14 @@ jobs:
         with: { python-version: "3.12" }
       - run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q numpy
+          pip install -q numpy onnxruntime soundfile
       - uses: actions/download-artifact@v4
         with: { pattern: "posteriors-*", path: posteriors }
       - run: |
           curl -sSL --retry 5 -o so762.tar.gz "$DATASET_URL"
           echo "$DATASET_SHA256  so762.tar.gz" | sha256sum -c -
-          mkdir data && tar -xzf so762.tar.gz -C data speechocean762/resource speechocean762/train speechocean762/test
-          python android/tools/lab/calibrate.py data/speechocean762 posteriors out
+          mkdir data && tar -xzf so762.tar.gz -C data
+          python android/tools/lab/calibrate.py data/speechocean762 posteriors out android/app/src/main/assets/ear.onnx
       - uses: actions/upload-artifact@v4
         with: { name: speech-calibration, path: out }
 

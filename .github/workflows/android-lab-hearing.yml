@@ -1,5 +1,7 @@
-# Sets the limits of the Brazilian habits and counts how often the app is wrong, always with the
-# code and the files of the app. See tools/lab/habits.py.
+# Counts how often the app is wrong about what it hears, always with the code of the app and, unless new limits are asked
+# for, with its very files. "new" sets the limits of all the Brazilian habits again, on other recordings; every such fit
+# draws other voices and moves every limit a little, so what is only meant for some habits goes into the app with
+# "habits.py renew". See tools/lab/habits.py.
 name: Android lab · hearing
 
 on:
@@ -12,6 +14,12 @@ on:
       - "android/core/src/main/kotlin/app/lingo/core/speech/**"
       - ".github/workflows/android-lab-hearing.yml"
   workflow_dispatch:
+    inputs:
+      limits:
+        description: "app: the files of the app are examined; new: limits and marks are set again first"
+        type: choice
+        options: [app, new]
+        default: app
 
 permissions:
   contents: read
@@ -30,6 +38,23 @@ jobs:
   recordings:
     uses: ./.github/workflows/android-lab-recordings.yml
 
+  # Forty readers who are in no training and in no exam, to set the limits with. Fetched once from the volunteer mirrors.
+  readers:
+    if: inputs.limits == 'new'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: speech, key: speech-dev-1 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p dev speech
+          for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do curl -fsSL --retry 3 --retry-delay 30 "$m/resources/12/dev-clean.tar.gz" | tar -xz -C dev && break; done
+          tar -cf speech/dev.tar -C dev . && ls -la speech
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-dev, path: speech, retention-days: 3, compression-level: 0 }
+
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -38,13 +63,19 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v4
-      - run: cd android && ./gradlew :core:bench --console=plain
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
       - uses: actions/upload-artifact@v4
         with: { name: bench, path: android/core/build/bench, retention-days: 3 }
 
   # What the app hears in recordings used to set the limits.
   fit:
-    needs: [bench, recordings]
+    if: inputs.limits == 'new'
+    needs: [bench, recordings, readers]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy: { fail-fast: false, matrix: { part: [natives-0, natives-1, natives-2, british-0, british-1, british-2, british-3, american-0, american-1, american-2, american-3] } }
@@ -55,10 +86,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: actions/download-artifact@v4
-        with: { pattern: "{bench,limits}*" }
+        with: { pattern: "{bench,limits,ruler}*" }
       - if: startsWith(matrix.part, 'natives') || startsWith(matrix.part, 'learners')
         uses: actions/download-artifact@v4
-        with: { name: "speech-${{ startsWith(matrix.part, 'learners') && 'learners' || github.job == 'fit' && 'few' || 'test' }}", path: speech }
+        with: { name: "speech-${{ startsWith(matrix.part, 'learners') && 'learners' || github.job == 'fit' && 'dev' || 'test' }}", path: speech }
       - name: Listen
         env: { PART: "${{ matrix.part }}", STAGE: "${{ github.job }}" }
         run: |
@@ -68,7 +99,7 @@ jobs:
           case $kind in
             natives)
               if [ $STAGE = fit ]; then tar -xf speech/dev.tar; else tar -xf speech/test.tar; fi
-              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" 1050 $n 3 ;;
+              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" 2620 $n 3 ;;
             british)
               curl -fsSL --retry 5 "$TTS/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj
               curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
@@ -81,31 +112,76 @@ jobs:
               tar -xf speech/learners.tar
               python $LAB/habits.py learners speechocean762 "$out" $n 4 ;;
           esac
-          if [ $STAGE = fit ]; then python $LAB/habits.py candidates habits.json; else cp limits/habits.json habits.json; fi
+          if [ $STAGE = fit ]; then python $LAB/habits.py candidates habits.json; else cp limits/habits.json habits.json; cp ruler/calibration.json $A/; fi
           java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx habits.json "$out/list.jsonl" "$out/heard.jsonl"
           rm "$out"/*.wav
       - uses: actions/upload-artifact@v4
         with: { name: "${{ github.job }}-${{ matrix.part }}", path: heard }
 
+  # A job is left out as soon as anything before it was, unless it says otherwise.
   decide:
     needs: fit
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: actions/download-artifact@v4
+      - if: inputs.limits == 'new'
+        uses: actions/download-artifact@v4
         with: { pattern: "fit-*", path: heard, merge-multiple: true }
-      - run: |
-          pip install -q numpy
-          python $LAB/habits.py decide limits heard/* | tee limits.txt
-          mv limits.txt limits/
+      - env: { LIMITS: "${{ inputs.limits }}" }
+        run: |
+          mkdir -p limits
+          if [ "$LIMITS" = new ]; then
+            pip install -q numpy
+            python $LAB/habits.py decide limits heard/* | tee limits.txt
+            mv limits.txt limits/
+          else
+            cp $A/habits.json limits/
+            echo "the limits of the app" | tee limits/limits.txt
+          fi
       - uses: actions/upload-artifact@v4
         with: { name: limits, path: limits }
 
+  # Where the experts put their marks, told by 125 learners who are not in the exam.
+  ruler:
+    needs: [bench, decide]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{bench,limits}*" }
+      - env: { LIMITS: "${{ inputs.limits }}" }
+        run: |
+          mkdir ruler
+          # Marks that have their ruler already are examined as they are in the app.
+          if [ "$LIMITS" != new ] && python -c "import json, sys; sys.exit('spread' not in json.load(open('$A/calibration.json')))"; then
+            cp $A/calibration.json ruler/
+            echo "the ruler of the app" | tee ruler/ruler.txt
+            exit 0
+          fi
+          pip install -q soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/101/speechocean762.tar.gz" | tar -xz && break; done
+          cp -r $A plain
+          python -c "import json; d = json.load(open('plain/calibration.json')); d.pop('spread', None); json.dump(d, open('plain/calibration.json', 'w'), separators=(',', ':'))"
+          python $LAB/habits.py learners speechocean762 heard/ruler 0 2 train
+          java -Dlingo.assets=plain -cp "bench/*" app.lingo.core.bench.Bench phone.onnx limits/habits.json heard/ruler/list.jsonl heard/ruler/heard.jsonl
+          cp plain/calibration.json ruler/ && python $LAB/spread.py ruler/calibration.json heard/ruler | tee ruler/ruler.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: ruler, path: ruler }
+
   # Other people, other voices and other sentences, with the limits already set.
   check:
-    needs: [bench, recordings, decide]
+    needs: [bench, recordings, decide, ruler]
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy: { fail-fast: false, matrix: { part: [natives-0, natives-1, natives-2, british-0, british-1, british-2, british-3, american-0, american-1, american-2, american-3, learners-0, learners-1, learners-2, learners-3] } }

@@ -7,6 +7,17 @@ package app.lingo.core.speech
  */
 object StrongSyllable {
 
+    /**
+     * "Transport" and "subject" are strong at the beginning or at the end, by what they mean there. When the ways to say
+     * a word disagree, nothing is marked: no help is better than the wrong one.
+     */
+    fun of(word: String, all: List<Pronunciation>): IntRange? {
+        val found = all.filter { it.syllables > 1 }.map { of(word, it) }
+        val first = found.firstOrNull() ?: return null
+        fun vowel(r: IntRange?) = r?.firstOrNull { word[it].lowercaseChar() in "aeiouy" }
+        return first.takeIf { found.all { r -> vowel(r) == vowel(first) } }
+    }
+
     /** Null for words of one syllable and when the letters cannot be matched with confidence. */
     fun of(word: String, p: Pronunciation): IntRange? {
         if (p.syllables < 2) return null

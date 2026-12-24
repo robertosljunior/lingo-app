@@ -15,8 +15,8 @@ android {
         applicationId = "app.lingo.speak"
         minSdk = 28
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
 
     // One file for phones and one for the emulator, instead of a double-sized file for both.

@@ -24,8 +24,18 @@ data class Habit(
     val sure: Double,
     /** Share of deliberate slips found with [limit]. */
     val found: Double = 0.0,
+    /** How much the second ear counts here, when [limit] and [sure] were measured with a balance of their own. */
+    val ear: Habits.EarTrust? = null,
 ) {
-    enum class Where { ANY, FIRST, LAST, FRONT, STRESS }
+    enum class Where {
+        ANY, FIRST, LAST, FRONT, STRESS,
+
+        /** Neither the first sound of the word nor the last: "mother", "months". */
+        INNER,
+
+        /** First of all, before M, N or L, where Portuguese lends its voice to the S: "znow". */
+        HUMMING,
+    }
 }
 
 class Slip(val habit: Habit, val certain: Boolean)
@@ -77,7 +87,7 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
     private class File(val habits: List<Habit>, val vowelBefore: Limits, val vowelAfter: Limits, val ear: EarTrust? = null)
 
     /** True when the limits were measured with both ears, so the second one has to be there. */
-    val needsEar: Boolean get() = ear != null
+    val needsEar: Boolean get() = ear != null || all.any { it.ear != null }
 
     /**
      * The clearest slip at position [i] of the sentence, which is position [k] of its word.
@@ -95,12 +105,14 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
             val ratio = if (h.becomes == null) r.deletion[i] else r.sub(i, h.becomes.ordinal)
             witness?.slip(i, h, ratio, opinion)
             if (k == 0 && s.phone == Phone.DH && before in melting) continue
+            val trust = (h.ear ?: ear).takeIf { h.becomes != null }
             val v = when {
-                h.becomes == null || ear == null -> ratio
-                opinion != null -> ratio + ear.weight * ln((exp(opinion[h.becomes.ordinal].toDouble()) + ear.floor) / (exp(opinion[s.phone.ordinal].toDouble()) + ear.floor))
+                h.becomes == null || trust == null -> ratio
+                opinion != null -> ratio + trust.weight * ln((exp(opinion[h.becomes.ordinal].toDouble()) + trust.floor) / (exp(opinion[s.phone.ordinal].toDouble()) + trust.floor))
                 else -> continue // limits measured with two ears mean nothing for one
             }
-            val over = v - h.limit
+            // A habit that listens more to the second ear has larger numbers: only shares of them can be compared.
+            val over = (v - h.limit) / (1 + (trust?.weight ?: 0.0))
             if (over > 0 && (best == null || over > top)) {
                 top = over
                 best = Slip(h, v > h.sure)
@@ -113,13 +125,16 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
         Habit.Where.ANY -> true
         Habit.Where.FIRST -> k == 0
         Habit.Where.LAST -> k == word.lastIndex
+        Habit.Where.INNER -> k in 1 until word.lastIndex
         Habit.Where.FRONT -> k < word.lastIndex && (word[k + 1].phone == Phone.IY || word[k + 1].phone == Phone.IH)
         Habit.Where.STRESS -> word[k].stress > 0
+        Habit.Where.HUMMING -> k == 0 && word.size > 1 && word[1].phone in humming
     }
 
     companion object {
         /** "in the", "is there": the tongue is already behind the teeth, and natives let the TH melt into it. */
         val melting = setOf(Phone.T, Phone.D, Phone.N, Phone.L, Phone.S, Phone.Z, Phone.TH, Phone.DH, Phone.SH, Phone.CH, Phone.JH)
+        private val humming = setOf(Phone.M, Phone.N, Phone.L)
 
         fun parse(text: String): Habits = Json { ignoreUnknownKeys = true }.decodeFromString<File>(text).let { Habits(it.habits, it.vowelBefore, it.vowelAfter, it.ear) }
 

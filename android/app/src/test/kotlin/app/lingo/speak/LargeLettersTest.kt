@@ -4,6 +4,11 @@ import app.lingo.speak.ui.LocalKit
 import app.lingo.speak.ui.Sentence
 import app.lingo.core.learning.StepKind
 import app.lingo.core.learning.Step
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onRoot
+import org.junit.Assert.assertTrue
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -83,6 +88,40 @@ class LargeLettersTest(private val scale: Float, private val width: Int) {
         wait("Ouvir minha voz")
         ui.onNode(hasText("Ouvir minha voz")).performScrollTo()
         if (width == 360) ui.shot("palavra-letra-$scale")
+        assertEquals(emptyList<String>(), ui.brokenWords())
+    }
+
+    /** The scene that was asked for appears below everything else, and comes into sight by itself. */
+    @Test
+    fun aCreatedSceneIsSeenAtOnce() {
+        val cafe = kit.knowledge.situations.situations.first { it.title == "No café" }
+        val made = androidx.compose.runtime.mutableStateOf<app.lingo.core.scenario.Situation?>(null)
+        ui.show {
+            androidx.compose.foundation.lazy.LazyColumn(androidx.compose.ui.Modifier.fillMaxSize()) {
+                item {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(620.dp))
+                        made.value?.let { app.lingo.speak.ui.Invented(it, onDrop = {}) { } }
+                    }
+                }
+                item { androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(1200.dp)) }
+            }
+        }
+        ui.waitForIdle()
+        made.value = cafe
+        wait("Ligar agora")
+        ui.waitForIdle()
+        // As much of it as fits: with ordinary letters all of it, from the title to the button.
+        if (scale == 1f) {
+            ui.onNode(hasText("Ligar agora")).assertIsDisplayed()
+            ui.onNode(hasText("No café")).assertIsDisplayed()
+        } else {
+            val top = ui.onNode(hasText("No café")).fetchSemanticsNode().boundsInRoot.top
+            assertTrue("the scene begins at $top", top < ui.onRoot().fetchSemanticsNode().size.height / 2f)
+        }
+        if (width == 360) ui.shot("cena-criada-letra-$scale")
+        // The easiest scene there is has nothing easier to offer.
+        assertEquals(if (cafe.level > 1) 1 else 0, ui.onAllNodes(hasText("Mais fácil")).fetchSemanticsNodes().size)
         assertEquals(emptyList<String>(), ui.brokenWords())
     }
 

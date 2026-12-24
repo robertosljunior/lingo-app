@@ -13,7 +13,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+/** How much longer people wait for somebody who asked for time. */
+private const val MORE_TIME = 1.6
+
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+
+/** AFTER trains the ear first: the words come when the other person has finished. */
+enum class CaptionMode(val title: String) { LIVE("Na hora"), AFTER("Depois de ouvir"), OFF("Sem legenda") }
 
 /** Choices of the phone itself, shared by every profile. */
 class Settings(private val context: Context) {
@@ -21,7 +27,20 @@ class Settings(private val context: Context) {
 
     val currentProfile: Flow<Long> = read(PROFILE, 0L)
     val theme: Flow<ThemeChoice> = context.store.data.map { p -> ThemeChoice.entries.firstOrNull { it.name == p[THEME] } ?: ThemeChoice.SYSTEM }.distinctUntilChanged()
-    val keepRecordings: Flow<Boolean> = read(KEEP_AUDIO, true)
+    /** Whether the recordings of a learner stay after they were judged. Before anybody was asked, the choice of older versions, made for everybody, holds. */
+    fun keepRecordings(profile: Long): Flow<Boolean> = context.store.data.map { it[keepKey(profile)]?.let { v -> v == "on" } ?: it[KEEP_AUDIO] ?: true }.distinctUntilChanged()
+
+    /** This learner has said whether recordings stay. */
+    fun askedToKeep(profile: Long): Flow<Boolean> = context.store.data.map { it[keepKey(profile)] != null }.distinctUntilChanged()
+    suspend fun setKeepRecordings(profile: Long, on: Boolean) = write(keepKey(profile), if (on) "on" else "off")
+    private fun keepKey(profile: Long) = stringPreferencesKey("keep-$profile")
+
+    /** Reviews made by the versions that corrected only half of a sentence were read again, once for each learner. */
+    suspend fun oldFixesRead(profile: Long): Boolean = context.store.data.first()[stringPreferencesKey("fixes-$profile")] != null
+    suspend fun setOldFixesRead(profile: Long) = write(stringPreferencesKey("fixes-$profile"), "read")
+    /** Which news this learner has seen, as the number in [app.lingo.speak.ui.NEWS]. */
+    fun news(profile: Long): Flow<Int> = read(stringPreferencesKey("news-$profile"), "0").map { it.toIntOrNull() ?: 0 }
+    suspend fun setNews(profile: Long, number: Int) = write(stringPreferencesKey("news-$profile"), "$number")
     /** Large downloads wait for Wi-Fi unless the owner says otherwise. */
     val mobileData: Flow<Boolean> = read(MOBILE_DATA, false)
     /** Which conversation model is used: "full", "light" or "none". */
@@ -30,18 +49,40 @@ class Settings(private val context: Context) {
     /** How loud places are for this learner; null lets the app follow their level. */
     fun noise(profile: Long): Flow<Noise?> = context.store.data.map { p -> Noise.entries.firstOrNull { it.name == p[noiseKey(profile)] } }.distinctUntilChanged()
     suspend fun setNoise(profile: Long, n: Noise) = write(noiseKey(profile), n.name)
+    /** When a learner wants to read what is said on a call; null while they have not chosen. */
+    fun captions(profile: Long): Flow<CaptionMode?> = context.store.data.map { p -> CaptionMode.entries.firstOrNull { it.name == p[stringPreferencesKey("captions-$profile")] } }.distinctUntilChanged()
+    suspend fun setCaptions(profile: Long, m: CaptionMode) = write(stringPreferencesKey("captions-$profile"), m.name)
+
     /** Whether lessons also write what melts together: "did you" as "didja". */
     fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
     private fun meltedKey(profile: Long) = stringPreferencesKey("melted-$profile")
+
+    /** Whether this learner sees marks as numbers. Whoever looks after a child may prefer words. */
+    fun numbers(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("numbers-$profile")] != "off" }.distinctUntilChanged()
+    suspend fun setNumbers(profile: Long, on: Boolean) = write(stringPreferencesKey("numbers-$profile"), if (on) "on" else "off")
+
+    /** Whether others stop talking when this learner starts to, which only works with headphones. */
+    fun speakingUp(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("up-$profile")] == "on" }.distinctUntilChanged()
+    suspend fun setSpeakingUp(profile: Long, on: Boolean) = write(stringPreferencesKey("up-$profile"), if (on) "on" else "off")
+
+    /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
+    val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
+    suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
+
+    /** How much longer than usual people wait for this learner before they answer. */
+    fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()
+    suspend fun setMoreTime(profile: Long, on: Boolean) = write(stringPreferencesKey("time-$profile"), if (on) "more" else "usual")
     private fun noiseKey(profile: Long) = stringPreferencesKey("noise-$profile")
 
     suspend fun setCurrentProfile(id: Long) = write(PROFILE, id)
     suspend fun setTheme(t: ThemeChoice) = write(THEME, t.name)
-    suspend fun setKeepRecordings(v: Boolean) = write(KEEP_AUDIO, v)
     suspend fun setMobileData(v: Boolean) = write(MOBILE_DATA, v)
     suspend fun setMind(v: String) = write(MIND, v)
     suspend fun currentProfileNow(): Long = currentProfile.first()
+
+    /** From when on it is known whether a correction read the whole sentence. The versions before did not say, so theirs are no model for a lesson. */
+    suspend fun wholeSince(now: Long): Long = context.store.edit { if (it[WHOLE_SINCE] == null) it[WHOLE_SINCE] = now }[WHOLE_SINCE] ?: now
 
     private fun <T> read(key: Preferences.Key<T>, default: T): Flow<T> = context.store.data.map { it[key] ?: default }.distinctUntilChanged()
     private suspend fun <T> write(key: Preferences.Key<T>, v: T) {
@@ -54,5 +95,6 @@ class Settings(private val context: Context) {
         val KEEP_AUDIO = booleanPreferencesKey("keepRecordings")
         val MOBILE_DATA = booleanPreferencesKey("mobileData")
         val MIND = stringPreferencesKey("mind")
+        val WHOLE_SINCE = longPreferencesKey("wholeSince")
     }
 }

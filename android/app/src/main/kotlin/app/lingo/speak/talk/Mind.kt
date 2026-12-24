@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
  * very end: an interrupted answer is simply not listened to, the next question waits for silence, and
  * conversations are closed away from the screen.
  */
-class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Closeable {
+class Mind(context: Context, private val model: MindFile, private val guard: MindGuard) : Closeable {
     private val engine: Engine
     private val weights: List<Weights>
     private val open: MutableSet<Call> = ConcurrentHashMap.newKeySet()
@@ -83,16 +83,21 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
             ),
         )
         guard.enter()
-        return Call(c).also { open += it }
+        return Call(c, longest, instructions.length + opener.length).also { open += it }
     }
 
-    inner class Call internal constructor(private val c: Conversation) : Closeable {
+    /** @param longest tokens an answer may have; @param letters what it was told before the first question */
+    inner class Call internal constructor(private val c: Conversation, private val longest: Int, letters: Int) : Writer, Closeable {
         private val gate = Any()
+
+        /** About how many tokens the talk has taken: one is rarely shorter than three and a half letters. */
+        @Volatile private var spent = letters / 3.5 + 40
+        override val full: Boolean get() = spent + longest + 100 > model.tokens
         private var writing: CompletableDeferred<Unit>? = null
         private var over = false
 
         /** The reply, piece by piece, while it is being written. */
-        fun say(text: String): Flow<String> = callbackFlow {
+        override fun say(text: String): Flow<String> = callbackFlow {
             val done = CompletableDeferred<Unit>()
             val free = quiet()
             if (!free || synchronized(gate) { if (!over) writing = done; over }) {
@@ -104,14 +109,17 @@ class Mind(context: Context, model: MindFile, private val guard: MindGuard) : Cl
             var pieces = 0
             fun ms() = (System.nanoTime() - began) / 1_000_000
             if (weights.isNotEmpty()) withContext(Dispatchers.IO) { weights.forEach { it.fetch() } }
-            BlackBox.note("modelo de linguagem: pergunta de ${text.length} letras")
+            BlackBox.note("modelo de linguagem: pergunta de ${text.length} letras, ${spent.toInt()} de ${model.tokens} da memória em uso")
+            spent += text.length / 3.5 + 12
             try {
                 c.sendMessageStream(
                     text,
                     object : MessageCallback {
                         override fun onMessage(message: Message) {
                             if (pieces++ == 0) BlackBox.note("modelo de linguagem: primeira palavra em ${ms()} ms")
-                            trySend(textOf(message))
+                            val piece = textOf(message)
+                            spent += piece.length / 3.5
+                            trySend(piece)
                         }
 
                         override fun onDone() {
@@ -235,8 +243,10 @@ class MindGuard(context: Context) {
      * the system knows. The first time, what older versions left behind counts too: a fall inside the
      * graphics chip will happen again, so that phone starts on the processor; one for lack of memory
      * asks for more room before the next try.
+     *
+     * @param unseen the app was closed behind others, for its size: that says nothing about how the model works
      */
-    fun review(end: String?, past: List<Failure>, now: Long = System.currentTimeMillis()) {
+    fun review(end: String?, past: List<Failure>, now: Long = System.currentTimeMillis(), unseen: Boolean = false) {
         if (!memo.contains(FALLS)) {
             val chip = past.any { f -> f.kind == Failure.Kind.NATIVE && runCatching { inTheChip.containsMatchIn(f.file.readText().substringBefore(Failure.SYSTEM).substringBefore(Failure.NOTES)) }.getOrDefault(false) }
             val hungry = past.any { it.kind == Failure.Kind.MEMORY || it.kind == Failure.Kind.KILLED }
@@ -247,7 +257,7 @@ class MindGuard(context: Context) {
         if (!memo.getBoolean(BUSY, false)) return forgive(now)
         memo.edit().putBoolean(BUSY, false).commit()
         // Closed by a person in the middle of a call, or by an update: nobody's fault.
-        if (end in BlackBox.harmless) return
+        if (end in BlackBox.harmless || unseen && end in BlackBox.starved) return
         // The processor takes more of the app's memory than the graphics chip: no way out when memory was missing.
         val n = if (falls == 1 && end in BlackBox.starved) 3 else falls + 1
         memo.edit().putInt(FALLS, n).putLong(FELL_AT, now).commit()

@@ -2,6 +2,7 @@ package app.lingo.speak.speech
 
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
+import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Pronunciation
 import app.lingo.core.speech.SpokenText
@@ -83,6 +84,8 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     private val extra: LinkedHashMap<String, Pronunciation> by lazy {
         LinkedHashMap<String, Pronunciation>().apply {
             Names.known.keys.forEach { put(it, Names.read(it)!!) }
+            // "Didja" and its friends: a pack reads its list only once, so they are all there from the beginning.
+            ConnectedSpeech(lexicon()).melted.forEach { (w, p) -> if (w !in lexicon()) put(w, p) }
             // Everybody's name, and what belongs to them.
             for (n in People.all.map { it.name.lowercase() }) {
                 val p = get(n) ?: lexicon().find(n)?.pronunciations?.first() ?: Names.read(n) ?: continue
@@ -254,6 +257,9 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     }
 
     companion object {
+        /** Whether the voice of [p] can say "didja": the two that read letters instead of a word list make something else of it. */
+        fun melts(p: Person): Boolean = CAST[p.id] !is Throat.Recording
+
         /**
          * Who speaks with which voice. Chosen by tools/lab/cast_people.py among the best of a thousand:
          * natural, clear, of the right age, and different from the people they talk to. The gains bring

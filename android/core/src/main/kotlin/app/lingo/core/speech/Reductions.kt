@@ -38,13 +38,13 @@ class Reduction private constructor(
             Reduction("going to", "gonna", p("G AH0 N", "G AO1 N", "G OW1 N"), p("AH0", "T AH0")) { _, w, then -> action(w, then) },
             // "If you want to" may end the sentence, and is still "wanna".
             Reduction("want to", "wanna", p("W AA1 N", "W AH1 N"), p("AH0", "T AH0")) { _, w, then -> w == null || action(w, then) },
-            Reduction("got to", "gotta", p("G AA1 D", "G AA1 T"), p("AH0")) { _, w, then -> action(w, then) },
+            Reduction("got to", "gotta", p("G AA1 D", "G AA1 T"), p("AH0")) { _, w, then -> action(w, then) && !(w == "do" && then == "with") },
             Reduction("have to", "hafta", p("HH AE1 F"), p("T AH0", "AH0")) { _, w, then -> w == null || action(w, then) },
             Reduction("has to", "hasta", p("HH AE1 S"), p("T AH0", "AH0")) { _, w, then -> w == null || action(w, then) },
             Reduction("let me", "lemme", p("L EH1"), p("M IY0")) { _, w, _ -> w != null },
             Reduction("give me", "gimme", p("G IH1"), p("M IY0")) { _, w, _ -> w != null },
             // "Kind of tired", but "a kind of bird" and "what kind of music" keep their shape on paper.
-            Reduction("kind of", "kinda", p("K AY1 N", "K AY1 N D"), p("AH0")) { b, w, _ -> w != null && b !in setOf("a", "the", "what", "this", "that", "some", "any", "every", "one", "another", "which", "each", "no") },
+            Reduction("kind of", "kinda", p("K AY1 N", "K AY1 N D"), p("AH0")) { b, w, _ -> w != null && w !in setOf("you", "him", "her", "them", "us", "me") && b !in setOf("a", "the", "what", "this", "that", "some", "any", "every", "one", "another", "which", "each", "no") },
             Reduction("out of", "outta", p("AW1 D", "AW1 T"), p("AH0")) { _, w, _ -> w != null },
             Reduction("lot of", "lotta", p("L AA1 D", "L AA1 T"), p("AH0")) { b, w, _ -> w != null && b == "a" },
             Reduction("don't know", "dunno", p("D AH0", "D OW1 N"), p("N OW1")) { b, _, _ -> b == "i" },

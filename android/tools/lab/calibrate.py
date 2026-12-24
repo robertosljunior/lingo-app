@@ -1,17 +1,22 @@
 """Learns how expert teachers score speech and reports how well we agree with them.
 
-usage: python calibrate.py <dataset dir> <dir with posteriors-*.npz> <out dir>
+usage: python calibrate.py <dataset dir> <dir with posteriors-*.npz> <out dir> [ear.onnx] [people the ear learned from]
 
 Everything is fitted on the "train" speakers and reported on the "test" speakers, who are never
 seen before. Inside "train", five groups of speakers take turns being held out: thresholds and the
 word and sentence networks only ever see scores of people the sound network did not train on.
 Children (<= 15) and adults are reported separately because Lingo is used by a father and his son.
 
+With ear.onnx the sound network also gets the opinion of the second ear (see so762_features.ear_rows). An
+ear is too sure of the very people it learned from: when it was taught with some of the training speakers,
+name them in a text file and they are left out here. It must never have heard a test speaker.
+
 Outputs: calibration.json (weights for core/speech/Calibration.kt) and metrics.json.
 """
 from __future__ import annotations
 
 import glob
+import hashlib
 import json
 import os
 import pickle
@@ -22,7 +27,7 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctc_gop as G  # noqa: E402
-from so762_features import phone_rows  # noqa: E402
+from so762_features import ear_rows, ear_windows, phone_rows  # noqa: E402
 
 FRAME = 0.02
 VOWELS = {G.PIDX[p] for p in "AA AE AH AW AY EH ER EY IH IY OW OY UH UW".split()}
@@ -217,8 +222,26 @@ def auc(score, bad):
     return float((r[bad].sum() - n1 * (n1 - 1) / 2) / max(n1 * n0, 1))
 
 
+def second_ear(path, root):
+    """Gives what the second ear hears at every sound of a recording."""
+    import onnxruntime as ort
+    import soundfile as sf
+
+    s = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    wav = {u: p for sp in ("train", "test") for u, p in (l.split() for l in open(os.path.join(root, sp, "wav.scp")))}
+
+    def listen(u, seg):
+        x, rate = sf.read(os.path.join(root, *wav[u].split("/")), dtype="float32")
+        assert rate == 16000
+        return s.run(None, {"windows": ear_windows(x, seg)})[0]
+    return listen
+
+
 def main():
     root, cache, out = sys.argv[1:4]
+    ear = sys.argv[4] if len(sys.argv) > 4 else None
+    learned = set(open(sys.argv[5], encoding="utf8").read().split()) if len(sys.argv) > 5 else set()
+    listen = second_ear(ear, root) if ear else None
     os.makedirs(out, exist_ok=True)
     torch.set_num_threads(max(1, (os.cpu_count() or 2) - 1))
     scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
@@ -228,13 +251,14 @@ def main():
         z = np.load(f)
         for k in z.files:
             data[k] = z[k]
-    phX, phY, phU, phW, phC, wdY, wdS, wdU, utt = [], [], [], [], [], [], [], [], []
+    phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, phE = [], [], [], [], [], [], [], [], [], []
     stress, folded = [], {}
     for split in ("train", "test"):
         u2s = dict(l.split() for l in open(os.path.join(root, split, "utt2spk")))
         age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, split, "spk2age")))}
+        assert split == "train" or not learned & set(age), "this ear has already heard people of the exam"
         for u, spk in sorted(u2s.items()):
-            if "lp_" + u not in data:
+            if "lp_" + u not in data or spk in learned:
                 continue
             seq, human, widx = [], [], []
             for wi, w in enumerate(scores[u]["words"]):
@@ -257,6 +281,8 @@ def main():
                     stress.append((ui, x, w["stress"]))
                 k += len(snd)
             phX.append(context_rows(phone_rows(r, seg, ph, bl, seq), widx))
+            if listen:
+                phE.append(ear_rows(listen(u, seg), seg, seq, widx))
             phY += human
             phU += [ui] * len(seq)
             phW += [base + w for w in widx]
@@ -270,9 +296,9 @@ def main():
                             pro=s["prosodic"], tot=s["total"], can=r["can"] / len(bl),
                             tim=timing_features(seg, seq, widx, len(bl), data["f0_" + u], data["db_" + u])))
     if os.path.exists(memo):
-        phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded = pickle.load(open(memo, "rb"))
+        phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded, phE = pickle.load(open(memo, "rb"))
     elif os.environ.get("KEEP_FEATURES"):
-        pickle.dump((phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded), open(memo, "wb"))
+        pickle.dump((phX, phY, phU, phW, phC, wdY, wdS, wdU, utt, stress, folded, phE), open(memo, "wb"))
     X = np.concatenate(phX)
     y = np.asarray(phY, np.float32)
     phU, phW, phC = map(np.asarray, (phU, phW, phC))
@@ -284,6 +310,8 @@ def main():
     group = {s: i % FOLDS for i, s in enumerate(np.random.default_rng(11).permutation(spk))}
     fold_u = np.asarray([group.get(a["spk"], -1) for a in utt])
     X = wide_context(X, phU, phW)
+    if ear:
+        X = np.concatenate([X, np.concatenate(phE)], 1)
     print("utterances", U, "phones", len(y), "training speakers", len(spk))
     M = {"utterances": U, "phones": int(len(y)), "phone": {}, "word": {}, "utterance": {}}
     names = np.asarray([a["u"] for a in utt])
@@ -402,7 +430,8 @@ def main():
         M["wordStress"].update({"auc": round(auc(s_[~str_], bad_s[~str_]), 4), "weights": [round(float(v), 4) for v in w_],
                                 "mean": [round(float(v), 4) for v in mu], "scale": [round(float(1 / v), 4) for v in sd]})
 
-    json.dump({"version": 4, "differentTextGap": round(gap, 4), "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
+    # An ear of its own, a version of its own: these marks only mean something with the very file they were fitted with.
+    json.dump({"version": 5 if ear else 4, **({"ear": hashlib.sha256(open(ear, "rb").read()).hexdigest()} if ear else {}), "differentTextGap": round(gap, 4), "phones": G.PHONES, "insertable": G.INSERTABLE, "thresholds": thr,
                "phone": pack(wph), "word": pack(wwd), "utterance": heads}, open(os.path.join(out, "calibration.json"), "w"))
     json.dump(M, open(os.path.join(out, "metrics.json"), "w"), indent=1)
     print(json.dumps({k: (v if k != "phone" else {a: b for a, b in v.items() if a != "perSound"}) for k, v in M.items()}, indent=1))

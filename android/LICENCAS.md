@@ -26,6 +26,7 @@
 | Fim da fala | Silero VAD | MIT |
 | Notas de pronúncia | ajustadas com speechocean762 (OpenSLR 101) | CC BY 4.0 |
 | Segundo ouvido | treinado aqui com LibriSpeech (OpenSLR 12 e 31) | CC BY 4.0 |
+| Ouvido das ligações | treinado aqui com LibriSpeech (OpenSLR 12) e as marcas de tempo de Lugosch et al. (Zenodo 2619474) | CC BY 4.0 |
 | Sons dos lugares | DEMAND (um canal, recortado) | CC BY 4.0 |
 | Cachorro, pássaros, risadas, louça e outros | FSD50K, clipes do Freesound | CC0 e CC BY 3.0; cada autor em `assets/licences/sounds.txt` |
 | Gente falando ao fundo e avisos de alto-falante | sintetizados com as vozes acima | |
@@ -36,7 +37,8 @@
 
 Na hora de medir, e só nela, também foram usados: Gemma 4 E4B (leu as frases do banco), UTMOS (naturalidade das vozes),
 ECAPA do SpeechBrain (sotaque e semelhança entre vozes), um modelo de idade da audEERING (CC BY-NC-SA, por isso só no
-laboratório) e o CLAP da LAION (que som é este). Nada disso vai no app.
+laboratório), o CLAP da LAION (que som é este) e o Speech Accent Archive (brasileiros de verdade, CC BY-NC-SA 4.0: só
+como prova, nunca para treinar). Nada disso vai no app.
 
 O pacote `arctic` traz outros falantes, alguns sem licença declarada. O app só usa o `ksp`.
 

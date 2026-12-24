@@ -204,4 +204,70 @@ class LessonFlowTest {
         assertFalse(said("think", "about", "I").any { it.startsWith("S") || it.startsWith("T ") })
         assertFalse(said("tea", "is", "the").any { it.startsWith("CH") })
     }
+
+    @Test
+    fun aSentenceDisappearsLittleByLittle() {
+        val s = "I have to work tomorrow, but I can come on Sunday."
+        assertEquals(s, Veil.of(s, 0))
+        val less = Veil.of(s, 1)
+        assertTrue(less, less.count { it == Veil.GAP } in 4..20 && less.startsWith("I have to") && less.length == s.length)
+        assertEquals("I ____ ___ ____ ________, ___ ___ ___ ____ ___ ______.", Veil.of(s, 2).replace(" _ ", " ___ "))
+    }
+
+    /** The first try from memory failed, the sentence came back to the screen, and the second try read it: that is no "de cabeça". */
+    @Test
+    fun whatWasReadWasNotRemembered() {
+        val m = LearningModule("snd.th-1", "snd.th", "TH", "", emptyList(), listOf(Step(StepKind.SAY_SENTENCE, "They walk home together after school.", sentenceId = 1), Step(StepKind.MINI_CALL, "call")), 2, 1)
+        fun veiled(seed: Int) = LessonFlow(m, speech, Random(seed)).takeIf { it.next(StepResult(95))?.veil == 1 }
+        val seeds = (0 until 80).filter { veiled(it) != null }
+        assertTrue("${seeds.size}", seeds.size > 10)
+        for (seed in seeds) {
+            val read = veiled(seed)!!
+            assertEquals("$seed", StepKind.MINI_CALL, read.next(StepResult(95, read = true))!!.kind)
+            assertEquals(setOf("They walk home together after school."), read.owed)
+            assertTrue(read.remark.orEmpty(), Regex("De cabeça|Sem ler").containsMatchIn(read.remark.orEmpty()).not())
+            val known = veiled(seed)!!
+            assertEquals("$seed", Veil.MOST, known.next(StepResult(95))!!.veil)
+            assertTrue(known.owed.isEmpty())
+        }
+        val recall = LearningModule("snd.th-1", "snd.th", "TH", "", emptyList(), listOf(Step(StepKind.RECALL, "I think about it.", sentenceId = 3), Step(StepKind.MINI_CALL, "call")), 2, 1)
+        assertEquals(setOf("I think about it."), LessonFlow(recall, speech, Random(1)).also { it.next(StepResult(95, read = true)) }.owed)
+        assertTrue(LessonFlow(recall, speech, Random(1)).also { it.next(StepResult(95)) }.owed.isEmpty())
+    }
+
+    /** "Essa a gente vê de novo outro dia" is a promise, and what is promised is written down. */
+    @Test
+    fun promisesAreKept() {
+        var promises = 0
+        for (seed in 0 until 80) {
+            val r = Random(seed)
+            val f = LessonFlow(lesson(Skills["snd.ae"]!!, seed), speech, r)
+            while (f.current != null) {
+                val s = f.current!!
+                f.next(StepResult(30 + r.nextInt(60), s.text.lowercase().split(' ').take(1), read = s.veil > 0 && r.nextBoolean()))
+                if (Regex("de novo outro dia|na revisão").containsMatchIn(f.remark.orEmpty())) {
+                    promises++
+                    assertTrue("$seed: ${s.text}", s.text in f.owed)
+                }
+            }
+            assertTrue("$seed", f.owed.size <= 3)
+        }
+        assertTrue("$promises", promises > 15)
+    }
+
+    /** What went well comes back with less to read, one rung at a time; what was forgotten is not drilled. */
+    @Test
+    fun whatGoesWellIsSaidWithoutReading() {
+        var climbs = 0
+        for (seed in 0 until 60) {
+            val (steps, _) = play(lesson(Skills["snd.r"]!!, seed), seed) { _, _ -> 93 }
+            val veiled = steps.filter { it.veil > 0 }
+            assertTrue("$seed", veiled.count { it.veil == 1 } <= 1)
+            steps.zipWithNext { a, b -> if (b.veil > 0) assertTrue("$seed: ${a.veil} ${b.veil}", a.text == b.text && b.veil == a.veil + 1) }
+            climbs += veiled.count { it.veil == Veil.MOST }
+            val (hard, _) = play(lesson(Skills["snd.r"]!!, seed), seed) { st, _ -> if (st.veil > 0) 40 else 93 }
+            assertTrue(hard.none { it.veil == Veil.MOST })
+        }
+        assertTrue("$climbs", climbs in 15..58)
+    }
 }

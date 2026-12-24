@@ -1,6 +1,10 @@
 O ouvido que entende as palavras	Parakeet TDT 0.6B v2, da NVIDIA, preparado pelo projeto sherpa-onnx	CC BY 4.0	https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
 O ouvido que escuta os sons	wav2vec2-xls-r-300m-english-phoneme, de mouthfool, convertido para o celular	Apache 2.0	https://huggingface.co/mouthfool/wav2vec2-xls-r-300m-english-phoneme
 O segundo ouvido	Treinado para o Lingo com gravações do LibriSpeech (V. Panayotov, G. Chen, D. Povey, S. Khudanpur)	CC BY 4.0	https://www.openslr.org/12
+Perceber quando você fala português	Treinado para o Lingo com o FLEURS (Google), as reuniões do AMI Meeting Corpus, o LibriSpeech e o speechocean762	CC BY 4.0	https://huggingface.co/datasets/google/fleurs
+Saber quando você terminou de falar	Smart Turn v3.2, da Daily, com uma regra ajustada nas conversas do EdAcc (Universidade de Edimburgo, CC BY-SA 4.0)	BSD 2-Clause	https://huggingface.co/pipecat-ai/smart-turn-v3
+O ouvido das ligações	Treinado para o Lingo com o LibriSpeech e com as marcas de tempo de L. Lugosch e colegas (Montreal Forced Aligner)	CC BY 4.0	https://zenodo.org/records/2619474
+Entender perguntas feitas do seu jeito	potion-base-8M, da MinishLab, que aprendeu com o bge-base-en-v1.5 (BAAI), reduzido para o celular	MIT	https://huggingface.co/minishlab/potion-base-8M
 As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101
 A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
 As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts
@@ -15,6 +19,7 @@ Os sons dos lugares	DEMAND (J. Thiemann, N. Ito, E. Vincent) e FSD50K (E. Fonsec
 A conversa livre	Gemma 4 E2B, do Google, com o motor LiteRT-LM	Apache 2.0	https://ai.google.dev/gemma
 As frases e traduções	Tatoeba, só de falantes nativos	CC BY 2.0 FR	https://tatoeba.org
 O dicionário de pronúncia	CMU Pronouncing Dictionary, da Universidade Carnegie Mellon	BSD de 2 cláusulas	http://www.speech.cs.cmu.edu/cgi-bin/cmudict
+Reconhecer os objetivos da conversa	Treinado para o Lingo a partir do bge-small-en-v1.5 (BAAI)	MIT	https://huggingface.co/BAAI/bge-small-en-v1.5
 Quando você termina de falar	Silero VAD	MIT	https://github.com/snakers4/silero-vad
 Os rostos	Pessoas inventadas: nenhuma existe. Retratos feitos com Z-Image-Turbo e movimentos com LivePortrait	Apache 2.0 e MIT	https://github.com/KwaiVGI/LivePortrait
 As letras	Gabarito, Atkinson Hyperlegible Next e Andika	SIL OFL 1.1	https://openfontlicense.org

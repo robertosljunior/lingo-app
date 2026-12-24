@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import urllib.request
+import wave
 import xml.etree.ElementTree as ET
 
 APP = "app.lingo.speak"
@@ -63,19 +64,20 @@ def middle(n):
     return (x0 + x1) // 2, (y0 + y1) // 2
 
 
-def find(*texts, kind=None):
+def find(*texts, kind=None, exact=False):
+    """@param exact the whole text: the button "Duas" is not the scene "Duas verdades e uma mentira" """
     for n in nodes():
         said = {n.get("text"), n.get("content-desc")}
-        if kind and kind in n.get("class", "") or any(t in said or any(s and t in s for s in said) for t in texts):
+        if kind and kind in n.get("class", "") or any(t in said or not exact and any(s and t in s for s in said) for t in texts):
             return n
     return None
 
 
-def tap(*texts, wait=40, kind=None):
+def tap(*texts, wait=40, kind=None, exact=False):
     """Taps the first thing that says one of [texts]; closes the complaints of a slow emulator on the way."""
     end = time.time() + wait
     while time.time() < end:
-        n = find(*texts, kind=kind)
+        n = find(*texts, kind=kind, exact=exact)
         if n is not None:
             x, y = middle(n)
             sh(f"input tap {x} {y}")
@@ -159,7 +161,95 @@ def used():
     return len(re.findall(r"recorded microphone: \S+\.wav", log()))
 
 
-def talk(watch, name, turns, wait=420):
+def phases(text):
+    return re.findall(r"ligação: (\w+)", text)
+
+
+def step_away(name, during):
+    """
+    Goes to the home screen and comes back, as for a real phone call. Whoever leaves while the answer is being made has to
+    hear it afterwards; whoever leaves in the middle of their own sentence says it again.
+    """
+    for _ in range(240):
+        if phases(log())[-1:] == [during]:
+            break
+        time.sleep(.5)
+    else:
+        note(name, "was never", during)
+        return False
+    sh("input keyevent HOME")
+    time.sleep(8)
+    sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
+    time.sleep(3)
+    shot(f"{name}-away-{during.lower()}")
+    # It was opened without the launcher and comes back through it, as after "Open" in the installer: that must not be a second app.
+    screens = len(re.findall(r"^\s*\* Hist\s+#", sh(f"dumpsys activity activities | grep -A400 {APP} | grep 'Hist .*{APP}'"), re.M))
+    note(name, "windows of the app after coming back:", screens)
+    # What was being thought about when the learner left is thought to its end first, and that takes a while here.
+    if not tap("Toque para voltar", wait=90):
+        return False
+    for _ in range(60):
+        after = phases(log().rpartition("ligação: PAUSED")[2])
+        if "SPEAKING" in after:
+            again = "LISTENING" in after[:after.index("SPEAKING")]
+            fine = again == (during == "LISTENING")
+            note(name, "left while", during, "and came back:", " ".join(after[:6]), "" if fine else "THE SENTENCE GOT LOST" if again else "IT DID NOT LISTEN AGAIN")
+            shot(f"{name}-back")
+            return fine
+        time.sleep(2)
+    note(name, "NOTHING WAS SAID after coming back")
+    return False
+
+
+def impatient(name):
+    """
+    Taps the bar twice more while the answer is being thought about, as somebody does who is not sure that the phone noticed.
+    The answer has to come all the same.
+    """
+    # The bar never moves: where it is is found out while there is time.
+    bar = find("Ouvindo. Toque", "Sua vez", "Toque para interromper", "está pensando", "Já vão responder")
+    if bar is None:
+        note(name, "has no bar to tap")
+        return False
+    x, y = middle(bar)
+    for _ in range(300):
+        if phases(log())[-1:] == ["THINKING"]:
+            break
+        time.sleep(.2)
+    else:
+        note(name, "never thought")
+        return False
+    sh(f"input tap {x} {y}; sleep 0.4; input tap {x} {y}")
+    time.sleep(1)
+    if "toque durante THINKING" not in log():
+        # Too late, it was speaking already: that proves nothing, and is no failure either.
+        note(name, "answered before the second tap")
+        return True
+    for _ in range(90):
+        after = phases(log().rpartition("toque durante THINKING")[2])
+        if after:
+            note(name, "tapped twice while the answer was made, and then:", " ".join(after[:3]), "" if after[0] == "SPEAKING" else "THE ANSWER GOT LOST")
+            return after[0] == "SPEAKING"
+        time.sleep(1)
+    note(name, "NOTHING WAS SAID after the second tap")
+    return False
+
+
+def goals_open(name):
+    """With large letters the three goals may not push the red button off the screen."""
+    if not tap("Objetivos: ", wait=10):
+        return False
+    shot(f"{name}-goals")
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    n = find("Desligar")
+    box = [0, 0, 0, 0] if n is None else list(map(int, re.findall(r"-?\d+", n.get("bounds"))))
+    fine = box[3] - box[1] > 90 and box[3] <= h
+    note(name, "with the goals open the red button is at", box, "of", h, "" if fine else "NOT WHOLE")
+    sh(f"input tap {w // 2} {h // 4}")
+    return fine
+
+
+def talk(watch, name, turns, wait=420, trials=None):
     """Waits until [turns] recordings were heard and answered, interrupting once, and hangs up."""
     base, pid, last = used(), sh(f"pidof {APP}").strip(), time.time()
     watch.stage = name
@@ -171,6 +261,14 @@ def talk(watch, name, turns, wait=420):
             note(name, "turn", n)
             if n in (1, 3):
                 shot(f"{name}-{n}")
+            if trials is not None and n == 1:
+                trials["the red button is whole with the goals open"] = goals_open(name)
+            if trials is not None and n == 2:
+                trials["whoever leaves before the answer hears it after coming back"] = step_away(name, "THINKING")
+            if trials is not None and n == 3:
+                trials["a second tap on \"done\" does not lose the answer"] = impatient(name)
+            if trials is not None and n == 4:
+                trials["whoever leaves while speaking is listened to after coming back"] = step_away(name, "LISTENING")
         now = sh(f"pidof {APP}").strip()
         if now != pid:
             note("THE APP IS GONE", pid, "->", now or "nobody")
@@ -191,6 +289,13 @@ def talk(watch, name, turns, wait=420):
         if find("Objetivos", "Que conversa", "Ritmo e melodia") is not None:
             shot(f"{name}-report")
             note(name, "has its report", round(time.time() - hung), "s after hanging up")
+            while time.time() < hung + 600 and find("falas avaliadas", "fala avaliada") is not None:
+                if sh(f"pidof {APP}").strip() != pid:
+                    note("THE APP IS GONE while the marks were coming")
+                    return False
+                time.sleep(2)
+            shot(f"{name}-marks")
+            note(name, "has all its marks", round(time.time() - hung), "s after hanging up")
             return True
         if sh(f"pidof {APP}").strip() != pid:
             note("THE APP IS GONE while it wrote the report")
@@ -201,79 +306,166 @@ def talk(watch, name, turns, wait=420):
     return True
 
 
+def long_talk(watch):
+    """
+    Twenty minutes with the language model, as for somebody who asked for long days: it has to go on to the end that the app
+    chose, say goodbye by itself, and leave a report with all of it.
+    """
+    pid, began, last, seen, base = sh(f"pidof {APP}").strip(), time.time(), time.time(), 0, used()
+    watch.stage = "long"
+    while time.time() < began + 3600:
+        text = log()
+        n = used() - base
+        if n > seen:
+            seen, last = n, time.time()
+            note("long, turn", n, "after", round(time.time() - began), "s")
+            if n in (8, 16, 24):
+                shot(f"long-{n}")
+        if sh(f"pidof {APP}").strip() != pid:
+            note("THE APP IS GONE")
+            return False
+        if phases(text)[-1:] in (["DONE"], ["WRAPPING_UP"]):
+            break
+        if time.time() - last > 420:
+            note("the long talk stopped after", seen, "turns")
+            shot("long-stuck")
+            return False
+        time.sleep(3)
+    ended = re.findall(r"ligação terminada com (\d+) falas", log())
+    note("the long talk ended by itself after", ended[-1:] or "?", "answers and", round((time.time() - began) / 60, 1), "minutes")
+    watch.stage = "long, report"
+    hung = time.time()
+    while time.time() < hung + 600 and find("Objetivos", "Que conversa", "Ritmo e melodia") is None:
+        time.sleep(4)
+    shot("long-report")
+    return bool(ended) and int(ended[-1]) >= 22 and sh(f"pidof {APP}").strip() == pid
+
+
 def own_scene(wish, people=None):
     """Asks for a scene in Portuguese; False when this version cannot do it."""
     tap("Conversar")
     for _ in range(8):
-        if find("Criar e ligar") is not None:
+        if find("Criar a cena") is not None:
             break
         scroll()
-    if people and not tap(people, wait=8):
+    if people and not tap(people, wait=8, exact=True):
         return False
     tap(kind="EditText")
     for w in wish.split():
         sh(f"input text {w}%s")
         time.sleep(.4)
+    # The field and what is below it have to stay above the keyboard.
+    shot("typing-" + (people or "one"))
     sh("input keyevent BACK")
     time.sleep(1)
     shot("wish-" + (people or "one"))
-    return tap("Criar e ligar")
+    if not tap("Criar a cena"):
+        return False
+    # The scene is shown before anybody rings; it may be below the edge of the screen.
+    for _ in range(130):
+        if find("Ligar agora") is not None:
+            shot("invented-" + (people or "one"))
+            return tap("Ligar agora")
+        if find("Não consegui montar", "falta memória livre") is not None:
+            note("no scene was made")
+            shot("no-scene-" + (people or "one"))
+            return False
+        # The app brings the scene into sight by itself; a script that waits for the button must not wait for ever.
+        if _ > 3 and find("Inventando") is None:
+            scroll()
+        time.sleep(3)
+    return False
 
 
-def main():
-    global OUT
-    apk, catalog, recordings, OUT = sys.argv[1:5]
-    mind = "--no-mind" not in sys.argv
-    os.makedirs(OUT, exist_ok=True)
-    note("phone with", re.findall(r"MemTotal:\s+(\d+)", sh("cat /proc/meminfo")), "kB, Android", sh("getprop ro.build.version.release").strip())
-    print(adb("install", "-r", "-g", apk, timeout=600).stdout.decode())
-    put_models(catalog, mind)
-    sh(f"run-as {APP} mkdir -p files/mic")
-    for f in sorted(os.listdir(recordings)):
+def hand_over(recordings, files, name):
+    """Puts recordings where the app looks for what the microphone hears; what was left of the calls before goes away."""
+    sh(f"run-as {APP} sh -c 'rm -f files/mic/*.wav files/mic/headphones'")
+    for k, f in enumerate(files):
         with open(os.path.join(recordings, f), "rb") as i:
-            subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
-    adb("logcat", "-G", "8M")
-    adb("logcat", "-c")
-    watch = Watch()
-    watch.start()
+            subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{name}-{k}.wav'"], stdin=i, timeout=60, check=True)
 
-    watch.stage = "profile"
-    sh(f"am start -n {APP}/.MainActivity")
-    time.sleep(12)
-    tap(kind="EditText", wait=120)
-    sh("input text Ana")
-    sh("input keyevent BACK")
-    time.sleep(1)
-    tap("Continuar")
-    tap("Continuar")
-    tap("com tropeços")
-    tap("Continuar")
-    tap("Pronto")
-    # With every model in place there may be nothing left to begin.
-    for _ in range(40):
-        if find("Praticar") is not None:
+
+def written_group(watch, recordings):
+    """A group from a written scene: with large letters the words still need their place under the faces."""
+    hand_over(recordings, sorted(os.listdir(recordings))[13:17], "group")
+    tap("Conversar")
+    for _ in range(5):
+        head = next((n for n in nodes() if n.get("text") == "Em grupo"), None)
+        cards = [] if head is None else [n for n in nodes() if re.search(r"\w e [A-Z]", n.get("text") or "") and middle(n)[1] > middle(head)[1]]
+        if cards:
+            sh("input tap %d %d" % middle(cards[0]))
+            return talk(watch, "group", 4)
+        scroll()
+    note("no group was found")
+    return False
+
+
+def speak_up(watch, recordings):
+    """
+    With headphones, for which a file stands here, the learner may talk over the others: they have to stop, and what was said
+    has to arrive whole, although the first half second of it was heard while somebody else was still talking.
+    """
+    watch.stage = "speaking up"
+    lengths = {}
+    for f in sorted(os.listdir(recordings)):
+        with wave.open(os.path.join(recordings, f)) as w:
+            lengths[f] = w.getnframes() / w.getframerate()
+    # Long enough to be somebody who wants to say something.
+    files = [f for f, s in lengths.items() if s > 1.8][:3]
+    hand_over(recordings, files, "up")
+    long = [lengths[f] for f in files]
+    sh(f"run-as {APP} touch files/mic/headphones")
+    tap("Hoje")
+    if not tap("Perfil e opções", "Opções", wait=15):
+        return {"speaking up was tried": False}
+    for _ in range(14):
+        if find("Interromper falando") is not None:
             break
-        n = find("Começar")
-        if n is not None:
-            sh("input tap %d %d" % middle(n))
-        time.sleep(3)
-    time.sleep(6)
-    shot("home")
+        scroll()
+    tap("Interromper falando")
+    shot("up-option")
+    sh("input keyevent BACK")
+    time.sleep(2)
+    for _ in range(4):
+        if find("Atender") is not None:
+            break
+        scroll()
+    before = len(log())
+    tap("Atender")
+    ended = talk(watch, "up", len(long))
+    now = log()[before:]
+    stopped = now.count("começou a falar por cima")
+    heard = [float(x) for x in re.findall(r"palavras: ([0-9.]+) s de fala", now)]
+    whole = [any(h >= .9 * s for h in heard) for s in long]
+    note("speaking up: stopped", stopped, "of", len(long), "; said", [round(s, 1) for s in long], "s; heard", heard)
+    return {"whoever speaks up is listened to": ended and stopped >= 2, "and nothing of it is lost": all(whole)}
 
-    ok = []
-    if mind:
-        watch.stage = "own scene"
-        own_scene("pedir um cafe e um bolo numa padaria")
-        ok.append(talk(watch, "own", 7))
-        tap("Fechar")
-        time.sleep(3)
+
+def answer_suggested():
+    """The call that the first screen suggests; its button may be below the edge."""
     tap("Hoje")
     for _ in range(4):
         if find("Atender") is not None:
             break
         scroll()
     tap("Atender")
-    ok.append(talk(watch, "second", 5))
+
+
+def usual(watch, mind, recordings):
+    """The calls of an ordinary day: a scene of their own, one that is suggested, one with friends."""
+    ok, trials = [], {}
+    if mind:
+        watch.stage = "own scene"
+        own_scene("pedir um cafe e um bolo numa padaria")
+        ok.append(talk(watch, "own", 7))
+        tap("Fechar")
+        time.sleep(3)
+    # Hanging up while it rings, and calling again at once: the first call may not take anything from the second.
+    answer_suggested()
+    if tap("Desligar", wait=6):
+        time.sleep(2)
+        tap("Atender")
+    ok.append(talk(watch, "second", 5, trials=trials))
     if mind:
         # The language model reads the conversation once more; what it finds joins the open report.
         began = time.time()
@@ -292,15 +484,95 @@ def main():
         watch.stage = "group scene"
         if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
             ok.append(talk(watch, "group", 4))
+    else:
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        ok.append(written_group(watch, recordings))
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        trials.update(speak_up(watch, recordings))
+    return ok, trials
+
+
+def main():
+    global OUT
+    apk, catalog, recordings, OUT = sys.argv[1:5]
+    mind = "--no-mind" not in sys.argv
+    os.makedirs(OUT, exist_ok=True)
+    note("phone with", re.findall(r"MemTotal:\s+(\d+)", sh("cat /proc/meminfo")), "kB, Android", sh("getprop ro.build.version.release").strip())
+    print(adb("install", "-r", "-g", apk, timeout=600).stdout.decode())
+    put_models(catalog, mind)
+    sh(f"run-as {APP} mkdir -p files/mic")
+    for f in sorted(os.listdir(recordings)):
+        with open(os.path.join(recordings, f), "rb") as i:
+            subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
+    # From here on there is no internet: everything has to happen on the phone.
+    # An emulator has a keyboard of its own and hides the one on the screen, which on a phone covers half of it.
+    sh("settings put secure show_ime_with_hard_keyboard 1")
+    # Some emulators need to be told more than once.
+    for _ in range(8):
+        sh("cmd connectivity airplane-mode enable; svc wifi disable; svc data disable")
+        time.sleep(2)
+        plane, silent = sh("settings get global airplane_mode_on").strip(), "bytes from" not in sh("ping -c 2 -W 2 8.8.8.8")
+        offline = silent and not sh("dumpsys connectivity | grep 'Active default network: [0-9]'").strip()
+        if offline:
+            break
+    note("airplane mode", plane, "- nothing reaches the internet:", offline)
+    adb("logcat", "-G", "8M")
+    adb("logcat", "-c")
+    watch = Watch()
+    watch.start()
+
+    watch.stage = "profile"
+    sh(f"am start -n {APP}/.MainActivity")
+    time.sleep(12)
+    tap(kind="EditText", wait=120)
+    sh("input text Ana")
+    sh("input keyevent BACK")
+    time.sleep(1)
+    tap("Continuar")
+    tap("Continuar")
+    tap("com tropeços")
+    tap("Continuar")
+    if "--long" in sys.argv:
+        for _ in range(6):
+            if find("20 min") is not None:
+                break
+            scroll()
+        tap("20 min")
+        shot("long-option")
+    tap("Pronto")
+    # With every model in place there may be nothing left to begin.
+    for _ in range(40):
+        if find("Praticar") is not None:
+            break
+        n = find("Começar")
+        if n is not None:
+            sh("input tap %d %d" % middle(n))
+        time.sleep(3)
+    time.sleep(6)
+    shot("home")
+
+    if "--long" in sys.argv:
+        answer_suggested()
+        ok, trials = [long_talk(watch)], {}
+    else:
+        ok, trials = usual(watch, mind, recordings)
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())
     kills = [l for l in adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90).stdout.decode("utf8", "replace").splitlines() if re.search(r"lowmemorykiller.*[Kk]ill|lmkd.*[Kk]ill", l)]
     open(os.path.join(OUT, "kills.log"), "w", encoding="utf8").write("\n".join(kills))
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
-    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group")]
+    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group", "long")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
-    r = {"calls that ended well": ok, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
+    for w in re.findall(r"espera pela resposta: (.*)", log()):
+        note("waiting for an answer:", w)
+    # The last report is still open.
+    sh("input keyevent BACK")
+    time.sleep(3)
+    tap("Progresso", wait=8) and shot("progress")
+    r = {"calls that ended well": ok, "without the internet": offline, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)
     note(json.dumps(r, indent=1))
 

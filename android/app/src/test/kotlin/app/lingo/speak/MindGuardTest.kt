@@ -56,4 +56,18 @@ class MindGuardTest {
         assertEquals(1, open(106 * day).falls)
         assertEquals(0, open(108 * day).falls)
     }
+
+    @Test
+    fun closedBehindOthersIsNobodysFault() {
+        fun closed(how: String, unseen: Boolean): Int {
+            clean()
+            open(0)
+            MindGuard(context).enter()
+            return MindGuard(context).also { it.review(how, emptyList(), day, unseen) }.falls
+        }
+        assertEquals("phones close the largest app that waits", 0, closed("falta de memória", unseen = true))
+        assertEquals(0, closed("encerrado por sinal", unseen = true))
+        assertEquals("in front of the learner it counts", 1, closed("falta de memória", unseen = false))
+        assertEquals("a crash counts, seen or not", 1, closed("falha nativa", unseen = true))
+    }
 }

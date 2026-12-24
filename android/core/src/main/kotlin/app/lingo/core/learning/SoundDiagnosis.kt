@@ -1,5 +1,6 @@
 package app.lingo.core.learning
 
+import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.IntonationResult.Ending
 import app.lingo.core.speech.FluencyResult.Pace
 import app.lingo.core.speech.Phone
@@ -31,6 +32,7 @@ object SoundDiagnosis {
             isEdEnding(word, i) -> "ed"
             // An M, an N, an NG or an L that is gone from the end has its own advice, see [Skills.forPhone].
             s.verdict == SoundVerdict.MISSING && last && !s.phone.isVowel && s.phone !in ownEnding -> "final_cons"
+            i == 0 && s.phone == Phone.S && s.heardAs == Phone.Z && (next == Phone.M || next == Phone.N || next == Phone.L) -> "snow"
             s.phone == Phone.T && s.heardAs == Phone.CH -> "ti"
             s.phone == Phone.D && s.heardAs == Phone.JH -> "di"
             (s.phone == Phone.T || s.phone == Phone.D) && last -> "final_cons"
@@ -45,7 +47,7 @@ object SoundDiagnosis {
 
     private fun isEdEnding(word: WordResult, i: Int): Boolean {
         val s = word.sounds[i].phone
-        return word.word.endsWith("ed") && word.word.length > 4 && i >= word.sounds.size - 2 && (s == Phone.T || s == Phone.D)
+        return Skill.isPast(word.word) && i >= word.sounds.size - 2 && (s == Phone.T || s == Phone.D)
     }
 
     fun message(word: WordResult, i: Int, skill: Skill): String {
@@ -81,7 +83,8 @@ object SoundDiagnosis {
             read("slow", off = a.fluency.pace == Pace.VERY_SLOW, right = a.fluency.pace >= Pace.NATURAL)
             read("fast", off = a.fluency.pace == Pace.VERY_FAST, right = a.fluency.pace <= Pace.NATURAL)
         }
-        if (n >= 6) read("pauses", off = a.fluency.pauses >= 2 || a.fluency.longestPauseMs >= 900, right = a.fluency.pauses == 0)
+        // Between two ideas anybody may stop; what counts are the pauses that break one.
+        if (n >= 6) Breaths.pauses(a).broken.let { b -> read("pauses", off = b.size >= 2 || b.any { it.ms >= 900 }, right = b.isEmpty()) }
         if (a.words.any { it.stressCorrect != null }) read("stress", off = a.words.any { it.stressCorrect == false }, right = true)
         val i = a.intonation ?: return out
         if (n >= 6) read("expressive", off = i.rangeSemitones < LIVELY, right = i.rangeSemitones >= LIVELY)

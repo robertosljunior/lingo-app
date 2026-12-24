@@ -26,7 +26,11 @@ import kotlinx.serialization.json.Json
 
 /** One file of a model, pinned by size and SHA-256 so nothing else can take its place. */
 @Serializable
-data class ModelFile(val path: String, val url: String, val bytes: Long, val sha256: String)
+data class ModelFile(
+    val path: String, val url: String, val bytes: Long, val sha256: String,
+    /** The app works without it, only not as well. A new version may bring one, and nobody has to wait for it to come. */
+    val extra: Boolean = false,
+)
 
 /** A group of files that gives the app one ability. */
 @Serializable
@@ -61,6 +65,7 @@ sealed interface PackState {
         NO_SPACE("Falta espaço no celular."),
         SERVER("O servidor não respondeu. Tente de novo daqui a pouco."),
         DAMAGED("O arquivo chegou com defeito e foi apagado. Tente de novo."),
+        BROKEN("Um arquivo se estragou no celular e foi apagado. Baixe de novo: é só ele que falta."),
     }
 }
 
@@ -83,10 +88,21 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     fun refresh() = states.update { old -> catalog.packs.associate { p -> p.id to if (present(p)) PackState.Ready else old[p.id].let { if (it == PackState.Ready) PackState.Missing else it ?: PackState.Missing } } }
 
     /** What still has to be fetched: an update may bring only a few new files of a pack. */
-    fun left(p: ModelPack): Long = p.files.filter { file(it.path).length() != it.bytes }.sumOf { it.bytes }
+    fun left(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes }
 
     /** A finished file only gets its final name after the check, so name and size are enough here. */
-    private fun present(p: ModelPack) = p.files.all { file(it.path).length() == it.bytes }
+    private fun here(f: ModelFile) = file(f.path).length() == f.bytes
+    private fun present(p: ModelPack) = p.files.all { it.extra || here(it) }
+
+    /**
+     * What a new version of the app does better with one more file is fetched by itself, when nobody pays for the data. The app
+     * goes on as before until it is there.
+     */
+    suspend fun fetchExtras() {
+        val net = context.getSystemService(ConnectivityManager::class.java)
+        val packs = catalog.packs.filter { p -> present(p) && left(p) > 0 }
+        if (packs.isNotEmpty() && net.activeNetwork != null && !net.isActiveNetworkMetered) download(packs.map { it.id }, allowMobileData = false)
+    }
 
     /** Gives back the space of files that an older version of the app needed and this one does not. */
     fun tidy() {
@@ -105,28 +121,59 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     private fun part(f: ModelFile) = File(root, f.path + ".part")
     private fun set(id: String, s: PackState) = states.update { it + (id to s) }
 
+    /**
+     * Reads every byte of a pack again: storage fails too, and a damaged model may not open, or take the app down. What is
+     * damaged is deleted, so that only that is fetched again.
+     *
+     * @return how many files were damaged
+     */
+    suspend fun verify(id: String): Int = busy.withLock {
+        withContext(Dispatchers.IO) {
+            val p = catalog[id]
+            val bad = p.files.filter { f -> here(f) && hash(file(f.path)) { } != f.sha256 }
+            bad.forEach { file(it.path).delete() }
+            if (bad.isNotEmpty()) {
+                BlackBox.note("arquivos estragados e apagados: ${bad.joinToString { it.path }}")
+                if (!present(p)) set(id, PackState.Failed(PackState.Reason.BROKEN, p.bytes - left(p), p.bytes))
+            }
+            bad.size
+        }
+    }
+
+    /** One line about each pack, for the technical record. */
+    fun summary(): String = catalog.packs.joinToString("; ") { p -> "${p.id} ${states.value[p.id]?.javaClass?.simpleName?.lowercase()} ${p.files.first().sha256.take(8)}" }
+
     suspend fun download(ids: List<String>, allowMobileData: Boolean) = busy.withLock {
-        withContext(Dispatchers.IO) { ids.map { catalog[it] }.filter { !present(it) }.forEach { fetch(it, allowMobileData) } }
+        withContext(Dispatchers.IO) { ids.map { catalog[it] }.filter { left(it) > 0 }.forEach { fetch(it, allowMobileData) } }
     }
 
     private suspend fun fetch(p: ModelPack, allowMobileData: Boolean) {
         val total = p.bytes
         fun done() = p.files.sumOf { f -> file(f.path).length().takeIf { it == f.bytes } ?: part(f).length() }
+        // While only something extra is missing the pack is ready, and stays so whatever becomes of the download.
+        var working = present(p)
+        fun tell(s: PackState) {
+            if (!working) set(p.id, s)
+        }
         fun fail(r: PackState.Reason) {
             BlackBox.note("download de ${p.id} parou: $r em ${done() shr 20} de ${total shr 20} MB")
-            set(p.id, PackState.Failed(r, done(), total))
+            tell(PackState.Failed(r, done(), total))
         }
         try {
             val net = context.getSystemService(ConnectivityManager::class.java)
             if (net.activeNetwork == null) return fail(PackState.Reason.NO_NETWORK)
             if (net.isActiveNetworkMetered && !allowMobileData) return fail(PackState.Reason.NEEDS_WIFI)
             if (root.usableSpace < total - done() + SPARE) return fail(PackState.Reason.NO_SPACE)
-            for (f in p.files) {
-                if (file(f.path).length() == f.bytes) continue
+            for (f in p.files.sortedBy { it.extra }) {
+                if (!working && present(p)) {
+                    set(p.id, PackState.Ready)
+                    working = true
+                }
+                if (here(f)) continue
                 var before = done() - part(f).length()
-                get(f) { set(p.id, PackState.Downloading(before + it, total)) }
+                get(f) { tell(PackState.Downloading(before + it, total)) }
                 before = done()
-                if (hash(part(f)) { set(p.id, PackState.Checking(before - f.bytes + it, total)) } != f.sha256) {
+                if (hash(part(f)) { tell(PackState.Checking(before - f.bytes + it, total)) } != f.sha256) {
                     part(f).delete()
                     return fail(PackState.Reason.DAMAGED)
                 }
@@ -135,7 +182,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
             set(p.id, PackState.Ready)
             BlackBox.note("baixado: ${p.id}")
         } catch (e: CancellationException) {
-            set(p.id, PackState.Missing)
+            tell(PackState.Missing)
             throw e
         } catch (_: IOException) {
             fail(PackState.Reason.SERVER)

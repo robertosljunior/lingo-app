@@ -227,7 +227,9 @@ fun PackRow(p: ModelPack, s: PackState, modifier: Modifier = Modifier, onGet: ()
             is PackState.Checking -> Meter(s.done / s.total.toFloat(), Modifier.padding(top = 12.dp), L.c.good)
             is PackState.Failed -> Text(s.reason.message, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp))
             PackState.Missing -> if (!p.required) Text(size(p.bytes), style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
-            PackState.Ready -> Unit
+            PackState.Ready -> LocalKit.current.store.left(p).takeIf { it > 0 }?.let {
+                Text("Um reforço novo (${size(it)}) chega sozinho quando houver Wi-Fi. Até lá funciona como antes.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+            }
         }
     }
 }

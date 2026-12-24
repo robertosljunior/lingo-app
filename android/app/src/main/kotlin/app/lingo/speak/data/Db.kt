@@ -1,6 +1,7 @@
 package app.lingo.speak.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -94,6 +95,10 @@ data class TurnRow(
     val audioMs: Long = 0,
     val assessmentJson: String? = null,
     val grammarJson: String? = null,
+    /** How sure the ears were of the words, 0..1; null for what was typed and for older calls. */
+    val sure: Double? = null,
+    /** What the ears had understood, when the learner put it right. */
+    val heard: String? = null,
 )
 
 @Serializable
@@ -112,6 +117,8 @@ data class EvidenceRow(
     val atMillis: Long,
     val said: String?,
     val better: String?,
+    /** The sentence it happened in, as it should be said; null when nobody knows whether it is right. */
+    val sentence: String? = null,
 )
 
 @Serializable
@@ -131,7 +138,7 @@ data class ModuleRow(
     val score: Int? = null,
 )
 
-/** USE is a word that has to be used in a new sentence each time; it never comes back alone. */
+/** USE is a word that has to be used in a new sentence each time; it never comes back alone. SENTENCE is one that a lesson promised to bring back, and FIX one that was said wrong. */
 enum class ReviewKind { USE, SENTENCE, FIX }
 
 /** Something worth saying again on the right day. */
@@ -162,7 +169,13 @@ data class DayRow(val profileId: Long, val epochDay: Long, val xp: Int = 0, val 
 /** What the people of the app remember about the learner. */
 @Serializable
 @Entity(tableName = "fact", indices = [Index("profileId", "atMillis")], foreignKeys = [ForeignKey(Profile::class, ["id"], ["profileId"], onDelete = ForeignKey.CASCADE)])
-data class FactRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val profileId: Long, val personId: String, val text: String, val atMillis: Long)
+data class FactRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val profileId: Long, /** Who heard it; several, joined by [AND], when it was said in a group. */ val personId: String, val text: String, val atMillis: Long) {
+    val heardBy: List<String> get() = personId.split(AND)
+
+    companion object {
+        const val AND = "+"
+    }
+}
 
 @Serializable
 @Entity(tableName = "badge", primaryKeys = ["profileId", "badgeId"], foreignKeys = [ForeignKey(Profile::class, ["id"], ["profileId"], onDelete = ForeignKey.CASCADE)])
@@ -207,12 +220,24 @@ interface LingoDao {
     @Update suspend fun update(t: TurnRow)
     @Query("SELECT * FROM turn WHERE sessionId = :s ORDER BY position") suspend fun turns(s: Long): List<TurnRow>
     @Query("SELECT * FROM turn WHERE sessionId = :s ORDER BY position") fun turnsFlow(s: Long): Flow<List<TurnRow>>
+    @Query("SELECT COUNT(*) FROM turn WHERE sessionId = :s AND position = :position") suspend fun turnsAt(s: Long, position: Int): Int
+    @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'LESSON' AND moduleId = :module AND startedAt = :startedAt LIMIT 1") suspend fun lessonRun(p: Long, module: String, startedAt: Long): SessionRow?
+    @Query("DELETE FROM session WHERE profileId = :p AND kind = 'REVIEW' AND endedAt = 0") suspend fun dropUnfinishedReviews(p: Long)
     @Query("SELECT audio FROM turn WHERE audio IS NOT NULL") suspend fun allRecordings(): List<String>
+    @Query("SELECT t.audio FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.endedAt > 0 AND t.audio IS NOT NULL") suspend fun recordingsOf(p: Long): List<String>
+    @Query("UPDATE turn SET audio = NULL WHERE sessionId IN (SELECT id FROM session WHERE profileId = :p AND endedAt > 0)") suspend fun forgetAllRecordingsOf(p: Long)
     @Query("UPDATE turn SET audio = NULL WHERE sessionId IN (SELECT id FROM session WHERE startedAt < :before)") suspend fun forgetRecordings(before: Long)
+    @Query("UPDATE turn SET audio = NULL WHERE sessionId = :s") suspend fun forgetRecordingsOf(s: Long)
 
     @Insert suspend fun insertEvidence(e: List<EvidenceRow>)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill AND outcome < 0.5 AND said IS NOT NULL ORDER BY atMillis DESC LIMIT :n") suspend fun slips(p: Long, skill: String, n: Int): List<EvidenceRow>
+    @Query("SELECT DISTINCT s.situationId FROM evidence e JOIN session s ON e.sessionId = s.id WHERE e.profileId = :p AND e.skillId = :skill AND e.outcome < 0.5 AND s.situationId IS NOT NULL AND e.atMillis >= :since") suspend fun scenesOfSlips(p: Long, skill: String, since: Long): List<String>
     @Query("SELECT * FROM evidence WHERE sessionId = :s") suspend fun evidenceOf(s: Long): List<EvidenceRow>
+    @Query("SELECT * FROM evidence WHERE profileId = :p AND atMillis >= :since") suspend fun evidenceSince(p: Long, since: Long): List<EvidenceRow>
+    @Query("SELECT t.* FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.startedAt >= :since AND t.byLearner = 1") suspend fun turnsSince(p: Long, since: Long): List<TurnRow>
+    @Query("SELECT t.* FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.endedAt > 0 AND t.byLearner = 1 AND t.assessmentJson IS NOT NULL ORDER BY s.startedAt DESC, t.position DESC LIMIT :n") suspend fun lastJudged(p: Long, n: Int): List<TurnRow>
+    @Query("DELETE FROM evidence WHERE sessionId = :s") suspend fun deleteEvidenceOf(s: Long)
+    @Query("DELETE FROM skill WHERE profileId = :p") suspend fun deleteSkills(p: Long)
     @Query("SELECT * FROM evidence WHERE profileId = :p AND skillId = :skill ORDER BY atMillis DESC LIMIT 60") fun evidence(p: Long, skill: String): Flow<List<EvidenceRow>>
 
     @Query("SELECT * FROM skill WHERE profileId = :p") suspend fun skills(p: Long): List<SkillRow>
@@ -277,7 +302,9 @@ interface LingoDao {
         Profile::class, SessionRow::class, TurnRow::class, EvidenceRow::class, SkillRow::class, ModuleRow::class, ReviewRow::class, DayRow::class, FactRow::class,
         BadgeRow::class, SeenRow::class, SceneRow::class,
     ],
-    version = 1, exportSchema = true,
+    version = 2, exportSchema = true,
+    // Only new columns, empty at first: nothing that was there changes.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class LingoDb : RoomDatabase() {
     abstract fun dao(): LingoDao

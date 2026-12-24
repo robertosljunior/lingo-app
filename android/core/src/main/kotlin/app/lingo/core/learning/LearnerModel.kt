@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.Phone.*
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
@@ -84,8 +85,9 @@ class LearnerModel(states: Collection<SkillState> = emptyList()) {
     fun all(): Collection<SkillState> = states.values
     operator fun get(skillId: String): SkillState = states[skillId] ?: SkillState(skillId)
 
+    /** Only what was said counts here. Telling "ship" from "sheep" ten times does not prove that somebody can say them: see [EarAndMouth]. */
     fun add(e: Evidence) {
-        if (Skills[e.skillId] != null) states[e.skillId] = this[e.skillId].plus(e)
+        if (Skills[e.skillId] != null && e.setting != Setting.LISTENING) states[e.skillId] = this[e.skillId].plus(e)
     }
 
     fun addAll(es: List<Evidence>) = es.forEach(::add)
@@ -108,6 +110,22 @@ class LearnerModel(states: Collection<SkillState> = emptyList()) {
         if (s.sumOf { it.seen } < 5) return null
         val w = s.map { it.good + it.bad + 0.5 }
         return s.indices.sumOf { s[it].mastery * w[it] } / w.sum()
+    }
+}
+
+/**
+ * How often one skill went well, 0..1, when it was heard, when it was read aloud and when it came by itself in a talk; null while
+ * there is too little to tell. What only works while reading has not arrived yet.
+ */
+class EarAndMouth private constructor(val ear: Double?, val reading: Double?, val talking: Double?) {
+    companion object {
+        private const val ENOUGH = 4
+
+        fun of(evidence: List<Evidence>): EarAndMouth {
+            fun share(e: List<Evidence>) = if (e.size < ENOUGH) null else e.sumOf { it.weight * it.outcome } / e.sumOf { it.weight }.coerceAtLeast(1e-6)
+            fun of(vararg s: Setting) = share(evidence.filter { it.setting in s })
+            return EarAndMouth(of(Setting.LISTENING), of(Setting.READING, Setting.DRILL), of(Setting.CONVERSATION))
+        }
     }
 }
 
@@ -146,6 +164,16 @@ object EvidenceMaker {
     private val optional = setOf("mel.question", "mel.statement")
 
     /**
+     * Whether words that could touch did. One place says little, so a sentence needs two that the sound could decide.
+     *
+     * @param model the sentence is right as it was said, and may come back in a lesson with its words joined
+     */
+    fun fromLinks(h: LinksHeard, text: String, setting: Setting, now: Long, model: Boolean = false): List<Evidence> {
+        if (h.decided < 2) return emptyList()
+        return listOf(Evidence("mel.link", h.joined / h.decided.toDouble(), 0.2 + 0.1 * minOf(h.decided, 4), setting, now, text.takeIf { model }, sentence = text))
+    }
+
+    /**
      * Evidence from one call or lesson, ready to be kept. The same slip in the same word, over and over,
      * is one difficulty seen well, not many: what counts is meeting it in different words.
      */
@@ -161,8 +189,10 @@ object EvidenceMaker {
         val next = w.sounds.getOrNull(i + 1)?.phone
         val last = next == null
         return when {
+            // "Small" without a vowel before it says something about that vowel; whether the S was all air is the other half.
+            i == 0 && p == S && (next == M || next == N || next == L) -> "snd.snow"
             i == 0 && p == S && next?.isVowel == false -> "snd.extra_vowel"
-            last && (p == T || p == D) && w.word.endsWith("ed") && w.word.length > 4 -> "snd.ed"
+            last && (p == T || p == D) && Skill.isPast(w.word) -> "snd.ed"
             p == T && (next == IY || next == IH) -> "snd.ti"
             p == D && (next == IY || next == IH) -> "snd.di"
             p in everywhere -> Skills.forPhone.getValue(p).id

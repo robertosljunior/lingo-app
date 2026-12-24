@@ -3,500 +3,892 @@
   {
    "sound": "TH",
    "becomes": "S",
-   "where": "ANY",
+   "where": "FIRST",
    "little": false,
-   "limit": 3.6,
-   "sure": 3.6,
-   "found": 0.793
+   "limit": 1.61,
+   "sure": 5.47,
+   "found": 0.872,
+   "ear": {
+    "weight": 8,
+    "floor": 0.05
+   }
   },
   {
    "sound": "TH",
    "becomes": "F",
-   "where": "ANY",
+   "where": "FIRST",
    "little": false,
-   "limit": 6.31,
-   "sure": 15.73,
-   "found": 0.524
+   "limit": 6.46,
+   "sure": 36.0,
+   "found": 0.622,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "TH",
    "becomes": "T",
-   "where": "ANY",
+   "where": "FIRST",
    "little": false,
-   "limit": 1.71,
-   "sure": 6.82,
-   "found": 0.865
+   "limit": 7.99,
+   "sure": 12.79,
+   "found": 0.852,
+   "ear": {
+    "weight": 8,
+    "floor": 0.005
+   }
   },
   {
    "sound": "DH",
    "becomes": "D",
-   "where": "ANY",
+   "where": "FIRST",
    "little": false,
-   "limit": -9.89,
-   "sure": 1.61,
-   "found": 0.911
+   "limit": -3.5,
+   "sure": 0.87,
+   "found": 0.793,
+   "ear": {
+    "weight": 4,
+    "floor": 0.002
+   }
   },
   {
    "sound": "DH",
    "becomes": "D",
-   "where": "ANY",
+   "where": "FIRST",
    "little": true,
-   "limit": 10.48,
-   "sure": 15.24,
-   "found": 0.181
+   "limit": 12.37,
+   "sure": 14.09,
+   "found": 0.184,
+   "ear": {
+    "weight": 8,
+    "floor": 0.05
+   }
   },
   {
    "sound": "DH",
    "becomes": "Z",
-   "where": "ANY",
+   "where": "FIRST",
    "little": false,
-   "limit": -3.79,
-   "sure": 9.74,
-   "found": 0.972
+   "limit": -4.48,
+   "sure": -3.02,
+   "found": 0.967,
+   "ear": {
+    "weight": 1,
+    "floor": 0.005
+   }
   },
   {
    "sound": "DH",
    "becomes": "Z",
-   "where": "ANY",
+   "where": "FIRST",
    "little": true,
-   "limit": 14.41,
-   "sure": 22.23,
-   "found": 0.165
+   "limit": 0.48,
+   "sure": 3.3,
+   "found": 0.448,
+   "ear": {
+    "weight": 1,
+    "floor": 0.005
+   }
   },
   {
    "sound": "IH",
    "becomes": "IY",
    "where": "STRESS",
    "little": false,
-   "limit": 0.96,
-   "sure": 7.24,
-   "found": 0.64
+   "limit": 5.9,
+   "sure": 12.19,
+   "found": 0.339,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "IH",
    "becomes": "IY",
    "where": "STRESS",
    "little": true,
-   "limit": 2.56,
-   "sure": 9.68,
-   "found": 0.639
+   "limit": 9.22,
+   "sure": 12.03,
+   "found": 0.3,
+   "ear": {
+    "weight": 8,
+    "floor": 0.05
+   }
   },
   {
    "sound": "IY",
    "becomes": "IH",
    "where": "STRESS",
    "little": false,
-   "limit": 1.07,
-   "sure": 11.68,
-   "found": 0.773
+   "limit": 6.99,
+   "sure": 10.29,
+   "found": 0.695,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "AE",
    "becomes": "EH",
    "where": "STRESS",
    "little": false,
-   "limit": 7.41,
-   "sure": 20.03,
-   "found": 0.264
+   "limit": 3.23,
+   "sure": 8.81,
+   "found": 0.201,
+   "ear": {
+    "weight": 2,
+    "floor": 0.02
+   }
+  },
+  {
+   "sound": "EH",
+   "becomes": "AE",
+   "where": "STRESS",
+   "little": false,
+   "limit": 12.16,
+   "sure": 19.57,
+   "found": 0.177,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "EH",
    "becomes": "EY",
    "where": "STRESS",
    "little": false,
-   "limit": 12.13,
-   "sure": 19.46,
-   "found": 0.461
+   "limit": 6.31,
+   "sure": 12.06,
+   "found": 0.407,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "EH",
    "becomes": "EY",
    "where": "STRESS",
    "little": true,
-   "limit": 4.63,
-   "sure": 19.58,
-   "found": 0.286
+   "limit": 11.43,
+   "sure": 35.55,
+   "found": 0.302,
+   "ear": {
+    "weight": 16,
+    "floor": 0.05
+   }
   },
   {
    "sound": "R",
    "becomes": "HH",
    "where": "FIRST",
    "little": false,
-   "limit": -0.52,
-   "sure": 8.76,
-   "found": 0.951
+   "limit": 2.0,
+   "sure": 12.11,
+   "found": 0.972,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "HH",
    "becomes": "R",
    "where": "FIRST",
    "little": false,
-   "limit": -5.47,
-   "sure": 3.04,
-   "found": 0.969
+   "limit": 2.88,
+   "sure": 2.88,
+   "found": 0.932,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "HH",
    "becomes": "R",
    "where": "FIRST",
    "little": true,
-   "limit": -2.6,
-   "sure": 3.74,
-   "found": 0.903
+   "limit": -3.29,
+   "sure": -0.35,
+   "found": 0.768,
+   "ear": {
+    "weight": 2,
+    "floor": 0.02
+   }
   },
   {
    "sound": "HH",
    "becomes": null,
    "where": "FIRST",
    "little": false,
-   "limit": 0.55,
-   "sure": 9.31,
-   "found": 0.407
+   "limit": 1.12,
+   "sure": 10.17,
+   "found": 0.346
   },
   {
    "sound": "T",
    "becomes": "CH",
    "where": "FRONT",
    "little": false,
-   "limit": -8.0,
-   "sure": -1.8,
-   "found": 0.914
+   "limit": -2.97,
+   "sure": -0.21,
+   "found": 0.833,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "D",
    "becomes": "JH",
    "where": "FRONT",
    "little": false,
-   "limit": -8.79,
-   "sure": -5.96,
-   "found": 0.86
+   "limit": -7.06,
+   "sure": -4.38,
+   "found": 0.835,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "D",
    "becomes": "JH",
    "where": "FRONT",
    "little": true,
-   "limit": -12.76,
-   "sure": -6.51,
-   "found": 0.925
+   "limit": -19.93,
+   "sure": 26.2,
+   "found": 0.897,
+   "ear": {
+    "weight": 16,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "UH",
    "becomes": "UW",
    "where": "STRESS",
    "little": false,
-   "limit": 2.88,
-   "sure": 4.01,
-   "found": 0.535
+   "limit": 12.17,
+   "sure": 26.19,
+   "found": 0.464,
+   "ear": {
+    "weight": 16,
+    "floor": 0.05
+   }
   },
   {
    "sound": "UH",
    "becomes": "UW",
    "where": "STRESS",
    "little": true,
-   "limit": 0.25,
-   "sure": 7.6,
-   "found": 0.665
+   "limit": 31.87,
+   "sure": 40.52,
+   "found": 0.561,
+   "ear": {
+    "weight": 16,
+    "floor": 0.005
+   }
   },
   {
    "sound": "UW",
    "becomes": "UH",
    "where": "STRESS",
    "little": false,
-   "limit": -4.23,
-   "sure": 5.33,
-   "found": 0.426
+   "limit": 24.61,
+   "sure": 40.56,
+   "found": 0.207,
+   "ear": {
+    "weight": 16,
+    "floor": 0.002
+   }
   },
   {
    "sound": "AH",
    "becomes": "AA",
    "where": "STRESS",
    "little": false,
-   "limit": 9.53,
-   "sure": 17.68,
-   "found": 0.354
+   "limit": 52.9,
+   "sure": 52.9,
+   "found": 0.188,
+   "ear": {
+    "weight": 16,
+    "floor": 0.02
+   }
   },
   {
    "sound": "AH",
    "becomes": "OW",
    "where": "STRESS",
    "little": false,
-   "limit": 7.67,
-   "sure": 20.94,
-   "found": 0.313
+   "limit": 6.65,
+   "sure": 11.77,
+   "found": 0.358,
+   "ear": {
+    "weight": 4,
+    "floor": 0.05
+   }
   },
   {
    "sound": "ER",
    "becomes": "OW",
    "where": "STRESS",
    "little": false,
-   "limit": 6.39,
-   "sure": 11.12,
-   "found": 0.634
+   "limit": 13.8,
+   "sure": 16.06,
+   "found": 0.598,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "ER",
    "becomes": "OW",
    "where": "STRESS",
    "little": true,
-   "limit": -1.96,
-   "sure": 5.98,
-   "found": 0.554
+   "limit": 3.74,
+   "sure": 28.44,
+   "found": 0.795,
+   "ear": {
+    "weight": 16,
+    "floor": 0.005
+   }
   },
   {
    "sound": "ER",
    "becomes": "EH",
    "where": "STRESS",
    "little": false,
-   "limit": 12.91,
-   "sure": 22.26,
-   "found": 0.661
+   "limit": 5.9,
+   "sure": 11.36,
+   "found": 0.694,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "ER",
    "becomes": "EH",
    "where": "STRESS",
    "little": true,
-   "limit": 7.9,
-   "sure": 12.63,
-   "found": 0.233
+   "limit": 17.88,
+   "sure": 88.47,
+   "found": 0.605,
+   "ear": {
+    "weight": 16,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "NG",
    "becomes": "N",
    "where": "LAST",
    "little": false,
-   "limit": 3.71,
-   "sure": 18.56,
-   "found": 0.637
+   "limit": 7.27,
+   "sure": 11.74,
+   "found": 0.453,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "N",
    "becomes": "M",
    "where": "LAST",
    "little": false,
-   "limit": 5.6,
-   "sure": 6.6,
-   "found": 0.456
+   "limit": 7.41,
+   "sure": 17.21,
+   "found": 0.55,
+   "ear": {
+    "weight": 8,
+    "floor": 0.02
+   }
   },
   {
    "sound": "N",
    "becomes": "M",
    "where": "LAST",
    "little": true,
-   "limit": 7.17,
-   "sure": 15.2,
-   "found": 0.214
+   "limit": 35.32,
+   "sure": 47.69,
+   "found": 0.282,
+   "ear": {
+    "weight": 16,
+    "floor": 0.02
+   }
   },
   {
    "sound": "M",
    "becomes": "N",
    "where": "LAST",
    "little": false,
-   "limit": 4.71,
-   "sure": 15.96,
-   "found": 0.444
+   "limit": 9.78,
+   "sure": 49.62,
+   "found": 0.493,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "M",
    "becomes": "N",
    "where": "LAST",
    "little": true,
-   "limit": 7.63,
-   "sure": 20.91,
-   "found": 0.453
+   "limit": 32.77,
+   "sure": 81.3,
+   "found": 0.519,
+   "ear": {
+    "weight": 16,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "M",
    "becomes": null,
    "where": "LAST",
    "little": false,
-   "limit": -0.32,
-   "sure": 2.82,
-   "found": 0.813
+   "limit": 0.9,
+   "sure": 3.45,
+   "found": 0.696
   },
   {
    "sound": "M",
    "becomes": null,
    "where": "LAST",
    "little": true,
-   "limit": -1.72,
-   "sure": 1.86,
-   "found": 0.793
+   "limit": -1.79,
+   "sure": 0.01,
+   "found": 0.873
   },
   {
    "sound": "N",
    "becomes": null,
    "where": "LAST",
    "little": false,
-   "limit": 1.67,
-   "sure": 9.65,
-   "found": 0.443
+   "limit": 1.07,
+   "sure": 4.12,
+   "found": 0.46
   },
   {
    "sound": "N",
    "becomes": null,
    "where": "LAST",
    "little": true,
-   "limit": -0.66,
-   "sure": 4.25,
-   "found": 0.59
+   "limit": -0.49,
+   "sure": 4.85,
+   "found": 0.663
   },
   {
    "sound": "L",
    "becomes": "UW",
    "where": "LAST",
    "little": false,
-   "limit": -11.65,
-   "sure": -4.88,
-   "found": 0.608
+   "limit": -11.63,
+   "sure": -5.19,
+   "found": 0.687,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "L",
    "becomes": "UW",
    "where": "LAST",
    "little": true,
-   "limit": -21.48,
-   "sure": -4.92,
-   "found": 0.849
+   "limit": -13.41,
+   "sure": -3.76,
+   "found": 0.693,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
+  },
+  {
+   "sound": "L",
+   "becomes": "OW",
+   "where": "LAST",
+   "little": false,
+   "limit": -3.45,
+   "sure": -0.89,
+   "found": 0.17,
+   "ear": {
+    "weight": 2,
+    "floor": 0.02
+   }
+  },
+  {
+   "sound": "L",
+   "becomes": "OW",
+   "where": "LAST",
+   "little": true,
+   "limit": -6.65,
+   "sure": 3.19,
+   "found": 0.255,
+   "ear": {
+    "weight": 1,
+    "floor": 0.05
+   }
+  },
+  {
+   "sound": "Z",
+   "becomes": "S",
+   "where": "LAST",
+   "little": true,
+   "limit": 2.62,
+   "sure": 12.84,
+   "found": 0.261,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "SH",
    "becomes": "CH",
    "where": "ANY",
    "little": false,
-   "limit": 3.38,
-   "sure": 6.23,
-   "found": 0.727
+   "limit": -4.85,
+   "sure": 21.83,
+   "found": 0.747,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "SH",
    "becomes": "CH",
    "where": "ANY",
    "little": true,
-   "limit": 0.94,
-   "sure": 2.98,
-   "found": 0.206
+   "limit": 19.43,
+   "sure": 45.65,
+   "found": 0.169,
+   "ear": {
+    "weight": 16,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "CH",
    "becomes": "SH",
    "where": "ANY",
    "little": false,
-   "limit": 8.11,
-   "sure": 9.64,
-   "found": 0.587
+   "limit": 14.78,
+   "sure": 30.08,
+   "found": 0.734,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "CH",
    "becomes": "SH",
    "where": "ANY",
    "little": true,
-   "limit": 0.95,
-   "sure": 9.44,
-   "found": 0.926
+   "limit": -5.38,
+   "sure": -3.37,
+   "found": 0.912,
+   "ear": {
+    "weight": 1,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "V",
    "becomes": "F",
    "where": "LAST",
    "little": false,
-   "limit": -1.75,
-   "sure": 17.15,
-   "found": 0.544
+   "limit": 9.59,
+   "sure": 12.79,
+   "found": 0.416,
+   "ear": {
+    "weight": 8,
+    "floor": 0.002
+   }
+  },
+  {
+   "sound": "V",
+   "becomes": "F",
+   "where": "LAST",
+   "little": true,
+   "limit": -2.94,
+   "sure": 31.44,
+   "found": 0.602,
+   "ear": {
+    "weight": 8,
+    "floor": 0.002
+   }
+  },
+  {
+   "sound": "V",
+   "becomes": "B",
+   "where": "ANY",
+   "little": false,
+   "limit": 12.21,
+   "sure": 23.36,
+   "found": 0.248,
+   "ear": {
+    "weight": 8,
+    "floor": 0.05
+   }
+  },
+  {
+   "sound": "V",
+   "becomes": "B",
+   "where": "ANY",
+   "little": true,
+   "limit": 4.97,
+   "sure": 9.13,
+   "found": 0.224,
+   "ear": {
+    "weight": 16,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "OW",
    "becomes": "AA",
    "where": "STRESS",
    "little": false,
-   "limit": 9.35,
-   "sure": 10.88,
-   "found": 0.42
+   "limit": 19.16,
+   "sure": 26.43,
+   "found": 0.441,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "OW",
    "becomes": "AA",
    "where": "STRESS",
    "little": true,
-   "limit": -0.6,
-   "sure": 7.5,
-   "found": 0.36
+   "limit": -2.53,
+   "sure": 1.31,
+   "found": 0.543,
+   "ear": {
+    "weight": 1,
+    "floor": 0.002
+   }
   },
   {
    "sound": "EY",
    "becomes": "EH",
    "where": "STRESS",
    "little": false,
-   "limit": 5.5,
-   "sure": 16.96,
-   "found": 0.688
+   "limit": 7.99,
+   "sure": 16.77,
+   "found": 0.617,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "EY",
    "becomes": "EH",
    "where": "STRESS",
    "little": true,
-   "limit": 0.92,
-   "sure": 17.75,
-   "found": 0.593
+   "limit": -1.99,
+   "sure": 1.19,
+   "found": 0.667,
+   "ear": {
+    "weight": 1,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "Y",
    "becomes": "JH",
    "where": "FIRST",
    "little": false,
-   "limit": -0.15,
-   "sure": -0.15,
-   "found": 0.776
+   "limit": -7.34,
+   "sure": 0.16,
+   "found": 0.798,
+   "ear": {
+    "weight": 2,
+    "floor": 0.005
+   }
   },
   {
    "sound": "Y",
    "becomes": "JH",
    "where": "FIRST",
    "little": true,
-   "limit": 4.31,
-   "sure": 17.85,
-   "found": 0.518
+   "limit": 16.34,
+   "sure": 19.72,
+   "found": 0.5,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
   },
   {
    "sound": "W",
    "becomes": null,
    "where": "FIRST",
    "little": false,
-   "limit": -0.44,
-   "sure": 1.37,
-   "found": 0.59
+   "limit": -0.81,
+   "sure": 3.1,
+   "found": 0.649
   },
   {
    "sound": "W",
    "becomes": null,
    "where": "FIRST",
    "little": true,
-   "limit": 2.2,
-   "sure": 7.83,
-   "found": 0.738
+   "limit": 2.36,
+   "sure": 9.11,
+   "found": 0.619
   },
   {
    "sound": "K",
    "becomes": null,
    "where": "LAST",
    "little": false,
-   "limit": 3.53,
-   "sure": 11.68,
-   "found": 0.487
+   "limit": 3.07,
+   "sure": 6.06,
+   "found": 0.403
+  },
+  {
+   "sound": "S",
+   "becomes": "Z",
+   "where": "HUMMING",
+   "little": false,
+   "limit": -12.42,
+   "sure": 6.67,
+   "found": 0.716,
+   "ear": {
+    "weight": 8,
+    "floor": 0.05
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "S",
+   "where": "INNER",
+   "little": false,
+   "limit": 9.66,
+   "sure": 13.65,
+   "found": 0.837,
+   "ear": {
+    "weight": 4,
+    "floor": 0.0005
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "F",
+   "where": "INNER",
+   "little": false,
+   "limit": 23.12,
+   "sure": 25.85,
+   "found": 0.386,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "T",
+   "where": "INNER",
+   "little": false,
+   "limit": 52.16,
+   "sure": 52.16,
+   "found": 0.462,
+   "ear": {
+    "weight": 16,
+    "floor": 0.005
+   }
+  },
+  {
+   "sound": "DH",
+   "becomes": "D",
+   "where": "INNER",
+   "little": false,
+   "limit": -3.85,
+   "sure": 2.37,
+   "found": 0.833,
+   "ear": {
+    "weight": 4,
+    "floor": 0.005
+   }
+  },
+  {
+   "sound": "DH",
+   "becomes": "Z",
+   "where": "INNER",
+   "little": false,
+   "limit": 3.18,
+   "sure": 4.91,
+   "found": 0.971,
+   "ear": {
+    "weight": 2,
+    "floor": 0.0005
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "S",
+   "where": "LAST",
+   "little": false,
+   "limit": 26.58,
+   "sure": 27.7,
+   "found": 0.645,
+   "ear": {
+    "weight": 8,
+    "floor": 0.005
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "F",
+   "where": "LAST",
+   "little": false,
+   "limit": 27.74,
+   "sure": 46.98,
+   "found": 0.315,
+   "ear": {
+    "weight": 8,
+    "floor": 0.0005
+   }
+  },
+  {
+   "sound": "TH",
+   "becomes": "T",
+   "where": "LAST",
+   "little": false,
+   "limit": 18.43,
+   "sure": 19.35,
+   "found": 0.693,
+   "ear": {
+    "weight": 8,
+    "floor": 0.005
+   }
   }
  ],
  "vowelBefore": {
-  "limit": -2.61,
-  "sure": -1.51
+  "limit": -2.88,
+  "sure": -0.96
  },
  "vowelAfter": {
-  "limit": 0.44,
-  "sure": 1.49
+  "limit": 0.1,
+  "sure": 1.56
  },
  "ear": {
-  "weight": 4,
+  "weight": 3,
   "floor": 0.005
  }
 }

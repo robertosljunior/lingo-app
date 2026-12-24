@@ -9,8 +9,9 @@ import app.lingo.core.talk.Mouth
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
-import app.lingo.speak.speech.Engines
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -25,6 +26,10 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+
+/** Nothing is left in here and nothing will come. A closed channel does not call itself empty. */
+@OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
+internal val Channel<*>.spent: Boolean get() = isClosedForReceive || isEmpty
 
 /** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
 class Seat(val person: Person) {
@@ -44,11 +49,17 @@ class Seat(val person: Person) {
     }
 }
 
+/** Turns a line into sound and gives it away piece by piece, until a piece is refused. */
+fun interface Voicing {
+    /** @param natural as people say it when they talk, "whatcha wanna do?" */
+    suspend fun say(who: Person, text: String, natural: Boolean, onPart: (FloatArray, Int) -> Boolean)
+}
+
 /**
  * Plays what one or several people say. Each line becomes sound while the one before it is heard, so
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
-class Stage(people: List<Person>, private val engines: Engines, private val sounds: Sounds, private val ambience: Ambience) {
+class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience) {
     val seats: List<Seat> = people.map(::Seat)
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
@@ -69,19 +80,41 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
 
     /** Lines of one person that follow each other are played as a single breath. */
     private class Run(val seat: Seat) {
-        val takes = Channel<Take>(Channel.UNLIMITED)
+        private val takes = Channel<Take>(Channel.UNLIMITED)
+        private val sent = AtomicInteger()
+        private val begun = AtomicInteger()
+        @Volatile private var now: Take? = null
         @Volatile var closed = false
-        /** The last sound of the run was handed over: from here on what is left to hear is known. */
-        @Volatile var ending = false
         lateinit var job: Job
+
+        fun add(t: Take) {
+            sent.incrementAndGet()
+            takes.trySend(t)
+        }
+
+        suspend fun each(play: suspend (Take) -> Boolean) {
+            for (t in takes) {
+                now = t
+                begun.incrementAndGet()
+                if (!play(t)) return
+            }
+        }
+
         fun close() {
             closed = true
             takes.close()
         }
+
+        /** The last sound of the run was handed over: from here on what is left to hear is known. */
+        val ending: Boolean get() = closed && begun.get() == sent.get() && now?.let { it.complete && it.parts.spent } == true
     }
 
-    /** Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts. */
-    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) = coroutineScope {
+    /**
+     * Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts.
+     *
+     * @param natural the voices melt what people melt, "whatcha wanna do?", while the captions show every word
+     */
+    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, natural: Boolean = false, onLine: (Cue) -> Unit) = coroutineScope {
         val takes = Channel<Take>(Channel.UNLIMITED)
         val maker = launch {
             val written = Channel<Cue>(Channel.UNLIMITED)
@@ -91,13 +124,23 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             }
             for (c in written) {
                 val t = Take(c)
-                takes.send(t)
+                if (takes.trySend(t).isFailure) break
                 val who = c.who
-                if (who != null && c.text.isNotEmpty()) engines.speak(who, c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
-                t.complete = true
-                t.parts.close()
+                try {
+                    if (who != null && c.text.isNotEmpty()) voices.say(who, c.text, natural) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                } finally {
+                    // Also when somebody interrupts while the voice is being made: whoever plays this line waits for its end.
+                    t.complete = true
+                    t.parts.close()
+                }
                 if (cut()) break
             }
+            takes.close()
+        }
+        // Whoever interrupts while the next sentence is still being written does not have to wait for it.
+        val guard = launch {
+            while (!cut()) delay(40)
+            maker.cancel()
             takes.close()
         }
         val runs = ArrayList<Run>()
@@ -114,7 +157,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             }
             val same = last
             if (c.join == Join.AFTER && !c.laugh && same != null && same.seat === seat && !same.closed && same.job.isActive) {
-                same.takes.send(t)
+                same.add(t)
                 continue
             }
             when (c.join) {
@@ -140,7 +183,7 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
             runs.filter { it.seat === seat }.onEach { it.close() }.map { it.job }.joinAll()
             if (cut()) break
             val run = Run(seat)
-            run.takes.send(t)
+            run.add(t)
             run.job = launch { play(run, speed, cut, onLine) }
             runs.removeAll { !it.job.isActive }
             runs += run
@@ -149,18 +192,32 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
         runs.onEach { it.close() }.map { it.job }.joinAll()
         if (cut()) hush()
         laughs.joinAll()
+        guard.cancel()
         maker.cancel()
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun CoroutineScope.play(run: Run, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
         var open = false
+        // Between two lines of one person there may be seconds, while the next one is thought of: nobody is speaking then.
+        val silences = launch {
+            var quiet = 0
+            while (true) {
+                delay(LOOK)
+                if (!open) continue
+                quiet = if (seat.voice.left() <= 0f) quiet + 1 else 0
+                val silent = quiet * LOOK >= SILENT
+                if (silent == (seat.person.id in speakingNow.value)) {
+                    speakingNow.update { if (silent) it - seat.person.id else it + seat.person.id }
+                    seat.actor.turn(if (silent) Mood.THINKING else Mood.SPEAKING)
+                }
+            }
+        }
         try {
-            lines@ for (t in run.takes) {
+            run.each { t ->
                 var started = false
                 for ((pcm, rate) in t.parts) {
-                    if (cut()) break@lines
+                    if (cut()) return@each false
                     if (!open) {
                         withContext(Dispatchers.IO) { seat.voice.open(rate, speed) }
                         open = true
@@ -172,12 +229,13 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
                         started = true
                         onLine(t.cue)
                     }
-                    run.ending = run.closed && t.complete && t.parts.isEmpty && run.takes.isEmpty
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) break@lines
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
                 }
+                true
             }
             if (open && !cut()) seat.voice.finish() else seat.voice.close()
         } finally {
+            silences.cancel()
             speakingNow.update { it - seat.person.id }
             if (open) seat.actor.turn(Mood.LISTENING)
         }
@@ -206,6 +264,10 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
         /** Seconds of two people talking at once when somebody cuts in. */
         private const val OVERLAP = 0.42f
         private const val LAUGH_GAIN = 0.8f
+
+        /** How often it is looked whether somebody is still heard, and after how much silence they are not, in milliseconds. */
+        private const val LOOK = 60L
+        private const val SILENT = 240L
 
         /** Sounds that only exist inside games and scenes, read before the scene starts. */
         val SCENE_SOUNDS = listOf("pop", "dig", "hurt", "levelup", "beep", "coin", "win", "zip", "chime")

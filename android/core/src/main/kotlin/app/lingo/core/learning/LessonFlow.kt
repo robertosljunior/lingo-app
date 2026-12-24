@@ -1,6 +1,7 @@
 package app.lingo.core.learning
 
 import app.lingo.core.speech.ConnectedSpeech
+import java.util.IdentityHashMap
 import kotlin.random.Random
 
 /** What happened in one step, as far as it could be measured. */
@@ -15,6 +16,10 @@ data class StepResult(
     val skipped: Boolean = false,
     /** For a sentence with a gap: whether the word that solves it was said. How it sounded is [score], another matter. */
     val key: KeyWord.Verdict? = null,
+    /** Pairs of words that could touch and came out apart, as far as the sound could tell: "pick" and "it". */
+    val apart: List<Pair<String, String>> = emptyList(),
+    /** It had to be remembered and was not: what [score] marks was read from the screen after the first try. */
+    val read: Boolean = false,
 )
 
 /**
@@ -22,13 +27,15 @@ data class StepResult(
  * not drilled, a word is isolated only when the learner trips on it, and then it goes straight back
  * into its sentence. Nothing is repeated more than twice; what is still hard comes back another day.
  */
-class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, private val random: Random = Random.Default) {
-    private val ahead = ArrayDeque(module.steps)
+class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, private val random: Random = Random.Default, /** The planned step to begin with, for a lesson that was left in the middle. */ from: Int = 0) {
+    private val plan = module.steps
+    private val ahead = ArrayDeque(plan.drop(from.coerceIn(0, plan.lastIndex.coerceAtLeast(0))))
     private val tries = HashMap<String, Int>()
     private var wins = 0
     private var struggles = 0
     private val used = HashSet<String>()
     private var added = 0
+    private var climbed = false
     private var finished = 0
     private val practised = LinkedHashSet<Int>()
 
@@ -42,7 +49,20 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     var remark: String? = null
         private set
 
-    val progress: Float get() = if (current == null) 1f else finished / (finished + ahead.size + 1f)
+    val progress: Float get() = if (current == null) 1f else (begun + finished) / (begun + finished + ahead.size + 1f)
+    private val begun = plan.size - ahead.size - (if (current == null) 0 else 1)
+
+    /** The first planned step that was not done: somebody who leaves now goes on there another day. What was added on the way is not planned again. */
+    val next: Int get() = (listOfNotNull(current) + ahead).map { s -> plan.indexOfFirst { it === s || it === instead[s] } }.firstOrNull { it >= 0 } ?: plan.size
+
+    /** Shorter steps that stand for a planned one. Who leaves before them has not done it. */
+    private val instead = IdentityHashMap<Step, Step>()
+
+    /** Sentences that were forgotten or did not come out: what the lesson promises to bring back is to come back. */
+    val owed: Set<String> get() = promised
+    private val promised = LinkedHashSet<String>()
+
+    private fun owe(s: Step): Boolean = s.text in promised || promised.size < MOST_OWED && promised.add(s.text)
 
     fun next(r: StepResult): Step? {
         val s = current ?: return null
@@ -80,7 +100,10 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     }
 
     private fun sentence(s: Step, r: StepResult) {
-        val n = tries.merge(s.text, 1, Int::plus)!!
+        // Noise says nothing about remembering: then it is asked again, once, as any other sentence.
+        val unheard = r.score == null && !r.read
+        if (!unheard && (s.veil > 0 || s.kind == StepKind.RECALL && r.read)) return remembered(s, r)
+        val n = tries.merge(if (s.veil > 0) "${s.veil} ${s.text}" else s.text, 1, Int::plus)!!
         val score = r.score
         if (score == null) {
             wins = 0
@@ -88,6 +111,16 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
                 add(s)
                 remark = pick("Não ouvi bem. Pode dizer de novo?", "O som não chegou direito. Tenta outra vez?")
             }
+            return
+        }
+        // The sounds may be perfect and the words still stand in a row: here it is about what is between them.
+        val open = r.apart.firstOrNull()
+        if (open != null && s.kind == StepKind.LINKED && score >= CLOSE && n < MAX_TRIES && room()) {
+            wins = 0
+            val piece = between(s.text, open)
+            add(s)
+            if (piece != null) add(Step(StepKind.CHUNK, piece, spoken = speech.of(piece).marked))
+            remark = "“${open.first}” e “${open.second}” saíram separadas. " + if (piece == null) "Mais uma vez, sem parar no meio." else "Primeiro só este pedaço."
             return
         }
         if (score >= GOOD) {
@@ -104,15 +137,18 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
             if (s.kind == StepKind.SAY_SENTENCE && ahead.firstOrNull()?.kind != StepKind.LINKED && room() && random.nextFloat() < 0.35f) {
                 val f = speech.of(s.text)
                 if (f.links.size >= 2) {
-                    add(s.copy(kind = StepKind.LINKED, spoken = f.marked, everyday = f.everyday, hint = f.links.first().hint))
+                    add(s.copy(kind = StepKind.LINKED, spoken = f.marked, hint = f.links.first().hint))
                     remark = pick("Agora no ritmo de quem fala todo dia.", "Mesma frase, só que emendada, como na rua.", "Bom! Agora solta mais, sem parar entre as palavras.")
+                    return
                 }
             }
+            if (climbs(s)) veil(s, 1, pick("Essa já é sua. Agora com menos para ler.", "Saiu bem! Escondi umas palavras."))
             return
         }
         wins = 0
         if (n >= MAX_TRIES || !room()) {
-            if (++struggles >= 2) ease() else remark = pick("Melhorou. Essa a gente vê de novo outro dia.", "Está no caminho. Vamos para outra.", null, "Boa tentativa. Próxima!")
+            val back = owe(s)
+            if (++struggles >= 2) ease() else remark = pick("Melhorou. Essa a gente vê de novo outro dia.".takeIf { back }, "Está no caminho. Vamos para outra.", null, "Boa tentativa. Próxima!")
             return
         }
         // Almost there: insisting would only be annoying, most of the time.
@@ -151,6 +187,40 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         }
     }
 
+    /** A sentence worth keeping: right the first time, long enough to need memory, short enough to fit in it. One in a lesson is plenty. */
+    private fun climbs(s: Step) = !climbed && (s.kind == StepKind.SAY_SENTENCE || s.kind == StepKind.LINKED) && tries[s.text] == 1 && s.text.count { it == ' ' } in 3..10 && room() && random.nextFloat() < 0.4f
+
+    private fun veil(s: Step, veil: Int, why: String?) {
+        if (veil == 1) {
+            climbed = true
+            // Deeper into one sentence instead of on to another: the lesson does not get longer.
+            ahead.indexOfLast { it.kind == StepKind.SAY_SENTENCE && it.veil == 0 && it.sentenceId != null }.takeIf { it >= 0 }?.let(ahead::removeAt)
+        }
+        add(s.copy(kind = StepKind.SAY_SENTENCE, veil = veil, slow = false, earFirst = false, hint = null))
+        remark = why
+    }
+
+    /** Said with part of it hidden. Forgetting is no mistake: the whole sentence is there again after the try, and the lesson goes on. */
+    private fun remembered(s: Step, r: StepResult) {
+        val score = r.score.takeIf { !r.read }
+        when {
+            score != null && score >= CLOSE && s.veil < Veil.MOST && room() -> veil(s, s.veil + 1, pick("Agora de cabeça: só o começo está aí.", "Quase sem ler. Você consegue."))
+            score != null && score >= CLOSE -> remark = pick("De cabeça! Essa frase agora é sua.", "Sem ler. É assim que ela sai numa conversa.")
+            else -> remark = if (owe(s)) pick("Essa volta outro dia, na revisão.", null) else null
+        }
+    }
+
+    /** The two words that did not touch with one neighbour on each side, cut out of the sentence; null when that is the whole sentence. */
+    private fun between(text: String, pair: Pair<String, String>): String? {
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val i = (0 until at.size - 1).firstOrNull { at[it].value.equals(pair.first, true) && at[it + 1].value.equals(pair.second, true) } ?: return null
+        val (a, b) = maxOf(0, i - 1) to minOf(at.lastIndex, i + 2)
+        // Punctuation is a pause: the piece does not reach over it.
+        val from = if (a < i && text.substring(at[a].range.last + 1, at[i].range.first).isNotBlank()) i else a
+        val to = if (b > i + 1 && text.substring(at[i + 1].range.last + 1, at[b].range.first).isNotBlank()) i + 1 else b
+        return if (to - from >= at.size - 1) null else text.substring(at[from].range.first, at[to].range.last + 1)
+    }
+
     /** Too hard today: shorten what comes next instead of insisting. */
     private fun ease() {
         struggles = 0
@@ -158,7 +228,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         if (i < 0) return
         val s = ahead.removeAt(i)
         val part = Chunks.split(s.text).maxBy { it.length }
-        ahead.add(i, Step(StepKind.CHUNK, part, focus = s.focus, words = s.words.filter { it in part.lowercase() }, slow = true))
+        ahead.add(i, Step(StepKind.CHUNK, part, focus = s.focus, words = s.words.filter { it in part.lowercase() }, slow = true).also { instead[it] = instead[s] ?: s })
         remark = pick("Hoje está puxado. Vou encurtar um pouco.", "Vamos com frases menores agora.")
     }
 
@@ -178,13 +248,16 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         const val HARD = 52
         private const val MAX_TRIES = 2
         private const val MAX_EXTRA = 9
+
+        /** More of them would turn another day into homework. */
+        private const val MOST_OWED = 3
     }
 }
 
 /** Cuts sentences where people breathe, so a piece still sounds like something somebody would say. */
 object Chunks {
     private val word = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
-    private val leaning = ("a an the my your his her our their its to of in on at for with from by about and but or so if that this is are was were be been am do does did have has had can could will would " +
+    internal val leaning = ("a an the my your his her our their its to of in on at for with from by about and but or so if that this is are was were be been am do does did have has had can could will would " +
         "should must may might i you he she we they it not very really too as than").split(' ').toSet()
     private val opening = "and but or so because if when while that who which where in on at for with from to about before after than until".split(' ').toSet()
 

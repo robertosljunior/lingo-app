@@ -1,0 +1,38 @@
+# What the second ear of the app makes of 33 Brazilians whom phoneticians transcribed by hand, next to 40 natives.
+# See tools/lab/brazilians.py. The recordings (Speech Accent Archive, CC BY-NC-SA 4.0) are only an exam: they stay in a
+# cache, never in an artifact, and nothing is ever taught from them.
+name: Android lab · brazilians
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/brazilians.py", "android/app/src/main/assets/ear.onnx", ".github/workflows/android-lab-brazilians.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-brazilians-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with: { path: people, key: brazilians-1 }
+      - run: |
+          pip install -q numpy scipy soundfile onnxruntime
+          # The ear that the last release brought, to compare with; the same file twice tells nothing new.
+          git show android-v0.2.1:android/app/src/main/assets/ear.onnx > before.onnx
+          E=android/app/src/main/assets/ear.onnx
+          if cmp -s before.onnx $E; then EARS=$E; else EARS="before.onnx $E"; fi
+          python android/tools/lab/brazilians.py people $EARS --threads 4 | tee brazilians.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: brazilians, path: brazilians.txt }

@@ -1,0 +1,87 @@
+# Can the app tell somebody who has finished from somebody who is looking for a word? See tools/lab/turns.py.
+name: Android lab · turns
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/turns.py", ".github/workflows/android-lab-turns.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-turns-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LAB: android/tools/lab
+  # Smart Turn v3.2 by Daily, BSD 2-Clause.
+  TURN: https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx
+  TURN_SHA: 2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f
+
+jobs:
+  # The archive of the conversations is large and its server is a university's: it is asked for once.
+  conversations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc; df -h / | tail -1
+          sudo apt-get install -y -q libarchive-tools > /dev/null
+          pip install -q onnxruntime soundfile scipy numpy transformers
+          mkdir edacc
+          for k in 1 2 3; do
+            curl -fsSL --retry 3 https://datashare.ed.ac.uk/download/DS_10283_8983.zip | bsdtar -xOf - '*.tar.gz' | tar -xz -C edacc && break
+            rm -rf edacc; mkdir edacc; sleep 60
+          done
+          find edacc -maxdepth 3 | head -20; df -h / | tail -1
+          curl -fsSL -o turn.onnx "$TURN" && echo "$TURN_SHA  turn.onnx" | sha256sum -c -
+      - run: python $LAB/turns.py hear android/app/src/main/assets/models.json dev edacc turn.onnx out/dev.json
+      - run: python $LAB/turns.py hear android/app/src/main/assets/models.json test edacc turn.onnx out/test.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: turns-conversations, path: out, retention-days: 14 }
+
+  readers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [learners, brazilians]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: matrix.part == 'brazilians'
+        uses: actions/cache/restore@v4
+        with: { path: people, key: brazilians-1, fail-on-cache-miss: true }
+      - run: |
+          pip install -q onnxruntime soundfile scipy numpy transformers
+          curl -fsSL -o turn.onnx "$TURN" && echo "$TURN_SHA  turn.onnx" | sha256sum -c -
+          FROM=people
+          if [ ${{ matrix.part }} = learners ]; then
+            for m in https://openslr.trmal.net https://us.openslr.org https://www.openslr.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/101/speechocean762.tar.gz" -o a.tar.gz && break; done
+            tar -xzf a.tar.gz; rm a.tar.gz; FROM=speechocean762
+          fi
+          python $LAB/turns.py hear android/app/src/main/assets/models.json ${{ matrix.part }} $FROM turn.onnx out/${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: "turns-${{ matrix.part }}", path: out, retention-days: 14 }
+
+  decide:
+    needs: [conversations, readers]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "turns-*", path: heard, merge-multiple: true }
+      - run: pip install -q numpy && python $LAB/turns.py decide heard turns.json | tee turns.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: turns, path: "turns.*" }

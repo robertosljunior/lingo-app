@@ -3,6 +3,7 @@ package app.lingo.core.scenario
 import app.lingo.core.TestData
 import app.lingo.core.people.Accent
 import app.lingo.core.people.People
+import app.lingo.core.talk.GuidedTalk
 import app.lingo.core.speech.SpokenText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,16 @@ import kotlin.random.Random
 class ScenarioTest {
     private val book = TestData.book
     private val invites = Regex("(?i)\\b(tell|give) me\\b")
+
+    /** 78. What went wrong in a café is taken to school, to work or to a game: more often than chance would, and never by force. */
+    @Test
+    fun aDifficultyIsTakenToAnotherPlace() {
+        val f = ScenarioFactory(TestData.book, kotlin.random.Random(5))
+        fun share(slipped: Set<Domain>) = (1..3000).count { f.next(PlayerContext(2.5, false, weakSkills = listOf("snd.th"), slippedIn = slipped)).situation.domain == Domain.TRAVEL } / 3000.0
+        val usual = share(emptySet())
+        val less = share(setOf(Domain.TRAVEL))
+        org.junit.Assert.assertTrue("$usual -> $less", less < usual * 0.85 && less > usual * 0.5)
+    }
 
     @Test
     fun everySituationIsComplete() {
@@ -129,5 +140,56 @@ class ScenarioTest {
         assertEquals(Domain.CUSTOM, s.domain)
         assertEquals(6, s.lines.size)
         assertEquals(2, s.level)
+    }
+
+    /** Whoever was served can serve, and the other way round; for the same people, or a child would be offered a scene for adults. */
+    @Test
+    fun aSceneCanBeTurnedAround() {
+        val turned = book.situations.filter { book.otherSide(it.id) != null }
+        assertTrue("${turned.size}", turned.size >= 20)
+        for (s in turned) {
+            val o = book.otherSide(s.id)!!
+            assertEquals("${s.id} and back", s, book.otherSide(o.id))
+            assertEquals(s.id, s.audience, o.audience)
+            assertEquals(s.id, s.domain, o.domain)
+        }
+        // Serving means asking.
+        val serving = book.situations.first { it.title == "Você é o barista" }
+        assertEquals("No café", book.otherSide(serving.id)!!.title)
+        assertTrue(book.talk(serving.id)!!.goals.flatten().count { it.endsWith("?") } >= 6)
+    }
+
+    @Test
+    fun onceMoreMeansSomethingElseHappens() {
+        val f = ScenarioFactory(book, Random(2))
+        val player = PlayerContext(2.0, false)
+        for (s in book.situations.filter { it.audience != Audience.KID }.take(40)) {
+            val first = f.cast(s, player, null)
+            val again = f.again(first, player)
+            assertEquals(first.personId, again.personId)
+            assertTrue(again.again && again.twistId != null && again.twistId != first.twistId)
+            val t = GuidedTalk(again, "Ana", Random(3), book.talk(s.id), meaning = TestData.meaning)
+            val said = List(5) { t.answer("I think that one is a good idea for me today").text }
+            assertTrue("${s.id}: $said", said.any { book.talk(s.id)!!.surprise!! in it })
+        }
+    }
+
+    /** "What they ask for first is not available today" is nothing for somebody who came to buy. */
+    @Test
+    fun aSurpriseSuitsWhoBringsIt() {
+        fun fits(id: String, title: String) = ScenarioFactory.twist(id)!!.fits(book.situations.first { it.title == title })
+        for (id in listOf("limited", "price", "rule", "boss")) {
+            assertTrue(id, fits(id, "Pedindo no restaurante"))
+            for (s in book.situations.filter { it.leads }) assertFalse("$id: ${s.title}", ScenarioFactory.twist(id)!!.fits(s))
+            for (t in listOf("Ensinando uma receita", "Guia por um dia", "Colocando o papo em dia", "Telefonema de um cliente bravo", "Trabalho em grupo")) assertFalse("$id: $t", fits(id, t))
+        }
+        assertFalse("nobody sells an entry stamp", fits("price", "Entrevista na imigração"))
+        assertTrue(fits("rule", "Entrevista na imigração"))
+        val f = ScenarioFactory(book, Random(9))
+        for (s in book.situations) repeat(6) {
+            val c = f.cast(s, PlayerContext(4.0, false), null)
+            assertTrue("${s.title}: ${c.twistId}", ScenarioFactory.twist(c.twistId)?.fits(s) != false)
+            assertTrue(ScenarioFactory.twist(f.again(c, PlayerContext(1.0, false)).twistId)!!.fits(s))
+        }
     }
 }

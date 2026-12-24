@@ -24,6 +24,21 @@ object SpokenAnswer {
 
     private fun pieces(words: List<String>) = words.flatMapIndexed { i, w -> SpokenGrammar.canonical(w).map { Piece(it, i) } }
 
+    /**
+     * Whether somebody who reads [target] has come to its end. Null when that cannot be told: the last words may have been
+     * misunderstood, or left out.
+     */
+    fun arrived(target: String, heard: String): Boolean? {
+        val t = pieces(SpokenText.words(target)).map { it.text }
+        val h = pieces(SpokenText.words(heard)).map { it.text }
+        return when {
+            h.isEmpty() || t.isEmpty() -> null
+            h.takeLast(2) == t.takeLast(2) && h.size >= t.size * 0.6 -> true
+            compare(target, heard).matched < 0.6 && h.last() != t.last() -> false
+            else -> null
+        }
+    }
+
     /** @param place how many spoken words come before the [key], for a sentence that says the same word twice */
     fun compare(target: String, heard: String, key: String? = null, place: Int? = null): Check {
         val said = SpokenText.words(target)
@@ -49,6 +64,8 @@ object SpokenAnswer {
         if (k.isEmpty()) return Check(matched, missing.reversed(), extra.reversed(), true)
         val low = said.map { it.lowercase() }
         val at = place?.takeIf { low.drop(it).take(k.size) == k } ?: (0..low.size - k.size).firstOrNull { low.subList(it, it + k.size) == k }
+            // The key may be inside a contraction: there the whole word is asked for, or "I can swim" would pass for "I can't".
+            ?: low.indices.firstOrNull { SpokenGrammar.canonical(low[it]).let { p -> p.size > 1 && p.containsAll(k) } }
             ?: return Check(matched, missing.reversed(), extra.reversed(), k.all { it in understood.map(String::lowercase) })
         val mine = t.indices.filter { t[it].word in at until at + k.size }
         val has = mine.all { pair[it] >= 0 }
@@ -69,7 +86,10 @@ class KeyWord(private val lexicon: Lexicon) {
     enum class Verdict { SAID, MISSED, UNSURE }
 
     fun judge(key: String, c: SpokenAnswer.Check, speech: SpeechAssessment?): Verdict {
-        val simple = if (c.hasKey) Verdict.SAID else Verdict.MISSED
+        // "It might rain" is as good as "it may rain".
+        val twin = twins.any { t -> key.lowercase() in t && c.instead?.lowercase() in t }
+        val simple = if (c.hasKey || twin) Verdict.SAID else Verdict.MISSED
+        if (twin) return simple
         // A key of two words has more to hold on to than an ending.
         if (key.trim().contains(' ')) return simple
         val rival = c.instead ?: Verbs.base(key).takeIf { !it.equals(key, true) } ?: return simple
@@ -87,6 +107,8 @@ class KeyWord(private val lexicon: Lexicon) {
             else -> simple
         }
     }
+
+    private val twins = listOf(setOf("may", "might"))
 
     /** Positions of [a] that [b] does not explain. */
     private fun only(a: List<Phone>, b: List<Phone>): List<Int> {

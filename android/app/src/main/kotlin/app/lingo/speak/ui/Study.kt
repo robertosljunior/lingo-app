@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Badges
+import app.lingo.core.learning.EarAndMouth
+import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.LearnerModel
 import app.lingo.core.learning.PlayerStats
 import app.lingo.core.learning.Rank
@@ -55,15 +58,19 @@ import app.lingo.core.learning.SkillArea
 import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.Streak
+import app.lingo.core.learning.WeekReview
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.names
 import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.ShipAndSheep
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.data.Backup
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionKind
+import app.lingo.speak.data.Study
 import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.models.PackState
@@ -73,6 +80,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -91,7 +100,7 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
         Text("Praticar", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp))
         Text("Aulas curtas, feitas com frases de verdade e com os seus tropeços.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
         if (due > 0) {
-            Panel(onClick = { nav.navigate(Review) }, color = L.c.closeSoft) {
+            Panel(onClick = { nav.go(Review) }, color = L.c.closeSoft) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Dizer de novo", style = T.heading)
@@ -103,12 +112,12 @@ fun PracticeScreen(p: Profile, nav: NavHostController) {
         }
         if (open.isNotEmpty()) {
             Section("Feitas para você")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { open.take(6).forEach { r -> val m = remember(r.id) { kit.study.decode(r) }; ModuleCard(m, begun = r.nextStep > 0) { nav.go(Lesson(m.id)) } } }
         }
         Section("Tudo que dá para treinar")
         Buttons { SkillArea.entries.forEach { a -> Choice(a.title.substringBefore(" e "), a == area) { area = a } } }
         Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-            Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.navigate(SkillRoute(s.id)) } }
+            Skills.all.filter { it.area == area }.sortedBy { s -> seen[s.id]?.takeIf { it.slips > 0 }?.mastery ?: 2.0 }.forEach { s -> SkillRow(s, seen[s.id]) { nav.go(SkillRoute(s.id)) } }
         }
         Spacer(Modifier.height(28.dp))
     }
@@ -146,11 +155,18 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
     var making by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+            Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.back() } }
             Text(s.title, style = T.hero, color = L.c.ink)
             Text(s.problem, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
             Panel(Modifier.padding(top = 16.dp), color = L.c.accentSoft) { Text(s.howTo, style = T.strong) }
             if (s.examples.isNotEmpty()) Text(s.examples.joinToString("   "), style = T.speech, color = L.c.ink, modifier = Modifier.padding(top = 16.dp))
+            val both = remember(evidence) { EarAndMouth.of(evidence.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis) }) }
+            val all = listOf("Conversando" to both.talking, "Lendo em voz alta" to both.reading, "De ouvido" to both.ear).filter { it.second != null }
+            if (all.isNotEmpty()) {
+                Section("Como está")
+                Panel { all.forEachIndexed { i, (name, share) -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(name, (share!! * 100).toInt()) } } }
+            }
+            if (id == SHIP) produceState<ShipAndSheep?>(null, id) { value = kit.study.shipAndSheep(p) }.value?.let { TwoVowels(it, Modifier.padding(top = 16.dp)) }
             val mine = evidence.filter { it.outcome < 0.5 && it.said != null }.distinctBy { it.said }.take(8)
             if (mine.isNotEmpty()) {
                 Section("Onde apareceu")
@@ -162,11 +178,13 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
             scope.launch {
                 val m = kit.study.lesson(p, s)
                 making = false
-                nav.navigate(Lesson(m.id))
+                nav.go(Lesson(m.id))
             }
         }
     }
 }
+
+private const val SHIP = "snd.ih_iy"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -179,6 +197,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
     val stats by produceState<PlayerStats?>(null, days, sessions.size) { value = kit.study.stats(p) }
     val model = remember(rows) { LearnerModel(rows.map { SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }) }
     val today = kit.study.today()
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text("Progresso", style = T.hero, color = L.c.ink, modifier = Modifier.padding(top = 14.dp, bottom = 14.dp))
@@ -213,6 +232,16 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             }
             stats?.let { Text("Minutos falando. Total: ${duration(it.speakingSeconds * 1000L)}, melhor sequência: ${it.bestStreak} ${if (it.bestStreak == 1) "dia" else "dias"}.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 10.dp)) }
         }
+        // Making a lesson takes a moment: a second tap in it asks for the same one.
+        var opening by remember { mutableStateOf<Job?>(null) }
+        fun train(skill: Skill, slips: Int?) {
+            if (opening?.isActive != true) opening = scope.launch { nav.go(Lesson(kit.study.lessonFor(p, skill, slips))) }
+        }
+        val week by produceState<Study.Week?>(null, sessions.size, rows) { value = kit.study.week(p) }
+        week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> train(a.skill, a.slips) } }
+
+        val vowels by produceState<ShipAndSheep?>(null, sessions.size) { value = kit.study.shipAndSheep(p) }
+        vowels?.let { v -> TwoVowels(v, Modifier.padding(top = 10.dp)) { train(Skills[SHIP]!!, null) } }
 
         Section("O que já sei de você")
         Panel { SkillArea.entries.forEachIndexed { i, a -> Box(Modifier.padding(top = if (i == 0) 0.dp else 14.dp)) { Dimension(a.title, model.area(a)?.let { (it * 100).toInt() }) } } }
@@ -222,7 +251,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             Section("Suas últimas ligações")
             Panel {
                 Row(Modifier.fillMaxWidth().height(96.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
-                    calls.forEach { c -> Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) { Text("${c.overall}", style = T.small, color = L.c.soft); Box(Modifier.fillMaxWidth().height((c.overall!! * 0.66f).dp).clip(RoundedCornerShape(7.dp)).background(scoreColor(c.overall))) } }
+                    calls.forEach { c -> Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) { if (LocalNumbers.current) Text("${c.overall}", style = T.small, color = L.c.soft); Box(Modifier.fillMaxWidth().height((c.overall!! * 0.66f).dp).clip(RoundedCornerShape(7.dp)).background(scoreColor(c.overall))) } }
                 }
             }
         }
@@ -239,19 +268,56 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             sessions.take(30).forEach { s ->
                 val when_ = Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault()).format(f)
-                Panel(onClick = if (s.kind == SessionKind.CALL) ({ nav.navigate(Report(s.id)) }) else null, pad = 14.dp) {
+                Panel(onClick = if (s.kind == SessionKind.CALL) ({ nav.go(Report(s.id)) }) else null, pad = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(when (s.kind) { SessionKind.CALL -> Icons.Call; SessionKind.LESSON -> Icons.School; SessionKind.REVIEW -> Icons.Again }, null, Modifier.size(20.dp), L.c.soft)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(s.title, style = T.strong)
                             Text(listOfNotNull(s.scenario()?.cast?.names() ?: s.personId?.let { People[it].name }, when_).joinToString(", "), style = T.small, color = L.c.soft)
                         }
-                        s.overall?.let { Text("$it", style = T.heading, color = scoreColor(it)) }
+                        s.overall?.let { Text(mark(it), style = if (LocalNumbers.current) T.heading else T.label, color = scoreColor(it)) }
                     }
                 }
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** What got better, what came back and what came out best: for whoever studies, and for the parent who asks how it is going. */
+@Composable
+private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (WeekReview.Again) -> Unit) {
+    fun tenths(x: Double) = (x * 10).roundToInt()
+    Column(modifier, Arrangement.spacedBy(10.dp)) {
+        w.review.better.forEach { b ->
+            Panel(color = L.c.goodSoft) {
+                Text("Melhorou: ${b.skill.title}", style = T.heading)
+                Text("Antes saía bem em ${tenths(b.before)} de cada 10 vezes. Esta semana, em ${tenths(b.now)}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                b.example?.let { Text("“$it”", style = T.body, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        }
+        w.review.again.forEach { a ->
+            Panel {
+                Text("Voltou: ${a.skill.title}", style = T.heading)
+                Text("${a.slips} vezes, em ${a.days} dias diferentes.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                val said = a.said
+                if (a.better != null && said != null) Text("“$said” → “${a.better}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
+                else if (said != null) Text(if (a.sentence != null) "Em “${said.lowercase()}”, na frase “${a.sentence}”" else "Em “${said.lowercase()}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
+                QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(a) }
+            }
+        }
+        w.best?.let { (text, m) ->
+            Panel {
+                Text("Sua melhor frase da semana", style = T.heading)
+                Text("“$text”", style = T.speech, modifier = Modifier.padding(top = 6.dp))
+                Text(if (LocalNumbers.current) "$m pontos" else verdict(m), style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (w.sentences > 0) Text(
+            "${w.sentences} ${if (w.sentences == 1) "frase dita" else "frases ditas"} em ligações nos últimos 7 dias" + (if (w.before > 0) "; nos 7 antes, ${w.before}." else ".") +
+                if (w.review.better.isEmpty() && w.review.again.isEmpty()) " Com um pouco mais de conversa eu conto aqui o que melhorou e o que voltou." else "",
+            style = T.small, color = L.c.soft,
+        )
     }
 }
 
@@ -263,7 +329,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val profiles by remember { kit.dao.profiles() }.collectAsStateWithLifecycle(emptyList())
     val states by kit.store.state.collectAsStateWithLifecycle()
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
-    val keep by kit.settings.keepRecordings.collectAsStateWithLifecycle(true)
+    val keep by remember(p.id) { kit.settings.keepRecordings(p.id) }.collectAsStateWithLifecycle(true)
     val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
     val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
@@ -273,7 +339,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     fun save(q: Profile) = scope.launch { kit.dao.update(q) }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
-        Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.popBackStack() } }
+        Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.back() } }
         Text("Quem está falando?", style = T.title, color = L.c.ink)
         Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
             profiles.forEach { q ->
@@ -282,7 +348,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                     Text(q.name, style = T.label, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { nav.navigate(NewProfile()) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { nav.go(NewProfile()) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(60.dp).clip(CircleShape).background(L.c.raised), Alignment.Center) { Icon(Icons.Add, null, Modifier.size(28.dp), L.c.ink) }
                 Text("Novo", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
             }
@@ -295,6 +361,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                 Choice("Avançada", p.strictness == Strictness.ADVANCED) { save(p.copy(strictness = Strictness.ADVANCED)) }
             }
             Text(if (p.strictness == Strictness.NORMAL) "Marca o que atrapalha a entender você." else "Marca também sotaque forte, ritmo e melodia. As notas ficam mais baixas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
+            val numbers by remember(p.id) { kit.settings.numbers(p.id) }.collectAsStateWithLifecycle(true)
+            Toggle("Notas em números", "Sem os números, cada nota vira uma palavra, como “muito bom”." + if (p.isChild) " Com crianças, o número erra mais do que com adultos." else "", numbers) { v -> scope.launch { kit.settings.setNumbers(p.id, v) } }
             Text("Sotaque aceito", style = T.label, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(AccentTarget.ANY to "Qualquer um", AccentTarget.AMERICAN to "Americano", AccentTarget.BRITISH to "Britânico").forEach { (a, t) -> Choice(t, p.accent == a) { save(p.copy(accent = a)) } }
@@ -306,36 +374,47 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Text("Velocidade da outra pessoa", style = T.label)
             Slider(speed, { speed = it }, valueRange = 0.7f..1.1f, steps = 7, onValueChangeFinished = { save(p.copy(voiceSpeed = speed)) })
             Text(if (speed < 0.85f) "Bem devagar" else if (speed < 0.97f) "Um pouco devagar" else "Natural", style = T.small, color = L.c.soft)
-            Toggle("Legendas na ligação", "Mostra o que a pessoa diz.", p.captions) { save(p.copy(captions = it)) }
+            val reads by remember(p.id) { kit.settings.captions(p.id) }.collectAsStateWithLifecycle(null)
+            Text("Legendas na ligação", style = T.label, modifier = Modifier.padding(top = 16.dp))
+            Text("“Depois de ouvir” treina o ouvido: a frase só aparece quando a pessoa termina.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            Buttons { CaptionMode.entries.forEach { m -> Choice(m.title, m == (reads ?: if (p.captions) CaptionMode.LIVE else CaptionMode.OFF)) { scope.launch { kit.settings.setCaptions(p.id, m) } } } }
             Text("Som do lugar", style = T.label, modifier = Modifier.padding(top = 16.dp))
             Text("Rua, escola, restaurante: o barulho em volta de quem fala com você.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
-            Toggle("Mostrar sons que se misturam", "Embaixo da frase, como ela soa: “did you” vira “didja”.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
-            Toggle("Guardar minhas gravações", "Para ouvir suas falas nos relatórios. Ficam 30 dias, só neste celular.", keep) { v -> scope.launch { kit.settings.setKeepRecordings(v) } }
+            val time by remember(p.id) { kit.settings.patience(p.id) }.collectAsStateWithLifecycle(1.0)
+            Toggle("Mais tempo para pensar", "Nas ligações e nas aulas, esperam mais por você antes de achar que terminou.", time > 1.0) { v -> scope.launch { kit.settings.setMoreTime(p.id, v) } }
+            val up by remember(p.id) { kit.settings.speakingUp(p.id) }.collectAsStateWithLifecycle(false)
+            Toggle("Interromper falando (experimental)", "Só com fone de ouvido: comece a falar, e a pessoa para e escuta. Sem fone, toque na tela. Ainda não foi provado num celular de verdade.", up) { v -> scope.launch { kit.settings.setSpeakingUp(p.id, v) } }
+            val still by remember { kit.settings.still }.collectAsStateWithLifecycle(false)
+            Toggle("Rosto parado", "Nas ligações, a pessoa aparece numa foto que não se mexe. Gasta menos bateria.", still) { v -> scope.launch { kit.settings.setStill(v) } }
+            Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
+            Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
 
         if (facts.isNotEmpty()) {
             Section("O que lembram de você")
-            Panel { facts.take(12).forEach { x -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(x.text, style = T.body, modifier = Modifier.weight(1f)); RoundButton(Icons.Close, "Esquecer", size = 48.dp, color = L.c.surface, tint = L.c.soft) { scope.launch { kit.dao.deleteFact(x.id) } } } } }
+            var all by remember { mutableStateOf(false) }
+            Panel { facts.take(if (all) facts.size else 12).forEach { x -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(x.text, style = T.body); Text(x.heardBy.mapNotNull { id -> People.cast.firstOrNull { it.id == id }?.name }.joinToString(", ") { it }, style = T.small, color = L.c.soft) }; RoundButton(Icons.Close, "Esquecer", size = 48.dp, color = L.c.surface, tint = L.c.soft) { scope.launch { kit.dao.deleteFact(x.id) } } } } }
+            if (facts.size > 12 && !all) QuietButton("Ver todas (${facts.size})", Modifier.padding(top = 10.dp)) { all = true }
         }
 
         Section("Partes do Lingo")
         LaunchedEffect(Unit) { kit.store.refresh() }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.navigate(Models) } } }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
 
         Section("Cópia de segurança")
         var note by remember { mutableStateOf<String?>(null) }
         val context = LocalContext.current
         val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/gzip")) { uri ->
             if (uri != null) scope.launch {
-                note = runCatching { withContext(Dispatchers.IO) { val b = Backup(kit.dao).save(p); context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }.fold({ "Cópia de ${p.name} guardada." }, { "Não consegui guardar nesse lugar." })
+                note = runCatching { withContext(Dispatchers.IO) { val b = kit.backup.save(p); context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(b) } } }.fold({ "Cópia de ${p.name} guardada." }, { "Não consegui guardar nesse lugar." })
             }
         }
         val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) scope.launch {
-                note = runCatching { withContext(Dispatchers.IO) { Backup(kit.dao).restore(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }) } }
+                note = runCatching { withContext(Dispatchers.IO) { kit.backup.restore(context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }) } }
                     .fold({ id -> kit.settings.setCurrentProfile(id); "Perfil restaurado." }, { "Esse arquivo não é uma cópia do Lingo." })
             }
         }
@@ -361,31 +440,33 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
                 Buttons {
                     QuietButton("Manter") { deleting = false }
                     QuietButton("Apagar tudo") {
-                        scope.launch {
-                            val files = kit.dao.allTurns(p.id).mapNotNull { it.audio }
-                            val other = profiles.firstOrNull { it.id != p.id }
+                        val other = profiles.firstOrNull { it.id != p.id }
+                        nav.navigate(if (other == null) NewProfile(true) else Today) { popUpTo(0) }
+                        // This screen goes away with the profile: what deletes it has to outlive the screen.
+                        kit.scope.launch {
                             kit.settings.setCurrentProfile(other?.id ?: 0)
+                            val files = kit.dao.allTurns(p.id).mapNotNull { it.audio }
                             kit.dao.deleteProfile(p.id)
                             files.forEach { java.io.File(kit.recordings, it).delete() }
-                            nav.navigate(if (other == null) NewProfile(true) else Today) { popUpTo(0) }
                         }
                     }
                 }
             }
         }
-        QuietButton("Registro de falhas", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(Failures) }
-        QuietButton("Fontes e licenças", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.navigate(About) }
+        QuietButton("Registro de falhas", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.go(Failures) }
+        QuietButton("Fontes e licenças", Modifier.fillMaxWidth().padding(top = 10.dp)) { nav.go(About) }
         Text("Notas e níveis são estimativas do Lingo, não um certificado. As pessoas das ligações são fictícias.", style = T.small, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 26.dp).fillMaxWidth())
     }
 }
 
 @Composable
 private fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole line is the switch: easier to hit, and read aloud as one thing.
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = T.label)
             Text(text, style = T.small, color = L.c.soft)
         }
-        Switch(on, onChange)
+        Switch(on, null)
     }
 }

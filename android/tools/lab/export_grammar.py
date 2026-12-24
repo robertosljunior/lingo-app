@@ -1,6 +1,8 @@
 """Exports the sentence corrector (Unbabel/gec-t5_small, Apache-2.0) for ONNX Runtime on the phone.
 
-usage: python export_grammar.py <out dir> [grammar_pairs.tsv] [more sentences.txt]
+usage: [MODEL=<folder>] python export_grammar.py <out dir> [grammar_pairs.tsv] [more sentences.txt]
+
+MODEL is a folder made by grammar_gpu.py; without it the network is taken as it was published.
 
 Writes
   grammar-encoder.int8.onnx   ids[1,n] -> memory[1,n,512]
@@ -79,7 +81,7 @@ def main():
     sp = SentencePieceProcessor(model_file=hf_hub_download(REPO, "spiece.model"))
     encode = lambda s: sp.encode(PREFIX + s) + [1]  # noqa: E731
     decode = lambda ids: sp.decode([i for i in ids if 2 < i < sp.get_piece_size()])  # noqa: E731
-    model = T5ForConditionalGeneration.from_pretrained(REPO, dtype=torch.float32, attn_implementation="eager").eval()
+    model = T5ForConditionalGeneration.from_pretrained(os.environ.get("MODEL", REPO), dtype=torch.float32, attn_implementation="eager").eval()
     ids = torch.tensor([encode("She work in a hospital.")])
     with torch.no_grad():
         mem = Encoder(model)(ids)

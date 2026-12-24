@@ -1,6 +1,9 @@
 package app.lingo.core.scenario
 
+import app.lingo.core.content.Decency
+import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.People
+import app.lingo.core.speech.SpokenText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -39,9 +42,12 @@ object Prompts {
         return buildString {
             appendLine("You are ${p.fullName}, ${p.age}, from ${p.cityInEnglish}. ${p.persona}")
             appendLine("You are on a video call with ${l.name}, a Brazilian ${if (l.isChild) "child" else "adult"} who is learning English. You like ${l.name}.")
-            if (l.memories.isNotEmpty()) appendLine("You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}.")
+            // Without the second half a small model tells of talks that never happened: "when we talked last week you said…".
+            appendLine((if (l.memories.isNotEmpty()) "You remember from earlier calls: ${l.memories.take(5).joinToString("; ")}. " else "") + "You never pretend to remember anything ${if (l.memories.isNotEmpty()) "else " else ""}about ${l.name}.")
             appendLine()
-            appendLine("Together you act out a scene. Place: ${x.place}. You play ${x.partnerRole}. ${l.name} plays ${x.learnerRole}.")
+            appendLine("Together you act out a scene. Place: ${x.place}. You play ${x.partnerRole}. ${l.name} plays ${x.learnerRole}. In this scene your own job and your own places do not exist: you are only ${x.partnerRole}.")
+            // The other side of the counter: a customer who owns a restaurant in real life starts to serve.
+            if (x.leads) appendLine("Here ${l.name} serves, helps or teaches you, not the other way round. You ask, choose, answer questions and say thank you. You never say what there is, what it costs or how it is done: only ${l.name} knows that.")
             ScenarioFactory.twist(s.twistId)?.let { appendLine(it.partnerKnows) }
             appendLine("${l.name} wants to do three things: ${x.goals.joinToString("; ")}. Give ${l.name} the chance to do each of them.")
             appendLine()
@@ -114,6 +120,9 @@ object Prompts {
 
     fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
 
+    /** The same for a talk between two. */
+    fun easier(l: Learner) = "(${l.name} did not understand. Say your last idea again with easier words, in one or two short sentences, and ask the same question again. Nothing new.)"
+
     /** Whether the person on the screen exists is never left to a model: the app answers that by itself, honestly. */
     val areYouReal = Regex("\\bare (you|they) (all )?(a )?(real|robots?|human|humans|ai|an ai|people|a person|a computer)\\b", RegexOption.IGNORE_CASE)
     const val CHARACTER = "I'm a character in the Lingo app, not a real person. But I love talking to you!"
@@ -155,14 +164,28 @@ object Prompts {
         val goals: List<String>,
         val words: List<String>,
         @SerialName("first_line") val firstLine: String,
-    )
+        /** For each goal, sentences that would reach it: without them nobody could tell that "a coffee, please" orders one. */
+        val ways: List<List<String>> = emptyList(),
+    ) {
+        /** Whatever the model invented is shown and said, so all of it has to be fit for this learner. Nobody asks a child for an address, not even to bring a pizza. */
+        fun fits(child: Boolean): Boolean = (listOf(title, mission, place, learnerRole, partnerRole, firstLine) + goals + words + ways.flatten()).all { Decency.fits(it, child) } &&
+            !(child && (listOf(firstLine) + goals + goals.map { "Tell me: $it" }).any(Decency::pries))
+
+        /** The same scene without the question that a child is not asked: "Hello, Pizza House! What is your address?" goes on with something harmless. */
+        fun forChild(): SceneDraft {
+            if (!Decency.pries(firstLine)) return this
+            val left = firstLine.split(Regex("(?<=[.!?])\\s+")).filterNot(Decency::pries).joinToString(" ").trim()
+            return copy(firstLine = if ('?' in left) left else "$left What can I do for you?".trim())
+        }
+    }
 
     val SCENE_SCHEMA = """
         {"type":"object","properties":{"title_pt":{"type":"string","maxLength":40},"mission_pt":{"type":"string","maxLength":110},
         "place":{"type":"string","maxLength":60},"learner_role":{"type":"string","maxLength":80},"partner_role":{"type":"string","maxLength":80},
         "goals":{"type":"array","items":{"type":"string","maxLength":80},"minItems":3,"maxItems":3},
-        "words":{"type":"array","items":{"type":"string","maxLength":24},"minItems":5,"maxItems":5},"first_line":{"type":"string","maxLength":140}},
-        "required":["title_pt","mission_pt","place","learner_role","partner_role","goals","words","first_line"]}
+        "words":{"type":"array","items":{"type":"string","maxLength":24},"minItems":5,"maxItems":5},"first_line":{"type":"string","maxLength":140},
+        "ways":{"type":"array","items":{"type":"array","items":{"type":"string","maxLength":80},"minItems":2,"maxItems":2},"minItems":3,"maxItems":3}},
+        "required":["title_pt","mission_pt","place","learner_role","partner_role","goals","words","first_line","ways"]}
     """.trimIndent().replace("\n", "")
 
     fun scene(wish: String, l: Learner): String = """
@@ -170,15 +193,39 @@ object Prompts {
         Reply with JSON only.
         title_pt: short title, written in Brazilian Portuguese. mission_pt: what they must achieve, written in Brazilian Portuguese, starting with a verb.
         place, learner_role, partner_role: short, in English; the roles start with "a", "an", "the" or "your" and belong to two different people. The learner plays the person who wrote the wish and wants something; the partner is the other one.
-        Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?"}
+        Example for the wish "devolver um sapato que ficou apertado": {"title_pt":"Sapato apertado","mission_pt":"Trocar o sapato por um número maior.","place":"a shoe shop","learner_role":"a customer whose new shoes are too small","partner_role":"the shop assistant","goals":["Explain the problem with the shoes","Ask for a bigger size","Ask if you can get your money back"],"words":["receipt","size","tight","exchange","refund"],"first_line":"Hi there! Is everything all right with those shoes?","ways":[["These shoes are too small for me.","They hurt my feet."],["Do you have a bigger size?","Can I try them in size nine?"],["Can I get my money back?","I would like a refund, please."]]}
         goals: three things for the learner to do while talking, in English, each starting with a verb. words: five useful English words.
-        first_line: what the partner says first, in natural spoken English, ending with a question.${if (l.isChild) " Keep it playful and safe for a child." else ""}
+        ways: for each goal, in the same order, two different short sentences that the learner could say to do it, complete, without names or gaps like [name].
+        first_line: what the partner says first to the learner, in natural spoken English, ending with a question. In the example the shop assistant speaks to the customer, never the other way round.${if (l.isChild) " Keep it playful and safe for a child." else ""}
     """.trimIndent()
 
-    fun situation(d: SceneDraft, level: Double, id: String): Situation = Situation(
+    private val portuguese = "de da dos das o os um uma para com que em na e ao aos seu sua por se não sobre como pelo pela meu minha".split(' ').toSet()
+    private val english = "the of and to with for an your in on is are at from about how you their his her this that my".split(' ').toSet()
+
+    /** The small model forgets at times in which language the learner reads. */
+    internal fun inEnglish(text: String): Boolean = SpokenText.words(text).map { it.lowercase() }.let { w -> w.count { it in english } > w.count { it in portuguese } }
+
+    /** "My name is [Your Name]" is nothing that somebody says. */
+    private val gap = Regex("[\\[\\]{}<>_]|(?<![A-Za-z'])X(?![A-Za-z'])")
+
+    /** The learner is the one who teaches, helps or serves: the other person is asked nothing that a customer is asked. */
+    private val leading = Regex("\\b(teach\\w*|explain\\w*|helping|waiter|waitress|seller|shop assistant|salesperson|doctor|nurse|guide|receptionist|interviewer|support|barista|clerk|agent|host)\\b", RegexOption.IGNORE_CASE)
+    private val called = Regex("^(?:hello|hi|hey|good morning|good afternoon|good evening|welcome|dear|excuse me)[,!]? (?:there[,!]? )?(\\w+)|\\byou(?: are|'re) (?:the|a|an) (?:\\w+ )?(\\w+)", RegexOption.IGNORE_CASE)
+
+    /** "Hello, Grandma!", says the grandmother; "I see you are a dragon", says the dragon. Then the model has mixed up who speaks. */
+    internal fun speaksToThemself(d: SceneDraft): Boolean {
+        fun roots(role: String) = SpokenText.words(role.substringBefore(" who ").substringBefore(" that ").substringBefore(" with ")).map { it.lowercase() }.filter { it.length >= 4 }.map { it.take(6) }
+        val mine = roots(d.partnerRole).takeLast(2) - roots(d.learnerRole).toSet()
+        return called.findAll(d.firstLine).flatMap { it.groupValues.drop(1) }.any { w -> w.isNotEmpty() && mine.any { w.lowercase().startsWith(it) } }
+    }
+
+    /** @param wish what the learner had written: it says what the scene is about when the model said it in the wrong language */
+    fun situation(d: SceneDraft, level: Double, id: String, wish: String = ""): Situation = Situation(
         id = id, domain = Domain.CUSTOM, title = d.title.trim(), place = d.place.trim(), learnerRole = d.learnerRole.trim(), partnerRole = d.partnerRole.trim(),
-        level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim(), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
-        lines = listOf(d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
+        level = level.toInt().coerceIn(1, 5), audience = Audience.ALL, mission = d.mission.trim().takeIf { wish.isBlank() || !inEnglish(it) } ?: wish.trim().replaceFirstChar(Char::uppercase), goals = d.goals.map { it.trim() }, words = d.words.map { it.trim() },
+        ways = d.ways.takeIf { it.size == d.goals.size }.orEmpty().map { w -> w.map { it.trim() }.filter { it.isNotEmpty() && !gap.containsMatchIn(it) } },
+        leads = leading.containsMatchIn(d.learnerRole),
+        lines = listOf(if (speaksToThemself(d)) "Hello! It's so good to see you. So, tell me, what are we doing today?" else d.firstLine.trim(), "I see. Can you tell me a bit more about that?", "And why is that important to you?", "What would you like to happen next?", "Is there anything else I should know?", "Great. It was really nice talking to you. How do you feel about it now?"),
     )
 
     // -- after the call ---------------------------------------------------------------------------
@@ -188,7 +235,36 @@ object Prompts {
         @SerialName("praise_pt") val praise: String = "",
         @SerialName("better_ways") val betterWays: List<BetterWay> = emptyList(),
         val memories: List<String> = emptyList(),
-    )
+    ) {
+        /**
+         * Only what can be shown to be true. A small model likes to correct sentences that nobody said: a better way needs
+         * a sentence of the learner behind it, which is then quoted as it was, and has to be a different one.
+         */
+        fun grounded(said: List<String>, child: Boolean = false): CallReview = copy(
+            memories = memories.filter { Memories.said(it, said) && (!child || Decency.mayBeKept(it)) },
+            betterWays = betterWays.mapNotNull { b ->
+                val real = said.maxByOrNull { SpokenAnswer.compare(it, b.said).matched }?.takeIf { SpokenAnswer.compare(it, b.said).matched >= 0.7 } ?: return@mapNotNull null
+                b.copy(said = real).takeIf { SpokenText.words(real).map(String::lowercase) != SpokenText.words(b.natural).map(String::lowercase) && b.natural.isNotBlank() }
+            }.distinctBy { it.said },
+        )
+    }
+
+    /** What people remember about somebody has to come from what that person said, and from nowhere else. */
+    internal object Memories {
+        private val empty = (
+            "has have had is are was were be been likes like loves love wants want called named name calls does did do goes go went plays play works work lives live learning learns studies enjoys enjoy " +
+                "the and with for from about his her their its that this very really also often every some who which when where not into than then too will can could would there they she him them " +
+                "one lot new old good many much more most big small favourite favorite"
+            ).split(' ').toSet()
+
+        /** At least half of the words that say something, and one of them at the very least, were spoken by the learner. */
+        fun said(fact: String, said: List<String>): Boolean {
+            fun root(w: String) = w.lowercase().removeSuffix("'s").removeSuffix("s").take(5)
+            val telling = SpokenText.words(fact).map { it.lowercase() }.filter { it.length >= 3 && it !in empty }.map(::root)
+            val spoken = said.flatMap { SpokenText.words(it) }.map(::root).toSet()
+            return telling.isNotEmpty() && telling.count { it in spoken } * 2 >= telling.size
+        }
+    }
 
     @Serializable
     data class BetterWay(val said: String, val natural: String, @SerialName("why_pt") val why: String)
@@ -206,7 +282,7 @@ object Prompts {
         appendLine("Reply with JSON only.")
         appendLine("praise_pt: one specific, true compliment about what ${l.name} said, in Brazilian Portuguese.")
         appendLine("better_ways: up to three sentences ${l.name} really said that a native speaker would say differently. said: the exact sentence. natural: how a native would say it, same meaning. why_pt: the reason in simple Brazilian Portuguese, at most 15 words. Skip sentences that were already natural.")
-        append("memories: up to three short facts about ${l.name}'s life worth remembering, in English, starting with a verb, like \"has a dog called Max\". Only facts ${l.name} said. Empty list if there are none.")
+        append("memories: up to three short facts about ${l.name}'s life worth remembering, in English, starting with a verb, like \"has a dog called Max\". Only facts ${l.name} said. ${if (l.isChild) "Never a place, a school, a full name or a number. " else ""}Empty list if there are none.")
     }
 
     // -- a hint when the learner is stuck -----------------------------------------------------------

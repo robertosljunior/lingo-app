@@ -1,5 +1,8 @@
 package app.lingo.speak.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import app.lingo.core.speech.Touch
+import app.lingo.core.speech.ConnectedSpeech
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -27,8 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -156,6 +161,13 @@ fun verdict(score: Int): String = when {
     else -> "vamos treinar"
 }
 
+/** Whether marks are written as numbers for whoever is studying now. The one who looks after a child may turn them off. */
+val LocalNumbers = compositionLocalOf { true }
+
+/** A mark the way this learner reads it: "82", or "muito bom". */
+@Composable
+fun mark(score: Int): String = if (LocalNumbers.current) "$score" else verdict(score)
+
 @Composable
 fun scoreColor(score: Int?): Color = when {
     score == null -> L.c.soft
@@ -169,7 +181,8 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
     val p by animateFloatAsState((score ?: 0) / 100f, tween(900), label = "ring")
     val color = scoreColor(score)
     val back = L.c.raised
-    Box(modifier.size(size).semantics { contentDescription = if (score == null) "sem nota" else "$score de 100, ${verdict(score)}" }, Alignment.Center) {
+    val numbers = LocalNumbers.current
+    Box(modifier.size(size).semantics { contentDescription = if (score == null) "sem nota" else if (numbers) "$score de 100, ${verdict(score)}" else verdict(score) }, Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val w = this.size.width * 0.09f
             val s = Size(this.size.width - w, this.size.height - w)
@@ -177,8 +190,9 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
             if (score != null) drawArc(color, 140f, 260f * p, false, Offset(w / 2, w / 2), s, style = Stroke(w, cap = StrokeCap.Round))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(score?.toString() ?: "–", style = T.number, color = L.c.ink)
-            Text(caption ?: score?.let(::verdict) ?: "sem nota", style = T.small, color = L.c.soft, textAlign = TextAlign.Center)
+            if (numbers || score == null) Text(score?.toString() ?: "–", style = T.number, color = L.c.ink)
+            else Text(verdict(score), style = T.heading, color = L.c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = size * 0.16f))
+            (caption ?: score?.let(::verdict)?.takeIf { numbers } ?: "sem nota".takeIf { score == null })?.let { Text(it, style = T.small, color = L.c.soft, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -189,7 +203,7 @@ fun ScoreRing(score: Int?, modifier: Modifier = Modifier, size: Dp = 132.dp, cap
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modifier, selected: Int? = null, onWord: (Int) -> Unit) {
+fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modifier, selected: Int? = null, links: Map<Int, Touch> = emptyMap(), onWord: (Int) -> Unit) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         words.forEachIndexed { i, w ->
             // "7:30" was judged as two words but is written once.
@@ -198,6 +212,7 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
             val c = L.c
             val troubled = w.sounds.any { it.verdict == SoundVerdict.WRONG || it.verdict == SoundVerdict.MISSING || it.extraVowel != null }
             val s = w.score
+            val heard = if (s == null) "não avaliada" else if (LocalNumbers.current) "$s de 100" else verdict(s)
             val color = when {
                 s == null -> c.soft
                 s < 60 -> c.miss
@@ -208,34 +223,44 @@ fun SpokenLine(words: List<WordResult>, text: String, modifier: Modifier = Modif
                 i == selected -> c.accentSoft
                 else -> Color.Transparent
             }
-            Text(
-                w.written + after, style = T.speech, color = color,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
-                    .semantics { contentDescription = w.written + ", " + if (s == null) "não avaliada" else "$s de 100" }
-                    .padding(horizontal = 4.dp, vertical = 5.dp)
-                    .drawBehind {
-                        val y = size.height - 1.dp.toPx()
-                        val line = 2.2f.dp.toPx()
-                        when {
-                            s == null -> drawLine(color, Offset(0f, y), Offset(size.width, y), line * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 7f)))
-                            s < 60 -> {
-                                val step = 4.dp.toPx()
-                                val wave = Path().apply {
-                                    moveTo(0f, y)
-                                    var x = 0f
-                                    var up = true
-                                    while (x < size.width) {
-                                        quadraticTo(x + step / 2, y + if (up) -step * 0.7f else step * 0.7f, x + step, y)
-                                        x += step
-                                        up = !up
+            // The mark stays with the word before it, also at the end of a line: an arc where the next word was reached in one breath, a bar where it stood alone.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    w.written + after, style = T.speech, color = color,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(back).clickable(role = Role.Button) { onWord(i) }
+                        .semantics { contentDescription = w.written + ", " + heard }
+                        .padding(horizontal = 4.dp, vertical = 5.dp)
+                        .drawBehind {
+                            val y = size.height - 1.dp.toPx()
+                            val line = 2.2f.dp.toPx()
+                            when {
+                                s == null -> drawLine(color, Offset(0f, y), Offset(size.width, y), line * 0.7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 7f)))
+                                s < 60 -> {
+                                    val step = 4.dp.toPx()
+                                    val wave = Path().apply {
+                                        moveTo(0f, y)
+                                        var x = 0f
+                                        var up = true
+                                        while (x < size.width) {
+                                            quadraticTo(x + step / 2, y + if (up) -step * 0.7f else step * 0.7f, x + step, y)
+                                            x += step
+                                            up = !up
+                                        }
                                     }
+                                    drawPath(wave, color, style = Stroke(line))
                                 }
-                                drawPath(wave, color, style = Stroke(line))
+                                troubled || s < 80 -> drawLine(color, Offset(0f, y), Offset(size.width, y), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
                             }
-                            troubled || s < 80 -> drawLine(color, Offset(0f, y), Offset(size.width, y), line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
-                        }
-                    },
-            )
+                        },
+                )
+                links[i + 1]?.let { t ->
+                    val joined = t == Touch.JOINED
+                    Text(
+                        if (joined) ConnectedSpeech.JOIN.toString() else "|", style = T.speech, fontWeight = FontWeight.Bold, color = if (joined) c.good else c.close, textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(min = 14.dp).semantics { contentDescription = if (joined) "juntou" else "separou" },
+                    )
+                }
+            }
         }
     }
 }
@@ -260,7 +285,7 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
                     style = T.ipa, color = c.soft,
                 )
             }
-            if (word.score != null) Text("${word.score}", style = T.number.copy(fontSize = T.hero.fontSize), color = scoreColor(word.score))
+            if (word.score != null) Text(mark(word.score!!), style = if (LocalNumbers.current) T.number.copy(fontSize = T.hero.fontSize) else T.strong, color = scoreColor(word.score))
         }
         val issues = SoundDiagnosis.issues(word)
         if (word.score == null) {

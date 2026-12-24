@@ -7,12 +7,16 @@ import app.lingo.core.learning.KeyWord
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.Person
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
+import app.lingo.speak.audio.Pause
+import app.lingo.speak.audio.Quiet
 import app.lingo.speak.audio.Speaker
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -24,12 +28,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What a booth needs from the phone. Tests bring their own. */
 interface Senses {
     /** One answer, or null when nobody spoke. */
-    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit): FloatArray?
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit): FloatArray?
     suspend fun transcribe(pcm: FloatArray): String
     suspend fun check(sentence: String): GrammarResult
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
@@ -38,7 +44,7 @@ interface Senses {
 
 /** The microphone, the ears and the voices of this phone. */
 class PhoneSenses(private val kit: Kit) : Senses {
-    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onHear)
+    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onPause, onHear = onHear)
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
@@ -56,11 +62,17 @@ class Take(
 ) {
     val assessed get() = speech as? SpeechAssessment.Assessed
 
+    /** Whether the words that could touch did, as far as the sound could tell. */
+    fun links(connected: ConnectedSpeech): LinksHeard? = assessed?.let { LinksHeard.of(connected, it) }
+
     /** The learner said which word it was, when the app could not tell. That settles the words, not the sounds. */
     fun confirmed(said: Boolean) = Take(pcm, heard, speech, grammar, matched, missing, if (said) KeyWord.Verdict.SAID else KeyWord.Verdict.MISSED, instead)
 
     /** 0..100, the sounds and how much of the sentence there was; null when it could not be judged fairly. */
     val score: Int? get() = assessed?.let { a -> (a.scores.overall * (0.45 + 0.55 * (matched ?: 1.0))).toInt().coerceIn(0, 100) }
+
+    /** Whether it says anything about the sentence: it has a mark, or was another sentence. Silence and noise say nothing. */
+    val tells: Boolean get() = score != null || (speech as? SpeechAssessment.NotAssessed)?.reason == NotAssessedReason.DIFFERENT_TEXT
 
     /** Words to look at again, worst first. */
     val weak: List<String>
@@ -86,7 +98,10 @@ class Booth(private val kit: Kit, private val who: Profile) {
     val problem: StateFlow<String?> = trouble.asStateFlow()
 
     private val turn = AtomicInteger()
-    private var quiet = false
+    private var ticket: Quiet.Ticket? = null
+
+    /** A real phone call took the sound, or the headphones were pulled out: it has to be asked for again. */
+    @Volatile private var taken = false
 
     @Volatile private var enough = false
 
@@ -97,8 +112,10 @@ class Booth(private val kit: Kit, private val who: Profile) {
         val mine = turn.incrementAndGet()
         val current = { turn.get() == mine }
         // Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard.
-        if (!quiet) kit.quiet.ask { quiet = false; hush() }
-        quiet = true
+        if (taken || ticket?.let(kit.quiet::holds) != true) {
+            taken = false
+            ticket = kit.quiet.ask { taken = true; hush() }
+        }
         enough = false
         trouble.value = null
         now.value = s
@@ -166,11 +183,19 @@ class Booth(private val kit: Kit, private val who: Profile) {
      * @param key the word that solves an exercise, and [place] how many words come before it
      */
     suspend fun take(target: String?, key: String? = null, place: Int? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
-        val pcm = kit.senses.listen(TurnDetector(who.level, who.isChild), 8000, { enough || !current() }) { if (current()) ear.value = it }
+        val turn = TurnDetector(who.level, who.isChild, kit.settings.patience(who.id).first())
+        val ahead = Ahead(kit.scope) { kit.senses.transcribe(it) }
+        val pcm = kit.senses.listen(turn, 8000, { enough || !current() }, { p ->
+            val words = ahead.begin(p.answer)
+            // Whoever reads has finished when the last words were said, and not before.
+            if (target != null && words != null) kit.scope.launch { words.await().getOrNull()?.let { SpokenAnswer.arrived(target, it) }?.let { turn.opinion(p.number, if (it) 0.5 else 1.6) } }
+            // For an answer in the learner's own words the melody and the words tell, as on a call.
+            if (target == null) kit.scope.launch { kit.engines.wait(p.pcm, { words?.await()?.getOrNull() }) { turn.opinion(p.number, it) } }
+        }) { if (current()) ear.value = it }
         if (pcm == null || !current()) return@alone null
         spokenMs += pcm.size * 1000L / MIC_RATE
         now.value = State.JUDGING
-        val heard = kit.senses.transcribe(pcm)
+        val heard = ahead.of(pcm)
         if (target == null) {
             val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
             return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.senses.judge(heard, pcm, who), grammar, null)
@@ -187,13 +212,14 @@ class Booth(private val kit: Kit, private val who: Profile) {
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
         val at = System.currentTimeMillis()
-        return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty()
+        return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty() +
+            t.links(kit.knowledge.connected)?.let { EvidenceMaker.fromLinks(it, t.assessed!!.text, setting, at) }.orEmpty()
     }
 
     fun close() {
         hush()
-        if (quiet) kit.quiet.leave()
-        quiet = false
+        ticket?.let(kit.quiet::leave)
+        ticket = null
     }
 
     private companion object {

@@ -67,6 +67,9 @@ internal object PlainLetters {
     }
 }
 
+/** "Neighbour" is "neighbor" in our sentences and in the dictionary. */
+fun americanSpelling(word: String): String = Spelling.american(word.lowercase())
+
 /** Differences on paper that nobody can hear, or that only depend on the side of the Atlantic. */
 internal object Spelling {
     private val british = ("colour color colours colors favourite favorite favourites favorites neighbour neighbor neighbours neighbors behaviour behavior honour honor flavour flavor humour humor " +

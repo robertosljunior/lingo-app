@@ -24,6 +24,35 @@ internal object ScoringFeatures {
         return hi + ln1p(exp(min(a, b) - hi))
     }
 
+    /** What the second ear adds to a row, see [withEar]. */
+    const val EAR_INPUTS = P + 4
+
+    /**
+     * [rows] followed by the opinion of the second ear: how likely each sound is, the expected one again, by how much it
+     * beats the best of the others, and the mean of that lead in the sentence and in the word, all divided by 6. A sound
+     * without a span has no place in the recording: "no idea", and out of both means. The same numbers as ear_rows in
+     * tools/lab/so762_features.py.
+     */
+    fun withEar(rows: Array<FloatArray>, opinions: Array<FloatArray>, spans: List<FrameSpan>, seq: IntArray, wordOf: IntArray, counted: BooleanArray? = null): Array<FloatArray> {
+        val nothing = FloatArray(P) { -ln(P.toDouble()).toFloat() }
+        val heard = Array(seq.size) { if (spans[it].isEmpty) nothing else opinions[it] }
+        val lead = DoubleArray(seq.size) { i -> min(12.0, max(-12.0, heard[i][seq[i]].toDouble() - (0 until P).filter { it != seq[i] }.maxOf { heard[i][it] })) }
+        fun mean(which: List<Int>) = which.filter { !spans[it].isEmpty }.map { lead[it] }.ifEmpty { listOf(0.0) }.average()
+        val whole = mean(seq.indices.filter { counted?.get(it) != false })
+        val byWord = wordOf.distinct().associateWith { w -> mean(seq.indices.filter { wordOf[it] == w }) }
+        fun scaled(v: Double) = (v / 6).toFloat()
+        return Array(seq.size) { i ->
+            val x = rows[i].copyOf(rows[i].size + EAR_INPUTS)
+            val o = rows[i].size
+            for (q in 0 until P) x[o + q] = scaled(max(-12.0, heard[i][q].toDouble()))
+            x[o + P] = x[o + seq[i]]
+            x[o + P + 1] = scaled(lead[i])
+            x[o + P + 2] = scaled(whole)
+            x[o + P + 3] = scaled(byWord.getValue(wordOf[i]))
+            x
+        }
+    }
+
     /** @param counted false for the sounds of a word that is not judged: how the sentence went is measured without them */
     fun phoneRows(r: CtcRatios, spans: List<FrameSpan>, post: PhonePosteriors, seq: IntArray, wordOf: IntArray, counted: BooleanArray? = null): Array<FloatArray> {
         val l = seq.size

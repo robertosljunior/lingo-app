@@ -2,6 +2,8 @@
 # ## domain | title (pt) | place id | who the learner is | level 1-5 | kid or adult or all | who can play it: a+b, c+d+e
 # mission, goals, words: as in scenarios.txt
 # 1 2 3 and = word   as in scenarios.txt
+# @ question | question => B: what one of them answers   @4 question => B: the same from the fourth moment on, where things have changed
+# leads: yes   the learner is the one who knows the way, and is asked for it
 # x: one / two / three     something that changes every time, used as {x}
 # A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
 # [laugh] laughs   ! sound, played by the game or the place
@@ -178,6 +180,10 @@ words: secret, suspicious, clue, guess, pretend
 = spy | a person who looks for secrets | espião
 = thirsty | when you need to drink water | com sede
 = vote | choose one person, everybody together | votar
+@ Do you wear a uniform there? | Do people wear special clothes? | What do people wear there? | Do I need a uniform? | Do you have to wear something special? | What clothes do people wear in this place? => B: Some people do. Not me. I like my hat.
+@ How often do you go to this place? | When were you there? | Do you go there a lot? | How many times have you been there? | When was the last time you were there? | Do you go there every week? | Do you know this place well? => B: Once a month? Twice? Why is everybody writing this down?
+@ Can you eat in there? | Is there food? | Can I buy food there? | Is it allowed to eat there? | Can you drink something there? | Do people eat in this place? => A: You can, but people look at you.
+@ Are you the spy? | Is it you? | Are you lying? | You are the spy, right? | Is the spy you? | Why should we believe you? | Do you know where we are? => B: Me? No! That's what a spy would say. But no!
 A: Right, the rules. We all have a card with the same place on it. But one of us is the spy, and the spy's card is empty.
 B: So the spy has to pretend.
 C~ I'm not the spy, by the way.
@@ -225,14 +231,18 @@ goals: Ask yes or no questions | Make a guess | Describe an animal without sayin
 words: wild, heavy, feathers, dangerous, guess
 = guess | say what you think it is, without knowing | adivinhar
 = most like you | the one that is nearly the same as you | mais parecido com você
-animal: a penguin / an owl / a hippo / an octopus / a camel
+animal: a penguin / an octopus / a seal / a dolphin
 A: I'm thinking of an animal. You two can ask me questions, but I only say yes or no.
 B~ Is it a dog?
 A: No! {B}, you always say dog.
 B: One day it will be a dog, and I will win.
 A: {name}, your turn. Ask me something about it.
-? big|large|small|little|tall => A: Hmm... yes. That's a good question.
-? fly|wing|swim|water => A: Good one! I would say yes. Well, a little bit.
+? water|swim|sea|ocean => A: Yes! A lot of water.
+? fly|sky => A: No. That would be something!
+? big|bigger|large|tall|horse|elephant => A: No, not that big.
+? small|smaller|little|tiny => A: Not really. It wouldn't fit in your pocket.
+? dangerous|bite|scary => A: No. It's a very good neighbour.
+? eat|eats|food|fish => A: Fish! Every day, if it can.
 --
 B: Does it live in a house with people?
 A: I really hope not!
@@ -319,7 +329,7 @@ words: surprise, cake, invite, hide, keep a secret
 = candles | little lights made of wax, on a cake | velas
 = shout | say something very loudly | gritar
 who: Tom / Priya / Elena / Sofia
-A: Are you alone, {name}? Nobody can hear this.
+A: Shh, {name}! Can anybody hear us? This is a secret.
 B: It's {who}'s birthday next week, and we're planning a surprise party!
 A~ Shh! Not so loud!
 B: Sorry. A surprise party.
@@ -370,6 +380,9 @@ words: broke, happened, fell, truth, promise
 = judge | the person who decides what is right | juiz
 = upside down | when the top is at the bottom | de cabeça para baixo
 = noise | a sound you don't like | barulho
+@ Who broke the vase? | Was it you? | Did you break it? | Did you break the vase? | Who did it? | Do you know who broke it? | Where were you when the vase broke? => B: Not me! I would never do that. I love vases. Big ones. Blue ones.
+@ Was the window open? | Was the door open? | Did somebody open the window? | Was the window closed? | Was it the wind? | Did you open the window? => B: The window? Yes. No. What colour is the window?
+@ Which book were you reading, and where? | What were you reading? | What was the name of the book? | What were you doing? | What is the book about? | Were you really reading? => B: A very good one. With... pages.
 animal: the cat / the wind / a very small bird / the neighbour's dog
 ! glass
 A: Good, {name} is here. We need a judge. Somebody broke my favourite vase.
@@ -519,6 +532,7 @@ B: And next year, the pony.
 A: {name}, please never talk to {B} about elephants. What's your favourite animal, by the way?
 
 ## tech | A vovó no celular | home | the patient helper | 2 | all | tom+dorothy, amina+dorothy, olivia+dorothy
+leads: yes
 mission: Ensinar a Dorothy a mandar uma foto sem que ninguém perca a paciência.
 goals: Explain what to tap | Check if it worked | Say something nice to her
 1 Touch the little camera on the screen. | Press the round button. | First open the photos, then choose one.
@@ -528,6 +542,8 @@ words: tap, screen, send, button, camera
 = thumb | the short, fat finger | polegar
 = stamp | the small paper you put on a letter | selo
 = makes no sense | nobody can understand it | não faz sentido
+@ Did it work? | Can you see the picture now? | Is it working now? | Does it work now? | Do you see me? | Can you see it? | Is it better now? => B: I think so! There's a picture, and it isn't my thumb.
+@ What is on your screen? | What can you see? | What do you see on your phone? | What does it show? | Can you tell me what you see? | Do you see a button? => B: Little pictures, and a clock. It's later than I thought!
 A: {name}, thank goodness. {B} wants to send a photo, and I've explained it four times.
 B: You explained it very fast, love.
 A~ I didn't!
@@ -574,6 +590,9 @@ words: pack, suitcase, need, heavy, leave
 = frying pan | what you use to cook eggs | frigideira
 = pair | two things that go together | par
 = elegant | beautiful and with style | elegante
+@ When are you coming back? | How long is the trip? | How many days will you be away? | When will you be home? | How long are you going to stay? | What day do you come back? => A: In three days. Three! Not three weeks.
+@ How are you going there? | Are you going by plane? | Do you go by car or by plane? | What time is your flight? | When do you leave? | Is it a long journey? => B: By plane, at six in the morning. Nobody asked me.
+@ What will you do on the first day? | What are your plans? | What are you going to do there? | What will you do first? | What do you want to visit? | Do you have a plan? => B: Eat. Then sleep. Then eat again.
 place: a beach in Portugal / the mountains / New York / a small island
 A: We leave in one hour, and the suitcase doesn't close.
 B~ I'm sitting on it! It still doesn't close!
@@ -671,6 +690,9 @@ words: experience, strength, challenge, team, opportunity
 = went wrong | did not happen as you wanted | deu errado
 = résumé | the paper about your work and studies | currículo
 = no pressure | relax, it's not so serious | sem pressão
+@ What does a normal day look like here? | What would I do every day? | How is a typical day? | What are the tasks? | What will I do in this job? | How many meetings are there every day? => A: Two short meetings, and a lot of quiet work.
+@ How big is the team? | Who would I work with? | How many people are in the team? | How many people work here? | Who are my colleagues? | What is the team like? => B: Nine people and one plant. The plant is the calm one.
+@ Why did the last person leave this job? | Why is the job open? | What happened to the last person? | Who did this job before? | Is it a new position? | Why do you need somebody? => A: She leads another team now. We still have lunch with her.
 A: Thank you for joining us, {name}. I'm {A}, and this is {B}.
 B: Hello! Don't be nervous. {A} looks serious, but it's only the face.
 A~ It is a professional face.
@@ -712,6 +734,10 @@ words: wall, colour, cosy, modern, budget
 = both | the two things together | os dois
 = regulars | people who come here every day | clientes de sempre
 = spend | use money to buy things | gastar
+@ What do you want people to feel here? | What feeling do you want? | How should the cafe feel? | What is the idea of the place? | What should people think when they come in? | What is your dream for this place? => B: That they're at home. With better coffee.
+@ Which style do you like, sir? | What style do you want? | What kind of style do you like? | Do you like it modern or old? | What should it look like? | Which colours do you like, sir? => A: Modern. Clean. Like a museum with cake.
+@ And you, what is most important for you? | What matters most to you? | What do you want most? | What is the most important thing for you? | What can't we change? | What do you need? => B: That my friends still find their table.
+@ What is the budget? | How much can you spend? | How much money do you have? | What can you pay? | Is there enough money? | How much do you want to spend? => A: Enough for paint. Not enough for a new roof.
 colour: green / dark blue / yellow / orange
 A: So, {name}, this is the place. We want it to look new for the summer.
 B: But not too new.
@@ -761,6 +787,9 @@ words: desk, password, lunch, break, colleague
 = smell fear | know that you are afraid | sentir o cheiro do medo
 = warned | told about a danger before it happens | avisado
 = nothing fancy | something simple | nada chique
+@ How does the coffee machine work? | How do I make coffee? | Can you show me the coffee machine? | Which button do I press? | Is there coffee here? | Where can I get a coffee? | How can I get a coffee from the machine? => B: Press the green button twice. Then say thank you. It helps.
+@ How can I print something? | How does the printer work? | Where is the printer? | Can you help me print? | I need to print something. What do I do? | Is the printer working? => A: Slowly. And only when you don't look at it.
+@ What time is the dinner? | When is dinner? | When do we eat? | Is there a party tonight? | What time do we meet tonight? | Is the dinner tonight? | Where is the dinner? => B: At seven. I start singing at nine.
 ! typing
 A: Welcome, {name}! This is your desk, that's the kitchen, and that's {B}.
 B~ Hi! I'm more important than the kitchen.
@@ -807,6 +836,9 @@ words: present, expensive, useful, wrap, receipt
 = receipt | the paper that shows what you paid | nota, recibo
 = returns | takes it back to the shop | devolve
 = just in case | because we may need it later | por via das dúvidas
+@ Who are you buying it for? | Who is it for? | Who gets the present? | Is it for a friend? | Who is the present for? | Whose birthday is it? => B: For {who}. A good person, who deserves better than us.
+@ Is it for a man or a woman? | Is it a woman? | Is it for a woman? | Is it for a man? | Is it a boy or a girl? | Is the present for her or for him? => A: A woman, and she has very good taste.
+@ How old is she? | How old is the person? | What is her age? | Is she young or old? | How many years does she have? | Is she older than you? => B: Old enough to laugh at a duck.
 who: my mother / our teacher / a neighbour / our boss
 A: {name}, look at us on the camera. We're in the shop, and we need help.
 B: We need a present for {who}, and we have ten minutes!
@@ -948,6 +980,9 @@ words: delayed, gate, boarding, cancelled, luggage
 = gate | the door where you get on the plane | portão
 = cancel | say that it will not happen | cancelar
 = land | when the plane comes down | pousar
+@ Why is the flight late? | What is happening? | Why do we have to wait? | What is the problem with the plane? | Why is it late? | Is it because of the weather? | What is the reason? => B: Bad weather, they say. I can see the sun from here.
+@ What did they say? | What did you hear? | What did the lady say? | Did you understand the message? | What did they say about our flight? | Can you repeat what they said? => A: Something about the gate. Or the cake. I'm not sure.
+@ Is our plane here yet? | Where is our plane? | Is that our plane? | Is the plane here? | Has our plane arrived? | Which plane is ours? | Where does that plane go? => A: Not yet. That one is going to Iceland. We're not.
 A: {name}, over here! Did you hear? The flight is delayed.
 B: Again! First one hour, now three!
 A~ Three hours is nothing. I once waited eleven.
@@ -1239,6 +1274,10 @@ words: new, play, game, friend, lunch
 = hide and seek | one looks for the others, who are in secret places | esconde-esconde
 = bell | the sound that says the break is over | sinal, campainha
 = hat | what you wear on your head | chapéu, boné
+@ What are your names? | What is your name? | Who are you? | What do I call you? | Are you in my class? | What is your name and what is her name? | Can you tell me your names? => A: I'm {A}, and this is {B}. We're in your class!
+@ Do you like football? | What do you like to play? | Do you play football? | What sport do you like? | What do you play? | Can I play with you? | Are you good at football? => B: I love it! But I'm always in goal, because I'm slow.
+@ Where is the bathroom? | Where is the toilet? | Can I go to the bathroom? | Can you show me the toilet? | I need the toilet. Where is it? => A: Next to the library. The door is green.
+@ Is the teacher nice? | How is the teacher? | What is the teacher like? | Is the teacher angry? | Do you like the teacher? | Is she a good teacher? => B: She's nice. She laughs at my drawings.
 ! ball
 A: Hi! You're new, right? What's your name?
 B~ I'm {B}! This is {A}!
@@ -1331,6 +1370,9 @@ words: truth, lie, believe, actually, trick
 = lie | something that is not true | mentira
 = pigeons | the grey birds you see in every city | pombos
 = terrible at it | very, very bad at doing it | péssimo nisso
+@ When did that happen? | When was it? | How long ago was it? | What year was it? | Is it a long time ago? | How old were you? => A: Two years ago, on a holiday. I still have the photo.
+@ Who was with you? | Were you alone? | Did somebody see it? | Is there somebody who knows? | Who saw it? | Who else was there? | Were you with your family? => A: My cousin. He'll say the same thing. I hope.
+@ How did you learn to play? | Can you play the piano? | Do you play the piano? | Who taught you? | How long have you played? | Can you play something for us? | Do you take lessons? => B: Who says that I can play? Nice try!
 A: Do you know this game? I say three things about me, and one is a lie.
 B: {A} is terrible at it.
 A~ I am not!
@@ -1423,6 +1465,9 @@ words: embarrassing, promise, actually, remember, secret
 = complain | say that you don't like something | reclamar
 = battery | what gives power to a phone | bateria
 = mistake | something you did wrong | erro
+@ And then what happened? | What happened next? | What happened then? | What did you do then? | Is there more? | And after that? | Can you go on with the story? => A: Then it got worse. It always gets worse with {B}.
+@ How did it end? | What is the end of the story? | How does the story end? | What happened at the end? | Was it okay in the end? | Did it end well? => A: With a police officer laughing. And a very cold ice cream.
+@ What did she say? | What did you say? | What did you tell her? | What did you answer? | Did you say sorry? | Was she angry? => B: I said sorry. In three languages.
 story: got locked in a museum / sang at the wrong wedding / got on the wrong bus and ended up at the sea / waved at a stranger for five minutes
 A: {name}, has {B} ever told you about the time {she B} {story}?
 B: Don't. Don't you dare.
@@ -1472,6 +1517,9 @@ words: rent, rubbish, quiet, share, turn
 = lock | close it so that nobody can open it | trancar
 = freezer | the very cold part for ice | congelador
 = sock | what you wear inside your shoe | meia
+@ Can I have friends here at night? | Can my friends come? | Can somebody sleep here? | Can I bring people home? | Can I have a party? | Can my girlfriend stay here? | Are visitors okay? => B: Yes, if they bring cheese. And leave before midnight.
+@ Who cleans the kitchen? | Who cleans the house? | Do I have to clean? | Who does the cleaning? | How often do we clean? | How do you share the work in the house? | Who washes the dishes? => A: We take turns. This week it's {B}. Last week it was {B} too.
+@ What time do I have to be quiet? | When do you sleep? | Until what time can I make noise? | Can I play music at night? | When do you go to bed? | Is it quiet here at night? | Do you sleep early? => A: After eleven. {B} wakes up if a fish moves.
 ! doorbell
 A: You're here! Come in! That's your room, and that's the bathroom.
 B~ The door of the bathroom doesn't lock. So we sing.
@@ -1512,3 +1560,123 @@ A: {name}, what makes you angry in a house?
 A: You can add one rule to the list. Any rule you like.
 B: It can't be about cheese. That one is mine.
 A: {name}, what's your rule?
+
+## work | O relatório parou no tempo | meeting | the analyst who looks after the sales report | 3 | adult | leila+priya, grace+marcus, mei+arjun, elena+tom, amina+lindiwe, leila+arjun
+mission: Explicar uma falha nos dados, dizer quem resolve e combinar um novo prazo.
+goals: Say what the problem changes for people | Say who is fixing it | Say when the next news will come
+1 The shops can't see today's sales. | People are making decisions with old numbers. | The managers don't know what to order.
+2 I'm fixing it with the data team. | My colleague Daniel is working on it right now. | I'm responsible for this, and I started this morning.
+3 I'll send you an update at four o'clock. | I'll write to everybody tomorrow morning. | You'll hear from me again before lunch.
+words: update, report, deadline, delay, promise
+= deadline | the last day or hour to finish something | prazo
+= update | the newest news about something | atualização, notícia
+= delay | when something comes later than it should | atraso
+= meet in the middle | when both people give up a little | chegar a um meio-termo
+last: in March / before the summer / two months ago
+calls: eleven / fourteen / twenty
+@ Which shops have the problem? | How many shops called you? | How many shops have this problem? | Who called you? | Is it only one shop? | How many people called? | Do all the shops have the problem? => B: More than ten since eight o'clock. Everybody asks the same thing.
+@ Did this happen before? | How long did it take last time? | Is it the first time? | Has this happened before? | How many days did it take the last time? | Do you remember the last time? => B: Yes, once. It took three days, and I still remember all three.
+@ Who needs the report? | Who uses these numbers? | Who is waiting for the report? | Who reads the report? | Is the report important? | What do they need the numbers for? => A: The shop managers, every morning, to order what they need.
+@ What do you need from me? | What do you want to know? | What information do you need? | What should I tell you? | What do I have to say? | What do you want from me? => A: A name, a day, and one sentence that I can tell my boss.
+@ Can I have more time? | Can we move the deadline? | Can I finish it later? | Is it possible to have one more week? | I need more time. Is that okay? | Can we change the date? | How much time do we have? => A: A little. But tell me how much, and I'll stand behind you.
+A: Good morning, {name}. Thanks for joining so fast. {B} is here too.
+B: Hi, {name}. I'm looking at the report, and it still says Monday.
+A: So, what happened to the numbers?
+? password|server|file|error|failed|broke|broken|stopped|computer => B: I knew it. The same thing happened {last}.
+? don't know|not sure => A: That's fine. Tell us what you do know.
+--
+A: I see. And what does that mean for the shops? Who has a problem because of it?
+? shop|shops|sales|customers|clients|orders|managers => A: That's serious. I'm glad you said it so clearly.
+? nobody|no one => B: I'm not so sure. I've had {calls} calls since eight o'clock.
+--
+B: Right. And who is fixing it?
+A~ Yes, I need a name, not a department.
+? me|myself|i'm|i am => A: You? Good. Tell me if you need more hands.
+? team|colleague|daniel => B: Good people. I don't think they ever sleep.
+--
+A: So when will the report be right again?
+? today|tonight|this afternoon|an hour|one hour|two hours|three hours|four hours|five hours|few hours => B: Today? I don't believe it. Last time it took three days.
+? tomorrow|morning|twenty four => B: Tomorrow? That's what everybody always says.
+? week|weeks => A: That's too long for me, {name}.
+? days|forty eight|monday|tuesday|wednesday|thursday|friday => A: Hmm. That's a long time without numbers.
+--
+B: I'm sorry, but I don't agree with that plan. We need a day that we can really keep.
+A: {B} has a point. {name}, can we meet in the middle? What can you promise me?
+? two|day|days|tomorrow => A: All right, that's a deal.
+? can't|cannot|sorry => B: See? At least {name} is honest.
+--
+A: Fine. And until then, what do we tell the shops?
+B= The truth, please!
+? old|phone|call|wait|email|message|list|yesterday|truth => B: That works. I can send it to them in five minutes.
+--
+A: One last thing. When will I hear from you again?
+? hour|clock|lunch|morning|afternoon|tomorrow|today|tonight => A: Good. I'll wait for it.
+B: [laugh] {A} sleeps next to the phone these days.
+--
+A: Thank you, {name}. That was a clear answer to a bad morning. {B}, are you happy now?
+B~ Happy? No. Calmer? Yes.
+A: {name}, is there anything that you need from us?
+
+## adventure | Caça ao tesouro | park | the one who has the map | 1 | kid | zoe+noah, lily+rohan, zoe+camila, noah+rohan, lily+camila
+mission: Guiar os amigos até o tesouro e conferir se eles entenderam.
+goals: Say where to look | Ask for something that you need | Check that your friends understood
+1 It's under the big tree. | Look behind the red door. | Go left, next to the old bench.
+2 Can I have the key, please? | Give me the rope, please. | Do you have a light?
+3 Do you understand? | Did you find it? | Can you see it now?
+words: under, behind, next to, key, treasure
+= treasure | gold and other nice things that somebody has hidden | tesouro
+= rope | a long, strong string | corda
+= bench | a long seat in a park | banco de praça
+= gate | the big door of a garden or a park | portão
+leads: yes
+@ Do you understand? | Did you understand? | Is that clear? | Is everything clear? | Do you know what to do? | Did you hear me? | Do you have any questions? | Okay, everybody? => B: Yes, captain! Straight away!
+@4 Do you understand? | Did you understand? | Is that clear? | Is everything clear? | Do you know what to do? | Did you hear me? | Do you have any questions? | Okay, everybody? => A: Yes! You say it, and we do it.
+@ Did you find it? | Did you find something? | Have you found it? | Is there anything there? | What did you find? | Is it there? | Did you see the treasure? | Any luck? => B: Not yet, but I'm close. I can feel it!
+@3 Did you find it? | Did you find something? | Have you found it? | Is there anything there? | What did you find? | Is it there? | Did you see the treasure? | Any luck? => A: Only a key and an old shoe. No treasure yet!
+@6 Did you find it? | Did you find something? | Have you found it? | Is there anything there? | What did you find? | Is it there? | Did you see the treasure? | Any luck? => B: Yes! Yes! There's something big in here!
+@ Can you see it now? | Do you see it? | What can you see? | What do you see? | Do you see something? | Is there something there? | Can you tell me what you see? | What is in front of you? => A: I see a lot of trees and one angry duck.
+@3 Can you see it now? | Do you see it? | What can you see? | What do you see? | Do you see something? | Is there something there? | Can you tell me what you see? | What is in front of you? => B: Not the treasure. But I can see a wall behind the trees!
+@4 Can you see it now? | Do you see it? | What can you see? | What do you see? | Do you see something? | Is there something there? | Can you tell me what you see? | What is in front of you? => B: I can see three doors, and a spider on the green one!
+@5 Can you see it now? | Do you see it? | What can you see? | What do you see? | Do you see something? | Is there something there? | Can you tell me what you see? | What is in front of you? => A: Not yet, it's too dark. Somebody is holding my hand. Who is it?
+@6 Can you see it now? | Do you see it? | What can you see? | What do you see? | Do you see something? | Is there something there? | Can you tell me what you see? | What is in front of you? => B: Yes! It's old, and it's really heavy!
+chest: a wooden box / an old suitcase / a blue box with a gold star
+prize: chocolate coins / funny hats / toy cars / stickers
+A: {name}, you have the map! We're at the gate. Where do we go first?
+? left|right|under|behind|next|tree|bench|bridge|door|straight => B: Okay! Come on, {A}, run!
+? don't know|not sure => A: Look for the red cross on the map!
+--
+B: I'm here! I can see a big tree and an old bench. Where exactly is it?
+? under => A: Under it! {B}, start digging!
+? behind => A: Behind it! {B}, go around!
+? tree|bench => B: I'm looking, I'm looking!
+--
+! dig
+B: I found a key! It's very old, and it smells like fish.
+A~ [laugh] Let me see! {name}, do we need anything else?
+? key => B: Here you are. Don't lose it!
+? light|rope|water|bag|map => A: I have one in my bag. Here, catch!
+? no|nothing => A: Good, let's go then!
+--
+A: Now there are three doors: a red one, a blue one and a green one. Which one does the map say?
+? red => B: Red! I knew it. Red is always the good one.
+? blue => B: Blue! Like the sea.
+? green => B: Green! Like my grandmother's soup.
+--
+! levelup
+B: It's open! But it's so dark in there. What should we do now?
+? light|together|hand|slowly => A: Good idea. Everybody, hold hands!
+? run|home|scared|afraid => B: No, no, no. We came so far!
+--
+A: I can see something in the corner! It's {chest}!
+B= No way!
+A: {name}, who should open it?
+? me|i'll|i will|let me|i want|i can|can i|i should|i open => B: You? Okay, but close your eyes!
+? you|together|all|we|everybody => A: All together. One, two, three!
+? zoe|noah|lily|rohan|camila => B: Okay, okay! Ready? One, two, three!
+--
+B: It's full of {prize}! This is the best day ever!
+A: What will you do with your part, {name}?
+? eat|share|give|keep|brother|sister|mother|father|friend => B: Nice! I'll do the same.
+--
+A: Tomorrow it's our turn to hide something for you. Where should we hide it?
+B~ Don't tell us! No, wait. Tell us!

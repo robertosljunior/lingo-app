@@ -15,7 +15,7 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
  * its posteriors, so this class is fully covered by JVM tests.
  */
-class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String) {
+class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null) {
     private val pronouncer = Pronouncer(lexicon)
 
     /** Written into every result, so that marks of different versions are never compared by accident. */
@@ -66,10 +66,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.DIFFERENT_TEXT), null)
         }
 
-        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf, counted)
+        val both = calibration.phone.inputs > ScoringFeatures.PHONE_INPUTS
+        val opinions = if (habits.needsEar || both) ear?.listen(SecondEar.windows(pcm, spans)) else null
+        // Marks fitted with two ears mean nothing with one.
+        if (both && opinions == null) return AssessedSpeech(SpeechAssessment.NotAssessed(NotAssessedReason.MODEL_MISSING), null)
+        val rows = ScoringFeatures.phoneRows(ratios, spans, post, seq, wordOf, counted).let { if (both) ScoringFeatures.withEar(it, opinions!!, spans, seq, wordOf, counted) else it }
         val starts = IntArray(units.size).also { s -> for (w in 1 until units.size) s[w] = s[w - 1] + units[w - 1].sounds.size }
         // The teachers behind the calibration were lenient with slips that a Brazilian has to train.
-        val opinions = if (habits.needsEar) ear?.listen(SecondEar.windows(pcm, spans)) else null
         // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
         val careful = isChild
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
@@ -91,8 +94,9 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
         val x = ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.canonicalPerFrame, timing)
 
+        val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
             overall = percent(calibration.spread.overall.at(h.overall.run(x)), s),
@@ -175,7 +179,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
 
     private fun wordResult(
         w: Int, u: Unit, idx: List<Int>, added: List<SoundResult.ExtraVowel?>, r: CtcRatios, spans: List<FrameSpan>, scores: List<Double>, wordScore: Double,
-        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>,
+        strictness: Strictness, frameMs: Double, limits: Calibration.Thresholds, slips: List<Slip?>, touch: Touch?, opinions: Array<FloatArray>?,
     ): WordResult {
         val sounds = idx.map { i ->
             val s = u.sounds[i - idx.first()]
@@ -206,6 +210,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
                 // Only the advanced ruler calls it an accent, and nothing else was heard there.
                 normal = if (onlyHere && verdict == SoundVerdict.ACCENTED && slip == null) SoundVerdict.GOOD else null,
+                lean = opinions?.let { ShipAndSheep.lean(u.word, u.sounds, i - idx.first(), it[i]) }?.let { (it * 100).roundToInt() / 100f },
             )
         }
         val first = idx.map { spans[it] }.firstOrNull { !it.isEmpty }
@@ -216,7 +221,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             written = u.token.written, word = u.word, score = if (u.known) percent(wordScore, strictness) else null,
             sounds = if (u.known) sounds else emptyList(), ipa = u.variants[u.pick].pronunciation.ipa,
             startMs = ((first?.start ?: 0) * frameMs).toInt(), endMs = (((last?.end ?: 0) + 1) * frameMs).toInt(),
-            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start,
+            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start, touch = touch, form = u.variants[u.pick].origin.takeIf { it != Variant.Origin.DICTIONARY },
         )
     }
 

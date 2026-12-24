@@ -49,6 +49,45 @@ def phone_rows(r, seg, ph, bl, seq):
     return rows
 
 
+def ear_windows(x, seg):
+    """270 ms around every sound, cut as SecondEar.windows does: same loudness, silence beyond the ends."""
+    x = x * (0.06 / (np.sqrt((x.astype(np.float64) ** 2).mean()) + 1e-6))
+    w = np.zeros((len(seg), 4320), np.float32)
+    for i, (s, e) in enumerate(seg):
+        c = (0 if s < 0 else int((s + e + 1) / 2 * 320)) - 2160
+        a, b = max(0, c), min(len(x), c + 4320)
+        if b > a:
+            w[i, a - c:b - c] = x[a:b]
+    return w
+
+
+def ear_rows(heard, seg, seq, words):
+    """What the second ear adds to each row. It goes after the 90 numbers of phone_rows, context_rows and wide_context.
+
+    heard: its log probabilities, one row of P for each sound, in the order of G.PHONES. The 41 numbers, all divided by 6:
+      P  each of the sounds, not below -12
+      1  the expected sound, not below -12
+      1  by how much the expected sound beats the best of the others, between -12 and 12: above 0 it heard what was expected
+      2  the mean of that lead in the sentence, and in the word
+    A sound without a span has no place in the recording. It gets "no idea" (all sounds alike, no lead) and stays out of
+    both means. In speechocean762 this never happens: each of its 94,445 sounds has a span. Mirrors ScoringFeatures.withEar."""
+    heard, seq, words = np.asarray(heard, np.float32).copy(), np.asarray(seq), np.asarray(words)
+    found = np.asarray([s >= 0 for s, _ in seg])
+    heard[~found] = -np.log(P)
+    at = np.arange(len(seq))
+    own = heard[at, seq]
+    others = heard.copy()
+    others[at, seq] = -99
+    lead = np.clip(own - others.max(1), -12, 12)
+
+    def mean(which):
+        return lead[which].mean() if which.any() else 0.0
+
+    whole = mean(found)
+    word = [mean(found & (words == w)) for w in words]
+    return (np.c_[np.maximum(heard, -12), np.maximum(own, -12), lead, np.full(len(seq), whole), word] / 6).astype(np.float32)
+
+
 def main():
     root, cache, out = sys.argv[1:4]
     limit = int(sys.argv[4]) if len(sys.argv) > 4 else 10 ** 9

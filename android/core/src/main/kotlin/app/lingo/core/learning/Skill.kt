@@ -18,6 +18,9 @@ enum class Spot {
 
     /** S and a consonant at the start, or a stop at the end: where a support vowel slips in. */
     BARE,
+
+    /** S before M, N or L at the start, where Portuguese lends it a voice. */
+    HUMMING,
     ED,
 }
 
@@ -59,8 +62,17 @@ class Skill(
             Spot.BEFORE_I -> next == IY || next == IH
             Spot.FIRST -> i == 0
             Spot.BARE -> if (s.phone == S) i == 0 && next?.isVowel == false else next == null
-            Spot.ED -> next == null && word.length > 4 && word.endsWith("ed")
+            Spot.HUMMING -> i == 0 && (next == M || next == N || next == L)
+            Spot.ED -> next == null && isPast(word)
         }
+    }
+
+    companion object {
+        private val notPast = setOf("hundred", "sacred", "hatred", "naked", "wicked", "kindred", "crooked", "rugged", "infrared", "aged", "beloved")
+        private val pastInEed = setOf("agreed", "disagreed", "freed", "guaranteed", "refereed")
+
+        /** Whether the -ED at the end of a word is the one of the past: "speed", "indeed" and "hundred" only look like it. */
+        fun isPast(word: String): Boolean = word.lowercase().let { w -> w.length > 4 && w.endsWith("ed") && w !in notPast && (!w.endsWith("eed") || w in pastInEed) }
     }
 }
 
@@ -108,6 +120,8 @@ object Skills {
             "Um som só: língua recolhida, sem tocar em nada, e dentes quase fechados. A vogal já é o R.", "work girl first learn world", listOf(ER), "ER_AO", 1.1),
         sound("z", "O Z do fim", "Vira S: “eyes” soa como “ice”.",
             "Ligue a voz até o final e deixe a vogal antes dele mais comprida.", "eyes is was dogs because", listOf(Z), "S_Z", 0.9, spot = Spot.LAST),
+        sound("snow", "O S de “snow”", "Ganha voz antes de M, N e L: “snow” soa como “znow”.",
+            "Faça um S comprido, só ar, como um pneu furando: “sssss”. A voz só entra no som seguinte: “sss-now”.", "snow small slow smile sleep", listOf(S), null, 0.8, spot = Spot.HUMMING),
         sound("ed", "O final -ED", "Ganha uma sílaba: “worked” soa como “uórkedi”.",
             "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 1.2, 2, Spot.ED),
         sound("sh_ch", "“Wash” ou “watch”", "SH e CH se misturam.",
@@ -134,6 +148,7 @@ object Skills {
         melody("statement", "Final que desce", "A frase termina no ar, como se faltasse algo.", "Deixe a voz cair na última palavra importante. É o ponto final falado.", "clear statements", 0.7),
         melody("expressive", "Voz com vida", "A voz fica reta e soa desinteressada.", "Escolha uma palavra por frase para brilhar: mais alta e mais comprida. O resto, mais rápido.", "stories with emotion", 1.0),
         melody("slow", "Mais solto", "Muito devagar, palavra por palavra.", "Fale em blocos: “I'd like to / book a table / for two”. Cada bloco sai de uma vez.", "longer answers without stopping", 1.0),
+        melody("link", "Ligar as palavras", "Cada palavra sai sozinha, como numa lista de compras.", "Deixe o fim de uma palavra entrar na outra: “pick it up” é uma palavra só, “pi-ki-tup”.", "saying words in one breath", 1.3, 1),
         melody("fast", "Mais calma", "Rápido demais: os sons se atropelam.", "Pare nas vírgulas e estique as palavras importantes.", "calm explanations", 0.8),
         melody("pauses", "Menos travadas", "Pausas longas no meio da frase.", "Pausa boa é entre ideias. Para ganhar tempo, use “well”, “let me think” ou “you know”.", "answers with several parts", 1.1),
     )

@@ -1,7 +1,7 @@
 package app.lingo.core.speech
 
 /** What was understood, and how sure the network was of the least sure piece of each word, 0..1. */
-class Heard(val text: String, val sure: List<Float>) {
+class Heard(val text: String, val sure: List<Float>, /** It was said in Portuguese, so [text] is not what was meant. */ val portuguese: Boolean = false) {
     /** Of the whole sentence; 0 when nothing was understood. */
     val certainty: Float get() = if (sure.isEmpty()) 0f else sure.average().toFloat()
 
@@ -38,8 +38,11 @@ class Transducer(/** What each number stands for; the last one means "nothing ne
             val piece = best(v, 0, pieces.size)
             var jump = best(v, pieces.size, v.size) - pieces.size
             if (piece != nothing) {
-                val p = probability(v, piece)
-                if (sure.isEmpty() || pieces[piece].startsWith('▁')) sure += p else sure[sure.lastIndex] = minOf(sure.last(), p)
+                // Whether a full stop or a comma comes next says nothing about the words.
+                if (pieces[piece].any(Char::isLetterOrDigit)) {
+                    val p = probability(v, piece)
+                    if (sure.isEmpty() || pieces[piece].startsWith('▁')) sure += p else sure[sure.lastIndex] = minOf(sure.last(), p)
+                }
                 said.append(pieces[piece])
                 memory = remember(piece, memory)
             }

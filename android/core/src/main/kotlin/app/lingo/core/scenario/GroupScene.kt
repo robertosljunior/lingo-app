@@ -25,10 +25,10 @@ data class ScriptLine(val who: Char, val join: Join, val laugh: Boolean, val tex
     }
 }
 
-/** Something said only when the learner used one of the [words]. */
+/** Something said only when the learner used one of the [words], and did not deny it. */
 class Echo(words: List<String>, val line: ScriptLine) {
-    private val pattern = Regex("\\b(${words.joinToString("|") { Regex.escape(it) }})\\b", RegexOption.IGNORE_CASE)
-    fun fits(heard: String): Boolean = pattern.containsMatchIn(heard)
+    private val trigger = Trigger(words)
+    fun fits(heard: String, waiting: Boolean = false): Boolean = trigger.fits(heard, waiting)
 }
 
 /** What happens between two moments in which the learner speaks. */
@@ -40,10 +40,18 @@ class GroupScene(
     /** For each goal, ways a learner might reach it. */
     val goals: List<List<String>> = emptyList(),
     val words: List<WordNote> = emptyList(),
+    /** What somebody there knows when asked; each answer says who gives it: "B: At seven." */
+    val facts: List<Fact> = emptyList(),
 ) {
+    /** For the language model, which plays the rest of an own scene by itself. */
+    fun onlyOpening() = GroupScene(situation, place, casts, choices, beats.take(1), goals, words, facts)
+
     companion object {
-        /** A scene from the learner's own words: only its first line exists, the rest is improvised. */
-        fun improvised(s: Scenario) = GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), listOf(Beat(listOf(ScriptLine('A', Join.AFTER, false, s.situation.lines.first())), emptyList())))
+        /** A scene from the learner's own words. Its people take turns with the few lines that fit any subject. */
+        fun improvised(s: Scenario): GroupScene {
+            val people = s.cast.size.coerceIn(1, 3)
+            return GroupScene(s.situation, s.soundsLike, listOf(s.cast.map { it.id }), emptyMap(), s.situation.lines.mapIndexed { i, l -> Beat(listOf(ScriptLine('A' + i % minOf(people, 2), Join.AFTER, false, l)), emptyList()) })
+        }
     }
 }
 
@@ -66,6 +74,7 @@ class GroupBook(val scenes: List<GroupScene>) {
             var echoes = ArrayList<Echo>()
             val goals = ArrayList<List<String>>()
             val notes = ArrayList<WordNote>()
+            val facts = ArrayList<Fact>()
             fun parts(s: String) = s.split('|').map { it.trim() }
             fun endBeat() {
                 if (lines.isNotEmpty()) beats += Beat(lines, echoes)
@@ -80,9 +89,10 @@ class GroupBook(val scenes: List<GroupScene>) {
                 val s = Situation(
                     id = PREFIX + h[1].lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("").replace(Regex("-+"), "-").trim('-'),
                     domain = Domain.of(h[0]), title = h[1], place = place.english, learnerRole = h[3], partnerRole = "the other people on the call", level = h[4].toInt(), audience = Audience.valueOf(h[5].uppercase()),
-                    mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(),
+                    mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(), leads = fields["leads"] == "yes",
                 )
-                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList())
+                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList(), facts.toList())
+                facts.clear()
                 goals.clear()
                 notes.clear()
                 fields.clear()
@@ -99,6 +109,7 @@ class GroupBook(val scenes: List<GroupScene>) {
                     l.isEmpty() || l.startsWith("#") -> Unit
                     l == "--" -> endBeat()
                     l.length > 2 && l[0] in '1'..'3' && l[1] == ' ' -> goals += parts(l.drop(2))
+                    Fact.fits(l) -> facts += Fact.parse(l)
                     l.startsWith("= ") -> notes += parts(l.drop(2)).let { WordNote(it[0], it[1], it[2]) }
                     l.startsWith("?") -> l.drop(1).split("=>").let { (words, line) -> echoes += Echo(words.split('|').map { it.trim() }.filter { it.isNotEmpty() }, ScriptLine.parse(line.trim())) }
                     l[0] in "ABC*!" && (l[0] == '!' || l.length > 1 && l[1] in ":~=") -> lines += ScriptLine.parse(l)

@@ -1,0 +1,87 @@
+# Does the first half of the recogniser know Portuguese when it hears it, without taking a Brazilian accent for it?
+# See tools/lab/tongue.py.
+name: Android lab · tongue
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/tongue.py", ".github/workflows/android-lab-tongue.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-tongue-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLEURS: https://huggingface.co/datasets/google/fleurs/resolve/main/data
+  EDACC: https://huggingface.co/datasets/edinburghcstr/edacc/resolve/main/data
+  AMI: https://huggingface.co/datasets/edinburghcstr/ami/resolve/main/ihm
+  LAB: android/tools/lab
+
+jobs:
+  hear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [fit-portuguese, check-portuguese, fit-english, check-english, fit-readers, check-readers, fit-learners, check-learners, fit-talkers, check-talkers, check-brazilians, judge-portuguese, judge-readers, judge-talkers, judge-brazilians]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: matrix.part == 'check-brazilians'
+        uses: actions/cache/restore@v4
+        with: { path: people, key: brazilians-1, fail-on-cache-miss: true }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q onnxruntime soundfile scipy numpy pyarrow
+          get() { for m in https://openslr.trmal.net https://us.openslr.org https://www.openslr.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/$1" -o "$2" && return 0; done; return 1; }
+          S=${PART%%-*}; if [ $S = fit ]; then F=dev; else F=test; fi
+          case $PART in
+            judge-portuguese) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/dev.tar.gz"; FROM=a.tar.gz ;;
+            judge-readers) get 12/dev-other.tar.gz a.tar.gz; FROM=a.tar.gz ;;
+            judge-talkers)
+              for f in test-00002-of-00010-2b021baedb4deb8a test-00003-of-00010-4de275e704375a02 test-00005-of-00010-9c97c4c4c8d01f82 test-00008-of-00010-d1aa19b51ad423da; do
+                curl -fsSL --retry 5 -o $f.parquet "$EDACC/$f.parquet"; FROM="$FROM $f.parquet"
+              done ;;
+            *talkers)
+              if [ $S = fit ]; then L="train-00000-of-00042 train-00008-of-00042 train-00016-of-00042 train-00024-of-00042 train-00032-of-00042 train-00040-of-00042"; else L="test-00000-of-00004 test-00001-of-00004 test-00002-of-00004 test-00003-of-00004"; fi
+              for f in $L; do curl -fsSL --retry 5 -o $f.parquet "$AMI/$f.parquet"; FROM="$FROM $f.parquet"; done ;;
+            judge-brazilians) python $LAB/tongue.py brazilians some; FROM=some ;;
+            *portuguese)
+              if [ $S = fit ]; then F=train; fi
+              curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/pt_br/audio/$F.tar.gz"; FROM=a.tar.gz ;;
+            *english) curl -fsSL --retry 5 -o a.tar.gz "$FLEURS/en_us/audio/$F.tar.gz"; FROM=a.tar.gz ;;
+            *readers) get 12/$F-clean.tar.gz a.tar.gz; FROM=a.tar.gz ;;
+            *learners)
+              get 101/speechocean762.tar.gz a.tar.gz && tar -xzf a.tar.gz && rm a.tar.gz
+              if [ $S = fit ]; then D=train; else D=test; fi
+              mkdir some && awk '{print $2}' speechocean762/$D/wav.scp | sed 's|^|speechocean762/|' | xargs -I{} cp {} some/; FROM=some ;;
+            *brazilians)
+              # Only those who grew up with Portuguese; the natives of that archive are not needed here.
+              mkdir some && find people -iname 'portuguese*.mp3' -exec cp {} some/ \; ; ls some | wc -l; FROM=some ;;
+          esac
+          python $LAB/tongue.py hear android/app/src/main/assets/models.json "out/$PART.npz" "$PART" $FROM
+      # Averages of 1024 numbers over seconds of speech: nobody can be heard in them.
+      - uses: actions/upload-artifact@v4
+        with: { name: "tongue-${{ matrix.part }}", path: out, retention-days: 14 }
+
+  decide:
+    needs: hear
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "tongue-*", path: heard, merge-multiple: true }
+      - run: |
+          pip install -q numpy onnx && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python $LAB/tongue.py decide tongue heard | tee tongue.txt && mv tongue.txt tongue/
+      - uses: actions/upload-artifact@v4
+        with: { name: tongue, path: tongue }

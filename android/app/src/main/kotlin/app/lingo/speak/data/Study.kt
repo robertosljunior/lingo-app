@@ -6,11 +6,13 @@ import app.lingo.core.learning.Badge
 import app.lingo.core.learning.Badges
 import app.lingo.core.learning.CallSummary
 import app.lingo.core.learning.DayPlanner
+import app.lingo.core.learning.EarTraining
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.LearnerModel
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.LevelEstimator
+import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Memory
 import app.lingo.core.learning.ModuleFactory
 import app.lingo.core.learning.OwnExample
@@ -23,8 +25,10 @@ import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SpokenTurn
 import app.lingo.core.learning.Streak
+import app.lingo.core.learning.WeekReview
 import app.lingo.core.learning.Xp
 import app.lingo.core.people.People
+import app.lingo.core.people.Person
 import app.lingo.core.scenario.Domain
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.GroupFactory
@@ -33,16 +37,26 @@ import app.lingo.core.scenario.PlayerContext
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
+import app.lingo.core.scenario.SceneFinder
 import app.lingo.core.scenario.Situation
+import app.lingo.core.scenario.fits
+import app.lingo.core.speech.Heard
+import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.ShipAndSheep
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
 import java.io.File
+import java.time.Instant
 import java.time.ZoneId
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -57,6 +71,10 @@ data class CallNotes(
     val spokenWords: Int = 0, val judgedWords: Int = 0,
     /** How many points the marks may be off. */
     val margin: Int = 0,
+    /** Why the call was over before its time; null when somebody said goodbye. */
+    val ended: String? = null,
+    /** How the others were heard; null in reports of older versions and when everything was written. */
+    val listening: Listening? = null,
 )
 
 /** One review as it should be practised today. */
@@ -84,9 +102,11 @@ class Study(
 
     suspend fun player(p: Profile): PlayerContext {
         val calls = dao.recentCalls(p.id, 40)
+        val weak = needs(p).take(2).map { it.skill.id }
+        val slipped = weak.firstOrNull()?.let { id -> dao.scenesOfSlips(p.id, id, clock() - 60 * 86_400_000L) }.orEmpty().mapNotNull { (knowledge.situations[it] ?: knowledge.groups[it]?.situation)?.domain }.toSet()
         return PlayerContext(
             p.level, p.isChild, p.domains.split(',').filter { it.isNotEmpty() }.map(Domain::of).toSet(), calls.mapNotNull { it.situationId }, calls.mapNotNull { it.personId },
-            needs(p).take(2).map { it.skill.id },
+            weak, slipped,
         )
     }
 
@@ -94,6 +114,20 @@ class Study(
     suspend fun call(p: Profile, domain: Domain? = null, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.next(player(p), domain, personId?.let(People::get)) }
     suspend fun call(p: Profile, s: Situation, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.cast(s, player(p), personId?.let(People::get)) }
     fun situations(p: Profile): List<Situation> = scenarios.allowed(PlayerContext(p.level, p.isChild))
+
+    private val finder by lazy {
+        val k = knowledge
+        SceneFinder(k.situations.situations.map { it to k.situations.talk(it.id)?.words.orEmpty() } + k.groups.scenes.map { it.situation to it.words })
+    }
+
+    /** Written scenes like the one somebody asked for in Portuguese, for one or for several people. */
+    suspend fun near(p: Profile, wish: String): List<Situation> = withContext(Dispatchers.Default) { finder.near(wish, 12).filter { it.audience.fits(p.isChild) }.take(3) }
+
+    /** The scene of [s] with the roles turned around, when there is one for this learner. */
+    fun otherSide(p: Profile, s: Scenario): Situation? = if (s.isGroup) null else knowledge.situations.otherSide(s.situation.id)?.takeIf { it.audience.fits(p.isChild) }
+
+    /** The same scene once more, with something unexpected. Only a scene that knows a surprise can promise one. */
+    suspend fun again(p: Profile, s: Scenario): Scenario? = if (s.isGroup || knowledge.situations.talk(s.situation.id)?.surprise == null) null else withContext(Dispatchers.Default) { scenarios.again(s, player(p)) }
 
     suspend fun groupSuggestions(p: Profile, count: Int): List<Scenario> = withContext(Dispatchers.Default) { groups.suggestions(player(p), count) }
     fun groupScenes(p: Profile): List<GroupScene> = groups.allowed(PlayerContext(p.level, p.isChild))
@@ -127,10 +161,16 @@ class Study(
         ),
     )
 
-    suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000): Long = withContext(Dispatchers.IO) {
-        val name = pcm?.takeIf { settings.keepRecordings.first() }?.let { "$session-$position.wav" }
-        if (name != null) Wav.write(File(recordings, name), pcm, rate)
-        dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate))
+    suspend fun addTurn(session: Long, position: Int, byLearner: Boolean, text: String, pcm: FloatArray? = null, rate: Int = 16_000, sure: Double? = null): Long = withContext(Dispatchers.IO) {
+        // The same turn twice would count twice.
+        if (dao.turnsAt(session, position) > 0) return@withContext 0L
+        // The marks are given from this file, also to those who keep no recordings: for them it is gone right after.
+        // Without room for the sound the words are still kept, and the call goes on.
+        val name = pcm?.let { "$session-$position.wav" }?.takeIf { n ->
+            val f = File(recordings, n)
+            runCatching { Wav.write(f, pcm, rate) }.onFailure { BlackBox.note("gravação não coube", it); f.delete() }.isSuccess
+        }
+        dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate, sure = sure))
     }
 
     suspend fun saveJudgement(session: Long, position: Int, speech: SpeechAssessment?, grammar: GrammarResult?) {
@@ -143,12 +183,50 @@ class Study(
         )
     }
 
-    /** The last call that was cut off after the learner had said something. Older and empty ones are dropped. */
-    suspend fun interrupted(p: Profile): SessionRow? {
-        val old = dao.unfinishedCalls(p.id).filter { it.startedAt < clock() - 60_000 }
-        val last = old.firstOrNull { s -> dao.turns(s.id).any { it.byLearner } }
-        old.filter { it.id != last?.id }.forEach { dao.deleteSession(it.id) }
-        return last
+    /** What was reached is known the moment somebody hangs up; the marks come later. */
+    suspend fun hungUp(session: Long, goals: List<Boolean>, ended: String?, listening: Listening? = null) = together {
+        dao.session(session)?.takeIf { it.endedAt == 0L }?.let { s -> dao.update(s.copy(notesJson = json.encodeToString(CallNotes.serializer(), CallNotes(goals = goals, ended = ended, listening = listening)))) }
+    }
+
+    /** What could make the next call a little more like life, or a little easier, after [session]; null when things are fine as they are. */
+    suspend fun earTraining(p: Profile, session: Long): EarTraining.Step? {
+        val calls = dao.recentCalls(p.id, 6).filter { it.endedAt > 0 }
+        // Only the last call may ask for a change: an old report is not the place to decide about tomorrow.
+        return if (calls.firstOrNull()?.id != session) null else EarTraining.next(calls.mapNotNull { it.notes().listening })
+    }
+
+    /** Calls without a report in which the learner had said something, the last one first. Empty ones are dropped. @param open calls that go on, or are being judged now */
+    suspend fun interrupted(p: Profile, open: Set<Long> = emptySet()): List<SessionRow> {
+        val (spoken, empty) = dao.unfinishedCalls(p.id).filter { it.id !in open }.partition { s -> dao.turns(s.id).any { it.byLearner } }
+        empty.forEach { dao.deleteSession(it.id) }
+        return spoken
+    }
+
+    /** What the people of this call know about the learner: what was said to one of them. */
+    suspend fun known(p: Profile, people: List<Person>, count: Int = 5): List<String> {
+        val ids = people.map { it.id }.toSet()
+        return dao.allFacts(p.id).sortedByDescending { it.atMillis }.filter { f -> f.heardBy.any { it in ids } }.map { it.text }.distinct().take(count)
+    }
+
+    /** From now on nothing stays, and what is there goes. */
+    suspend fun forgetVoice(p: Profile) = withContext(Dispatchers.IO) {
+        val files = dao.recordingsOf(p.id)
+        dao.forgetAllRecordingsOf(p.id)
+        files.forEach { File(recordings, it).delete() }
+    }
+
+    /**
+     * Reviews made by 0.2.1 may hold a sentence that was corrected only in part, and would be practised as right. The
+     * versions after it do not make them. They are read again when the corrector is awake anyway, once.
+     */
+    suspend fun mendOldFixes(p: Profile, check: suspend (String) -> GrammarResult?) {
+        if (settings.oldFixesRead(p.id)) return
+        for (r in dao.allReviews(p.id).filter { it.kind == ReviewKind.FIX }) {
+            val better = check(r.text)?.model ?: continue
+            // The same sentence may be there already.
+            runCatching { dao.update(r.copy(text = better)) }.onFailure { dao.deleteReview(r.id) }
+        }
+        settings.setOldFixesRead(p.id)
     }
 
     /** Recordings leave the phone by themselves after a month; what was learned from them stays. */
@@ -162,27 +240,35 @@ class Study(
     suspend fun finishCall(p: Profile, sessionId: Long, goals: List<Boolean>) = withContext(Dispatchers.Default) {
         // Cut off in the middle, the call stays open and can be rescued without counting anything twice.
         together { close(p, sessionId, goals) }
+        if (!settings.keepRecordings(p.id).first()) forgetSound(sessionId)
     }
 
     /** What the language model has to say about a call whose report is already open. */
-    suspend fun addReview(p: Profile, sessionId: Long, review: Prompts.CallReview) = withContext(Dispatchers.Default) {
+    suspend fun addReview(p: Profile, sessionId: Long, written: Prompts.CallReview) = withContext(Dispatchers.Default) {
+        val review = written.grounded(dao.turns(sessionId).filter { it.byLearner }.map { it.text }, p.isChild)
         together {
             dao.session(sessionId)?.let { row ->
-                review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = row.personId.orEmpty(), text = it.trim().trimEnd('.'), atMillis = clock()) }) }
+                review.memories.filter { it.length in 4..90 }.let { m -> dao.insertFacts(m.map { FactRow(profileId = p.id, personId = (row.scenario()?.cast?.map { c -> c.id } ?: listOfNotNull(row.personId)).joinToString(FactRow.AND), text = it.trim().trimEnd('.'), atMillis = clock()) }) }
                 dao.update(row.copy(notesJson = json.encodeToString(CallNotes.serializer(), row.notes().copy(praise = review.praise, better = review.betterWays))))
             }
         }
     }
 
+    /** Whoever does not keep recordings has them only until they were judged. */
+    private suspend fun forgetSound(session: Long) {
+        val files = dao.turns(session).mapNotNull { it.audio }
+        dao.forgetRecordingsOf(session)
+        files.forEach { File(recordings, it).delete() }
+    }
+
     private suspend fun close(p: Profile, sessionId: Long, goals: List<Boolean>) {
         val now = clock()
-        val row = dao.session(sessionId)!!
+        // Once and for all: whoever comes second finds it closed, and counts nothing twice.
+        val row = dao.session(sessionId)?.takeIf { it.endedAt == 0L } ?: return
         val turns = dao.turns(sessionId).filter { it.byLearner }
-        val spoken = turns.map { SpokenTurn(it.text, it.speech(), it.grammar(), aloud = it.audioMs > 0) }
+        val spoken = turns.map(::spoken)
         val sum = CallSummary.of(spoken, knowledge.lexicon)
-        val evidence = spoken.flatMap { t -> EvidenceMaker.fromSpeech(t.speech ?: return@flatMap emptyList(), Setting.CONVERSATION, now) } +
-            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() }
-        learn(p, sessionId, EvidenceMaker.settle(evidence))
+        learn(p, sessionId, evidence(spoken, now))
 
         val level = sum.level?.let { LevelEstimator.update(p.level, it, p.levelSamples) } ?: p.level
         dao.update(p.copy(level = level, levelSamples = p.levelSamples + if (sum.level != null) 1 else 0))
@@ -200,14 +286,60 @@ class Study(
         val badges = award(p)
         val notes = CallNotes(
             newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level,
-            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild),
+            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild), ended = row.notes().ended, listening = row.notes().listening,
         )
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 
+    /** A sentence that the ears were not sure of may hold mistakes that nobody made: its grammar says nothing. */
+    private fun spoken(t: TurnRow) = SpokenTurn(t.text, t.speech(), t.grammar()?.takeIf { (t.sure ?: 1.0) >= Heard.CLEAR }, aloud = t.audioMs > 0)
+
+    /** What a call teaches about somebody. Each slip keeps the sentence it was in, the way it should be said. */
+    private fun evidence(spoken: List<SpokenTurn>, now: Long): List<Evidence> = EvidenceMaker.settle(
+        spoken.flatMap { t ->
+            val right = t.grammar?.let { g -> if (g.isCorrect) t.text.takeIf { g.complete } else g.model }
+            val speech = t.speech ?: return@flatMap emptyList()
+            // A corrected sentence may have lost the very word.
+            EvidenceMaker.fromSpeech(speech, Setting.CONVERSATION, now).map { e -> e.copy(sentence = right?.takeIf { s -> e.said == null || SpokenText.words(s).any { it.equals(e.said, true) } }) }
+        } +
+            spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() } +
+            spoken.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() },
+    )
+
+    /** "That is not what I said": the words are put right, and the sentence waits to be judged again. */
+    suspend fun putRight(session: Long, position: Int, text: String) = together {
+        dao.turns(session).firstOrNull { it.position == position && it.byLearner }?.let { t ->
+            dao.update(t.copy(text = text.trim(), heard = t.heard ?: t.text, sure = 1.0, assessmentJson = null, grammarJson = null))
+        }
+    }
+
+    /**
+     * A sentence of a finished call was put right and judged again: the marks of the call and everything that was
+     * learned from it are made anew. Points, days and lessons stay as they were.
+     */
+    suspend fun recount(p: Profile, sessionId: Long) = together {
+        val row = dao.session(sessionId)?.takeIf { it.endedAt > 0 } ?: return@together
+        val turns = dao.turns(sessionId).filter { it.byLearner }
+        val sum = CallSummary.of(turns.map(::spoken), knowledge.lexicon)
+        dao.update(
+            row.copy(
+                overall = sum.overall, pronunciation = sum.pronunciation, fluency = sum.fluency, melody = sum.melody, grammar = sum.grammar, wordsPerMinute = sum.wordsPerMinute,
+                notesJson = json.encodeToString(CallNotes.serializer(), row.notes().copy(spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild))),
+            ),
+        )
+        dao.deleteEvidenceOf(sessionId)
+        dao.insertEvidence(evidence(turns.map(::spoken), row.endedAt).map { it.row(p, sessionId) })
+        // What is believed about a learner is only a sum of the evidence: it is added up again.
+        dao.deleteSkills(p.id)
+        val m = LearnerModel().apply { addAll(dao.allEvidence(p.id).sortedBy { it.atMillis }.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }) }
+        dao.upsertSkills(m.all().map { SkillRow(p.id, it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) })
+    }
+
+    private fun Evidence.row(p: Profile, session: Long?) = EvidenceRow(profileId = p.id, sessionId = session, skillId = skillId, outcome = outcome, weight = weight, setting = setting, atMillis = atMillis, said = said, better = better, sentence = sentence)
+
     private suspend fun learn(p: Profile, session: Long?, evidence: List<Evidence>) {
         if (evidence.isEmpty()) return
-        dao.insertEvidence(evidence.map { EvidenceRow(profileId = p.id, sessionId = session, skillId = it.skillId, outcome = it.outcome, weight = it.weight, setting = it.setting, atMillis = it.atMillis, said = it.said, better = it.better) })
+        dao.insertEvidence(evidence.map { it.row(p, session) })
         val m = model(p).apply { addAll(evidence) }
         val touched = evidence.map { it.skillId }.toSet()
         dao.upsertSkills(m.all().filter { it.skillId in touched }.map { SkillRow(p.id, it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) })
@@ -232,15 +364,34 @@ class Study(
         if (open.size >= 6) return emptyList()
         val waiting = open.map { it.skillId }.toSet()
         // How a voice moves is harder to measure than a sound or a word, so it needs more proof.
-        return needs(p).filter { it.state.slips >= (if (it.skill.area == SkillArea.MELODY) 5 else 2) && it.skill.id !in waiting }.take(limit).map { lesson(p, it.skill, it.state.slips) }
+        val again = needs(p).filter { it.state.slips >= (if (it.skill.area == SkillArea.MELODY) 5 else 2) && it.skill.id !in waiting }
+        // Two vowels that come out as one show in all the words together, even when no single word was blamed for it.
+        val mixed = Skills["snd.ih_iy"]!!.takeIf { it.id !in waiting && again.none { n -> n.skill === it } && restedFrom(p, it) && shipAndSheep(p).verdict == ShipAndSheep.Verdict.ALIKE }
+        return (again.map { it.skill to it.state.slips }.toMutableList().apply { mixed?.let { add(minOf(1, size), it to 0) } }).take(limit).map { (skill, slips) -> lesson(p, skill, slips) }
     }
+
+    /** A habit does not change overnight: a lesson that was done gets some days to show. */
+    private suspend fun restedFrom(p: Profile, s: Skill): Boolean = dao.allModules(p.id).none { it.skillId == s.id && it.doneAt > clock() - 4 * 86_400_000L }
+
+    /** Whether the learner has one "i" or two, asked of all the words of the last calls together. */
+    suspend fun shipAndSheep(p: Profile): ShipAndSheep = withContext(Dispatchers.Default) {
+        ShipAndSheep.of(dao.lastJudged(p.id, 200).mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
+    }
+
+    /** The lesson that is waiting for this skill, and a new one only when there is none. */
+    suspend fun lessonFor(p: Profile, skill: Skill, known: Int? = null): String = making.withLock { dao.openModulesNow(p.id).firstOrNull { it.skillId == skill.id }?.id ?: lesson(p, skill, known).id }
+
+    /** Two taps make one lesson. */
+    private val making = Mutex()
 
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
         val now = clock()
         val slips = known ?: model(p)[skill.id].slips
-        val own = dao.slips(p.id, skill.id, 6).map { OwnExample(it.said!!, it.better) }
+        val whole = settings.wholeSince(now)
+        val own = dao.slips(p.id, skill.id, 6).map { e -> OwnExample(e.said!!, e.better?.takeIf { e.atMillis >= whole }, e.sentence) }
         val previous = dao.allModules(p.id).filter { it.skillId == skill.id }.maxByOrNull { it.createdAt }?.let { decode(it).shape }
-        val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous))
+        val mixed = "Nas suas ligações, os dois “i” do inglês ainda saem parecidos.".takeIf { skill.id == "snd.ih_iy" && shipAndSheep(p).verdict == ShipAndSheep.Verdict.ALIKE }
+        val m = lessons.create(ModuleFactory.Request(skill, p.level, p.isChild, now, own, slips, dao.seen(p.id).toSet(), previous, mixed))
         dao.upsert(ModuleRow(m.id, p.id, skill.id, json.encodeToString(LearningModule.serializer(), m), now))
         m
     }
@@ -248,16 +399,61 @@ class Study(
     suspend fun module(id: String): LearningModule? = dao.module(id)?.let(::decode)
     fun decode(r: ModuleRow): LearningModule = json.decodeFromString(LearningModule.serializer(), r.json)
 
-    /** @param said the sentences of the bank that were really said; the others are still new */
-    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>): Int {
-        val now = clock()
-        learn(p, null, EvidenceMaker.settle(evidence))
-        dao.insertSeen(said.map { SeenRow(p.id, it) })
-        dao.module(m.id)?.let { dao.upsert(it.copy(doneAt = now, score = scores.takeIf { s -> s.isNotEmpty() }?.average()?.toInt())) }
-        val xp = Xp.forLesson(m.steps.size, if (scores.isEmpty()) 0 else scores.average().toInt())
-        dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
-        dao.insert(SessionRow(profileId = p.id, kind = SessionKind.LESSON, title = m.title, moduleId = m.id, strictness = p.strictness, startedAt = m.createdMillis, endedAt = now, speakingMs = speakingMs, turns = scores.size, overall = scores.takeIf { it.isNotEmpty() }?.average()?.toInt(), xp = xp))
-        award(p)
+    /** A lesson and the step where it goes on; a lesson that was finished begins again. */
+    suspend fun lessonAt(id: String): Pair<LearningModule, Int>? = dao.module(id)?.let { decode(it) to if (it.doneAt > 0) 0 else it.nextStep }
+
+    /** Left in the middle: what was practised counts at once, and the lesson goes on from [next] another day. */
+    suspend fun leaveLesson(p: Profile, m: LearningModule, next: Int, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, owed: Set<String> = emptySet()) = together {
+        val row = dao.module(m.id)?.takeIf { it.doneAt == 0L }
+        if (row != null) {
+            bringBack(p, m, owed)
+            learn(p, null, EvidenceMaker.settle(evidence))
+            dao.insertSeen(said.map { SeenRow(p.id, it) })
+            dao.upsert(row.copy(nextStep = next, score = average(row, scores)))
+            if (speakingMs > 0) dao.addToDay(p.id, today(), 0, speakingMs, 0, 0)
+        }
+    }
+
+    /** "Essa volta outro dia": and it does, from tomorrow on. */
+    private suspend fun bringBack(p: Profile, m: LearningModule, sentences: Set<String>) {
+        val tomorrow = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        dao.insertReviews(sentences.map { ReviewRow(profileId = p.id, kind = ReviewKind.SENTENCE, text = it, skillId = m.skillId, due = tomorrow) })
+    }
+
+    /** The mark of a lesson done in two sittings weighs both. */
+    private fun average(row: ModuleRow?, scores: List<Int>): Int? {
+        val before = if (row != null && row.doneAt == 0L && row.score != null) row.nextStep else 0
+        val n = before + scores.size
+        return if (n == 0) null else (before * (row?.score ?: 0) + scores.sum()) / n
+    }
+
+    /**
+     * Everything a finished lesson leaves behind, or nothing of it.
+     *
+     * @param said the sentences of the bank that were really said; the others are still new
+     * @param began when this sitting began; the same sitting is never counted twice
+     * @param owed sentences that the lesson promised to bring back
+     */
+    suspend fun finishLesson(p: Profile, m: LearningModule, evidence: List<Evidence>, scores: List<Int>, speakingMs: Long, said: Set<Int>, began: Long, owed: Set<String> = emptySet()): Int {
+        var xp = 0
+        together {
+            val done = dao.lessonRun(p.id, m.id, began)
+            if (done != null) {
+                xp = done.xp
+                return@together
+            }
+            val now = clock()
+            val row = dao.module(m.id)
+            val mark = average(row, scores)
+            xp = Xp.forLesson(m.steps.size, mark ?: 0)
+            val session = dao.insert(SessionRow(profileId = p.id, kind = SessionKind.LESSON, title = m.title, moduleId = m.id, strictness = p.strictness, startedAt = began, endedAt = now, speakingMs = speakingMs, turns = scores.size, overall = mark, xp = xp))
+            learn(p, session, EvidenceMaker.settle(evidence))
+            bringBack(p, m, owed)
+            dao.insertSeen(said.map { SeenRow(p.id, it) })
+            row?.let { dao.upsert(it.copy(doneAt = now, score = mark, nextStep = 0)) }
+            dao.addToDay(p.id, today(), xp, speakingMs, 0, 1)
+            award(p)
+        }
         return xp
     }
 
@@ -266,33 +462,60 @@ class Study(
     suspend fun reviews(p: Profile, limit: Int = 12): List<ReviewTask> = withContext(Dispatchers.Default) {
         val seen = dao.seen(p.id).toSet()
         dao.due(p.id, clock(), limit).map { r ->
-            // A word is never reviewed alone: it returns in a sentence the learner has not seen.
-            val s = if (r.kind == ReviewKind.USE) knowledge.sentences.using(r.text).filter { (!p.isChild || it.kidSafe) && it.words in 3..10 }.sortedBy { (if (it.id in seen) 100 else 0) + kotlin.math.abs(it.level - p.level) }.take(4).randomOrNull() else null
+            val s = when (r.kind) {
+                // A word is never reviewed alone: it returns in a sentence the learner has not seen.
+                ReviewKind.USE -> knowledge.sentences.using(r.text).filter { (!p.isChild || it.kidSafe) && it.words in 3..10 }.sortedBy { (if (it.id in seen) 100 else 0) + kotlin.math.abs(it.level - p.level) }.take(4).randomOrNull()
+                // The very sentence that was forgotten.
+                ReviewKind.SENTENCE -> knowledge.sentences.sentences.firstOrNull { it.english == r.text }
+                ReviewKind.FIX -> null
+            }
             ReviewTask(r, s?.english ?: r.text, s?.portuguese, s?.id)
         }
     }
 
     /** Only a mark says whether something was remembered. Without one the sentence stays exactly as it was, and in the queue. */
-    suspend fun reviewed(p: Profile, t: ReviewTask, attempt: Attempt, speech: SpeechAssessment?) {
-        val score = (attempt as? Attempt.Scored)?.score ?: return
+    suspend fun reviewed(p: Profile, t: ReviewTask, attempt: Attempt, speech: SpeechAssessment?, sitting: Long? = null) = together {
+        val score = (attempt as? Attempt.Scored)?.score ?: return@together
         val now = clock()
         val r = t.row
         val m = Memory(r.stability, r.difficulty, r.last, r.due, r.reviews, r.lapses).after(attempt, now)
         dao.update(r.copy(stability = m.stability, difficulty = m.difficulty, last = m.lastMillis, due = m.dueMillis, reviews = m.reviews, lapses = m.lapses))
         t.sentenceId?.let { dao.insertSeen(listOf(SeenRow(p.id, it))) }
         val fix = r.skillId?.takeIf { r.kind == ReviewKind.FIX }?.let { listOf(Evidence(it, if (score >= 70) 1.0 else 0.3, 0.4, Setting.READING, now)) }.orEmpty()
-        learn(p, null, EvidenceMaker.fromSpeech(speech ?: return, Setting.READING, now) + fix)
+        learn(p, sitting, speech?.let { EvidenceMaker.fromSpeech(it, Setting.READING, now) }.orEmpty() + fix)
     }
 
-    suspend fun finishReviews(p: Profile, count: Int, speakingMs: Long): Int {
+    /** What is learned in a sitting of reviews belongs to it; one that nobody finished leaves no trace in the history. */
+    suspend fun beginReviews(p: Profile): Long {
+        dao.dropUnfinishedReviews(p.id)
+        return dao.insert(SessionRow(profileId = p.id, kind = SessionKind.REVIEW, title = "Revisão", strictness = p.strictness, startedAt = clock()))
+    }
+
+    suspend fun finishReviews(p: Profile, sitting: Long, count: Int, speakingMs: Long): Int {
         val xp = Xp.forReview(count)
-        dao.addToDay(p.id, today(), xp, speakingMs, 0, 0)
-        dao.insert(SessionRow(profileId = p.id, kind = SessionKind.REVIEW, title = "Revisão", strictness = p.strictness, startedAt = clock(), endedAt = clock(), speakingMs = speakingMs, turns = count, xp = xp))
-        award(p)
+        together {
+            // Once: the screen may be drawn again.
+            val row = dao.session(sitting)?.takeIf { it.endedAt == 0L } ?: return@together
+            dao.addToDay(p.id, today(), xp, speakingMs, 0, 0)
+            dao.update(row.copy(endedAt = clock(), speakingMs = speakingMs, turns = count, xp = xp))
+            award(p)
+        }
         return xp
     }
 
     // -- progress --------------------------------------------------------------------------------
+
+    /** The last seven days. @param before how many sentences there were in the seven days before them */
+    class Week(val review: WeekReview, val sentences: Int, val before: Int, /** The sentence that came out best, and its mark. */ val best: Pair<String, Int>?)
+
+    suspend fun week(p: Profile): Week = withContext(Dispatchers.Default) {
+        val now = clock()
+        val week = 7 * 86_400_000L
+        val evidence = dao.evidenceSince(p.id, now - 5 * week).map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }
+        val turns = dao.turnsSince(p.id, now - week)
+        val best = turns.mapNotNull { t -> (t.speech() as? SpeechAssessment.Assessed)?.takeIf { it.words.size >= 6 && it.scores.overall >= 80 && t.grammar()?.isCorrect != false }?.let { t.text to it.scores.overall } }.maxByOrNull { it.second }
+        Week(WeekReview.of(evidence, now), turns.size, dao.turnsSince(p.id, now - 2 * week).size - turns.size, best)
+    }
 
     suspend fun stats(p: Profile): PlayerStats {
         val days = dao.daysNow(p.id)

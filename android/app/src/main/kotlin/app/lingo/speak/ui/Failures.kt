@@ -47,6 +47,7 @@ fun FailuresScreen(onBack: () -> Unit) {
     val list by BlackBox.failures.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<Long?>(null) }
     var done by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
     var falls by remember { mutableStateOf(kit.engines.guard.falls) }
     LaunchedEffect(Unit) { BlackBox.seen() }
 
@@ -55,7 +56,7 @@ fun FailuresScreen(onBack: () -> Unit) {
         Text("Registro de falhas", style = T.hero, color = L.c.ink)
         Text("O Lingo anota o que estava fazendo: que parte trabalhava, quanto tempo levou, quanta memória sobrava. Nunca o que alguém falou ou escreveu. Fica só neste celular até você enviar.", style = T.body, color = L.c.soft)
         BigButton("Enviar o registro", Modifier.fillMaxWidth(), Icons.Send) {
-            scope.launch { runCatching { share(context) }.onFailure { done = "Não consegui abrir a lista de apps para enviar." } }
+            scope.launch { runCatching { share(context, kit.summary()) }.onFailure { done = "Não consegui abrir a lista de apps para enviar." } }
         }
         if (falls > 0) Panel(color = L.c.closeSoft) {
             Text("Conversa livre", style = T.strong)
@@ -75,10 +76,35 @@ fun FailuresScreen(onBack: () -> Unit) {
                 Text(x.kind.title, style = T.heading)
                 Text(moment.format(Instant.ofEpochMilli(x.at).atZone(ZoneId.systemDefault())), style = T.small, color = L.c.soft)
                 Text(x.kind.plain, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+                Text(x.kind.advice, style = T.label, color = L.c.ink, modifier = Modifier.padding(top = 6.dp))
                 if (open == x.at) Text(
                     remember(x.at) { runCatching { x.file.readText().take(9_000) }.getOrDefault("") }, style = T.small.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp), color = L.c.ink, softWrap = false,
                     modifier = Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
                 )
+            }
+        }
+        QuietButton(if (checking) "Conferindo…" else "Conferir os arquivos", Modifier.fillMaxWidth()) {
+            if (checking) return@QuietButton
+            checking = true
+            done = null
+            scope.launch {
+                val packs = kit.store.catalog.packs
+                val here = packs.filter { kit.store.ready(it.id) }
+                val bad = here.sumOf { kit.store.verify(it.id) }
+                val gone = (packs.filter { it.required } + here).distinct().filter { !kit.store.ready(it.id) }
+                val extra = bad > 0 && packs.any { kit.store.ready(it.id) && kit.store.left(it) > 0 }
+                done = listOfNotNull(
+                    when {
+                        here.isEmpty() -> null
+                        bad == 0 -> if (gone.isEmpty()) "Conferi cada byte: os arquivos estão perfeitos." else "Conferi cada byte do que já está aqui, e está certo."
+                        bad == 1 -> "Um arquivo estava estragado e foi apagado."
+                        else -> "$bad arquivos estavam estragados e foram apagados."
+                    },
+                    gone.takeIf { it.isNotEmpty() }?.let { g -> "Ainda falta baixar: ${g.joinToString { it.title }}. É em Opções, e só vem o que falta." },
+                    "O app continua funcionando sem ele, e ele volta sozinho pelo Wi-Fi.".takeIf { extra && gone.isEmpty() },
+                ).joinToString(" ")
+                checking = false
+                if (extra) kit.scope.launch { kit.store.fetchExtras() }
             }
         }
         if (list.isNotEmpty()) QuietButton("Apagar os registros", Modifier.fillMaxWidth()) { BlackBox.clear() }
@@ -95,8 +121,8 @@ fun FailuresScreen(onBack: () -> Unit) {
     }
 }
 
-private suspend fun share(context: Context) {
-    val file = withContext(Dispatchers.IO) { BlackBox.report(context) }
+private suspend fun share(context: Context, state: String) {
+    val file = withContext(Dispatchers.IO) { BlackBox.report(context, state) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, file.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = android.content.ClipData.newRawUri(file.name, uri)

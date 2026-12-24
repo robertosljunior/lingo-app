@@ -1,0 +1,42 @@
+# Questions for the people of the scenes, written by an open model that has not seen how the app expects them: the exam of
+# Answers.kt. Only on a branch of its own or by hand, because new questions are a new exam. See tools/lab/ask.py.
+name: Android lab · asked
+
+on:
+  push:
+    branches: ["lab/ask"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-asked-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Qwen3 4B (Apache 2.0), as its makers publish it, and the runner of llama.cpp (MIT).
+  MODEL: https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+  MODEL_SHA: 7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5
+  RUNNER: https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz
+  RUNNER_SHA: 20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir runner
+          curl -fsSL --retry 5 -o runner.tar.gz "$RUNNER" && echo "$RUNNER_SHA  runner.tar.gz" | sha256sum -c
+          tar -xzf runner.tar.gz -C runner
+          curl -fsSL --retry 5 -o model.gguf "$MODEL" && echo "$MODEL_SHA  model.gguf" | sha256sum -c
+          server=$(find runner -name llama-server -type f | head -1)
+          LD_LIBRARY_PATH=$(dirname "$server") "$server" -m model.gguf -c 16384 -np 4 -t 4 --jinja --port 8080 > server.log 2>&1 &
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8080/health > /dev/null && break; sleep 2; done
+          python3 android/tools/lab/ask.py android/app/src/main/assets/scenarios.txt http://127.0.0.1:8080 asked-${{ matrix.part }}.jsonl ${{ matrix.part }} 6 || { tail -40 server.log; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "asked-${{ matrix.part }}", path: "asked-*.jsonl", if-no-files-found: ignore }

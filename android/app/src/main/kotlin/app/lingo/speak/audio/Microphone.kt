@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.MIC_RATE
 import kotlin.math.max
 
@@ -18,7 +19,8 @@ interface Microphone {
 
 /**
  * The raw microphone, without the phone's noise tricks: they distort the very sounds that have to
- * be judged.
+ * be judged. When it stops because the sound went another way, such as a headset that was plugged in,
+ * it is opened again.
  */
 class PhoneMicrophone : Microphone {
     private var record: AudioRecord? = null
@@ -33,12 +35,19 @@ class PhoneMicrophone : Microphone {
     }
 
     override fun read(frame: FloatArray) {
-        val r = record ?: error("microphone closed")
         var n = 0
+        var stopped = 0
         while (n < frame.size) {
+            val r = record ?: error("microphone closed")
             val got = r.read(frame, n, frame.size - n, AudioRecord.READ_BLOCKING)
-            check(got > 0) { "microphone stopped ($got)" }
-            n += got
+            if (got > 0) {
+                n += got
+                continue
+            }
+            check(++stopped <= 2) { "microphone stopped ($got)" }
+            BlackBox.note("o microfone parou ($got); abro de novo")
+            close()
+            open()
         }
     }
 
