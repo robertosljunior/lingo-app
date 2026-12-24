@@ -94,7 +94,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 45 | Repetição progressiva | **Parte.** `Chunks` já corta; sem ouvir, falar junto e tirar o texto | em parte · uma frase que sai bem volta com parte das palavras escondida e depois só com o começo; “falar junto” depende de fone e de um aparelho real |
 | 46 | Uma dica de cada vez | **Falta** | em parte · nas ligações: só o primeiro par separado, e o próximo passo treina aquele pedaço |
 | 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | feito: frases longas mostram onde respirar, com uma barra diferente do arco; se quase todas as pausas quebram uma ideia, o relatório diz, com um exemplo |
-| 48 | Ênfase que muda a mensagem | **Falta** | a fazer |
+| 48 | Ênfase que muda a mensagem | **Falta** | medido, fora do app: nenhuma das vozes prontas destaca uma palavra a pedido. Com maiúsculas, asteriscos ou pausas, em 6 vozes de cada tipo, o pico da melodia não vai para “blue” em “I asked for the BLUE one”. Sem uma voz que faça a diferença, não há contraste para ouvir |
 | 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | feito · numa conversa o final da frase nunca é erro; lendo, pergunta que desce e afirmação que sobe são só pistas fracas |
 | 50 | Provar transferência | **Falta** | em parte · a página de cada habilidade separa “Conversando”, “Lendo em voz alta” e “De ouvido”; medir a ligação entre palavras numa conversa depende da rede nova (147) |
 
