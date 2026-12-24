@@ -219,6 +219,13 @@
      "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-decoder-2.int8.onnx",
      "bytes": 58437011,
      "sha256": "cb2a6071cc62c24a907ae905313ede52fdad5bc29bbc6adaceafdde0f1ba83cd"
+    },
+    {
+     "path": "grammar/intent.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-3/intent.onnx",
+     "bytes": 31393427,
+     "sha256": "f46a4858ba4d42d658f733c9b18af115d2db5336b5af256b28563ed990889520",
+     "extra": true
     }
    ]
   },

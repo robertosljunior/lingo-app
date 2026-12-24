@@ -19,6 +19,7 @@ Os sons dos lugares	DEMAND (J. Thiemann, N. Ito, E. Vincent) e FSD50K (E. Fonsec
 A conversa livre	Gemma 4 E2B, do Google, com o motor LiteRT-LM	Apache 2.0	https://ai.google.dev/gemma
 As frases e traduções	Tatoeba, só de falantes nativos	CC BY 2.0 FR	https://tatoeba.org
 O dicionário de pronúncia	CMU Pronouncing Dictionary, da Universidade Carnegie Mellon	BSD de 2 cláusulas	http://www.speech.cs.cmu.edu/cgi-bin/cmudict
+Reconhecer os objetivos da conversa	Treinado para o Lingo a partir do bge-small-en-v1.5 (BAAI)	MIT	https://huggingface.co/BAAI/bge-small-en-v1.5
 Quando você termina de falar	Silero VAD	MIT	https://github.com/snakers4/silero-vad
 Os rostos	Pessoas inventadas: nenhuma existe. Retratos feitos com Z-Image-Turbo e movimentos com LivePortrait	Apache 2.0 e MIT	https://github.com/KwaiVGI/LivePortrait
 As letras	Gabarito, Atkinson Hyperlegible Next e Andika	SIL OFL 1.1	https://openfontlicense.org

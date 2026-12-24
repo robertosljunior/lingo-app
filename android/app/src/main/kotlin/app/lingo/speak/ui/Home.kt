@@ -185,7 +185,7 @@ private fun News(child: Boolean, modifier: Modifier = Modifier, onSeen: () -> Un
         Text("Novo no Lingo", style = T.strong, color = L.c.ink)
         val told = listOf(
             "Na ligação, toque numa palavra da legenda para ver o que ela quer dizer.",
-            "As pessoas lembram do que você escolheu e esperam quando você para para pensar.",
+            "Pergunte do seu jeito: as pessoas lembram do que você escolheu, e esperam quando você para para pensar.",
             "Se escapar português, alguém ajuda você a dizer em inglês.",
             "Em Progresso, veja como saem os seus dois sons de “i”, como em ship e sheep.",
         ) + if (child) emptyList() else listOf("Em Opções: notas em palavras no lugar de números, e interromper falando, para quem usa fone.")
