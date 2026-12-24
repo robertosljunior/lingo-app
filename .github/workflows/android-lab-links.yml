@@ -1,0 +1,107 @@
+# Can the sound tell whether two words were joined ("pick‿it‿up") or said in blocks? Sets the numbers with some
+# readers and voices, and judges them with others. See tools/lab/links.py.
+name: Android lab · links
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/links.py", ".github/workflows/android-lab-links.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-links-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  # One machine asks the volunteer mirrors once; the others get their share from here.
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: speech, key: links-speech-1 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          get() {
+            for m in https://openslr.trmal.net https://us.openslr.org https://www.openslr.org; do
+              curl -fsSL --retry 3 --retry-delay 20 "$m/resources/$1" | tar -xz -C "$2" && return 0
+              echo "$m did not deliver $1"
+            done
+            return 1
+          }
+          mkdir -p speech dev test
+          get 12/dev-clean.tar.gz dev
+          get 12/test-clean.tar.gz test
+          curl -fsSL --retry 5 -o marks.zip "https://zenodo.org/api/records/2619474/files/librispeech_alignments.zip/content"
+          unzip -l marks.zip | head -8
+          unzip -q marks.zip '*dev-clean*' -d dev-marks && unzip -q marks.zip '*test-clean*' -d test-marks
+          tar -cf speech/dev.tar dev dev-marks && tar -cf speech/test.tar test test-marks
+          mkdir l && get 101/speechocean762.tar.gz l
+          awk '{print $2}' l/speechocean762/test/wav.scp | cut -d/ -f1,2 | sort -u | sed 's|^|speechocean762/|' > voices.txt
+          tar -cf speech/learners.tar -C l speechocean762/resource speechocean762/test -T voices.txt
+          du -sh speech/*
+      - uses: actions/upload-artifact@v4
+        with: { name: links-speech, path: speech, retention-days: 2, compression-level: 0 }
+
+  measure:
+    needs: speech
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [fit-natives-0, fit-natives-1, fit-natives-2, fit-natives-3, check-natives-0, check-natives-1, check-natives-2, check-natives-3,
+               fit-voices-0, fit-voices-1, fit-voices-2, fit-voices-3, check-voices-0, check-voices-1, check-voices-2, check-voices-3, check-learners-0, check-learners-1, check-learners-2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - if: "!contains(matrix.part, 'voices')"
+        uses: actions/download-artifact@v4
+        with: { name: links-speech, path: speech }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          stage=${PART%%-*}; n=${PART##*-}
+          case $PART in
+            *natives*)
+              if [ $stage = fit ]; then d=dev; else d=test; fi
+              tar -xf speech/$d.tar
+              python $LAB/links.py read phone.onnx $A/lexicon.bin $d $d-marks "out/$PART.npz" $n 4 ;;
+            *voices*)
+              curl -fsSL --retry 5 "$TTS/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj
+              curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
+              python $LAB/links.py blocks phone.onnx $A/lexicon.bin vits-piper-en_GB-vctk-medium rp.txt $A/sentences.bin "out/$PART.npz" $stage $n 4 ;;
+            *learners*)
+              tar -xf speech/learners.tar
+              python $LAB/links.py learners phone.onnx $A/lexicon.bin speechocean762 "out/$PART.npz" $n 3 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with: { name: "measured-${{ matrix.part }}", path: out, retention-days: 14 }
+
+  decide:
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "measured-*", path: out, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python $LAB/links.py decide links.json out | tee links.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: links, path: "links.*" }
