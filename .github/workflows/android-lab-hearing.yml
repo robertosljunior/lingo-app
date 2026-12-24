@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: actions/download-artifact@v4
-        with: { pattern: "{bench,limits}*" }
+        with: { pattern: "{bench,limits,ruler}*" }
       - if: startsWith(matrix.part, 'natives') || startsWith(matrix.part, 'learners')
         uses: actions/download-artifact@v4
         with: { name: "speech-${{ startsWith(matrix.part, 'learners') && 'learners' || github.job == 'fit' && 'few' || 'test' }}", path: speech }
@@ -81,7 +81,7 @@ jobs:
               tar -xf speech/learners.tar
               python $LAB/habits.py learners speechocean762 "$out" $n 4 ;;
           esac
-          if [ $STAGE = fit ]; then python $LAB/habits.py candidates habits.json; else cp limits/habits.json habits.json; fi
+          if [ $STAGE = fit ]; then python $LAB/habits.py candidates habits.json; else cp limits/habits.json habits.json; cp ruler/calibration.json $A/; fi
           java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx habits.json "$out/list.jsonl" "$out/heard.jsonl"
           rm "$out"/*.wav
       - uses: actions/upload-artifact@v4
@@ -103,9 +103,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: limits, path: limits }
 
+  # Where the experts put their marks, told by 125 learners who are not in the exam.
+  ruler:
+    needs: [bench, decide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{bench,limits}*" }
+      - run: |
+          pip install -q soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do curl -fsSL --retry 3 --retry-delay 20 "$m/resources/101/speechocean762.tar.gz" | tar -xz && break; done
+          cp -r $A plain
+          python -c "import json; d = json.load(open('plain/calibration.json')); d.pop('spread', None); json.dump(d, open('plain/calibration.json', 'w'), separators=(',', ':'))"
+          python $LAB/habits.py learners speechocean762 heard/ruler 0 2 train
+          java -Dlingo.assets=plain -cp "bench/*" app.lingo.core.bench.Bench phone.onnx limits/habits.json heard/ruler/list.jsonl heard/ruler/heard.jsonl
+          mkdir ruler && cp plain/calibration.json ruler/ && python $LAB/spread.py ruler/calibration.json heard/ruler | tee ruler/ruler.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: ruler, path: ruler }
+
   # Other people, other voices and other sentences, with the limits already set.
   check:
-    needs: [bench, recordings, decide]
+    needs: [bench, recordings, decide, ruler]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy: { fail-fast: false, matrix: { part: [natives-0, natives-1, natives-2, british-0, british-1, british-2, british-3, american-0, american-1, american-2, american-3, learners-0, learners-1, learners-2, learners-3] } }

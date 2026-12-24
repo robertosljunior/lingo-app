@@ -296,14 +296,15 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
     shelf.close()
 
 
-def learners(root, out, shard, shards):
+def learners(root, out, shard, shards, part="test"):
+    """The people of "train" make the ruler of the marks (spread.py), those of "test" are the exam: nobody is in both."""
     import soundfile as sf
 
     scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
-    age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, "test", "spk2age")))}
-    spk = dict(l.split() for l in open(os.path.join(root, "test", "utt2spk")))
+    age = {k: float(v) for k, v in (l.split() for l in open(os.path.join(root, part, "spk2age")))}
+    spk = dict(l.split() for l in open(os.path.join(root, part, "utt2spk")))
     shelf = Shelf(out)
-    for l in open(os.path.join(root, "test", "wav.scp")).read().splitlines()[shard::shards]:
+    for l in open(os.path.join(root, part, "wav.scp")).read().splitlines()[shard::shards]:
         u, f = l.split()
         x, sr = sf.read(os.path.join(root, f), dtype="float64")
         s = scores[u]
@@ -565,7 +566,7 @@ if __name__ == "__main__":
     elif a[0] == "swaps":
         swaps(*a[1:8], int(a[8]), int(a[9]))
     elif a[0] == "learners":
-        learners(a[1], a[2], int(a[3]), int(a[4]))
+        learners(a[1], a[2], int(a[3]), int(a[4]), *a[5:6])
     elif a[0] == "decide":
         decide(a[1], a[2:])
     else:

@@ -5,7 +5,8 @@ usage: python spread.py <calibration.json> <results dirs of the learners...>
 The networks of calibrate.py know who speaks better than whom, but they are shy: a native speaker got
 86 and nobody ever got 100. This matches ranks: the best tenth of the learners gets what the experts
 gave to their best tenth, and so on. The order, and so the correlation with the experts, stays.
-The results must come from an app without a spread (the bench writes them; see habits.py).
+The results must come from an app without a spread (the bench writes them; see habits.py), and from learners who are not
+in the exam: until December 2026 they were the same people, and that the marks looked alike proved nothing.
 """
 from __future__ import annotations
 
