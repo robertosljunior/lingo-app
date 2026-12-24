@@ -1,0 +1,162 @@
+package app.lingo.speak.speech
+
+import android.app.ActivityManager
+import android.content.Context
+import app.lingo.core.content.Decency
+import app.lingo.core.content.MinimalPairs
+import app.lingo.core.content.SentenceBank
+import app.lingo.core.grammar.GrammarChecker
+import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.grammar.PieceTokenizer
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.GroupBook
+import app.lingo.core.scenario.ScenarioBook
+import app.lingo.core.speech.Calibration
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Habits
+import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.NotAssessedReason
+import app.lingo.core.speech.PronunciationAssessor
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpokenText
+import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
+import app.lingo.speak.models.ModelStore
+import app.lingo.speak.talk.Mind
+import app.lingo.speak.talk.MindGuard
+import app.lingo.speak.talk.mindFile
+import java.io.Closeable
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Dictionaries, sentences and situations shipped inside the app. Loaded once, on first use. */
+class Knowledge(private val context: Context) {
+    private fun open(name: String) = context.assets.open(name)
+    private fun text(name: String) = open(name).bufferedReader().use { it.readText() }
+
+    val lexicon: Lexicon by lazy { open("lexicon.bin").use(Lexicon::load) }
+    val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
+    val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
+    val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
+    val groups: GroupBook by lazy { GroupBook.parse(text("groups.txt")) }
+    val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION) }
+    /** Null until the limits of [Habits] are measured with it. */
+    val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
+    val pieces: PieceTokenizer by lazy { PieceTokenizer.load(text("grammar-vocab.tsv")) }
+}
+
+/** A model that is loaded when first needed and used by one task at a time. */
+class Slot<T : Closeable>(private val name: String, private val load: () -> T) {
+    private val lock = Mutex()
+    @Volatile private var value: T? = null
+    val loaded: Boolean get() = value != null
+
+    /** For what can be done while somebody else is using it, such as asking it to hurry. */
+    val current: T? get() = value
+
+    private fun get(): T = value ?: run {
+        val t = System.nanoTime()
+        BlackBox.note("carregando $name, ${BlackBox.memory()}")
+        load().also {
+            value = it
+            BlackBox.note("$name pronto em ${(System.nanoTime() - t) / 1_000_000} ms, ${BlackBox.memory()}")
+        }
+    }
+
+    suspend fun <R> use(block: (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(get()) } }
+
+    suspend fun <R> useSuspending(block: suspend (T) -> R): R = lock.withLock { withContext(Dispatchers.Default) { block(get()) } }
+
+    suspend fun warm() = use { }
+
+    suspend fun free() = lock.withLock {
+        value?.let {
+            withContext(Dispatchers.Default) { it.close() }
+            BlackBox.note("$name solto, ${BlackBox.memory()}")
+        }
+        value = null
+    }
+}
+
+/** Everything that listens, judges, speaks and thinks, all on the phone. */
+class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge) {
+    private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
+
+    private val net = Networks(context.assets, store::file)
+    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads) }
+    val phones = Slot("fonética") { PhoneModel(net, threads) }
+    val voices = Slot("vozes") { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    val grammar = Slot("gramática") { GrammarModel(net, knowledge.pieces, 2) }
+    val guard = MindGuard(context)
+    val mind = Slot("modelo de linguagem") { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
+
+    private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+    private val total by lazy { memory().totalMem }
+
+    /**
+     * Phones with little memory judge the sounds after the call, when the other models are gone. The
+     * language model takes as much as everything else together, so next to it only the largest phones
+     * can do both at once.
+     */
+    fun roomy(withMind: Boolean): Boolean = total > if (withMind) 11_000_000_000L else 7_000_000_000L
+    val hasMind: Boolean get() = mindFile(store) != null && guard.allowed && total > 5_000_000_000L
+
+    /** It is on the phone but was put to rest after taking the app down. */
+    val mindResting: Boolean get() = mindFile(store) != null && !guard.allowed
+
+    /** Asked right before a call: other apps may have taken the memory the language model needs. After a fall it asks for more. */
+    fun roomForMind(): Boolean = mind.loaded || memory().let { !it.lowMemory && it.availMem > 1_300_000_000L + guard.falls * 1_000_000_000L }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem, sigo o roteiro; ${BlackBox.memory()}") }
+
+    /**
+     * Asked when everything a call needs is awake and nobody has spoken yet. Close to the limit the
+     * system closes apps, and one this large is the first to go: better to give the language model back.
+     */
+    fun gasping(): Boolean = BlackBox.gasping().also { if (it) BlackBox.note("pouca memória com tudo carregado; ${BlackBox.memory()}") }
+
+    private suspend fun <R> timed(what: String, seconds: Float, block: suspend () -> R): R {
+        val t = System.nanoTime()
+        return block().also { BlackBox.note("$what: ${tenths(seconds)} s de fala em ${(System.nanoTime() - t) / 1_000_000} ms") }
+    }
+
+    suspend fun transcribe(pcm: FloatArray): String = Decency.meant(timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } })
+
+    suspend fun check(sentence: String): GrammarResult = grammar.useSuspending { GrammarChecker(it).check(sentence) }
+
+    /** Judges how [text] was said. What cannot be judged comes back as such, never as a low mark. */
+    suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment {
+        if (SpokenText.words(text).isEmpty()) return SpeechAssessment.NotAssessed(NotAssessedReason.NO_KNOWN_WORDS)
+        val post = timed("sons", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
+        return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
+    }
+
+    /** Speaks through [onPart] while the voice is still being made. */
+    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
+        val t = System.nanoTime()
+        var first = 0L
+        return voices.use { v ->
+            v.speak(p, text) { part, rate ->
+                if (first == 0L) first = (System.nanoTime() - t) / 1_000_000
+                onPart(part, rate)
+            }
+        }.also { BlackBox.note("voz de ${p.id}: começou em $first ms, ${tenths(it.seconds)} s em ${(System.nanoTime() - t) / 1_000_000} ms") }
+    }
+
+    private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
+
+    /** A call is going on, perhaps paused behind another app: its models must stay. */
+    @Volatile var busy = false
+
+    /** Called when the app goes to the background: the largest models are given back to the phone. */
+    suspend fun rest() {
+        if (busy) return
+        mind.free()
+        phones.free()
+        ears.free()
+        voices.free()
+        grammar.free()
+    }
+}

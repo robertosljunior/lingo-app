@@ -1,0 +1,72 @@
+# Uses the app like a person would, with all its models, on emulators with the memory of real phones,
+# and compares the first version with the current one. See tools/lab/phone/drive.py.
+name: Android lab · phone
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/phone/**", ".github/workflows/android-lab-phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VOICE: vits-piper-en_GB-vctk-medium-int8
+
+jobs:
+  use:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [now, android-v0.1.0]
+        memory: [6144, 8192]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Room for the models and the phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          df -h / /mnt; free -g
+      - name: What the learner says
+        run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
+          python android/tools/lab/phone/learner.py "$VOICE" words.txt mic
+      - name: The app
+        run: |
+          cp -r android/tools/lab/phone drive
+          if [ "${{ matrix.version }}" != now ]; then git checkout -q "${{ matrix.version }}"; fi
+          cd android && ./gradlew :app:assembleDebug --console=plain -q && ./gradlew --stop
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../app.apk && cp app/src/main/assets/models.json ../models.json
+          rm -rf app/build core/build ~/.gradle/caches
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: ${{ matrix.memory }}M
+          disk-size: 14000M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/drive.py app.apk models.json mic "phone-${{ matrix.version }}-${{ matrix.memory }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "phone-${{ matrix.version }}-${{ matrix.memory }}", path: "phone-*", retention-days: 14 }

@@ -1,0 +1,21 @@
+O ouvido que entende as palavras	Parakeet TDT 0.6B v2, da NVIDIA, preparado pelo projeto sherpa-onnx	CC BY 4.0	https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+O ouvido que escuta os sons	wav2vec2-xls-r-300m-english-phoneme, de mouthfool, convertido para o celular	Apache 2.0	https://huggingface.co/mouthfool/wav2vec2-xls-r-300m-english-phoneme
+O segundo ouvido	Treinado para o Lingo com gravações do LibriSpeech (V. Panayotov, G. Chen, D. Povey, S. Khudanpur)	CC BY 4.0	https://www.openslr.org/12
+As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101
+A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
+As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts
+A voz do Tom	Piper, treinado com gravações britânicas do Google (OpenSLR 83)	CC BY-SA 4.0	https://www.openslr.org/83
+As vozes de quem vive na Inglaterra	Piper, treinado com o CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://datashare.ed.ac.uk/handle/10283/3443
+A voz da Dorothy	Cori Samuel, leitora do LibriVox, no Hi-Fi TTS Dataset (NVIDIA), com o Piper	CC BY 4.0	https://www.openslr.org/109
+A voz do Arjun	O falante ksp do CMU ARCTIC (Universidade Carnegie Mellon), com o Piper	Uso livre, com aviso	http://www.festvox.org/cmu_arctic/
+As vozes de quem vive nos EUA	Piper, treinado com o LibriTTS-R (Google), feito de audiolivros do LibriVox	CC BY 4.0	https://www.openslr.org/141
+A voz da Aoife	Jenny (Dioco), uma voz irlandesa, com o Piper	Livre com crédito	https://github.com/dioco-group/jenny-tts-dataset
+A voz da Isla	Alba, uma voz escocesa da Universidade de Edimburgo, com o Piper	CC BY 4.0	https://datashare.ed.ac.uk/handle/10283/3270
+Os sons dos lugares	DEMAND (J. Thiemann, N. Ito, E. Vincent) e FSD50K (E. Fonseca e colegas, com sons do Freesound). A lista de quem gravou cada um está abaixo	CC BY 4.0, CC BY 3.0 e CC0	https://zenodo.org/records/1227121
+A conversa livre	Gemma 4 E2B, do Google, com o motor LiteRT-LM	Apache 2.0	https://ai.google.dev/gemma
+As frases e traduções	Tatoeba, só de falantes nativos	CC BY 2.0 FR	https://tatoeba.org
+O dicionário de pronúncia	CMU Pronouncing Dictionary, da Universidade Carnegie Mellon	BSD de 2 cláusulas	http://www.speech.cs.cmu.edu/cgi-bin/cmudict
+Quando você termina de falar	Silero VAD	MIT	https://github.com/snakers4/silero-vad
+Os rostos	Pessoas inventadas: nenhuma existe. Retratos feitos com Z-Image-Turbo e movimentos com LivePortrait	Apache 2.0 e MIT	https://github.com/KwaiVGI/LivePortrait
+As letras	Gabarito, Atkinson Hyperlegible Next e Andika	SIL OFL 1.1	https://openfontlicense.org
+As peças do app	ONNX Runtime, sherpa-onnx, AndroidX, Kotlin e Material Symbols	MIT e Apache 2.0	https://onnxruntime.ai

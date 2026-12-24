@@ -1,0 +1,127 @@
+# Speech laboratory: exports the phoneme model, scores speechocean762 with it and learns how
+# expert teachers grade. Nothing here ships in the app except the exported model and the small
+# calibration file; the recordings are only read. See docs/android-next/evidence/.
+name: Android lab · speech
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths:
+      - "android/tools/lab/ctc_gop.py"
+      - "android/tools/lab/prosody.py"
+      - "android/tools/lab/export_phone_model.py"
+      - "android/tools/lab/posteriors.py"
+      - "android/tools/lab/so762_features.py"
+      - "android/tools/lab/calibrate.py"
+      - "android/tools/lab/make_fixtures.py"
+      - ".github/workflows/android-lab-speech.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-speech-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATASET_URL: https://openslr.trmal.net/resources/101/speechocean762.tar.gz
+  DATASET_SHA256: 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: model
+          key: phone-model-${{ hashFiles('android/tools/lab/export_phone_model.py') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers onnx onnxruntime onnxscript huggingface_hub numpy
+          python android/tools/lab/export_phone_model.py model
+      - run: ls -la model && head -c 700 model/phone-en.json
+      - uses: actions/upload-artifact@v4
+        with: { name: phone-model, path: model, compression-level: 0 }
+
+  posteriors:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: "out-${{ matrix.shard }}.npz"
+          key: posteriors-${{ matrix.shard }}-${{ hashFiles('android/tools/lab/export_phone_model.py', 'android/tools/lab/posteriors.py', 'android/tools/lab/prosody.py') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
+        with: { name: phone-model, path: model }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install -q onnxruntime soundfile numpy
+          curl -sSL --retry 5 -o so762.tar.gz "$DATASET_URL"
+          echo "$DATASET_SHA256  so762.tar.gz" | sha256sum -c -
+          mkdir data && tar -xzf so762.tar.gz -C data
+          python android/tools/lab/posteriors.py data/speechocean762 model/phone-en.int8.onnx out-${{ matrix.shard }}.npz ${{ matrix.shard }} 8
+      - uses: actions/upload-artifact@v4
+        with: { name: "posteriors-${{ matrix.shard }}", path: "out-*.npz", compression-level: 0, retention-days: 14 }
+
+  calibrate:
+    needs: posteriors
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy
+      - uses: actions/download-artifact@v4
+        with: { pattern: "posteriors-*", path: posteriors }
+      - run: |
+          curl -sSL --retry 5 -o so762.tar.gz "$DATASET_URL"
+          echo "$DATASET_SHA256  so762.tar.gz" | sha256sum -c -
+          mkdir data && tar -xzf so762.tar.gz -C data speechocean762/resource speechocean762/train speechocean762/test
+          python android/tools/lab/calibrate.py data/speechocean762 posteriors out
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-calibration, path: out }
+
+  fixtures:
+    needs: calibrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POCKET: sherpa-onnx-pocket-tts-int8-2026-01-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
+      - uses: actions/download-artifact@v4
+        with: { name: phone-model, path: model }
+      - uses: actions/download-artifact@v4
+        with: { name: speech-calibration, path: cal }
+      - run: |
+          mkdir -p refs tts
+          curl -sSL --retry 5 -o tts.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$POCKET.tar.bz2" && tar -xjf tts.tar.bz2 -C tts
+          for v in p299 p345 p231; do curl -fsSL --retry 5 -o refs/${v}_023_enhanced.wav "https://huggingface.co/kyutai/tts-voices/resolve/main/vctk/${v}_023_enhanced.wav"; done
+          python android/tools/lab/make_fixtures.py model/phone-en.int8.onnx tts/$POCKET refs android/app/src/main/assets/lexicon.bin cal/calibration.json fixtures
+          ls -la fixtures
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-fixtures, path: fixtures }

@@ -1,0 +1,215 @@
+package app.lingo.core.talk
+
+import app.lingo.core.people.People
+import app.lingo.core.people.Person
+import app.lingo.core.scenario.GroupScene
+import app.lingo.core.scenario.Join
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.ScriptLine
+import app.lingo.core.speech.SpokenText
+import kotlin.random.Random
+
+/** One thing that happens on a call: somebody speaks, laughs, or a sound is heard ([who] is null). */
+data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, val laugh: Boolean = false, val sound: String? = null)
+
+/**
+ * A group call without a language model. The scene brings the jokes and the quarrels; this class
+ * makes them a talk: somebody always reacts to what the learner said, helps when they are lost, and
+ * the others go on by themselves when they are silent.
+ */
+class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default) {
+    class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false)
+
+    private val chosen = scene.choices.mapValues { it.value.random(random) }
+    private val used = HashSet<String>()
+    private var at = 0
+    private var pushes = 0
+    private var question = ""
+    private var asker: Person = cast.first()
+
+    fun open(): List<Cue> = beat()
+
+    /** The next written moment, for a language model to play in its own words; empty when the scene is over. */
+    fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
+
+    /** The learner said goodbye, and not in the first minute by mistake. */
+    fun leaving(heard: String): Boolean = SpokenText.words(heard).size <= 7 && at >= 3 && Talk.bye.containsMatchIn(heard.lowercase())
+
+    /** The learner is lost or wants to hear it again: the scene waits for them. */
+    fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.slowDown.containsMatchIn(it) } }
+
+    /** Hands the floor to the learner when nobody else did. */
+    fun invite(not: Person?): Cue = Cue(cast.filter { it != not }.random(random), invitations.random(random).replace("{name}", learner))
+
+    fun answer(heard: String): Answer {
+        val words = SpokenText.words(heard).map { it.lowercase() }
+        val text = words.joinToString(" ")
+        if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
+        if (leaving(heard)) return finish(emptyList())
+        when {
+            Talk.slowDown.containsMatchIn(text) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
+            Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
+        }
+        Talk.meaning.find(text)?.let { m ->
+            val w = m.groupValues.drop(1).first { it.isNotEmpty() }
+            return Answer(listOf(Cue(asker, "Good question! I'll put \"$w\" in your notes."), Cue(asker, question)))
+        }
+        val echo = scene.beats.getOrNull(at - 1)?.echoes?.firstOrNull { it.fits(text) }
+        if (echo == null && words.size <= 2 && pushes < 2 && !Talk.yesNo.containsMatchIn(question)) {
+            pushes++
+            return Answer(say(more))
+        }
+        val reaction = if (echo != null) perform(echo.line) else say(
+            when {
+                heard.trim().endsWith("?") || Talk.asksSomething.containsMatchIn(text) -> asked
+                Talk.sad.containsMatchIn(text) -> sorry
+                Talk.happy.containsMatchIn(text) -> glad
+                words.first() in setOf("no", "nope", "not", "never") -> noted
+                words.size >= 14 -> impressed
+                else -> neutral
+            },
+        )
+        return if (at >= scene.beats.size) finish(reaction) else Answer(reaction + beat())
+    }
+
+    /** The learner said nothing: first a kind word, then the others go on without making a fuss. */
+    fun silence(times: Int): Answer = when {
+        times <= 1 -> Answer(say(patient))
+        at >= scene.beats.size -> finish(emptyList())
+        else -> Answer(say(goOn) + beat())
+    }
+
+    private fun finish(before: List<Cue>) = Answer(before + say(goodbyes), ends = true)
+
+    private fun beat(): List<Cue> {
+        val out = scene.beats[at++].lines.flatMap(::perform)
+        val said = out.filter { it.who != null && it.text.isNotEmpty() }
+        (said.lastOrNull { '?' in it.text } ?: said.lastOrNull())?.let {
+            asker = it.who!!
+            question = question(it.text)
+        }
+        return out
+    }
+
+    private fun perform(l: ScriptLine): List<Cue> = perform(l, cast)
+
+    private fun perform(l: ScriptLine, people: List<Person>): List<Cue> = when (l.who) {
+        '!' -> listOf(Cue(null, "", Join.WITH, sound = l.text))
+        '*' -> people.mapIndexed { i, p -> Cue(p, "", if (i == 0) l.join else Join.WITH, laugh = l.laugh) }
+        else -> people.getOrNull(l.who - 'A')?.let { listOf(Cue(it, fill(l.text, people, it), l.join, l.laugh)) }.orEmpty()
+    }
+
+    private fun fill(text: String, people: List<Person>, speaker: Person): String = hole.replace(text) { m ->
+        val k = m.groupValues[1]
+        when {
+            k == "name" -> learner
+            k.length == 1 && k[0] in 'A'..'C' -> People.names(speaker.id, (people.getOrNull(k[0] - 'A') ?: people.first()).id)
+            k.length == 3 && k[1] == '>' -> People.calls(people[k[0] - 'A'].id, people[k[2] - 'A'].id)
+            k.length > 2 && k[k.length - 2] == ' ' -> (people.getOrNull(k.last() - 'A') ?: people.first()).female.let { woman ->
+                when (val word = k.dropLast(2)) {
+                    "she" -> if (woman) "she" else "he"
+                    "her" -> if (woman) "her" else "his"
+                    "him" -> if (woman) "her" else "him"
+                    else -> error("unknown word $word in a scene")
+                }
+            }
+            '/' in k -> k.split('/').random(random)
+            else -> chosen.getValue(k)
+        }
+    }
+
+    /** Ready-made lines: A is whoever asked the question, B is one of the others. */
+    private fun say(options: List<String>): List<Cue> {
+        val o = options.filter { it !in used }.ifEmpty { options.also { used.removeAll(it.toSet()) } }.random(random)
+        used += o
+        val people = listOf(asker) + cast.filter { it != asker }.shuffled(random)
+        return o.split(" | ").flatMap { perform(ScriptLine.parse(it), people) }
+    }
+
+    /** The question inside a line, with the few words before it when they are needed to understand it. */
+    private fun question(line: String): String = Regex("[^.!?]*\\?(?:\\s*[^.!?]{1,40}[.!?])?$").find(line)?.value?.trim() ?: line
+
+    companion object {
+        // Android wants the closing brace escaped too, unlike Java.
+        private val hole = Regex("\\{([^\\}]+)\\}")
+        private val notHeard = listOf("A: Sorry, {name}, we didn't catch that.", "B: I think we lost you for a second, {name}.", "A: {name}, the sound went away. Say it again?")
+        private val lostOnes = listOf("A: No problem, let me say it again.", "B: Me neither, sometimes. Say it again, {A}!")
+        private val more = listOf("B: Tell us more!", "A: Go on, {name}, we're listening.", "B: And why is that?", "A: Ooh. Why?")
+        private val asked = listOf("A: Good question! {B}? | B: Hmm. I think so, yes.", "B: Good question. I wanted to ask that too. | A: I'd say yes. Probably.", "A: Hmm, that depends. Let's find out together.", "B: I know! No, wait. I don't know. | A: [laugh] Let's find out.")
+        private val sorry = listOf("A: Oh no. I'm sorry, {name}. | B: That sounds hard.", "B: Oh, {name}. We're here, okay?", "A: I understand. That's not easy.")
+        private val glad = listOf("B: Ha, I love that!", "A: That's great! | B= Yes!", "B: Yes! Exactly!", "A: Nice one, {name}!", "B: Aww, that's lovely.")
+        private val noted = listOf("A: Okay, fair enough.", "B: Really? Okay!", "A: All right, no problem.", "B: [laugh] Honest. I like that.")
+        private val impressed = listOf("A: Wow, thank you for telling us all that.", "B: You explained that really well.", "A: Now I get it. {B}, you could learn something. | B: Hey!")
+        private val neutral = listOf("A: Okay, nice.", "A: Right, got it.", "B: Good answer.", "B: I was thinking the same.", "A: I see. {B}, did you hear that? | B: I did!", "B: Hmm, interesting.", "A: All right!", "B: I agree with {name}. | A: You always agree with {name}.")
+        private val invitations = listOf("What do you think, {name}?", "And you, {name}?", "How about you, {name}?", "What would you do, {name}?", "Do you agree, {name}?")
+        private val patient = listOf("B: Take your time, {name}.", "A: No hurry, {name}. What do you think?", "B: {name}, are you still there?", "A: Just a few words, {name}. Anything you like.")
+        private val goOn = listOf("B: You can tell us later. Let's go on!", "A: That's okay, {name}. Think about it. Let's go on.")
+        private val goodbyes = listOf(
+            "A: That was so much fun, {name}! | B= Bye, {name}! | A~ Bye! See you soon!", "A: We have to go now. Thank you, {name}! | B: Same time next week? | A~ Yes! Bye, {name}! | B= Bye!",
+            "B: I don't want to go! | A: [laugh] We'll call again. You were great, {name}! | B~ Bye bye!",
+        )
+    }
+}
+
+/**
+ * Reads what a language model writes for several people, such as "Mei: Hi! Noah: [laughs] No way!",
+ * and gives each sentence to its owner as soon as it is complete.
+ */
+class GroupLines(private val cast: List<Person>, learner: String, heard: String = "", private val random: Random = Random.Default) {
+    private val sentences = SentenceSplitter()
+    private val stop = Regex("(?i)^${Regex.escape(learner)}$")
+    private val said = SpokenText.words(heard).map { it.lowercase() }.toSet()
+    private var echo = false
+    /** A name and a colon count only where a line begins: "Be nice, Noah: it's her turn" is one person talking. */
+    private val tag = Regex("(?:^|\n)\\s*[*_]*(${(cast.map { it.name } + cast.map { it.fullName } + learner).distinct().sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})[*_]*\\s*:[*_]*\\s*", RegexOption.IGNORE_CASE)
+    private var who: Person = cast.first()
+    private var last: Person? = null
+    private var laughs = false
+
+    /**
+     * True once the model invented an answer for the learner: what follows is thrown away. Repeating
+     * what the learner has just said is harmless, and only that line is skipped.
+     */
+    var overstepped = false
+        private set
+
+    fun add(chunk: String): List<Cue> = sentences.add(chunk.replace("\n", " \n ")).flatMap(::read)
+    fun rest(): List<Cue> = sentences.rest()?.let(::read).orEmpty()
+
+    private fun read(sentence: String): List<Cue> {
+        val out = ArrayList<Cue>()
+        var from = 0
+        for (m in tag.findAll(sentence)) {
+            cue(sentence.substring(from, m.range.first))?.let { out += it }
+            from = m.range.last + 1
+            if (stop.matches(m.groupValues[1])) {
+                val words = SpokenText.words(sentence.substring(from)).map { it.lowercase() }
+                echo = words.isNotEmpty() && words.count { it in said } * 10 >= words.size * 6
+                if (!echo) overstepped = true
+            } else {
+                echo = false
+                cast.firstOrNull { it.name.equals(m.groupValues[1], true) || it.fullName.equals(m.groupValues[1], true) }?.let { who = it }
+            }
+        }
+        cue(sentence.substring(from))?.let { out += it }
+        return out
+    }
+
+    private fun cue(raw: String): Cue? {
+        if (overstepped || echo) return null
+        val laugh = laughter.containsMatchIn(raw)
+        val text = Prompts.clean(laughter.replace(raw, " ")).first.trim()
+        if (text.none { it.isLetterOrDigit() }) {
+            // A laugh alone joins the next words of the same person.
+            if (laugh) laughs = true
+            return null
+        }
+        val another = last != null && last != who
+        last = who
+        return Cue(who, text, if (another && text.count { it == ' ' } < 5 && random.nextFloat() < 0.5f) Join.OVER else Join.AFTER, laugh || laughs).also { laughs = false }
+    }
+
+    private companion object {
+        val laughter = Regex("""[\[(*]+\s*(?:\w+\s+)?(?:laugh|chuckl|giggl|snort)\w*[^\])*]{0,24}[\])*]+""", RegexOption.IGNORE_CASE)
+    }
+}

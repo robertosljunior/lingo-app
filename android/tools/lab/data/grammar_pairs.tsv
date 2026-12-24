@@ -1,0 +1,193 @@
+subject_missing	Is raining a lot today.	It's raining a lot today.|It is raining a lot today.
+subject_missing	Is very important for me.	It's very important for me.|It is very important for me.|It's very important to me.|It is very important to me.
+subject_missing	Was a very good movie.	It was a very good movie.
+subject_missing	I think is a good idea.	I think it's a good idea.|I think it is a good idea.
+there_is	Have many people in the office.	There are many people in the office.
+there_is	In my city have a big park.	In my city there is a big park.|In my city, there is a big park.|There is a big park in my city.
+there_is	Has a problem with my computer.	There is a problem with my computer.|There's a problem with my computer.
+age_have	I have thirty years old.	I am thirty years old.|I'm thirty years old.
+age_have	My son has ten years.	My son is ten years old.|My son is ten.
+be_state	I have hungry now.	I am hungry now.|I'm hungry now.
+be_state	She is with cold.	She is cold.|She has a cold.
+be_state	I am agree with you.	I agree with you.
+be_state	He is work in a bank.	He works in a bank.|He is working in a bank.
+sva	She work in a hospital.	She works in a hospital.
+sva	My brother live in Canada.	My brother lives in Canada.
+sva	He don't like coffee.	He doesn't like coffee.
+sva	The people is very friendly here.	The people are very friendly here.
+sva	My parents was at home yesterday.	My parents were at home yesterday.
+sva	Everybody know the answer.	Everybody knows the answer.
+sva	My boss have a new car.	My boss has a new car.
+aux_question	Where you work?	Where do you work?
+aux_question	What you think about this?	What do you think about this?
+aux_question	You like your job?	Do you like your job?
+aux_question	Why she left so early?	Why did she leave so early?
+aux_question	How much it costs?	How much does it cost?
+aux_question	When you arrived in London?	When did you arrive in London?
+aux_question	Did you went to the party?	Did you go to the party?
+aux_question	Does she likes pizza?	Does she like pizza?
+aux_question	What means this word?	What does this word mean?
+aux_negative	I no have time today.	I don't have time today.|I do not have time today.|I have no time today.
+aux_negative	I not understand the question.	I don't understand the question.|I do not understand the question.|I didn't understand the question.
+aux_negative	She didn't called me.	She didn't call me.
+aux_negative	I don't know nothing about it.	I don't know anything about it.
+past_tense	Yesterday I go to the beach.	Yesterday I went to the beach.
+past_tense	Last week I buy a new phone.	Last week I bought a new phone.
+past_tense	I was born in Brazil and I grow up there.	I was born in Brazil and I grew up there.
+past_tense	We eated pizza last night.	We ate pizza last night.
+past_tense	He teached me a lot.	He taught me a lot.
+past_tense	When I was a child I play soccer every day.	When I was a child I played soccer every day.
+present_perfect	I work here since two thousand and ten.	I have worked here since two thousand and ten.|I've worked here since two thousand and ten.|I've been working here since two thousand and ten.|I have been working here since two thousand and ten.
+present_perfect	I am living here for five years.	I have been living here for five years.|I've been living here for five years.|I have lived here for five years.|I've lived here for five years.
+present_perfect	I never went to New York.	I have never been to New York.|I've never been to New York.|I never went to New York.
+present_perfect	I have saw this movie.	I have seen this movie.|I saw this movie.
+present_perfect	She has went to the store.	She has gone to the store.|She went to the store.
+present_perfect	I know him since we were kids.	I have known him since we were kids.|I've known him since we were kids.
+since_for	I study English since three years.	I have studied English for three years.|I've been studying English for three years.|I have been studying English for three years.|I've studied English for three years.
+since_for	We are married since ten years.	We have been married for ten years.|We've been married for ten years.
+article_missing	I am engineer.	I am an engineer.|I'm an engineer.
+article_missing	She is very good teacher.	She is a very good teacher.
+article_missing	I bought new car last month.	I bought a new car last month.
+article_missing	Can you open window, please?	Can you open the window, please?
+article_missing	He is best player in the team.	He is the best player in the team.|He is the best player on the team.
+article_missing	I have meeting at ten.	I have a meeting at ten.
+article_extra	The life is beautiful.	Life is beautiful.
+article_extra	I love the music.	I love music.
+article_extra	I go to the work by bus.	I go to work by bus.
+article_extra	She plays the soccer on weekends.	She plays soccer on weekends.
+article_extra	The Brazil is a big country.	Brazil is a big country.
+article_a_an	I need a hour to finish.	I need an hour to finish.
+article_a_an	It was a interesting book.	It was an interesting book.
+preposition	I depend of my family.	I depend on my family.
+preposition	She is married with a doctor.	She is married to a doctor.
+preposition	We arrived in the airport at nine.	We arrived at the airport at nine.
+preposition	I will see you in Monday.	I will see you on Monday.|I'll see you on Monday.
+preposition	The meeting is in three o'clock.	The meeting is at three o'clock.
+preposition	I like to listen music.	I like to listen to music.|I like listening to music.
+preposition	I am waiting the bus.	I am waiting for the bus.|I'm waiting for the bus.
+preposition	He is good in math.	He is good at math.
+preposition	I am interested on this job.	I am interested in this job.|I'm interested in this job.
+preposition	I went in Paris last year.	I went to Paris last year.
+preposition	I asked for my boss a day off.	I asked my boss for a day off.
+preposition	Thank you for came today.	Thank you for coming today.
+preposition	Let's discuss about the project.	Let's discuss the project.
+preposition	She entered in the room.	She entered the room.
+preposition	I need to talk with you about the test in next week.	I need to talk to you about the test next week.|I need to talk with you about the test next week.
+word_order	I like very much this song.	I like this song very much.|I really like this song.
+word_order	She has a house big.	She has a big house.
+word_order	I can speak well English.	I can speak English well.
+word_order	Always I wake up early.	I always wake up early.
+word_order	I don't know where is the station.	I don't know where the station is.
+word_order	Can you tell me what time is it?	Can you tell me what time it is?
+word_order	It is a car red.	It is a red car.|It's a red car.
+plural	I have two brother.	I have two brothers.
+plural	There are many childs in the park.	There are many children in the park.
+plural	I visited three country last year.	I visited three countries last year.
+plural	The womans are waiting outside.	The women are waiting outside.
+plural	These informations are wrong.	This information is wrong.
+countable	Can you give me an advice?	Can you give me some advice?|Can you give me advice?|Can you give me a piece of advice?
+countable	I need some informations about the course.	I need some information about the course.
+countable	She has a lot of homeworks.	She has a lot of homework.
+countable	We bought new furnitures.	We bought new furniture.
+much_many	How much people are coming?	How many people are coming?
+much_many	I don't have many time.	I don't have much time.
+much_many	There are much cars in the street.	There are many cars in the street.|There are many cars on the street.|There are a lot of cars on the street.
+gerund_inf	I enjoy to cook at home.	I enjoy cooking at home.
+gerund_inf	I want learn English quickly.	I want to learn English quickly.
+gerund_inf	She stopped to smoke last year.	She stopped smoking last year.
+gerund_inf	I need go now.	I need to go now.
+gerund_inf	He suggested to leave early.	He suggested leaving early.
+gerund_inf	I am used to wake up early.	I am used to waking up early.|I'm used to waking up early.
+gerund_inf	I went to the store for buy milk.	I went to the store to buy milk.
+modal	I must to finish this today.	I must finish this today.
+modal	She can to swim very well.	She can swim very well.
+modal	You should to talk to him.	You should talk to him.
+modal	He cans help you.	He can help you.
+verb_pattern	I want that you help me.	I want you to help me.
+verb_pattern	My mother wants that I study more.	My mother wants me to study more.
+verb_pattern	He made me to laugh.	He made me laugh.
+verb_pattern	She said me the truth.	She told me the truth.
+verb_pattern	Can you explain me this?	Can you explain this to me?
+verb_pattern	He told that he was tired.	He said that he was tired.|He told me that he was tired.|He said he was tired.
+make_do	I need to make my homework.	I need to do my homework.
+make_do	I did a mistake in the report.	I made a mistake in the report.
+make_do	We made a party last weekend.	We had a party last weekend.|We threw a party last weekend.
+lexical	I lost the bus this morning.	I missed the bus this morning.
+lexical	Can you borrow me your pen?	Can you lend me your pen?|Can I borrow your pen?
+lexical	I will take a coffee with a friend.	I will have a coffee with a friend.|I'll have a coffee with a friend.|I will have coffee with a friend.
+lexical	I knew my wife in college.	I met my wife in college.
+comparative	My house is more big than yours.	My house is bigger than yours.
+comparative	This phone is more cheap.	This phone is cheaper.
+comparative	She is more taller than me.	She is taller than me.
+comparative	It is the most easy way.	It is the easiest way.|It's the easiest way.
+comparative	He is as tall than his father.	He is as tall as his father.
+pronoun	My wife and me went to the cinema.	My wife and I went to the cinema.
+pronoun	I like of him car.	I like his car.
+pronoun	Me and my friend we play games.	My friend and I play games.|Me and my friend play games.
+possessive	The car of my father is blue.	My father's car is blue.
+possessive	She lost your keys when she left her house.	She lost her keys when she left her house.
+relative	The man which called you is my boss.	The man who called you is my boss.|The man that called you is my boss.
+relative	This is the book who I told you about.	This is the book that I told you about.|This is the book I told you about.|This is the book which I told you about.
+adverb	She speaks English very good.	She speaks English very well.
+adverb	He drives very careful.	He drives very carefully.
+adverb	I work very hardly every day.	I work very hard every day.
+conditional	If I would have money, I would travel.	If I had money, I would travel.
+conditional	If I will see him, I will tell him.	If I see him, I will tell him.|If I see him, I'll tell him.
+conditional	If I was know that, I would help you.	If I had known that, I would have helped you.|If I knew that, I would help you.
+participle_adj	I am very boring in this class.	I am very bored in this class.|I'm very bored in this class.
+participle_adj	The movie was very interested.	The movie was very interesting.
+future	I will to travel tomorrow.	I will travel tomorrow.|I am going to travel tomorrow.
+future	I going to call you later.	I'm going to call you later.|I am going to call you later.
+progressive	What you are doing now?	What are you doing now?
+progressive	I am knowing the answer.	I know the answer.
+progressive	I studying for a test.	I'm studying for a test.|I am studying for a test.
+ok	I usually wake up at seven and have breakfast with my family.
+ok	Could you please repeat the question?
+ok	I've been learning English for about two years.
+ok	The meeting was moved to Thursday afternoon.
+ok	What do you do for a living?
+ok	I didn't see your message until this morning.
+ok	My sister lives in Porto Alegre with her two kids.
+ok	If I had more time, I would read more books.
+ok	She's been working from home since the pandemic.
+ok	That sounds like a great idea to me.
+ok	I'm looking forward to meeting your team.
+ok	How long does it take to get to the airport?
+ok	We should probably leave before it starts raining.
+ok	I don't really like spicy food, but I'll try it.
+ok	Have you ever been to Scotland?
+ok	He told me that the shop closes at six.
+ok	There are a few things I'd like to discuss with you.
+ok	I used to play the guitar when I was younger.
+ok	Let me know if you need any help with that.
+ok	My son is really into dinosaurs and space.
+ok	I had to cancel the trip because I got sick.
+ok	Do you mind if I open the window?
+ok	The food was delicious, but the service was a bit slow.
+ok	I'm not sure whether I should take the job.
+ok	Would you like something to drink?
+ok	It depends on the weather.
+ok	I work as a software engineer at a small company.
+ok	We went hiking last weekend and it was amazing.
+ok	Can I have the bill, please?
+ok	She asked me where I was from.
+ok	I think it's going to be a difficult year.
+ok	You're right, I should have called earlier.
+ok	My favorite subject at school is science.
+ok	I feel much better today, thank you.
+ok	Who's coming to dinner tonight?
+ok	I've already sent the report to my manager.
+ok	Turn left at the traffic lights and go straight on.
+ok	Nobody told me about the change.
+ok	I wish I could speak French as well.
+ok	It took me three hours to finish the homework.
+ok	Yeah, I guess so.
+ok	Not really, I prefer staying at home.
+ok	Well, it was nice talking to you.
+ok	I grew up in a small town near the coast.
+ok	What kind of music do you listen to?
+ok	The kids are playing outside in the garden.
+ok	I'd rather have tea than coffee.
+ok	By the time we arrived, the movie had already started.
+ok	One of my friends is moving to Australia next month.
+ok	That's exactly what I was thinking.

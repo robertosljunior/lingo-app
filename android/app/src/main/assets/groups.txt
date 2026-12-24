@@ -1,0 +1,1313 @@
+# Calls with several people. Format:
+# ## domain | title (pt) | place id | who the learner is | level 1-5 | kid or adult or all | who can play it: a+b, c+d+e
+# mission, goals, words: as in scenarios.txt
+# x: one / two / three     something that changes every time, used as {x}
+# A: speaks after the previous line   A~ cuts into its end   A= at the same time   *= everybody
+# [laugh] laughs   ! sound, played by the game or the place
+# {A} {B} {C} names   {A>B} what A calls B   {name} the learner   {one/two} picks one
+# {she B} {her B} {him B} the right word for B: she or he, her or his, her or him
+# ? word|word => A: said only when the learner used one of these words
+# --  the learner speaks here
+# Lines of C are dropped when only two people play.
+
+## friends | O mundo de blocos | game | a player on the team | 1 | kid | mei+noah, zoe+noah, marcus+zoe, noah+rohan, noah+camila
+mission: Construir um abrigo com o time antes que a noite chegue.
+goals: Say what you want to build | Tell the team what you need | Decide what to do about the zombies
+words: build, dig, wood, night, careful
+thing: a castle / a tree house / a tall tower / a house under the water
+find: a cave full of gold / a lost treasure map / a baby dragon / a secret door
+A: Okay, we are all in! {name}, can you hear us?
+B~ Hi, {name}! You're on my team!
+! pop
+B: So, what are we building? I want {thing}!
+? castle|house|tower|tree => A: Yes, {name}! Best idea ever.
+? don't know|not sure => B: That's fine. We can start with a wall.
+--
+! dig
+A: Wait, wait. We need wood first, and stone for the walls.
+B= I'll get the wood!
+A: Ha, okay. {name}, what will you bring us?
+? wood|stone|glass|gold => B: Cool! Put it here, next to me.
+--
+B: Oh no, it's getting dark! They always come at night!
+A~ [laugh] {B}, don't run away again!
+B: I'm not running! I'm... walking very fast.
+A: {name}, zombies are coming! What should we do?
+? run|hide|go => B: See? {name} wants to run too!
+? fight|hit|attack => A: Oh, {name} is brave!
+? close|door|wall => A: The door! Quick, close the door!
+--
+! hurt
+B: Ouch! One of them got me!
+*= [laugh]
+A: That's a chicken, {B}. A very small chicken.
+B: It was a scary chicken! {name}, are you afraid of any animals?
+? spider|snake|dog|shark|bee|bird => A: Oh, me too. Especially at night.
+? no|not => B: Wow. You're braver than me.
+--
+! levelup
+A: Hey, look! {B} found {find}!
+B~ Mine! I saw it first!
+A: We share everything, remember? {name}, what should we do with it?
+? sell|keep|share|open|use => A: Good plan. I'm writing that down.
+--
+A: Look at our house! It's a little bit... strange.
+B= It's beautiful!
+A: [laugh] Okay, okay, it's beautiful. {name}, what do you like most about it?
+--
+B: Next time, let's build a whole city!
+A~ With a pizza shop!
+B: {name}, what is the first thing you want in our city?
+
+## friends | Corrida de kart | game | a driver in the race | 2 | all | sofia+camila, mei+noah, lily+rohan, marcus+zoe, tom+rohan
+mission: Disputar a corrida e tirar sarro (de leve) dos adversários.
+goals: Say which driver you choose | Say what is happening in the race | Say how you feel after the race
+words: fast, turn, behind, win, slow down
+track: the ice road / the jungle road / the moon road / the candy road
+A: Everybody ready? I'm choosing the turtle. He's slow, but he's polite.
+B~ I'm the monkey! The monkey always wins!
+A: The monkey never wins, {B}. {name}, who are you today?
+? cat|dog|dragon|princess|robot|car|dinosaur => B: Ooh, good one! But I'm still faster.
+--
+! countdown
+A: Three, two, one... go!
+B= Go, go, go!
+! coin
+B: I'm first! I'm first! Bye-bye, everybody!
+A: Watch out, there's a banana on the road! {name}, where are you now?
+? behind|last|slow => A: Don't worry, I'm behind you. I drove into a tree.
+? first|front|winning => B: What? No way! How did you do that?
+--
+! hurt
+B: Hey! Who threw that at me?
+A~ [laugh] It wasn't me!
+B: It was you! I can see you laughing!
+A: {name}, tell the truth. Was it you or me?
+? me|i did|yes => B: I knew it! I'm coming for you!
+? not|wasn't|no => B: Then it was {A}. It's always {A}.
+--
+A: Okay, last lap, on {track}. This is my favourite part.
+B: I know a shortcut! Follow me, {name}!
+A~ Don't do it, {name}! The last time, {B} fell off the road.
+B= That was one time!
+A: So, {name}, do you follow {B}, or do you stay on the road with me?
+? follow|shortcut => B: Yes! Hold on!
+? stay|road|with you => A: Smart choice. Slow and polite.
+--
+! win
+B: Nooo! I was so close!
+A: [laugh] The turtle did it! The polite turtle!
+B: I want to play again. {name}, what happened to you at the end?
+--
+A: That was a great race. {B}, say "good game".
+B: Good game. But my game was better.
+A: {name}, what do you play with your friends or your family?
+
+## adventure | A torre impossível | game | a player trying to reach the top | 2 | kid | zoe+noah, lily+rohan, noah+rohan, zoe+camila
+mission: Chegar ao topo da torre ajudando os amigos.
+goals: Tell a friend where to jump | Ask for help | Say what you will do at the top
+words: jump, left, right, careful, wait
+floor: made of jelly / full of lava / made of ice / covered with moving boxes
+A: This is the hardest tower in the game. I tried it fifty times.
+B~ Fifty? I tried it a hundred times!
+A: And did you finish it?
+B: [laugh] No.
+A: {name}, have you ever played a game like this?
+? yes|yeah|sure => B: Great, then you go first!
+? no|never|not => A: That's okay. We'll help you.
+--
+! pop
+B: Careful, this floor is {floor}! Don't stop moving!
+A= Jump! Jump now!
+! hurt
+B: Aaah! I fell again!
+A: {name}, you're the only one still up there! Where are you going to jump, left or right?
+? left => B: Left? Okay... yes! It's safe!
+? right => B: Right? Okay... yes! It's safe!
+--
+A: Wait for us, {name}! We're coming!
+B: I need somebody to hold the door. It closes very fast.
+A~ I can't, I'm stuck behind a box.
+B: {name}, can you help me? Tell me when I should run!
+? now|go|run => B: I made it! You're the best!
+? wait => B: Okay, waiting, waiting... now? Yes! I made it!
+--
+A: Look down. No, don't look down.
+B= I looked down! Why did I look down?
+A: [laugh] {name}, what's the scariest thing you've ever done?
+? high|roller|dark|swim|jump|fly => B: Wow, I'd never do that. Well, maybe with you.
+--
+! levelup
+B: We're at the top! We did it! We really did it!
+A~ I can't believe it!
+A: Okay, we can write one message on the wall for everybody to see. {name}, what do we write?
+--
+B: I'm so hungry now. Falling is hard work.
+A: You fell forty times, {B}.
+B~ Thirty-nine!
+A: {name}, what do you usually eat when you play?
+
+## friends | Quem é o espião? | party | one of the players | 3 | all | olivia+aoife+tom, mei+marcus+priya, grace+leila+sofia, amina+lindiwe+olivia
+mission: Descobrir quem não sabe o lugar secreto, só fazendo perguntas.
+goals: Ask a question to find the spy | Defend yourself | Say who you think the spy is and why
+words: secret, suspicious, clue, guess, pretend
+A: Right, the rules. We all have a card with the same place on it. But one of us is the spy, and the spy's card is empty.
+B: So the spy has to pretend.
+C~ I'm not the spy, by the way.
+A: [laugh] Nobody asked, {C}!
+B: {name}, you start. Is it a place where people wear special clothes?
+? yes|uniform|suit|coat|maybe|sometimes => A: Interesting. Very careful answer.
+? no|not => C: Hmm. I don't know about that...
+--
+A: My turn. {B}, how often do you go there?
+B: Oh... not every day. But I'd like to.
+C~ That's a spy answer!
+B= It is not!
+A: {name}, do you believe {B}?
+? yes => B: Thank you! Finally, a real friend.
+? no|don't => B: What? After everything I did for you?
+--
+C: Let me ask {name} something.
+A: {name}, would you take a child to this place? Why?
+? yes|sure|of course => B: That's what I would do too.
+? no|never => A: Wow. That tells me a lot.
+--
+B: You're all looking at me. Why are you all looking at me?
+A: Because you're drinking your water very fast.
+B~ I'm thirsty!
+*= [laugh]
+A: {name}, ask anyone a question. Try to catch the spy.
+--
+A: Okay, time to vote. I think it's {B}. Sorry, {B}.
+B: I think it's {A}! Too many questions!
+A= Me?
+B: {name}, who do you think it is, and why?
+--
+! win
+A: Turn your cards over! And the spy is... me!
+B: I knew it! I said it! Did you hear me?
+A: [laugh] You were so sure, and nobody listened.
+B: {name}, are you good at lying, or does your face tell everything?
+
+## friends | Que bicho eu sou? | home | the one who guesses | 2 | all | lindiwe+amina, lily+rohan, olivia+lily, marcus+zoe, dorothy+tom, isla+lindiwe
+mission: Adivinhar os animais e inventar um para eles adivinharem.
+goals: Ask yes or no questions | Make a guess | Describe an animal without saying its name
+words: wild, heavy, feathers, dangerous, guess
+animal: a penguin / an owl / a hippo / an octopus / a camel
+A: I'm thinking of an animal. You two can ask me questions, but I only say yes or no.
+B~ Is it a dog?
+A: No! {B}, you always say dog.
+B: One day it will be a dog, and I will win.
+A: {name}, your turn. Ask me something about it.
+? big|large|small|little|tall => A: Hmm... yes. That's a good question.
+? fly|wing|swim|water => A: Good one! I would say yes. Well, a little bit.
+--
+B: Does it live in a house with people?
+A: I really hope not!
+*= [laugh]
+A: One more question, {name}, and then you have to guess.
+--
+B: I know! I know! It's a dog!
+A: It's not a dog! It's {animal}!
+B= I was going to say that!
+A: {name}, have you ever seen one? Where?
+? zoo|tv|park|film|movie|video => B: Me too! It looked right at me.
+? no|never => A: You have to. They're wonderful.
+--
+A: Now it's your turn, {name}. Think of an animal, and tell us about it. Don't say the name!
+--
+B: Can it be a dog? Please say it's a dog.
+A: [laugh] I think I know. Is it something you would like to have at home?
+--
+A: You're good at this. {B}, what do you say?
+B: I say I need a dog.
+A: {name}, which animal is most like you? Tell us why.
+? cat|lion|dog|bird|monkey|sloth|bear|horse => B: Ha! I can see that. Same eyes.
+
+## home | Domingo em família | kitchen | a guest at the family lunch | 2 | all | tom+dorothy, sofia+camila, priya+rohan, marcus+zoe, arjun+priya
+mission: Participar do almoço de domingo sem tomar partido (ou tomando).
+goals: Talk about a dish from your family | Say who cooks best at home | Offer to help
+words: recipe, salt, taste, set the table, dessert
+dish: soup / chicken / rice / potatoes
+! dishes
+A: {name}, you're just in time! We're making {dish}.
+B~ I'm the boss today!
+A: {B} is not the boss. {B} is... tasting everything.
+B: Somebody has to do it! {name}, what do you eat at home on Sundays?
+? rice|beans|barbecue|meat|chicken|pasta|lasagna|fish => A: Oh, that sounds delicious. Now I'm hungrier.
+--
+A: Mmm. Does this need more salt?
+B: No!
+A= I think it does.
+B: Last time you put in so much salt that we drank water all night.
+A: [laugh] That's true. {name}, who's the best cook in your family?
+? mother|mom|mum|grandmother|grandma => B: Of course. It's always them.
+? me|i am|myself => A: Really? Then you're cooking next Sunday!
+? father|dad|brother|husband|wife|sister => A: Lucky you!
+--
+! microwave
+B: Something smells funny.
+A: Oh no. The bread!
+B~ I told you! I told you about the bread!
+A: It's fine! It's just... very, very brown. {name}, have you ever burned anything in the kitchen?
+? yes|once|yeah|burned => B: Ha! So it's not only us.
+? no|never => A: Never? I don't believe you.
+--
+A: Okay, everybody has to do something. {B}, set the table, please.
+B: I did it yesterday!
+A: Yesterday we ate pizza on the sofa.
+B: Exactly. I carried the pizza.
+A: {name}, how can you help us today?
+? wash|dishes|clean => B: You wash the dishes? You can stay forever!
+? cook|cut|make|dessert => A: Wonderful. The kitchen is yours.
+--
+B: So, what's for dessert?
+A: We haven't started lunch yet!
+B= I'm just asking!
+A: [laugh] {name}, what's your favourite dessert? {B} wants ideas.
+--
+A: This is nice. All of us at the same table. Well, almost.
+B: Next time {name} brings the food!
+A: What do you think, {name}? What would you cook for us, and how do you make it?
+
+## friends | Festa surpresa | home | the third member of the secret team | 2 | all | olivia+aoife, marcus+zoe, grace+leila, mei+noah, amina+lindiwe, isla+aoife
+mission: Planejar a festa sem que o aniversariante descubra.
+goals: Suggest a place or a day | Offer to bring something | Help to keep the secret
+words: surprise, cake, invite, hide, keep a secret
+who: Tom / Priya / Elena / Sofia
+A: Are you alone, {name}? Nobody can hear this.
+B: It's {who}'s birthday next week, and we're planning a surprise party!
+A~ Shh! Not so loud!
+B: Sorry. A surprise party.
+A: {name}, where should we do it?
+? house|home|my place => B: Perfect. Nobody will think of that.
+? park|beach|restaurant|garden|bar => A: Ooh, I like that. If it doesn't rain.
+--
+B: I can make the cake.
+A: No!
+B= Why not?
+A: Because last year your cake was a rock with candles.
+B: [laugh] It was a little hard. A little.
+A: {name}, what can you bring?
+? cake => A: You bring the cake! Thank you. Thank you so much.
+? music|songs|playlist => B: Yes! We need good music.
+? drinks|juice|food|snacks|balloons => A: Great, one thing less on my list.
+--
+A: Now the hard part. How do we get {who} there?
+B: We say that I broke my leg!
+A~ We can't say that!
+B: Okay, my arm.
+A: {name}, help us. What can we say?
+--
+! phone
+B: Oh no. Oh no, no, no. {who} is calling me right now!
+A: Don't answer!
+B= I have to answer!
+A: {name}, quick! What does {B} say?
+? busy|sleeping|call|later|shower|work => B: Good, good. Okay, I sent a message. My hands are shaking!
+--
+A: We need a present too. {who} already has everything.
+B: Not a good singing voice.
+*= [laugh]
+A: {name}, what's the best present you've ever got?
+--
+A: So we have a place, a cake that people can eat, and a story.
+B: I'm so excited! I won't sleep!
+A: {name}, one last thing. What do we all shout when the door opens?
+
+## home | Quem quebrou o vaso? | home | the judge of the family | 3 | all | priya+rohan, olivia+lily, sofia+camila, mei+noah, marcus+zoe
+mission: Ouvir os dois lados e decidir quem conta a verdade.
+goals: Ask what happened | Ask for details | Say what you decided and why
+words: broke, happened, fell, truth, promise
+animal: the cat / the wind / a very small bird / the neighbour's dog
+! glass
+A: Good, {name} is here. We need a judge. Somebody broke my favourite vase.
+B: It wasn't me!
+A~ I didn't say it was you.
+B: Well, your eyes said it.
+A: {name}, ask {B} where {she B} was this morning. Go on, please.
+? where|what => B: I was in my room. All morning. Reading. Very quietly.
+--
+A: Reading? The book was upside down!
+B: I read like that. It's harder.
+A: [laugh] No, no, I'm not laughing. I'm angry.
+B: You are laughing!
+A: {name}, what else do you want to know?
+? ball|play|playing => B: What ball? There was no ball. Who told you about the ball?
+? time|when => B: At about ten. I mean, I don't know. Why ten?
+--
+B: Okay, I'll tell you what happened. I heard a noise, and it was {animal}.
+A: {animal}? In our living room?
+B= Yes! It ran in, it broke the vase, and it left.
+A: And it closed the door?
+B: It was very polite.
+A: {name}, do you believe that story? Why?
+? yes => B: Thank you, {name}! I always liked you.
+? no|don't => A: Me neither. Not one word.
+--
+A: Tell me, {name}. When you were little, did you break anything important?
+? yes|once|broke|window|phone|glass => B: See? Everybody breaks things!
+? no|never => B: I don't believe that. Not even a cup?
+--
+B: Okay, okay! It was me. I was dancing. I'm really sorry.
+A: Oh, come here. Thank you for telling me.
+B~ So I'm free?
+A: Ask the judge! {name}, what should {B} do now?
+? clean|buy|pay|wash|help|fix => A: That's fair. Very fair.
+? nothing|free => B: Yes! Best judge ever!
+--
+A: You know what? I never liked that vase very much.
+B: What?
+*= [laugh]
+A: {name}, is there something in your house that you secretly don't like?
+
+## friends | Que filme vamos ver? | home | a friend on the sofa | 1 | all | grace+leila, marcus+zoe, tom+dorothy, olivia+aoife, sofia+camila, isla+olivia
+mission: Fazer todo mundo concordar com um filme.
+goals: Say what kind of film you like | Say why you don't like one | Help them choose
+words: funny, scary, boring, actor, popcorn
+A: Okay, film night! What do we want? Something funny?
+B: Something with dinosaurs!
+A~ We watched dinosaurs last week.
+B: And it was great!
+A: {name}, what kind of films do you like?
+? funny|comedy|comedies => A: Thank you, {name}! Somebody with good taste.
+? scary|horror => B: Oh no. I'll need a pillow. And a light.
+? action|adventure => B: Yes! Cars, jumps, everything!
+? love|romantic|romance => A: Aww. I'll bring the tissues.
+--
+B: I found one. It's about a man who talks to his fridge.
+A: And what does the fridge say?
+B: It's a very cold story.
+*= [laugh]
+A: {name}, tell us about a good film you saw.
+--
+A: That sounds good. How long is it? I always fall asleep.
+B= You do! You always do!
+A: I don't sleep. I watch with my eyes closed.
+B: {name}, do you ever fall asleep in front of the TV?
+? yes|always|sometimes => A: You see? It's normal.
+? no|never => B: Good. Then you can wake {A} up.
+--
+! microwave
+B: The popcorn is ready! Salt or sugar?
+A: Salt!
+B= Sugar!
+A: {name}, please say salt.
+? salt => A: Thank you. I love you all, but especially {name}.
+? sugar|sweet => B: Yes! Two against one!
+? both => B: Both? That's... actually brilliant.
+--
+A: Shh, it's starting. Phones away, please.
+B: Who's that? Is he the bad guy?
+A~ It's been ten seconds, {B}!
+B: He has a bad moustache. I'm sure it's him.
+A: {name}, do you talk during films or are you a quiet person?
+--
+B: Well, that was the best film of my life.
+A: You say that every week.
+B: And it's always true!
+A: So, {name}, what did you think? And what do we watch next week?
+
+## home | Um bichinho novo | home | the friend who helps to decide | 1 | all | sofia+camila, olivia+lily, marcus+zoe, priya+rohan
+mission: Ajudar a família a escolher um animal de estimação.
+goals: Say which pet is best | Say what the pet needs | Choose a name
+words: pet, feed, walk, cute, noisy
+A: {name}, help me, please. {B} wants a pet.
+B~ I want a pony!
+A: We live in a flat.
+B: A small pony!
+A: {name}, what pet is good for a small home?
+? cat => B: A cat is good. But can I ride it?
+? dog => B: A dog! Yes! Please, please, please!
+? fish => A: Fish! Quiet and clean. I like it.
+? bird|hamster|rabbit|turtle => A: Hmm, that's a nice idea.
+--
+B: I will take care of it every day. I promise!
+A: You also promised to water the plants.
+B: The plants are... sleeping.
+A: [laugh] The plants are dead, {B}!
+B= They're sleeping!
+A: {name}, do you have a pet? Tell us about it.
+? yes|have|dog|cat => B: Oh, how cute! I want to meet your pet!
+? no|don't => B: No? Then we can share the pony!
+--
+A: A pet needs food, water, and somebody to clean up after it.
+B: That's your job.
+A~ My job?
+B: You're good at it!
+A: {name}, what do you think? What should {B} do every day?
+? feed|food|walk|clean|play|wash => A: Exactly. Did you hear that, {B}?
+--
+! dog
+B: Listen! That's the neighbour's dog. His name is Mister Pants.
+A: What a name.
+B: It's a great name! {name}, we need a name for our pet. What do you like?
+--
+A: You know what? I like that name.
+B= Me too!
+A: Oh. We agree. That never happens.
+B: So is it a yes? Say yes, say yes!
+A: {name}, should I say yes?
+? yes|sure|of course|say yes => B: Yay! You're my best friend!
+? no|not => B: Noooo! {name}, why?
+--
+A: All right. We start with a small one.
+B: And next year, the pony.
+A: {name}, please never talk to {B} about elephants. What's your favourite animal, by the way?
+
+## tech | A vovó no celular | home | the patient helper | 2 | all | tom+dorothy, amina+dorothy, olivia+dorothy
+mission: Ensinar a Dorothy a mandar uma foto sem que ninguém perca a paciência.
+goals: Explain what to tap | Check if it worked | Say something nice to her
+words: tap, screen, send, button, camera
+A: {name}, thank goodness. {B} wants to send a photo, and I've explained it four times.
+B: You explained it very fast, love.
+A~ I didn't!
+B: Like a train. {name}, dear, I'm holding the phone. What do I do first?
+? open|tap|press|touch|camera|click => B: Oh! Something opened. It's full of little pictures.
+--
+B: Now I can see a face. An old face. Who is that?
+A: That's you! That's your camera.
+B: Oh dear.
+*= [laugh]
+A: {name}, tell her how to take the picture.
+? button|circle|press|tap|touch|white => B: I did it! It made a funny little noise.
+--
+B: I've got a lovely picture of my thumb.
+A: Again?
+B= It's a very good thumb!
+A: {name}, what kind of photos do you take?
+? family|food|dog|cat|friends|nature|selfie => B: How nice. I'd love to see one of those.
+--
+B: And how do I send it to my friend Margaret? Do I need a stamp?
+A: No stamp! She delivered letters for forty years. She always thinks about stamps.
+B~ Stamps are beautiful!
+A: Your turn, {name}. How does she send it?
+? send|share|tap|arrow|button|contact|message => B: It says "delivered". Without a postwoman!
+--
+! phone
+B: She answered! Margaret sent me a yellow face that is crying.
+A: It's crying because it's laughing.
+B: That makes no sense at all.
+A: {name}, which of those little faces do you use most? What does it mean?
+--
+B: You're a good teacher, {name}. Better than some people.
+A: I'm right here!
+B= I know, love.
+B: {name}, is there anything you find difficult to learn? Maybe I can help you.
+
+## travel | Arrumando a mala | home | the friend with the list | 2 | all | leila+grace, priya+rohan, sofia+camila, aoife+olivia
+mission: Ajudar a fechar uma mala que não fecha.
+goals: Say what they really need | Say what they can leave at home | Ask about the trip
+words: pack, suitcase, need, heavy, leave
+place: a beach in Portugal / the mountains / New York / a small island
+A: We leave in one hour, and the suitcase doesn't close.
+B~ I'm sitting on it! It still doesn't close!
+A: We're going to {place} for three days, not three years.
+B: You never know! {name}, what do you always take when you travel?
+? clothes|charger|phone|book|toothbrush|camera|passport => A: That one! {B}, did you take that?
+--
+A: Let's take things out. One: six pairs of shoes.
+B: They're all different!
+A: You have two feet.
+B= Two very elegant feet!
+A: [laugh] {name}, how many pairs of shoes do you need for three days?
+? one|two => A: Thank you! A normal person.
+? three|four|five|six => B: You understand me, {name}.
+--
+B: Okay, the shoes can stay. But I need this.
+A: Is that... a frying pan?
+B: What if the hotel has no pan?
+A: {name}, please explain to {B} what a hotel is.
+--
+A: What about the weather? Did anybody look at the weather?
+B= No.
+A: [laugh] Great. {name}, what do we need if it rains? And if it's hot?
+? umbrella|coat|jacket|hat|sunscreen|boots => B: I'll get it! Don't close anything!
+--
+B: Passports?
+A: In my bag.
+B~ Tickets?
+A: On my phone.
+B: Your phone is in the kitchen.
+A: Oh. {name}, have you ever forgotten something important on a trip?
+? yes|once|forgot => B: I would cry. I would sit down and cry.
+? no|never => A: Can you come with us? Please?
+--
+! zip
+A: It's closed! It's really closed!
+B: Nobody breathe.
+A: {name}, we'll bring you something. What would you like from {place}?
+
+## work | O projeto atrasado | meeting | the person in charge of the website | 3 | adult | priya+mei, priya+marcus+mei, leila+priya, mei+grace+priya, arjun+mei+priya
+mission: Explicar o atraso e sair da reunião com um plano.
+goals: Explain why the work is late | Ask the team for something you need | Agree on a new date
+words: deadline, delay, finish, priority, on track
+A: Good morning, everyone. Can you all see my screen?
+B: We can see your holiday photos, {A}.
+A= Oh! Sorry! One second.
+C: Nice beach, though.
+A: [laugh] Okay. There. Now, {name}, the website. How is it going?
+? late|delay|problem|behind => B: Don't worry. My part is a bit late too.
+? good|well|fine|great|ready => A: Really? Then I'm confused. The plan says we're a week behind.
+--
+B: To be fair, we changed the design three times.
+A~ Twice!
+B: Three times. I have the drawings, and the tears.
+A: Fair enough. {name}, what is the hardest part right now?
+--
+A: I understand. What do you need from us to finish it?
+B: And please say "more time", because I need it too.
+? time|week|days => B: Yes! Thank you, {name}!
+? help|people|person|someone => A: I can find somebody for a few days. Would that be enough?
+--
+C: Can I say something? The client called me yesterday. Twice.
+A: The client wants to see something on Friday. Anything.
+B= Friday? This Friday?
+A: This Friday. {name}, what could we show them?
+? page|design|part|first|demo|prototype => B: That's a good idea. I can make it look nice by Thursday.
+--
+A: So, a new date. I was thinking of the end of the month.
+B: Which month?
+A: This one, {B}!
+*= [laugh]
+A: {name}, is that realistic for you? Be honest.
+? yes|sure|ok|think so => A: Excellent. I'm writing it down before you change your mind.
+? no|not|hard|difficult => A: Thank you for being honest. Then let's say two weeks more.
+--
+A: Great. Let me check if I understood. Who can sum up the plan?
+B~ Not me, I'm eating.
+A: {name}, would you do it? Just two or three sentences.
+
+## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus, arjun+leila
+mission: Convencer a pessoa séria e a pessoa simpática ao mesmo tempo.
+goals: Introduce yourself | Give a real example of something you solved | Ask them a good question
+words: experience, strength, challenge, team, opportunity
+A: Thank you for joining us, {name}. I'm {A}, and this is {B}.
+B: Hello! Don't be nervous. {A} looks serious, but it's only the face.
+A~ It is a professional face.
+A: Let's begin. Could you tell us a little about yourself?
+--
+A: Thank you. Your résumé is quite interesting. But I see a gap of six months.
+B: I had a gap of six months too. It was called "sleeping".
+A: {B}, please.
+B= Sorry, sorry.
+A: {name}, what do you do when you have to learn something completely new?
+--
+B: My turn! I like stories. Tell us about a time when everything went wrong.
+A: And, more importantly, what you did about it.
+--
+A: That is a good example. What did the other people on the team say about it?
+B: Did anybody bring cake? In a good team, somebody brings cake.
+A~ That is not on our list of questions, {B}.
+B: It should be!
+A: So, {name}, what is it like to work with you?
+? friendly|calm|organised|organized|patient|quiet|fun => B: I like that. We need more of that here.
+--
+A: One last question from me. Why should we choose you?
+B: No pressure at all.
+--
+B: I have a good feeling about this. {A} smiled. Did you see it?
+A: I did not smile.
+B= There! Again!
+A: [laugh] All right. {name}, do you have any questions for us?
+? salary|money|pay => A: A fair question. We'll send you all the details today.
+? team|people|day|office|home => B: Great question! It's a small team, and nobody eats lunch alone.
+
+## work | Clientes que não concordam | cafe | the designer they hired | 3 | adult | tom+dorothy, tom+priya, aoife+olivia, elena+grace
+mission: Entender o que os dois querem e propor algo que agrade a ambos.
+goals: Ask what each one wants | Suggest an idea that works for both | Agree on the next step
+words: wall, colour, cosy, modern, budget
+colour: green / dark blue / yellow / orange
+A: So, {name}, this is the place. We want it to look new for the summer.
+B: But not too new.
+A= Very new.
+B: [laugh] You see the problem.
+A: {name}, what would you like to know first?
+? colour|color|like|want|style|budget => B: Now that is a good question.
+--
+A: I see white walls, a lot of light, very modern.
+B~ Like a hospital!
+A: Not like a hospital!
+B: I want it to be warm, with old pictures and a big clock.
+A: {name}, can we do both? How?
+--
+B: Oh, I like that. Didn't I say we should listen to {name}?
+A: You said nothing!
+B= I thought it very loudly.
+A: What about the colour? I'm thinking of {colour}.
+B: {colour}! People are going to eat in here!
+A: {name}, please, what colour do you suggest?
+? white|blue|green|yellow|red|grey|gray|brown|orange => A: Hm. I can see it. I can really see it.
+--
+! dishes
+A: Sorry about the noise, we're still open. Now, the money.
+B: We don't have a lot of it.
+A~ We have some!
+B: Some. Not a lot.
+A: {name}, how can we make it look good and not spend too much?
+? paint|used|old|second|plants|light => B: Clever! I like people who save money.
+--
+A: How long would it take?
+B: And can we stay open? My regulars get lost without their table.
+--
+A: Do you know what? I think we have a plan.
+B: We agree? Write down the date!
+*= [laugh]
+A: {name}, what happens next? What do you need from us?
+
+## work | Primeiro dia no time | office | the new person on the team | 2 | adult | mei+priya, grace+leila, marcus+elena, priya+amina, arjun+priya
+mission: Se apresentar e descobrir como tudo funciona.
+goals: Say what you did before | Ask how something works | Accept an invitation
+words: desk, password, lunch, break, colleague
+! typing
+A: Welcome, {name}! This is your desk, that's the kitchen, and that's {B}.
+B~ Hi! I'm more important than the kitchen.
+A: The kitchen has coffee.
+B: Okay, it's a fair fight. {name}, what did you do before you came here?
+--
+B: Oh, interesting! You'll be useful. I mean, welcome.
+A: [laugh] Every new person hears that. {name}, is there anything you want to ask?
+? wifi|password|computer|internet => B: The password is on the wall. Don't tell anyone it's on the wall.
+? lunch|eat|break|coffee => A: Lunch is at twelve thirty. The good cake disappears at twelve thirty-one.
+? toilet|bathroom => A: Down the hall, on the left.
+--
+! printer
+A: Do you hear that? That's the printer. Don't talk to it. Don't touch it.
+B: It can smell fear.
+*= [laugh]
+A: {name}, what machine always gives you trouble?
+? computer|printer|phone|car|washing => B: Same here. We should start a club.
+--
+A: We have a short meeting every Monday, and cake every Friday.
+B= I only remember the cake.
+A: {name}, are you a morning person or a night person?
+? morning => A: Wonderful. You can open the office!
+? night => B: Finally! Nobody speaks to me before ten, okay?
+--
+B: A few of us are having dinner on Thursday. Nothing fancy.
+A: {B} sings after dinner. You have been warned.
+B~ People love it!
+A: Would you like to come, {name}?
+? yes|love|sure|of course => B: Yes! Do you sing? Say you sing.
+? no|can't|sorry|busy => A: No problem. There's always another Thursday.
+--
+A: So, that's everything. Any first impressions of us? Be kind.
+B: Be honest!
+
+## shopping | Escolhendo um presente | store | the friend who has good taste | 2 | all | sofia+grace, olivia+lily, marcus+zoe, tom+priya, leila+grace, isla+aoife, arjun+priya
+mission: Escolher um presente que agrade a todos, dentro do orçamento.
+goals: Ask who the present is for | Give your opinion about each option | Choose one and say why
+words: present, expensive, useful, wrap, receipt
+who: my mother / our teacher / a neighbour / our boss
+A: {name}, look at us on the camera. We're in the shop, and we need help.
+B: We need a present for {who}, and we have ten minutes!
+A~ And twenty dollars.
+B: And twenty dollars. {name}, what do you want to know?
+? like|likes|old|age|hobby => A: Good question. Loves tea, hates noise, and already has everything.
+--
+A: Okay, option one. This lamp. It looks like a duck.
+B= It's perfect!
+A: It's a duck with a light in its head, {B}.
+B: Exactly!
+A: {name}, what do you think of the duck?
+? love|cute|funny|nice|like => B: Ha! I told you! The duck wins!
+? ugly|no|horrible|don't => A: Thank you. I was starting to feel alone.
+--
+B: Option two. A candle that smells like... soup?
+A: Let me smell. Oh. Oh no.
+*= [laugh]
+A: Who makes these things? {name}, what's the worst present you've ever got?
+--
+A: Option three is a book. A book is always good.
+B~ A book is always boring.
+A: {B}! You don't read, that's the problem.
+B: I read the menu every day.
+A: {name}, is a book a good present? Why?
+? yes|good|love => A: I like you more and more, {name}.
+? no|boring|depends => B: Exactly what I think.
+--
+! till
+A: They're closing the shop. We have to decide.
+B: The duck, the soup, or the book?
+A: {name}, it's your decision. Which one, and why?
+--
+B: Done! Do we need the receipt?
+A: Yes, just in case.
+B: Nobody returns a duck!
+A: {name}, what would you like for your next birthday? We're here anyway.
+
+## shopping | A lista do mercado | supermarket | the one who has the list | 1 | all | marcus+zoe, elena+grace, sofia+camila, aoife+priya, mei+noah
+mission: Ditar a lista por vídeo e não deixar que esqueçam nada.
+goals: Say what they need to buy | Say how many or how much | Answer their questions about the food
+words: milk, eggs, a bag of, how many, cheap
+fruit: mangoes / strawberries / oranges / bananas
+! beep
+A: Okay, we're in the supermarket. {name}, you have the list. What do we need?
+B~ Chocolate!
+A: Chocolate is not on the list.
+B: {name} hasn't read it yet!
+? chocolate => B: Ha! You see? It's on the list!
+? milk|bread|eggs|rice|beans|cheese|meat|fruit => A: Got it. Next to the bread, I think.
+--
+A: How many do we need?
+B: Ten!
+A= Not you, {B}.
+B: I was helping.
+A: {name}, how many?
+? one|two|three|four|five|six|ten|kilo|bag|box => A: Perfect. It's in the basket.
+--
+B: Look, {fruit}! They look so good!
+A: They're a bit expensive today.
+B: But they're smiling at me.
+A: [laugh] Fruit doesn't smile. {name}, what fruit do you like?
+? mango|banana|apple|orange|strawberry|strawberries|grapes|pineapple|watermelon => B: Me too! Let's get that one.
+--
+! trolley
+A: {B}, slow down with the trolley!
+B: I'm a driver! Beep, beep!
+A~ Careful! Oh, sorry, sir.
+A: {name}, who goes shopping in your family?
+? me|i do|myself => B: Alone? You can buy so much chocolate!
+? mother|mom|mum|father|dad|wife|husband => A: Say thank you to them from us.
+--
+A: I think I forgot something. What was the last thing on the list, {name}?
+--
+! till
+B: The line is so long! Can we play a game?
+A: Good idea. We each say one thing in this shop. I say "cheese".
+B= I say "chocolate"!
+A: Of course you do. {name}, your turn. And what are you going to cook with all this?
+
+## food | Uma pizza para todos | restaurant | the hungry friend | 1 | all | mei+noah, priya+rohan, leila+grace, marcus+zoe, amina+lindiwe
+mission: Fazer um pedido que agrade a mesa inteira.
+goals: Say what you like on a pizza | Say what you can't eat | Order for everybody
+words: cheese, slice, without, thirsty, share
+! dishes
+A: I'm so hungry. Let's get one big pizza for all of us.
+B~ With pineapple!
+A: No pineapple. Never pineapple.
+B: You're no fun. {name}, what do you like on your pizza?
+? pineapple => B: Yes! I love you, {name}!
+? cheese|chicken|ham|pepperoni|mushroom|tomato|sausage|onion => A: Good. Normal. Thank you.
+--
+A: Is there anything you don't eat, {name}? {B} doesn't eat anything green.
+B= That's not true! I ate a pea once.
+A: [laugh] One pea! In your whole life!
+? no|nothing|everything => A: Wonderful. The easy one.
+? fish|meat|onion|milk|nuts|mushrooms => B: Me neither. We can sit together.
+--
+B: Can we get two pizzas? One for me, and one for you.
+A: How hungry are you?
+B: I could eat the table.
+A: {name}, one or two?
+? one => A: One. Let's be reasonable.
+? two|three => B: Two! The people have spoken!
+--
+A: And drinks? {name}, something cold?
+? water|juice|soda|lemonade|coke|tea => B: Same for me, please. The big one.
+--
+A: Here comes the waiter. {name}, your English is great, so you order for us!
+B~ Say please!
+A: Say all of it: the pizza, the drinks, everything.
+--
+! glass
+B: This is so good. This is the best day of my life.
+A: You have cheese on your nose.
+*= [laugh]
+A: {name}, what's the best thing you ate this week?
+
+## travel | Voo atrasado | airport | the third traveller | 3 | all | leila+grace, aoife+olivia, sofia+grace, marcus+zoe, isla+aoife, arjun+leila
+mission: Passar o tempo, resolver o que fazer e não perder o portão.
+goals: Ask what is happening | Suggest something to do while you wait | Decide where to sleep if the flight is cancelled
+words: delayed, gate, boarding, cancelled, luggage
+A: {name}, over here! Did you hear? The flight is delayed.
+B: Again! First one hour, now three!
+A~ Three hours is nothing. I once waited eleven.
+B: You're not helping, {A}. {name}, what did the screen say?
+? cancelled => B: Cancelled? Don't say that word!
+? gate|late|delayed|hour|hours|time => A: Okay. So we have time for a coffee.
+--
+A: Let's be positive. What can we do here for three hours?
+B: Sleep on the floor.
+A= Eat!
+B: Sleep and then eat.
+A: {name}, any ideas?
+? eat|food|coffee|drink => A: You see? {name} is a professional.
+? shop|shops|walk|game|cards|sleep|movie|talk => B: Fine, but I'm staying near the plug.
+--
+B: Look at that man. He has made a bed with his jackets.
+A: That's not a bed, that's a hotel.
+*= [laugh]
+A: {name}, what's the longest you've ever waited for something?
+--
+! chime
+A: Shh! They're saying something. Did anybody understand?
+B: Not a word. It sounded like a robot under water.
+A: {name}, can you ask that lady at the desk? What will you say to her?
+? excuse|could|when|gate|sorry|please => B: That was perfect. So polite!
+--
+B: What if they cancel it?
+A: Then we find a hotel, or we go home and try tomorrow.
+B~ I'm not going home. I have already said goodbye to my plants.
+A: [laugh] {name}, what would you do?
+? hotel|home|stay|bus|car|train => A: Agreed. That's the plan, then.
+--
+! chime
+B: That's us! Gate twelve! Run!
+A: Walk, {B}. They won't leave without the pilot.
+B= Run!
+A: {name}, tell us when we land: what's the first thing you want to do there?
+
+## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia, isla+lindiwe
+mission: Guiar o carro até o lugar certo sem brigas.
+goals: Give directions | Say what you can see on the map | Choose a place to stop
+words: turn, left, right, straight, stop
+A: We are not lost.
+B: We passed that cow twenty minutes ago.
+A~ All cows look the same!
+B: That one waved at me. {name}, you have the map. Where are we?
+? don't know|no idea|lost => B: I knew it. We live here now.
+? road|near|next|river|town|city|street => A: See? {name} knows exactly.
+--
+A: Okay, there's a corner coming. {name}, left or right?
+B= Left!
+A: I asked {name}!
+? left => B: I said left! I always say left!
+? right => A: Right it is. Sorry, {B}.
+? straight => A: Straight on. Easy.
+--
+! horn
+B: That car is angry with us.
+A: He can wait. I'm driving like a grandmother on purpose.
+B: Can we have music, please?
+A: {name}, what do we listen to? No sad songs.
+? rock|pop|samba|country|jazz|rap|sertanejo|classical => B: Oh yes! Turn it up!
+--
+B: I'm hungry. I'm bored. Are we there yet?
+A: We left forty minutes ago.
+B: That's a year in my world.
+A: [laugh] {name}, what do you do on long trips?
+? sleep|music|read|game|talk|look => B: I tried that. It worked for five minutes.
+--
+A: Look, there's a place to stop. Toilets, coffee, and a giant plastic chicken.
+B~ I need a photo with the chicken!
+A: {name}, do we stop or do we go on?
+? stop|yes|break|coffee|eat => B: Yes! Chicken, here I come!
+? go on|continue|no|don't => A: Good. We'll be there before dark.
+--
+! doorbell
+A: And... we're here! I told you! Never lost!
+B: We're at the wrong house, {A}.
+*= [laugh]
+A: {name}, that was a great trip. Where do you want to go next, and who sits in front?
+
+## travel | Praia ou montanha? | home | the friend who breaks the tie | 3 | all | grace+sofia+leila, olivia+aoife+priya, marcus+mei+leila, amina+lindiwe+olivia, isla+aoife+olivia
+mission: Decidir a viagem do grupo quando ninguém concorda.
+goals: Say which one you prefer and why | Compare two places | Convince somebody to change their mind
+words: rather, cheaper, crowded, relax, adventure
+A: Right, we need to decide today. Beach or mountains?
+B= Beach!
+C= Mountains!
+A: [laugh] Every year. Every single year. {name}, you're the only calm person here. What do you prefer?
+? beach|sea => B: Yes! That's what I'm talking about!
+? mountain|mountains => C: Thank you! Fresh air, no sand in my sandwich.
+? both|city|don't => A: Oh no, a third opinion.
+--
+B: Think about it. Sun, sea, and nothing to do.
+A: Nothing to do for a week? I'd go crazy.
+B~ That's called a holiday, {A}.
+A: {name}, what do you like to do on holiday? Do you rest, or do you run around?
+? rest|sleep|relax|nothing => B: You see? Rest!
+? walk|see|visit|explore|run => A: Finally! Somebody who gets out of bed.
+--
+C: Last year the hotel had a goat. In the corridor.
+B: That goat was lovely!
+A~ That goat ate my hat!
+*= [laugh]
+A: {name}, what's the strangest thing that happened to you on a trip?
+--
+A: Okay, let's talk about money. The beach is more expensive.
+B: Not in May!
+A: In May it rains.
+B= It rains on mountains too!
+A: {name}, help. How can we have a good trip and not spend too much?
+? camp|friend|cook|cheap|early|bus => C: That's actually smart.
+--
+B: What if we choose a place with both? A mountain next to the sea.
+A: Does that exist?
+B: {name}, you know the world. Is there a place like that in your country?
+? rio|brazil|yes|santa|florianopolis => A: Brazil! Why didn't we think of Brazil?
+--
+A: That settles it. I can't believe we agree.
+C: Write it down. Quick, before {B} changes everything.
+A: So, {name}, tell us the plan. Where are we going, when, and what do we do first?
+
+## health | Treino em grupo | gym | the new person in the class | 2 | all | sofia+grace, sofia+marcus, sofia+camila, sofia+tom
+mission: Sobreviver ao primeiro treino e fazer amigos.
+goals: Say how you feel | Say what exercise you like or hate | Set a small goal
+words: warm up, breathe, stretch, tired, stronger
+! whistle
+A: Good morning, team! Are we ready to move?
+B: No.
+A~ That's the spirit!
+B: [laugh] I came here for the music.
+A: {name}, welcome! How are you feeling today?
+? tired|sleepy|bad|sick => A: That's okay. We start slowly, and you stop when you need to.
+? good|great|fine|well|ready => A: I love that energy!
+--
+A: Arms up, and breathe in. And down. {B}, that's not your arm.
+B= It's part of my arm!
+A: {name}, do you do any exercise? Tell me about it.
+? walk|run|gym|football|soccer|swim|bike|dance|yoga => A: That's great. You're already doing something.
+? no|nothing|never|don't => B: Me neither. Stand next to me.
+--
+A: Okay, ten jumps! One, two, three...
+B: Ten! Finished!
+A~ That was four!
+B: I jump in my heart.
+*= [laugh]
+A: {name}, how many did you do?
+--
+B: Water. I need water. I can see a light.
+A: That's the window, {B}. Drink something, everybody.
+A: {name}, what is harder for you: getting up early, or eating well?
+? early|up|morning => B: Morning is a terrible invention.
+? eating|food|eat|sweets|chocolate => A: One small change a week. That's my secret.
+--
+A: Now everybody chooses the next exercise. {B}?
+B: Sitting.
+A: Sitting is not an exercise.
+B= It is if you do it slowly!
+A: {name}, you choose. What do we do next?
+--
+A: And we're finished! Well done, everybody!
+B: I did it! I'm alive!
+A: {name}, let's set a small goal together. What do you want to be able to do in one month?
+
+## sports | Vendo o jogo juntos | stadium | a fan on the sofa | 2 | all | tom+rohan, marcus+zoe, amina+tom, priya+rohan, arjun+rohan
+mission: Torcer, discutir o lance e aceitar o resultado.
+goals: Say which team you support | Say what just happened | Say what you think of the referee
+words: goal, score, referee, miss, team
+A: Quiet, quiet, it's starting! Who has the crisps?
+B~ I have them. They're mine now.
+A: {name}, sit down, sit down. Which team do you support at home?
+? flamengo|corinthians|palmeiras|santos|gremio|cruzeiro|vasco|botafogo|inter => A: Ooh, a big one! We've heard of them.
+? none|no|don't|not => B: Then you can support mine! We always lose, but we have good songs.
+--
+! cheer
+B: Goal! Goal! Did you see that?
+A= What a goal!
+B: From so far away! {name}, tell me you saw that! What happened?
+? kick|shot|ball|ran|scored|head => A: Exactly like that. Beautiful.
+? no|didn't|missed => B: You looked at your phone, didn't you?
+--
+A: That was not a foul! Referee! Open your eyes!
+B: He can't hear you, {A}.
+A: He can feel me!
+*= [laugh]
+B: {name}, do you shout at the TV too?
+? yes|always|sometimes => A: Of course! It helps the team.
+? no|never => B: Can you teach {A}, please?
+--
+B: It's half-time. I'm going to be a football player.
+A~ Last week you were going to be a drummer.
+B: A drummer who plays football.
+A: {name}, what did you want to be when you were little? Or now?
+? doctor|teacher|player|singer|pilot|astronaut|police|vet => B: That's so cool! Do you have the clothes?
+--
+A: Two minutes left. I can't look. Tell me when it's over.
+B: They're running, they're running, he's alone, he shoots...
+! cheer
+A= What? What happened?
+A: {name}, what happened? Did he score?
+? yes|goal|scored => A: Yes! I love everybody in this room!
+? no|missed|didn't => A: No! My heart. My poor heart.
+--
+B: That was the best game ever.
+A: My voice is gone.
+A: {name}, next time, who else should we invite? And what do we eat?
+
+## school | Trabalho de ciências | school | a member of the group | 2 | kid | lily+rohan, zoe+noah, zoe+camila, lily+zoe
+mission: Decidir o experimento e quem faz o quê.
+goals: Suggest an experiment | Say which part you will do | Practise what to say to the class
+words: volcano, experiment, plant, mix, explain
+A: Okay, group meeting! The project is for Friday. Today is Thursday.
+B: Friday? Tomorrow Friday?
+A~ I told you last week!
+B: I thought it was a dream. {name}, do you have any ideas?
+? volcano => A: A volcano! Everybody loves a volcano!
+? plant|plants|water|robot|rocket|magnet|space|planet => B: Cool! I know a video about that.
+? no|don't|not => A: Okay, no panic. We think together.
+--
+B: Can we make something that explodes?
+A: The teacher said no explosions. She looked at you when she said it.
+B= She looked at everybody!
+A: [laugh] {name}, what do we need for our experiment?
+? water|paper|vinegar|salt|sugar|bottle|glass|plastic|box => A: I have that at home. I think.
+--
+A: Who does what? I can write.
+B: I can press the button.
+A: There's no button, {B}.
+B~ Then I'll make a button!
+A: {name}, which part do you want to do?
+? draw|drawing|paint => B: Great, because my drawings look like potatoes.
+? write|writing => A: We can write it together!
+? talk|speak|explain => B: Thank you! I hate talking in front of the class.
+--
+! schoolbell
+B: Oh no, the break is over. We only have two minutes!
+A: Quick! {name}, explain our project in one sentence. Pretend I'm the teacher.
+--
+A: That was good! "Very interesting," says the teacher.
+B: "And who made this beautiful button?" says the teacher.
+*= [laugh]
+A: {name}, what's your favourite subject at school? And the worst one?
+? math|maths|science|history|art|english|geography => B: Mine too! Well, one of them.
+--
+A: If we win, there's a prize. A trip to the museum!
+B: Or pizza. I hope it's pizza.
+A: {name}, what prize would you like?
+
+## school | Aluno novo no recreio | school | the new kid | 1 | kid | zoe+camila, lily+rohan, zoe+noah, lily+camila
+mission: Fazer dois amigos antes de o sinal tocar.
+goals: Say your name and where you are from | Ask them a question | Choose a game to play
+words: new, play, game, friend, lunch
+! ball
+A: Hi! You're new, right? What's your name?
+B~ I'm {B}! This is {A}!
+A: Let them speak, {B}!
+? name|i'm|i am => B: Nice name! I like it.
+--
+B: Where are you from?
+A: Do you speak another language?
+B= Say something! Say something!
+? brazil|portuguese|sao paulo|rio => A: Brazil! That's so far away! Is it hot there?
+--
+A: {B} thinks all new kids have a secret.
+B: They do! My secret is under my hat.
+A: It's a sandwich.
+B~ Don't tell!
+*= [laugh]
+A: {name}, what do you have for lunch?
+? sandwich|fruit|apple|juice|rice|cookies|cake => B: Yum! Do you want to change with me?
+--
+A: Do you want to play with us? We have ten minutes.
+B: Hide and seek!
+A= Football!
+B: {name}, you choose!
+? hide|seek => B: Yes! Close your eyes and count!
+? football|soccer|ball => A: Yes! You're on my team!
+? tag|run => B: I'm so fast. You can't catch me!
+--
+B: You're good at this! Do you have brothers or sisters?
+? yes|brother|sister => A: Me too. Are they noisy?
+? no|don't => B: You can have mine. Really. Take him.
+--
+! schoolbell
+A: That's the bell. We have to go.
+B: Sit with us tomorrow! Do you want to?
+A: {name}, what do you want to play tomorrow?
+
+## stories | História em roda | night | one of the storytellers | 3 | all | olivia+lily, aoife+priya, dorothy+tom, olivia+aoife+lindiwe, lily+rohan, isla+aoife
+mission: Inventar juntos uma história, uma frase de cada vez.
+goals: Add something surprising to the story | Describe a character | Invent the ending
+words: suddenly, once, meanwhile, door, ending
+place: an empty hotel / a lighthouse / an old train / a library with no doors
+A: Let's tell a story together. Everybody adds a little bit. I'll start.
+A: Once, on a very cold night, somebody knocked on the door of {place}.
+B~ Oh, I like this already.
+A: {name}, who was at the door? What did they look like?
+--
+B: My turn, my turn. And this person was carrying a small box, and the box was... breathing.
+A= Breathing?
+B: Very slowly.
+A: [laugh] Why are you like this? {name}, what was in the box?
+? cat|dog|baby|dragon|animal|bird => B: I was hoping you would say that.
+? nothing|empty|air => A: Ooh. That's even scarier.
+--
+A: Suddenly, all the lights went out!
+B: And somebody laughed. It was me, sorry.
+A~ Not now, {B}!
+A: {name}, what did they do next?
+? ran|run|hid|hide => B: Of course they did. I'd run too.
+? light|candle|phone|lamp => A: And in that small light, they saw a letter on the floor.
+--
+B: They found a letter. It was a hundred years old, and it had their names on it!
+A: I've got goosebumps. Look at my arm!
+C= Me too!
+A: {name}, what did the letter say?
+--
+A: This is the best one we've ever made.
+B= Much better than the one about the potato.
+A: That was your story, {B}!
+B: Exactly. {name}, we need an ending. How does it finish?
+--
+A: The end! Everybody clap!
+C= Bravo!
+B: I'm not going to sleep tonight.
+A: {name}, do you prefer happy endings, or strange ones? Why?
+
+## friends | Duas verdades e uma mentira | cafe | one of the players | 3 | all | aoife+olivia, leila+grace, amina+lindiwe, tom+priya, mei+marcus, isla+lindiwe
+mission: Descobrir as mentiras e enganar os outros.
+goals: Say which one is the lie and why | Tell two true things and one lie about you | Ask for more details
+words: truth, lie, believe, actually, trick
+A: Do you know this game? I say three things about me, and one is a lie.
+B: {A} is terrible at it.
+A~ I am not!
+A: Okay. One: I've swum with dolphins. Two: I've never eaten a banana. Three: I once met a queen. {name}, which one is the lie?
+? banana|two|second => A: Oh! How did you know?
+? dolphins|dolphin|one|first => A: Wrong! They were very friendly dolphins.
+? queen|three|third => A: Wrong! She asked me where the toilet was.
+--
+B: Nobody has never eaten a banana. Come on!
+A: [laugh] My face, right? It's always my face.
+B= Your ears go red!
+A: {name}, can you see when somebody is lying? How?
+--
+B: Now me. One: I'm afraid of pigeons. Two: I can play the piano. Three: I slept in an airport for two nights.
+A: I know this one! I know it!
+B~ You can't play, you're my friend!
+B: {name}, what do you think?
+? piano|two|second => B: You got me. I can only play the radio.
+? pigeons|pigeon|one|first => B: No, that's true! They have evil little eyes.
+? airport|three|third => B: No, that really happened. Never travel in a storm.
+--
+A: Your turn, {name}. Two truths and a lie. Take your time.
+--
+B: Hmm. These are good. Let me look at your face.
+A: Ask something, {B}.
+B: {name}, tell me more about the second one. When did it happen?
+--
+A: I think I know, but I'm not sure.
+B= I'm sure!
+A: You're always sure, and always wrong.
+*= [laugh]
+A: Okay, {name}, tell us. Which one was the lie?
+
+## culture | Cidade ou interior? | cafe | the third opinion | 4 | all | elena+marcus, amina+lindiwe, tom+priya, leila+aoife, grace+olivia, elena+isla, arjun+priya
+mission: Defender a sua opinião num debate entre amigos.
+goals: Give your opinion with a reason | Disagree politely | Change somebody's mind, or change yours
+words: on the other hand, noisy, quality of life, neighbour, I see your point
+A: I could never live in the countryside. What would I do there? Talk to the trees?
+B: The trees listen, {A}. That's more than some people do.
+A~ Oh, very funny.
+B: {name}, you decide. Is life better in a big city, or in a small town?
+? city|big => A: Thank you! The city has everything.
+? town|small|country|countryside => B: There you go. Peace, birds, no traffic.
+? depends|both => A: Very diplomatic. But we need a winner!
+--
+A: In the city, I can get soup at three in the morning.
+B: Why would you need soup at three in the morning?
+A: I don't need it. I need to know that it's possible.
+*= [laugh]
+B: {name}, what is the one thing you couldn't live without, where you live now?
+--
+B: Here's my argument. In a small town, people know your name.
+A= And your business! And what you had for dinner!
+B: Because they care!
+A: Because they're bored!
+A: {name}, do you know your neighbours? Would you like to know them better?
+? yes|know => B: That's lovely. That's exactly my point.
+? no|don't => A: See? And {name} is perfectly happy.
+--
+A: All right, a serious question. What about work? And hospitals? And schools?
+B: Fair. I see your point there. But a lot of people work from home now.
+A: {name}, do you think cities will get smaller in the future? Why?
+--
+B: Let me try something. {A}, close your eyes. Imagine the sea, in the morning, and no cars.
+A: Is there coffee?
+B~ There's coffee.
+A: Good coffee?
+B: [laugh] {name}, help me. How would you convince {A} to spend a year in a small town?
+--
+A: You know, I might try it. For a weekend.
+B= A week!
+A: Three days. Final offer.
+B: {name}, did we change your mind about anything today?
+
+## friends | Segredos engraçados | cafe | the new friend who asks questions | 3 | all | olivia+aoife, grace+leila, tom+dorothy, marcus+zoe, mei+noah, sofia+camila, isla+aoife
+mission: Descobrir os segredos engraçados dos dois.
+goals: Ask for the end of a story | Tell a funny story about somebody you know | Say who you believe
+words: embarrassing, promise, actually, remember, secret
+story: got locked in a museum / sang at the wrong wedding / got on the wrong bus and ended up at the sea / waved at a stranger for five minutes
+A: {name}, has {B} ever told you about the time {she B} {story}?
+B: Don't. Don't you dare.
+A~ It's a lovely story!
+B: It's a terrible story!
+A: {name}, do you want to hear it?
+? yes|sure|of course|please|tell => A: Two against one, {B}. Sorry!
+? no|not => B: Thank you! At last, some respect.
+--
+A: Well, {B} was very sure about everything. As always.
+B= I had a plan!
+A: The plan was a photo on a phone with no battery.
+B: [laugh] It was a good photo.
+A: {name}, what would you do in that situation?
+? call|ask|help|wait|cry|run|laugh => B: That's exactly what I did! More or less.
+--
+B: Okay, now it's my turn. Ask {A} about the soup.
+A: Not the soup!
+B~ Oh yes, the soup!
+B: {A} made soup for ten people, and put in sugar. Not salt. Sugar. Everybody was so polite.
+*= [laugh]
+A: They asked for more!
+B: They asked for water! {name}, have you ever made a mistake like that?
+--
+A: You know, I complain, but {B} is {A>B}, and I wouldn't change a thing.
+B: Aww. Except the singing.
+A= Except the singing.
+A: {name}, who makes you laugh like this? Tell us about them.
+? friend|brother|sister|son|wife|husband|father|mother|cousin|daughter => B: They sound great. Bring them next time!
+--
+B: Tell us a funny story about that person. We won't tell anybody.
+A~ I will.
+B: {A} will. Go on anyway.
+--
+A: Oh, that's a good one. I'm going to remember that.
+B: {name}, last question. Who's funnier, {A} or me? Choose carefully.
+? both => A: Coward! A very smart coward.
+
+## friends | Colegas de apartamento | kitchen | the new flatmate | 2 | adult | olivia+aoife, amina+lindiwe, grace+leila, mei+sofia
+mission: Conhecer as regras da casa e propor uma nova.
+goals: Ask about the rules | Say what bothers you | Suggest a rule of your own
+words: rent, rubbish, quiet, share, turn
+! doorbell
+A: You're here! Come in! That's your room, and that's the bathroom.
+B~ The door of the bathroom doesn't lock. So we sing.
+A: We sing. It's a good system.
+B: {name}, do you sing?
+? yes => B: Lovely. We'll know it's you.
+? no|not|badly => A: You will soon.
+--
+A: Now, the rules. There are only three.
+B: Four.
+A= Three!
+B: She always forgets the one about the dishes.
+A: [laugh] Okay, four. {name}, what do you want to know about the house?
+? rent|pay|money => A: We pay on the first of the month. Well, around the first.
+? clean|dishes|kitchen|rubbish => B: We take turns. I have a beautiful table on the fridge.
+? noise|party|quiet|sleep|visitors => A: Quiet after eleven. Before that, anything can happen.
+--
+! dishes
+B: Who ate my cheese?
+A: What cheese?
+B: The cheese with my name on it!
+A~ I thought it was the name of the cheese!
+*= [laugh]
+A: {name}, what do you do when somebody eats your food?
+? angry|talk|buy|hide|nothing|eat => B: See, {A}? That's how normal people do it.
+--
+A: Do you cook, {name}? Please say yes.
+? yes|little|love => B: You're our favourite already.
+? no|don't|can't => A: That's fine. We know every pizza in this city.
+--
+B: One question. Are you tidy, or are you like {A}?
+A= Hey!
+B: There was a sock in the freezer, {A}.
+A: It was a hot day!
+A: {name}, what makes you angry in a house?
+? noise|dirty|dishes|mess|smoke => B: Me too. Exactly that.
+--
+A: You can add one rule to the list. Any rule you like.
+B: It can't be about cheese. That one is mine.
+A: {name}, what's your rule?

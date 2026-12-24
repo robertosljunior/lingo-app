@@ -1,0 +1,105 @@
+"""Makes the expressive voice (Pocket TTS) fit into a call without changing how it speaks.
+
+usage: python slim_pocket.py <pocket model dir> <folder with grace.wav and marcus.wav> <assets/slim/voices/pocket> [test]
+
+1. For every 80 ms of speech the network hands over what it remembers of the sentence, 49 MB made for
+   80 seconds. No sentence of the app is longer than a third of that: LENGTH places are enough. Only
+   the declared size changes, the weights stay in the original file (see slim.py).
+2. The app always starts from the same recordings, so what the encoder hears in them is written down
+   here once, and a table takes the place of the encoder. Its "sound" is the number of the person.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+
+import numpy as np
+import onnx
+from onnx import TensorProto, helper, numpy_helper
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import slim  # noqa: E402
+
+LENGTH = 400  # voice 13 + words up to 100 + at most 280 frames, see Voices.kt
+PEOPLE = ["grace", "marcus"]
+
+
+def shorter(src, dst):
+    tmp = os.path.join(tempfile.mkdtemp(), "x.onnx")
+    slim.slim(src, tmp)
+    m = onnx.load(tmp, load_external_data=False)
+    n = 0
+    for v in list(m.graph.input) + list(m.graph.output):
+        d = v.type.tensor_type.shape.dim
+        if "state" in v.name and len(d) == 5:
+            assert d[2].dim_value == 1000, v
+            d[2].dim_value = LENGTH
+            n += 1
+    assert n == 12, n
+    del m.graph.value_info[:]
+    slim.write(m, dst)
+
+
+def recording(folder, person):
+    """The first ten seconds at 24 kHz, as much as the encoder ever hears."""
+    import soundfile as sf
+    from scipy.signal import resample_poly
+    x, rate = sf.read(os.path.join(folder, person + ".wav"), dtype="float32")
+    return resample_poly(x, 24000, rate).astype(np.float32)[:240000]
+
+
+def table(encoder, recordings, dst):
+    import onnxruntime as ort
+    s = ort.InferenceSession(encoder)
+    rows = [s.run(None, {"audio": recording(recordings, p)[None, None]})[0][0] for p in PEOPLE]
+    print({p: r.shape for p, r in zip(PEOPLE, rows)})
+    # Voices of different lengths are kept apart: the number picks the branch.
+    nodes = [helper.make_node("ReduceMax", ["audio"], ["who"], keepdims=0), helper.make_node("Greater", ["who", "half"], ["second"])]
+    branch = lambda i: helper.make_graph([helper.make_node("Identity", [PEOPLE[i]], [f"out{i}"])], f"b{i}", [], [helper.make_tensor_value_info(f"out{i}", TensorProto.FLOAT, None)])  # noqa: E731
+    nodes.append(helper.make_node("If", ["second"], ["latents"], then_branch=branch(1), else_branch=branch(0)))
+    g = helper.make_graph(nodes, "people", [helper.make_tensor_value_info("audio", TensorProto.FLOAT, [1, 1, "audio_len"])], [helper.make_tensor_value_info("latents", TensorProto.FLOAT, [1, None, 1024])],
+                          [numpy_helper.from_array(np.array(0.5, np.float32), "half")] + [numpy_helper.from_array(r[None], p) for p, r in zip(PEOPLE, rows)])
+    m = helper.make_model(g, opset_imports=[helper.make_opsetid("", 14)], ir_version=7)
+    onnx.checker.check_model(m)
+    slim.write(m, dst)
+
+
+def test(d, recordings, new):
+    """The same questions to the network before and after; and what the table says against the encoder."""
+    import gzip
+    import time
+
+    import onnxruntime as ort
+    small = os.path.join(d, "lm_main.int8.test.onnx")
+    open(small, "wb").write(gzip.open(os.path.join(new, "lm_main.int8.slim")).read())
+    kinds = {"tensor(float)": np.float32, "tensor(int64)": np.int64}
+
+    def talk(path, steps=200):
+        s = ort.InferenceSession(path)
+        names = [i.name for i in s.get_inputs()[2:]]
+        state = {i.name: np.zeros([x if isinstance(x, int) else 1 for x in i.shape], kinds[i.type]) for i in s.get_inputs()[2:]}
+        r, out, begin = np.random.default_rng(1), [], time.time()
+        sound, words = lambda n: r.standard_normal((1, n, 32)).astype(np.float32), lambda n: r.standard_normal((1, n, 1024)).astype(np.float32) * .1  # noqa: E731
+        for q, w in [(sound(0), words(13)), (sound(0), words(40))] + [(sound(1), words(0)) for _ in range(steps)]:
+            o = s.run(None, {"sequence": q, "text_embeddings": w, **state})
+            state = dict(zip(names, o[2:]))
+            out.append(np.concatenate([o[0].ravel(), o[1].ravel()]))
+        return np.stack(out), time.time() - begin
+    (a, ta), (b, tb) = talk(os.path.join(d, "lm_main.int8.onnx")), talk(small)
+    os.remove(small)
+    print(f"largest difference {np.abs(a - b).max():.1e} in values up to {np.abs(a).max():.1f}; {ta:.1f} s before, {tb:.1f} s now")
+    people, encoder = ort.InferenceSession(gzip.open(os.path.join(new, "people.slim")).read()), ort.InferenceSession(os.path.join(d, "encoder.onnx"))
+    for i, p in enumerate(PEOPLE):
+        same = np.array_equal(people.run(None, {"audio": np.full((1, 1, 1), i, np.float32)})[0], encoder.run(None, {"audio": recording(recordings, p)[None, None]})[0])
+        print(p, "sounds the same to the network:", same)
+
+
+if __name__ == "__main__":
+    d, recordings, out = sys.argv[1:4]
+    if len(sys.argv) > 4:
+        test(d, recordings, out)
+    else:
+        os.makedirs(out, exist_ok=True)
+        shorter(os.path.join(d, "lm_main.int8.onnx"), os.path.join(out, "lm_main.int8.slim"))
+        table(os.path.join(d, "encoder.onnx"), recordings, os.path.join(out, "people.slim"))

@@ -1,0 +1,97 @@
+# Lingo para Android
+
+Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, sozinhas ou em
+grupo, de lugares com som de verdade; você conversa, e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
+celular. Depois do primeiro download não precisa de internet, e nenhuma fala sai do aparelho.
+
+O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
+
+## Instalar
+
+1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
+2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
+3. A parte **Conversa livre** (2,5 GB) é opcional e pede um celular com 8 GB de memória. Sem ela as
+   ligações seguem um roteiro que reage ao que você diz.
+
+## Como é por dentro
+
+| Pasta | O que tem |
+|---|---|
+| `core/` | Kotlin puro, sem Android: avaliação dos sons, gramática, situações, aulas, revisão, níveis. Coberto por testes rápidos. |
+| `app/` | Telas (Compose), banco (Room), áudio, rosto animado (OpenGL ES 3) e os motores que rodam no aparelho. |
+| `tools/lab/` | Laboratório em Python: exporta modelos, mede e calibra. Roda na nuvem do GitHub e **nunca** vai no APK. |
+| `tools/content/` | Gera o dicionário e o banco de frases a partir das fontes abertas. |
+
+O caminho de uma fala:
+
+```
+microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma ou roteiro) → voz (Pocket ou Piper) → rosto
+                                 ↘ sons (wav2vec2 + segundo ouvido) → nota, erros, aulas
+                                 ↘ gramática (T5 + regras de brasileiro) → frase certa e a regra
+```
+
+Antes de entrar no app, cada frase dos exercícios passa por filtros e por uma leitura
+(`tools/content/review_sentences.py`): quem pode ler, e se a tradução diz o mesmo.
+
+Numa ligação em grupo há um palco (`talk/Stage.kt`): cada pessoa tem rosto, voz e risada próprios, e elas se interrompem,
+riem juntas e falam umas das outras. O roteiro (`assets/groups.txt`) diz o que acontece; com a Conversa livre, o modelo
+improvisa em cima dele a partir do que você disse. Atrás das vozes há um lugar (`audio/Ambience.kt`) que silencia quando é
+a sua vez, a não ser que você use fones.
+
+A inteligência de conversa só faz o papel da outra pessoa e sugere frases mais naturais. Ela **não**
+dá nota e não decide o que você aprendeu. Quando algo não pode ser avaliado, o app diz isso em vez
+de inventar um número.
+
+## Memória
+
+Os modelos somam 4 GB no disco, e um celular não tem isso para dar a um app só. Do Android 17 em diante, o sistema fecha
+quem passa de uma cota (5 GB num aparelho de 8 GB). Por isso:
+
+- Os dois modelos maiores ficam no arquivo que foi baixado e são lidos de lá (`speech/Weights.kt`). O sistema pode esquecer
+  qualquer parte quando a memória aperta, e o app busca de volta, em blocos grandes, o que faltar antes de cada uso. Isso
+  pede um arquivo pequeno ao lado do grande, em `assets/slim`. **Se um desses modelos mudar em `models.json`, gere o
+  pequeno de novo** com `tools/lab/slim.py` (ou `slim_pocket.py`, para a voz expressiva); um teste avisa quando não combinam.
+- Com a Conversa livre em aparelhos de menos de 12 GB, as notas ficam para depois da ligação.
+- A memória é medida antes e depois de carregar tudo. Sem folga, a ligação segue o roteiro (`Engines.gasping`).
+
+## Quando o app fecha sozinho
+
+`diagnostics/BlackBox.kt` anota o que cada parte faz, pergunta ao Android por que o app foi fechado e mostra tudo em
+Opções, *Registro de falhas*, de onde o dono pode enviar. Nunca anota o que foi dito ou escrito. Se o modelo de conversa
+derrubar o app, `MindGuard` tenta de um jeito mais leve na vez seguinte e, se insistir, liga sem ele.
+
+Na versão de desenvolvimento dá para provocar cada tipo de queda e medir partes do app no próprio aparelho, ver
+`diagnostics/Lab.kt`. O fluxo `android-lab-phone.yml` usa o app como uma pessoa usaria, em emuladores de 6 e 8 GB.
+
+## Montar e testar
+
+Precisa do Android Studio (ou JDK 21) e do SDK 37.
+
+```
+cd android
+./gradlew :core:test              # regras de aprendizado, notas e conteúdo
+./gradlew :app:assembleDebug      # APK de desenvolvimento, um por processador
+./gradlew :app:assembleRelease    # APK para instalar no celular
+```
+
+No Windows, o Java que vem com o Android Studio traz uma biblioteca antiga da Microsoft, e os dois testes que usam o
+segundo ouvido são pulados. Com outro Java (Temurin 21, por exemplo) todos rodam. O GitHub roda todos.
+
+Para medir com o código do app: `./gradlew :core:bench` monta a pasta `core/build/bench`, que só precisa de Java. Ver
+`Bench.kt` (pronúncia) e `GrammarBench.kt` (gramática) em `core/src/test`.
+
+No emulador, a versão de desenvolvimento aceita dois atalhos, dentro de `files/` do app:
+
+- `mic/*.wav` (16 kHz, mono): cada arquivo vira uma fala, em ordem alfabética;
+- `models/mind/dev.litertlm`: um modelo de conversa pequeno no lugar do Gemma.
+
+## Modelos
+
+O app baixa cada arquivo do endereço listado em `app/src/main/assets/models.json` e só o usa depois
+de conferir tamanho e SHA-256. Os que foram preparados aqui ficam nas Releases `android-models-1` e `android-models-2`
+(fluxo `.github/workflows/android-models.yml`); um arquivo publicado nunca muda, novidade ganha endereço novo. Fontes e licenças: [LICENCAS.md](LICENCAS.md).
+
+## Decisões e medidas
+
+- [Por que um motor novo](../docs/android-next/adr/0001-motor-novo.md)
+- [O que foi medido, o que falta e o que não funciona bem](../docs/android-next/evidence/2026-12-23-app-nativo.md)

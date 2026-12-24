@@ -1,0 +1,79 @@
+# Trains the second ear. Its file is then copied by hand to app/src/main/assets, and
+# android-lab-hearing.yml sets the limits that go with it. See tools/lab/second_ear.py.
+name: Android lab · second ear
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/second_ear.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-ear-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  recordings:
+    uses: ./.github/workflows/android-lab-recordings.yml
+
+  align:
+    needs: recordings
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: done
+        uses: actions/cache@v4
+        with: { path: "align-*.json", key: "align-3-${{ matrix.shard }}" }
+      - if: steps.done.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
+        with: { name: "speech-${{ matrix.shard < 10 && 'many' || 'few' }}", path: speech }
+      - if: steps.done.outputs.cache-hit != 'true'
+        env: { S: "${{ matrix.shard }}" }
+        run: |
+          pip install -q onnxruntime soundfile numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          mkdir train dev
+          if [ "$S" -lt 10 ]; then
+            tar -xf "speech/$S.tar" -C train
+            python $LAB/second_ear.py align phone.onnx $A/lexicon.bin train "align-train-$S.json" 0 1
+          else
+            tar -xf speech/few.tar -C train && tar -xf speech/dev.tar -C dev
+            python $LAB/second_ear.py align phone.onnx $A/lexicon.bin train "align-train-$S.json" $((S - 10)) 2
+            python $LAB/second_ear.py align phone.onnx $A/lexicon.bin dev "align-dev-$S.json" $((S - 10)) 6
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "align-${{ matrix.shard }}", path: "align-*.json" }
+
+  train:
+    needs: align
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "align-*", path: marks, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "speech-{many,few}", path: speech, merge-multiple: true }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q onnx onnxruntime onnxscript soundfile scipy numpy
+          mkdir many few dev
+          for s in 0 1 2 3 4 5 6 7 8 9; do tar -xf "speech/$s.tar" -C many; done
+          tar -xf speech/few.tar -C few && tar -xf speech/dev.tar -C dev
+          python $LAB/second_ear.py train many,few dev ear.onnx marks/*.json
+      - uses: actions/upload-artifact@v4
+        with: { name: second-ear, path: ear.onnx }

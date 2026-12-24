@@ -1,0 +1,50 @@
+# Public recordings for the laboratory, fetched once and shared by its machines as artifacts.
+name: Android lab · recordings
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # One machine asks the volunteer mirrors once; the others get their share from here.
+  # Ten slices of LibriSpeech with 251 readers, a small set with 28 more, and people to test with.
+  speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: speech, key: speech-1 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          get() {
+            for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do
+              curl -fsSL --retry 3 --retry-delay 30 "$m/resources/$1" | tar -xz -C "$2" "${@:3}" && return 0
+              echo "$m did not deliver $1"
+            done
+            return 1
+          }
+          mkdir -p speech/many speech/few speech/test speech/learners many few dev test
+          get 12/train-clean-100.tar.gz many --wildcards --no-anchored '*-00[0-4][27].flac' '*.trans.txt'
+          get 31/train-clean-5.tar.gz few
+          get 31/dev-clean-2.tar.gz dev
+          get 12/test-clean.tar.gz test
+          get 101/speechocean762.tar.gz .
+          for s in 0 1 2 3 4 5 6 7 8 9; do
+            d=2; [ $((s % 2)) = 1 ] && d=7
+            (cd many && find . -name "*-00$((s / 2))$d.flac" -o -name '*.trans.txt') | tar -cf "speech/many/$s.tar" -C many -T -
+          done
+          tar -cf speech/few/few.tar -C few . && tar -cf speech/few/dev.tar -C dev . && tar -cf speech/test/test.tar -C test .
+          awk '{print $2}' speechocean762/test/wav.scp | cut -d/ -f1,2 | sort -u | sed 's|^|speechocean762/|' > voices.txt
+          tar -cf speech/learners/learners.tar speechocean762/resource speechocean762/test -T voices.txt
+          du -sh speech/*
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-many, path: speech/many, retention-days: 3, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-few, path: speech/few, retention-days: 3, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-test, path: speech/test, retention-days: 3, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-learners, path: speech/learners, retention-days: 3, compression-level: 0 }

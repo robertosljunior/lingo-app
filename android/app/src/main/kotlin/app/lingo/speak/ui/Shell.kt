@@ -1,0 +1,115 @@
+package app.lingo.speak.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.lingo.speak.Kit
+import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
+import kotlinx.serialization.Serializable
+
+val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
+
+@Serializable data object Today
+@Serializable data object TalkRoute
+@Serializable data object Practice
+@Serializable data object Progress
+@Serializable data class NewProfile(val first: Boolean = false)
+@Serializable data object Models
+@Serializable data object Options
+@Serializable data object About
+@Serializable data object Failures
+@Serializable data class CallRoute(/** A scenario, ready to be played. */ val scenarioJson: String)
+@Serializable data class Report(val session: Long, val fresh: Boolean = false)
+@Serializable data class Lesson(val module: String)
+@Serializable data object Review
+@Serializable data class SkillRoute(val id: String)
+
+private class Tab(val route: Any, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(Tab(Today, "Hoje", Icons.Home), Tab(TalkRoute, "Conversar", Icons.Chat), Tab(Practice, "Praticar", Icons.School), Tab(Progress, "Progresso", Icons.Chart))
+
+@Composable
+fun Shell() {
+    val kit = LocalKit.current
+    // null while reading, so the first screen never flashes.
+    val start by produceState<Any?>(null) {
+        val id = kit.settings.currentProfileNow()
+        value = if (id == 0L || kit.dao.profileNow(id) == null) NewProfile(first = true) else Today
+    }
+    val first = start ?: return Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val here = entry?.destination
+    LaunchedEffect(here) { here?.route?.let { BlackBox.note("tela: ${it.substringAfterLast('.').substringBefore('/').substringBefore('?')}") } }
+    val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
+    Scaffold(
+        containerColor = L.c.bg,
+        bottomBar = {
+            if (onTab) {
+                NavigationBar(containerColor = L.c.surface, contentColor = L.c.soft) {
+                    tabs.forEach { t ->
+                        val on = here?.hasRoute(t.route::class) == true
+                        NavigationBarItem(
+                            selected = on, onClick = { nav.tab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label, style = T.small) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = L.c.accent, selectedTextColor = L.c.ink, indicatorColor = L.c.accentSoft, unselectedIconColor = L.c.soft, unselectedTextColor = L.c.soft),
+                        )
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        NavHost(nav, first, Modifier.fillMaxSize().padding(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))) {
+            composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::popBackStack) }
+            composable<Models> { ModelsScreen(onDone = { nav.navigate(Today) { popUpTo(0) } }) }
+            composable<Today> { WithProfile { HomeScreen(it, nav) } }
+            composable<TalkRoute> { WithProfile { TalkScreen(it, nav) } }
+            composable<Practice> { WithProfile { PracticeScreen(it, nav) } }
+            composable<Progress> { WithProfile { ProgressScreen(it, nav) } }
+            composable<Options> { WithProfile { OptionsScreen(it, nav) } }
+            composable<About> { AboutScreen(nav::popBackStack) }
+            composable<Failures> { FailuresScreen(nav::popBackStack) }
+            composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.popBackStack() }) } }
+            composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
+            composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }
+            composable<Review> { WithProfile { ReviewScreen(it, nav) } }
+            composable<SkillRoute> { e -> WithProfile { SkillScreen(it, e.toRoute<SkillRoute>().id, nav) } }
+        }
+    }
+}
+
+fun NavHostController.tab(route: Any) = navigate(route) {
+    popUpTo(graph.startDestinationId) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun WithProfile(content: @Composable (Profile) -> Unit) {
+    val p by LocalKit.current.profile.collectAsStateWithLifecycle(null)
+    p?.let { content(it) } ?: Box(Modifier.fillMaxSize().background(L.c.bg))
+}

@@ -1,0 +1,235 @@
+{
+ "version": 2,
+ "packs": [
+  {
+   "id": "ears",
+   "title": "Ouvido",
+   "about": "Entende as palavras que você fala.",
+   "required": true,
+   "licence": "CC BY 4.0",
+   "source": "NVIDIA Parakeet TDT 0.6B v2, int8 para sherpa-onnx",
+   "files": [
+    {
+     "path": "ears/encoder.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/encoder.int8.onnx",
+     "bytes": 652282309,
+     "sha256": "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b"
+    },
+    {
+     "path": "ears/decoder.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/decoder.int8.onnx",
+     "bytes": 7257753,
+     "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41"
+    },
+    {
+     "path": "ears/joiner.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/joiner.int8.onnx",
+     "bytes": 1739080,
+     "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428"
+    },
+    {
+     "path": "ears/tokens.txt",
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/tokens.txt",
+     "bytes": 9384,
+     "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
+    }
+   ]
+  },
+  {
+   "id": "phones",
+   "title": "Fonética",
+   "about": "Escuta cada som da sua fala para dar as notas.",
+   "required": true,
+   "licence": "Apache-2.0",
+   "source": "wav2vec2-xls-r-300m-english-phoneme",
+   "files": [
+    {
+     "path": "phones/phone-en.int8.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
+     "bytes": 355019830,
+     "sha256": "3d0e984a32f83428828395804a2b60dc6cf53ae53e5de08fd74c6845ff9e1685"
+    }
+   ]
+  },
+  {
+   "id": "voices",
+   "title": "Vozes",
+   "about": "As pessoas que ligam para você, cada uma com a sua voz.",
+   "required": true,
+   "licence": "CC BY 4.0, CC BY-SA 4.0 e livres com crédito",
+   "source": "Kyutai Pocket TTS, Piper, VCTK, LibriTTS-R, Jenny (Dioco), Alba, Hi-Fi TTS e CMU ARCTIC",
+   "files": [
+    {
+     "path": "voices/pocket/lm_main.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/lm_main.int8.onnx",
+     "bytes": 76341079,
+     "sha256": "bfc0c7e7e3d72864fa3bb2ee499f62f21ddc1474b885f5f3ca570f8be73e787e"
+    },
+    {
+     "path": "voices/pocket/lm_flow.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/lm_flow.int8.onnx",
+     "bytes": 9962530,
+     "sha256": "8d627d235c44a597da908e1085ebe241cbbe358964c502c5a5063d18851a5529"
+    },
+    {
+     "path": "voices/pocket/decoder.int8.onnx",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/decoder.int8.onnx",
+     "bytes": 22693618,
+     "sha256": "12b0857402d31aead94df19d6783b4350d1f740e811f3a3202c70ad89ae11eea"
+    },
+    {
+     "path": "voices/pocket/text_conditioner.onnx",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/text_conditioner.onnx",
+     "bytes": 16388343,
+     "sha256": "0b84e837d7bfaf2c896627b03e3f080320309f37f4fc7df7698c644f7ba5e6b1"
+    },
+    {
+     "path": "voices/pocket/vocab.json",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/vocab.json",
+     "bytes": 69478,
+     "sha256": "6fb646346cf931016f70c4921aab0900ce7a304b893cb02135c74e294abfea01"
+    },
+    {
+     "path": "voices/pocket/token_scores.json",
+     "url": "https://huggingface.co/csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26/resolve/4145e1e8ec6c81dc73a28641c6ab031ab57ea5b3/token_scores.json",
+     "bytes": 123616,
+     "sha256": "5be2f278caf9b9800741f0fd82bff677f4943ec764c356f907213434b622d958"
+    },
+    {
+     "path": "voices/british/tom.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-tom.onnx",
+     "bytes": 18681752,
+     "sha256": "59ec096e3dd57bbf029faecf576dc2dd73bc0f92fb3e2a14fab0d54a29fd90fa"
+    },
+    {
+     "path": "voices/british/tom.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-tom.tokens.txt",
+     "bytes": 907,
+     "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"
+    },
+    {
+     "path": "voices/british/lexicon.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt",
+     "bytes": 4082088,
+     "sha256": "7b506d9a56752427ba62b505772d5a4a4212365b5e3bb249f81de0694f440d9f"
+    },
+    {
+     "path": "voices/british/england.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-england.onnx",
+     "bytes": 22147535,
+     "sha256": "ffaffef37503b9ee2ba25ec837a95ff17eb305848dc6764e77ebb0b67d74f025"
+    },
+    {
+     "path": "voices/british/england.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-england.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/british/elder.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-elder.onnx",
+     "bytes": 19349803,
+     "sha256": "2e390818b07a426469f204a2e9c865d9c3f612af58f32839f646bc1010078574"
+    },
+    {
+     "path": "voices/british/elder.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-elder.tokens.txt",
+     "bytes": 940,
+     "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d"
+    },
+    {
+     "path": "voices/british/ireland.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-ireland.onnx",
+     "bytes": 18681754,
+     "sha256": "5890fc916d422f6c3bb81101ba343039d1ca7ab1b6a0dd8a9882eebf75aac369"
+    },
+    {
+     "path": "voices/british/ireland.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-ireland.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/british/scotland.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-scotland.onnx",
+     "bytes": 18681754,
+     "sha256": "e08337c38e88ba5759db33e978a098fc2f959fac3291d8c1d07c54354c1b68bb"
+    },
+    {
+     "path": "voices/british/scotland.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-scotland.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/american/america.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-america.onnx",
+     "bytes": 22454042,
+     "sha256": "82cef81e183e10ac52458bed5b2c06a8e67eb1b84b88741e61fc8235b2630960"
+    },
+    {
+     "path": "voices/american/america.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-america.tokens.txt",
+     "bytes": 954,
+     "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a"
+    },
+    {
+     "path": "voices/american/world.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-world.onnx",
+     "bytes": 22100944,
+     "sha256": "447648c6cd44faac73bc290eb5dd72e33fb906b4d88387db091512d1453b57bf"
+    },
+    {
+     "path": "voices/american/world.tokens.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-world.tokens.txt",
+     "bytes": 921,
+     "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9"
+    },
+    {
+     "path": "voices/american/lexicon.txt",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-2/voice-american-lexicon.txt",
+     "bytes": 4128800,
+     "sha256": "c815177721814a759c2f378a55311dcc4451f980fe4c26090d9c71b8a53d92bd"
+    }
+   ]
+  },
+  {
+   "id": "grammar",
+   "title": "Gramática",
+   "about": "Mostra o jeito certo de dizer cada frase.",
+   "required": true,
+   "licence": "Apache-2.0",
+   "source": "Unbabel gec-t5_small",
+   "files": [
+    {
+     "path": "grammar/grammar-encoder.int8.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-encoder-2.int8.onnx",
+     "bytes": 35553146,
+     "sha256": "4d5daebdbbb9e91b6fef2c5078b54ebdae1e0d32183c4637431c2c771be1fe1f"
+    },
+    {
+     "path": "grammar/grammar-decoder.int8.onnx",
+     "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/grammar-decoder-2.int8.onnx",
+     "bytes": 58437011,
+     "sha256": "cb2a6071cc62c24a907ae905313ede52fdad5bc29bbc6adaceafdde0f1ba83cd"
+    }
+   ]
+  },
+  {
+   "id": "mind",
+   "title": "Conversa livre",
+   "about": "Conversas sem roteiro e cenas criadas com as suas palavras. Pede um celular com 8 GB de memória.",
+   "required": false,
+   "licence": "Apache-2.0",
+   "source": "Google Gemma 4 E2B, LiteRT-LM",
+   "files": [
+    {
+     "path": "mind/gemma-4-E2B-it.litertlm",
+     "url": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm",
+     "bytes": 2481831936,
+     "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+    }
+   ]
+  }
+ ]
+}

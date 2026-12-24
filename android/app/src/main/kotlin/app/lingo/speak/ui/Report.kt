@@ -1,0 +1,284 @@
+package app.lingo.speak.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.grammar.SpokenGrammar
+import app.lingo.core.learning.Badges
+import app.lingo.core.learning.LearningModule
+import app.lingo.core.people.People
+import app.lingo.core.scenario.Prompts
+import app.lingo.core.scenario.names
+import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.speak.audio.Wav
+import app.lingo.speak.data.Profile
+import app.lingo.speak.data.SessionRow
+import app.lingo.speak.data.Study
+import app.lingo.speak.data.Study.Companion.grammar
+import app.lingo.speak.data.Study.Companion.notes
+import app.lingo.speak.data.Study.Companion.scenario
+import app.lingo.speak.data.Study.Companion.speech
+import app.lingo.speak.data.TurnRow
+import app.lingo.speak.talk.Booth
+import app.lingo.speak.talk.message
+import java.io.File
+import kotlin.random.Random
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+
+private class ReportData(val session: SessionRow, val turns: List<TurnRow>, val modules: List<LearningModule>)
+
+/** What happened in a call, from the most useful to the most detailed. */
+@Composable
+fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
+    val kit = LocalKit.current
+    val scope = rememberCoroutineScope()
+    val booth = remember { Booth(kit, p) }
+    DisposableEffect(Unit) { onDispose { booth.close() } }
+    val data by produceState<ReportData?>(null, r.session) {
+        val turns = kit.dao.turns(r.session)
+        var modules: List<LearningModule>? = null
+        // What the language model finds comes in later.
+        kit.dao.watchSession(r.session).filterNotNull().collect { s -> value = ReportData(s, turns, modules ?: s.notes().newModules.mapNotNull { kit.study.module(it) }.also { modules = it }) }
+    }
+    val reviewing by kit.reviewing.collectAsState()
+    val d = data ?: return
+    val s = d.session
+    val notes = remember(s) { s.notes() }
+    val person = People[s.personId ?: "grace"]
+    val scenario = remember(s) { s.scenario() }
+    val everybody = scenario?.cast?.names() ?: person.name
+    val group = scenario?.isGroup == true
+    val mine = d.turns.filter { it.byLearner }
+
+    Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            RoundButton(if (r.fresh) Icons.Close else Icons.Back, "Fechar") { if (!nav.popBackStack()) nav.navigate(Today) }
+            Tag("+${s.xp} pontos", L.c.accentSoft, L.c.ink, Icons.Star)
+        }
+        Text(if (r.fresh) "Que conversa!" else s.title, style = T.hero, color = L.c.ink)
+        val silent = s.speakingMs == 0L
+        val much = if (silent) (if (mine.size == 1) "1 resposta escrita" else "${mine.size} respostas escritas") else (if (mine.size == 1) "1 fala sua" else "${mine.size} falas suas") + " em ${duration(s.speakingMs)}"
+        Text("${if (r.fresh) s.title + " com " else "Com "}$everybody, $much", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        if (notes.praise.isNotBlank()) {
+            Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text(notes.praise, style = T.strong, color = L.c.ink) }
+        } else if (reviewing == s.id) {
+            Panel(Modifier.padding(top = 16.dp), color = L.c.goodSoft) { Text("Relendo a conversa para achar jeitos mais naturais de dizer o que você disse. Eles aparecem aqui embaixo.", style = T.body, color = L.c.ink) }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            ScoreRing(s.overall)
+            Column(Modifier.weight(1f).padding(start = 20.dp), Arrangement.spacedBy(12.dp)) {
+                Dimension("Pronúncia", s.pronunciation)
+                Dimension("Fluência", s.fluency)
+                Dimension("Ritmo e melodia", s.melody)
+                Dimension("Gramática", s.grammar)
+            }
+        }
+        if (s.overall == null) Text(if (silent) "Escrevendo não há sons para avaliar. Quando puder, responda em voz alta." else "Você falou pouco para uma nota justa. Na próxima, solte frases mais longas.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
+        if (s.wordsPerMinute != null) Pace(mine)
+
+        val goals = scenario?.situation?.goals.orEmpty()
+        if (goals.isNotEmpty()) {
+            Section("Objetivos")
+            Panel {
+                goals.forEachIndexed { i, g ->
+                    val done = notes.goals.getOrElse(i) { false }
+                    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (done) Icons.Check else Icons.Next, if (done) "feito" else "para a próxima", Modifier.size(20.dp), if (done) L.c.good else L.c.soft)
+                        Text(g, style = T.body, color = if (done) L.c.ink else L.c.soft, modifier = Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
+        }
+
+        if (d.modules.isNotEmpty()) {
+            Section(if (d.modules.size == 1) "Aula feita para você" else "Aulas feitas para você")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.forEach { m -> ModuleCard(m) { nav.navigate(Lesson(m.id)) } } }
+        }
+
+        Section("O que você disse")
+        Text("Toque numa palavra para ver e ouvir.", style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            mine.forEach { t ->
+                val before = d.turns.lastOrNull { it.position < t.position && !it.byLearner }?.text
+                // In a group the names are already in the text, one line each.
+                TurnCard(t, if (group) before?.lines()?.takeLast(3)?.joinToString("\n") else before?.let { "${person.name}: $it" },
+                    onHearWord = { w -> scope.launch { booth.say(person, w) } },
+                    onHearMe = { a, b -> t.audio?.let { f -> scope.launch { File(kit.recordings, f).takeIf { it.exists() }?.let { booth.playMine(Wav.read(it).pcm, a, b) } } } },
+                    onHearBetter = { x -> scope.launch { booth.say(person, x) } },
+                )
+            }
+        }
+
+        if (notes.better.isNotEmpty()) {
+            Section("Do jeito de quem nasceu lá")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                notes.better.forEach { b ->
+                    Panel {
+                        Text(b.said, style = T.body, color = L.c.soft)
+                        Text(b.natural, style = T.speech, modifier = Modifier.padding(top = 4.dp))
+                        Text(b.why, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                        QuietButton("Ouvir", Modifier.padding(top = 10.dp), Icons.Sound) { scope.launch { booth.say(person, b.natural) } }
+                    }
+                }
+            }
+        }
+        val local = (scenario?.cast ?: listOf(person)).flatMap { it.localWords }.let { if (group) it.shuffled(Random(s.id)).take(4) else it }
+        if (local.isNotEmpty()) {
+            Section(if (group) "Expressões deles" else "Palavras de ${person.city}")
+            Panel { local.forEach { w -> Row(Modifier.padding(vertical = 4.dp)) { Text(w.word, style = T.strong); Text("  ${w.meaning}", style = T.body, color = L.c.soft) } } }
+        }
+        if (notes.newBadges.isNotEmpty()) {
+            Section("Conquista nova")
+            notes.newBadges.mapNotNull { id -> Badges.all.firstOrNull { it.id == id } }.forEach { b -> Panel(Modifier.padding(bottom = 8.dp), color = L.c.accentSoft) { Text(b.title, style = T.heading); Text(b.hint, style = T.body, color = L.c.soft) } }
+        }
+        if (notes.levelAfter > 0 && Prompts.cefr(notes.levelAfter) != Prompts.cefr(notes.levelBefore)) {
+            Panel(Modifier.padding(top = 14.dp), color = L.c.accentSoft) { Text("Sua estimativa mudou de ${Prompts.cefr(notes.levelBefore)} para ${Prompts.cefr(notes.levelAfter)}.", style = T.strong) }
+        }
+        if (r.fresh) BigButton("Continuar", Modifier.fillMaxWidth().padding(top = 26.dp)) { if (!nav.popBackStack()) nav.navigate(Today) }
+        Spacer(Modifier.height(30.dp))
+    }
+}
+
+fun duration(ms: Long): String = (ms / 1000).let { if (it < 60) "$it s" else "${it / 60} min ${it % 60} s" }
+
+@Composable
+fun Dimension(name: String, score: Int?) {
+    Column {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(name, style = T.label, color = L.c.ink)
+            Text(score?.toString() ?: "sem nota", style = T.label, color = scoreColor(score))
+        }
+        Meter((score ?: 0) / 100f, Modifier.padding(top = 4.dp), scoreColor(score), 7.dp)
+    }
+}
+
+/** Speed and melody are described, not only marked. */
+@Composable
+private fun Pace(turns: List<TurnRow>) {
+    val judged = turns.mapNotNull { it.speech() as? SpeechAssessment.Assessed }
+    val pace = judged.groupingBy { it.fluency.pace }.eachCount().maxByOrNull { it.value }?.key
+    val flat = judged.count { it.intonation?.expressive == false } > judged.size / 2 && judged.size >= 3
+    Panel(Modifier.padding(top = 18.dp), pad = 16.dp) {
+        val steps = listOf("bem devagar", "devagar", "natural", "rápido", "rápido demais")
+        val at = pace?.ordinal ?: 2
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
+            steps.indices.forEach { i -> Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (i == at) (if (i == 2) L.c.good else L.c.close) else L.c.raised)) }
+        }
+        Text("Seu ritmo: ${steps[at]}", style = T.label, modifier = Modifier.padding(top = 10.dp))
+        Text(
+            when (pace) {
+                FluencyResult.Pace.VERY_SLOW, FluencyResult.Pace.SLOW -> "Junte as palavras em blocos, em vez de dizer uma por uma."
+                FluencyResult.Pace.FAST, FluencyResult.Pace.VERY_FAST -> "Respire nas vírgulas e estique as palavras importantes."
+                else -> "É assim que se fala no dia a dia."
+            },
+            style = T.body, color = L.c.soft,
+        )
+        if (flat) Text("Sua voz ficou reta em várias frases. Escolha uma palavra por frase para brilhar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+fun ModuleCard(m: LearningModule, onClick: () -> Unit) {
+    Panel(onClick = onClick, color = L.c.accentSoft) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(m.title, style = T.heading)
+                Text(m.reason, style = T.body, color = L.c.soft)
+            }
+            Icon(Icons.Play, "começar", Modifier.size(28.dp), L.c.accent)
+        }
+    }
+}
+
+@Composable
+private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit) {
+    var open by remember(t.id) { mutableStateOf<Int?>(null) }
+    val speech = remember(t.id) { t.speech() }
+    val grammar = remember(t.id) { t.grammar() }
+    Panel {
+        if (before != null) Text(before, style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
+        when (speech) {
+            is SpeechAssessment.Assessed -> {
+                SpokenLine(speech.words, speech.text, selected = open) { open = if (open == it) null else it }
+                open?.let { i ->
+                    val w = speech.words[i]
+                    WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)
+                }
+            }
+            is SpeechAssessment.NotAssessed -> {
+                Text(t.text, style = T.speech)
+                Text(speech.reason.message(), style = T.small, color = L.c.soft)
+            }
+            null -> Text(t.text, style = T.speech)
+        }
+        if (t.audio != null) QuietButton("Ouvir minha fala", Modifier.padding(top = 10.dp), Icons.Play) { onHearMe(0, Int.MAX_VALUE) }
+        if (grammar != null && !grammar.isCorrect) Correction(grammar, Modifier.padding(top = 14.dp)) { onHearBetter(grammar.corrected) }
+    }
+}
+
+/** The right sentence with the changes marked, and the rule behind each one. */
+@Composable
+fun Correction(g: GrammarResult, modifier: Modifier = Modifier, onHear: (() -> Unit)? = null) {
+    val c = L.c
+    Column(modifier) {
+        Text("Melhor assim", style = T.small, color = c.soft)
+        val said = remember(g) { SpokenGrammar.words(g.original).map { it.lowercase() }.toSet() }
+        Text(
+            buildAnnotatedString {
+                val ranges = SpokenGrammar.wordRanges(g.corrected)
+                var at = 0
+                for (r in ranges) {
+                    append(g.corrected.substring(at, r.first))
+                    val w = g.corrected.substring(r)
+                    if (w.lowercase() in said) append(w) else withStyle(SpanStyle(color = c.good, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append(w) }
+                    at = r.last + 1
+                }
+                append(g.corrected.substring(at))
+            },
+            style = T.speech, color = c.ink,
+        )
+        g.issues.distinctBy { it.skillId }.take(3).forEach { i ->
+            Text(i.skill.title, style = T.strong, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+            Text(i.skill.howTo, style = T.body, color = c.soft)
+        }
+        if (onHear != null) QuietButton("Ouvir a frase certa", Modifier.padding(top = 10.dp), Icons.Sound, onHear)
+    }
+}

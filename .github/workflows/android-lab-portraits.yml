@@ -1,0 +1,60 @@
+# Creates the fictional people of the video calls. Text in, portraits out; three candidates each.
+name: Android lab · portraits
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths:
+      - "android/tools/lab/avatars/portraits.json"
+      - ".github/workflows/android-lab-portraits.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-portraits-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HF: https://huggingface.co
+  SD_URL: https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1288-addada6/sd-master-addada6-bin-Linux-Ubuntu-24.04-x86_64.zip
+
+jobs:
+  paint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        # Only who is still missing: painting one person takes up to four hours.
+        id: [isla, arjun]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the painter
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          curl -sSL --retry 5 -o sd.zip "$SD_URL" && unzip -q sd.zip -d sd
+          find sd -type f | head -20
+          curl -sSL --retry 5 -o dit.gguf "$HF/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q5_0.gguf" &
+          curl -sSL --retry 5 -o llm.gguf "$HF/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf" &
+          curl -sSL --retry 5 -o vae.safetensors "$HF/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" &
+          wait
+          ls -la *.gguf *.safetensors
+      - name: Paint three candidates
+        run: |
+          F=android/tools/lab/avatars/portraits.json
+          PROMPT="$(jq -r --arg id "${{ matrix.id }}" '. as $f | .people[] | select(.id==$id) | "\(if .child then $f.childStyle else $f.style end) The person is \(.who). Location: \(.where)."' $F)"
+          W=$(jq .width $F); H=$(jq .height $F)
+          BIN=$(find sd -type f \( -name sd-cli -o -name sd \) | head -1); chmod +x "$BIN"
+          export LD_LIBRARY_PATH="$(dirname "$BIN"):$LD_LIBRARY_PATH"
+          "$BIN" --help 2>&1 | grep -iE "\-\-(llm|diffusion-model|vae|cfg-scale|steps|diffusion-fa|threads)" | head
+          mkdir -p out; echo "$PROMPT" > out/${{ matrix.id }}.txt
+          for SEED in 11 27 42; do
+            time "$BIN" --diffusion-model dit.gguf --llm llm.gguf --vae vae.safetensors -p "$PROMPT" \
+              --cfg-scale 1.0 --steps 8 -W $W -H $H --diffusion-fa -t 4 -s $SEED -o out/${{ matrix.id }}-$SEED.png || exit 1
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "portrait-${{ matrix.id }}", path: out }

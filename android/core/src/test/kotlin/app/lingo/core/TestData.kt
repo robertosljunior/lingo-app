@@ -1,0 +1,72 @@
+package app.lingo.core
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import app.lingo.core.content.MinimalPairs
+import app.lingo.core.content.SentenceBank
+import app.lingo.core.scenario.GroupBook
+import app.lingo.core.scenario.ScenarioBook
+import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.SecondEar
+import app.lingo.core.speech.TokenLayout
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+
+/** The real files shipped in the app: tests run against what people will use. */
+object TestData {
+    private val assets = File(System.getProperty("lingo.assets") ?: "../app/src/main/assets")
+
+    /** Token ids of the phone model in the order of [app.lingo.core.speech.Phone]. */
+    val layout = TokenLayout(
+        intArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39), intArrayOf(0, 10, 16, 40, 41),
+    )
+
+    fun asset(name: String) = File(assets, name)
+
+    val lexicon: Lexicon by lazy { asset("lexicon.bin").inputStream().use(Lexicon::load) }
+    val bank: SentenceBank by lazy { asset("sentences.bin").inputStream().use(SentenceBank::load) }
+    val pairs: MinimalPairs by lazy { MinimalPairs.parse(asset("minimal_pairs.tsv").readText()) }
+    val book: ScenarioBook by lazy { ScenarioBook.parse(asset("scenarios.txt").readText()) }
+    val groups: GroupBook by lazy { GroupBook.parse(asset("groups.txt").readText()) }
+
+    /**
+     * The network that ships in the app, on the computer. Null with a Java for Windows that brings a
+     * Microsoft library older than 14.40 (Android Studio does): ONNX Runtime would crash the tests.
+     */
+    val ear: SecondEar? by lazy {
+        if (oldMicrosoftLibrary()) return@lazy null
+        val env = OrtEnvironment.getEnvironment()
+        val session = env.createSession(asset("ear.onnx").path)
+        SecondEar { windows ->
+            val flat = FloatBuffer.allocate(windows.size * SecondEar.WINDOW)
+            windows.forEach(flat::put)
+            flat.rewind()
+            OnnxTensor.createTensor(env, flat, longArrayOf(windows.size.toLong(), SecondEar.WINDOW.toLong())).use { t ->
+                session.run(mapOf("windows" to t)).use { r ->
+                    val b = (r[0] as OnnxTensor).floatBuffer
+                    val n = b.remaining() / windows.size
+                    Array(windows.size) { FloatArray(n).also(b::get) }
+                }
+            }
+        }
+    }
+
+    private fun oldMicrosoftLibrary(): Boolean {
+        val b = File(System.getProperty("java.home"), "bin/msvcp140.dll").takeIf { it.exists() }?.readBytes()?.let { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN) } ?: return false
+        // The version number of a Windows file follows this signature.
+        val at = (0..b.capacity() - 16 step 4).firstOrNull { b.getInt(it) == 0xFEEF04BD.toInt() } ?: return false
+        return b.getInt(at + 8) < (14 shl 16 or 40)
+    }
+
+    /** "error type, wrong sentence, accepted corrections" written for this project. */
+    class Pair(val type: String, val wrong: String, val right: List<String>)
+
+    val grammarPairs: List<Pair> by lazy {
+        File("../tools/lab/data/grammar_pairs.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { l ->
+            val c = l.split('\t')
+            Pair(c[0], c[1], c.getOrNull(2)?.split('|').orEmpty())
+        }
+    }
+}

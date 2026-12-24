@@ -1,0 +1,43 @@
+# Listens to the places of the app: does each one sound like itself, and can a person still be
+# understood in the middle of it? See tools/lab/places/check_places.py.
+name: Android lab · places
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/places/check_places.py", "android/app/src/main/assets/places/**", ".github/workflows/android-lab-places.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-places-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+  A: android/app/src/main/assets
+  VOICE: vits-piper-en_US-libritts_r-medium-int8
+  EARS: sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx==2.0.4 transformers soundfile scipy numpy espeakng-loader phonemizer-fork
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 "$ASR/$EARS.tar.bz2" | tar -xj
+          gunzip -c $A/sentences.bin | grep -v '^#' | cut -f6 > sentences.tsv
+          python android/tools/content/build_voice_words.py $A/lexicon.bin $VOICE/tokens.txt en-us $VOICE/words.txt sentences.tsv
+          python android/tools/lab/places/check_places.py $A/places $VOICE sentences.tsv $EARS places
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: places, path: places, retention-days: 14 }
