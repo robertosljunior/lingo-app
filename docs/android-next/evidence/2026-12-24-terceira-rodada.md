@@ -11,9 +11,9 @@ para o que não aparece aqui.
 
 | O que foi medido | Antes | 0.3.0 | De onde vem a prova |
 |---|---|---|---|
-| Perguntas feitas com outras palavras que recebem a resposta certa, sem o modelo de linguagem | 16,9% | **48,9%** | 425 perguntas escritas por outro modelo, que não viu como a cena as espera, e separadas à mão. As cenas ímpares só foram lidas depois de tudo fixado |
-| … que recebem uma resposta trocada | 1,9% | **0,9%** | as mesmas |
-| Perguntas que a cena não sabe, respondidas com outra coisa | 3,8% | 10,8% | 130 perguntas. **Piorou**: é o preço das duas linhas de cima |
+| Perguntas feitas com outras palavras que recebem a resposta certa, sem o modelo de linguagem | 16,9% | **48,9%** | 425 perguntas escritas por outro modelo, que não viu como a cena as espera, e separadas à mão. As cenas ímpares só foram lidas depois de tudo fixado. Repetido depois em 507 perguntas de mais 30 cenas: 50,1% (antes, 20,5%) |
+| … que recebem uma resposta trocada | 1,9% | **0,9%** | as mesmas; na repetição, 0,2% |
+| Perguntas que a cena não sabe, respondidas com outra coisa | 3,8% | 10,8% | 130 perguntas; na repetição, 9,2% de 120. **Piorou**: é o preço das duas linhas de cima |
 | O que a própria cena manda perguntar, sem resposta | 64 de 128 (lote 1) | 8 de 1.416 | teste do núcleo |
 | Maneiras de cumprir um objetivo que são reconhecidas | 14 de 1.089 | 482 de 1.089 | cada maneira escrita é escondida, uma de cada vez. 38 cumprem outro objetivo da cena |
 | Objetivos marcados quando se fala de outra coisa | quase nenhum | 38 de 243 | dez frases de uma padaria ditas em 81 outras cenas. Lidos um a um, uns 15 têm razão (“Ask the price” com “How much is it all together?”) e uns 23 não |
