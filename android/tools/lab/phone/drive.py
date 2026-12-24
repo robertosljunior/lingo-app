@@ -491,8 +491,7 @@ def new_voices():
 def who_spoke():
     """For each kind of voice: how many lines, how long until the first sound, and how much time a second of sound took."""
     rows = {}
-    for asked, spoke, kept, first, long, took in re.findall(r"voz: pedida (\w+), falou (\w+)[^
-]*?, (nova|guardada), começou em (\d+) ms, ([0-9.]+) s em (\d+) ms", log()):
+    for asked, spoke, kept, first, long, took in re.findall(r"voz: pedida (\w+), falou (\w+).*?, (nova|guardada), começou em (\d+) ms, ([0-9.]+) s em (\d+) ms", log()):
         if kept == "nova" and float(long) > .3:
             rows.setdefault((asked, spoke), []).append((int(first), int(took) / 1000 / float(long)))
     out = {}
