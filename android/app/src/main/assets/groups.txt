@@ -1558,3 +1558,110 @@ A: {name}, what makes you angry in a house?
 A: You can add one rule to the list. Any rule you like.
 B: It can't be about cheese. That one is mine.
 A: {name}, what's your rule?
+
+## work | O relatório parou no tempo | meeting | the analyst who looks after the sales report | 3 | adult | leila+priya, grace+marcus, mei+arjun, elena+tom, amina+lindiwe, leila+arjun
+mission: Explicar uma falha nos dados, dizer quem resolve e combinar um novo prazo.
+goals: Say what the problem changes for people | Say who is fixing it | Say when the next news will come
+1 The shops can't see today's sales. | People are making decisions with old numbers. | The managers don't know what to order.
+2 I'm fixing it with the data team. | My colleague Daniel is working on it right now. | I'm responsible for this, and I started this morning.
+3 I'll send you an update at four o'clock. | I'll write to everybody tomorrow morning. | You'll hear from me again before lunch.
+words: update, report, deadline, delay, promise
+= deadline | the last day or hour to finish something | prazo
+= update | the newest news about something | atualização, notícia
+= delay | when something comes later than it should | atraso
+= meet in the middle | when both people give up a little | chegar a um meio-termo
+last: in March / before the summer / two months ago
+calls: eleven / fourteen / twenty
+@ Which shops have the problem? | How many shops called you? => B: More than ten since eight o'clock. Everybody asks the same thing.
+@ Did this happen before? | How long did it take last time? => B: Yes, once. It took three days, and I still remember all three.
+@ Who needs the report? | Who uses these numbers? => A: The shop managers, every morning, to order what they need.
+@ What do you need from me? | What do you want to know? => A: A name, a day, and one sentence that I can tell my boss.
+@ Can I have more time? | Can we move the deadline? => A: A little. But tell me how much, and I'll stand behind you.
+A: Good morning, {name}. Thanks for joining so fast. {B} is here too.
+B: Hi, {name}. I'm looking at the report, and it still says Monday.
+A: So, what happened to the numbers?
+? password|server|file|error|failed|broke|broken|stopped|computer => B: I knew it. The same thing happened {last}.
+? don't know|not sure => A: That's fine. Tell us what you do know.
+--
+A: I see. And what does that mean for the shops? Who has a problem because of it?
+? shop|shops|sales|customers|clients|orders|managers => A: That's serious. I'm glad you said it so clearly.
+? nobody|no one => B: I'm not so sure. I've had {calls} calls since eight o'clock.
+--
+B: Right. And who is fixing it?
+A~ Yes, I need a name, not a department.
+? me|myself|i'm|i am => A: You? Good. Tell me if you need more hands.
+? team|colleague|daniel => B: Good people. I don't think they ever sleep.
+--
+A: So when will the report be right again?
+? today|hour|hours|afternoon|tonight => B: Today? I don't believe it. Last time it took three days.
+? tomorrow|morning => B: Tomorrow? That's what everybody always says.
+? week|weeks => A: That's too long for me, {name}.
+--
+B: I'm sorry, but I don't agree with that plan. These things always take longer. I'd say three days.
+A: {B} says three days. {name}, can we meet in the middle? What can you promise me?
+? two|day|days|tomorrow => A: All right, that's a deal.
+? can't|cannot|sorry => B: See? At least {name} is honest.
+--
+A: Fine. And until then, what do we tell the shops?
+B= The truth, please!
+? old|phone|call|wait|email|message|list|yesterday|truth => B: That works. I can send it to them in five minutes.
+--
+A: One last thing. When will I hear from you again?
+? hour|clock|lunch|morning|afternoon|tomorrow|today|tonight => A: Good. I'll wait for it.
+B: [laugh] {A} sleeps next to the phone these days.
+--
+A: Thank you, {name}. That was a clear answer to a bad morning. {B}, are you happy now?
+B~ Happy? No. Calmer? Yes.
+A: {name}, is there anything that you need from us?
+
+## adventure | Caça ao tesouro | park | the one who has the map | 1 | kid | zoe+noah, lily+rohan, zoe+camila, noah+rohan, lily+camila
+mission: Guiar os amigos até o tesouro e conferir se eles entenderam.
+goals: Say where to look | Ask for something that you need | Check that your friends understood
+1 It's under the big tree. | Look behind the red door. | Go left, next to the old bench.
+2 Can I have the key, please? | Give me the rope, please. | Do you have a light?
+3 Do you understand? | Did you find it? | Can you see it now?
+words: under, behind, next to, key, treasure
+= treasure | gold and other nice things that somebody has hidden | tesouro
+= rope | a long, strong string | corda
+= bench | a long seat in a park | banco de praça
+= gate | the big door of a garden or a park | portão
+chest: a wooden box / an old suitcase / a blue box with a gold star
+prize: chocolate coins / funny hats / toy cars / stickers
+A: {name}, you have the map! We're at the gate. Where do we go first?
+? left|right|under|behind|next|tree|bench|bridge|door|straight => B: Okay! Come on, {A}, run!
+? don't know|not sure => A: Look for the red cross on the map!
+--
+B: I'm here! I can see a big tree and an old bench. Where exactly is it?
+? under => A: Under it! {B}, start digging!
+? behind => A: Behind it! {B}, go around!
+? tree|bench => B: I'm looking, I'm looking!
+--
+! dig
+B: I found a key! It's very old, and it smells like fish.
+A~ [laugh] Let me see! {name}, do we need anything else?
+? key => B: Here you are. Don't lose it!
+? light|rope|water|bag|map => A: I have one in my bag. Here, catch!
+? no|nothing => A: Good, let's go then!
+--
+A: Now there are three doors: a red one, a blue one and a green one. Which one does the map say?
+? red => B: Red! I knew it. Red is always the good one.
+? blue => B: Blue! Like the sea.
+? green => B: Green! Like my grandmother's soup.
+--
+! levelup
+B: It's open! But it's so dark in there. What should we do now?
+? light|together|hand|slowly => A: Good idea. Everybody, hold hands!
+? run|home|scared|afraid => B: No, no, no. We came so far!
+--
+A: I can see something in the corner! It's {chest}!
+B= No way!
+A: {name}, who should open it?
+? me|i|i'll => B: You? Okay, but close your eyes!
+? you|together|all|we => A: All together. One, two, three!
+--
+B: It's full of {prize}! This is the best day ever!
+A: What will you do with your part, {name}?
+? eat|share|give|keep|brother|sister|mother|father|friend => B: Nice! I'll do the same.
+--
+A: Tomorrow it's our turn to hide something for you. Where should we hide it?
+B~ Don't tell us! No, wait. Tell us!

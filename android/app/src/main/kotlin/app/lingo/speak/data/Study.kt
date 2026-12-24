@@ -35,6 +35,7 @@ import app.lingo.core.scenario.PlayerContext
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.ScenarioFactory
+import app.lingo.core.scenario.SceneFinder
 import app.lingo.core.scenario.Situation
 import app.lingo.core.scenario.fits
 import app.lingo.core.speech.Heard
@@ -103,6 +104,14 @@ class Study(
     suspend fun call(p: Profile, domain: Domain? = null, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.next(player(p), domain, personId?.let(People::get)) }
     suspend fun call(p: Profile, s: Situation, personId: String? = null): Scenario = withContext(Dispatchers.Default) { scenarios.cast(s, player(p), personId?.let(People::get)) }
     fun situations(p: Profile): List<Situation> = scenarios.allowed(PlayerContext(p.level, p.isChild))
+
+    private val finder by lazy {
+        val k = knowledge
+        SceneFinder(k.situations.situations.map { it to k.situations.talk(it.id)?.words.orEmpty() } + k.groups.scenes.map { it.situation to it.words })
+    }
+
+    /** Written scenes like the one somebody asked for in Portuguese, for one or for several people. */
+    suspend fun near(p: Profile, wish: String): List<Situation> = withContext(Dispatchers.Default) { finder.near(wish, 12).filter { it.audience.fits(p.isChild) }.take(3) }
 
     /** The scene of [s] with the roles turned around, when there is one for this learner. */
     fun otherSide(p: Profile, s: Scenario): Situation? = if (s.isGroup) null else knowledge.situations.otherSide(s.situation.id)?.takeIf { it.audience.fits(p.isChild) }

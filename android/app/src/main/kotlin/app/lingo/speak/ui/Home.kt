@@ -222,6 +222,7 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
     var wish by rememberSaveable { mutableStateOf("") }
     var writing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var invented by remember { mutableStateOf<Situation?>(null) }
     val scenes by remember(p.id) { kit.dao.scenes(p.id) }.collectAsStateWithLifecycle(emptyList())
     val states by kit.store.state.collectAsStateWithLifecycle()
     val hasMind = remember(states) { kit.engines.hasMind }
@@ -269,8 +270,9 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                     )
                     Buttons(Modifier.padding(top = 12.dp)) { listOf("Uma pessoa", "Duas", "Três").forEachIndexed { i, n -> Choice(n, company == i + 1) { company = i + 1 } } }
                     problem?.let { Text(it, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 8.dp)) }
-                    BigButton(if (writing) "Inventando…" else "Criar e ligar", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
+                    BigButton(if (writing) "Inventando…" else "Criar a cena", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Call, enabled = wish.length > 5 && !writing) {
                         problem = null
+                        invented = null
                         if (!kit.engines.roomForMind()) {
                             problem = "Agora falta memória livre no celular para inventar uma cena. Feche outros apps e tente de novo."
                             return@BigButton
@@ -284,10 +286,17 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                             if (draft == null) {
                                 problem = "Não consegui montar essa cena. Tente com outras palavras."
                             } else {
-                                val s = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}")
-                                kit.study.saveScene(p, s)
+                                invented = Prompts.situation(draft, p.level, "custom-${System.currentTimeMillis()}")
+                            }
+                        }
+                    }
+                    invented?.let { s ->
+                        Invented(s, Modifier.padding(top = 12.dp), onDrop = { invented = null }) { mine ->
+                            scope.launch {
+                                kit.study.saveScene(p, mine)
                                 wish = ""
-                                nav.call(kit.study.ownCall(p, s, company, person))
+                                invented = null
+                                nav.call(kit.study.ownCall(p, mine, company, person))
                             }
                         }
                     }
@@ -295,7 +304,19 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
                     Text("A conversa livre fechou o app algumas vezes neste celular e está em repouso. As ligações continuam, com roteiro.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                     QuietButton("Ver o que houve") { nav.go(Failures) }
                 } else {
-                    Text("Com o pacote “Conversa livre” você descreve qualquer situação e o Lingo improvisa com você.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    Text("Escreva em português o que quer treinar, e eu mostro as cenas mais parecidas. Com o pacote “Conversa livre” o Lingo improvisa qualquer situação.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    OutlinedTextField(
+                        wish, { wish = it.take(240) }, Modifier.fillMaxWidth(), placeholder = { Text(if (p.isChild) "construir um castelo com os amigos" else "reunião sobre uma entrega atrasada", style = T.body, color = L.c.soft) }, textStyle = T.body, shape = RoundedCornerShape(16.dp),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 3,
+                    )
+                    val near by produceState<List<Situation>>(emptyList(), wish) { value = if (wish.length > 4) kit.study.near(p, wish) else emptyList() }
+                    if (wish.length > 9 && near.isEmpty()) Text("Não achei uma cena parecida. Tente outras palavras, ou escolha uma da lista.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
+                    Column(Modifier.padding(top = 10.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+                        near.forEach { s ->
+                            val g = kit.knowledge.groups[s.id]
+                            SituationRow(s, several = g != null) { if (g == null) play(s) else scope.launch { nav.call(kit.study.groupCall(p, g, person)) } }
+                        }
+                    }
                     QuietButton("Ver o pacote", icon = Icons.Download) { nav.go(Models) }
                 }
             }
@@ -316,6 +337,24 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
             items(kit.study.groupScenes(p).filter { together || it.situation.domain == domain }, key = { it.situation.id }) { g -> SituationRow(g.situation, several = true) { scope.launch { nav.call(kit.study.groupCall(p, g, person)) } } }
         }
         if (!together) items(all.filter { domain == null || it.domain == domain }, key = { it.id }) { s -> SituationRow(s) { play(s) } }
+    }
+}
+
+/** What the language model made of the wish, before anybody rings: the learner sees it, may make it easier or harder, and may drop it. */
+@Composable
+private fun Invented(s: Situation, modifier: Modifier = Modifier, onDrop: () -> Unit, onCall: (Situation) -> Unit) {
+    var level by remember(s.id) { mutableIntStateOf(s.level) }
+    Panel(modifier, color = L.c.accentSoft) {
+        Text(s.title, style = T.heading)
+        Text(s.mission, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        Text("Você: ${s.learnerRole}", style = T.body, modifier = Modifier.padding(top = 10.dp))
+        Text("Do outro lado: ${s.partnerRole}", style = T.body, modifier = Modifier.padding(top = 2.dp))
+        Text("Onde: ${s.place}", style = T.body, modifier = Modifier.padding(top = 2.dp))
+        s.goals.forEach { Text("• $it", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp)) }
+        Text("Dificuldade", style = T.label, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+        Buttons { listOf("Mais fácil" to -1, "Assim" to 0, "Mais difícil" to 1).forEach { (n, d) -> Choice(n, level == (s.level + d).coerceIn(1, 5)) { level = (s.level + d).coerceIn(1, 5) } } }
+        BigButton("Ligar agora", Modifier.fillMaxWidth().padding(top = 14.dp), Icons.Call) { onCall(s.copy(level = level)) }
+        QuietButton("Descartar", Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onDrop)
     }
 }
 

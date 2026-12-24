@@ -272,7 +272,7 @@ def own_scene(wish, people=None):
     """Asks for a scene in Portuguese; False when this version cannot do it."""
     tap("Conversar")
     for _ in range(8):
-        if find("Criar e ligar") is not None:
+        if find("Criar a cena") is not None:
             break
         scroll()
     if people and not tap(people, wait=8):
@@ -284,7 +284,21 @@ def own_scene(wish, people=None):
     sh("input keyevent BACK")
     time.sleep(1)
     shot("wish-" + (people or "one"))
-    return tap("Criar e ligar")
+    if not tap("Criar a cena"):
+        return False
+    # The scene is shown before anybody rings; it may be below the edge of the screen.
+    for _ in range(130):
+        if find("Ligar agora") is not None:
+            shot("invented-" + (people or "one"))
+            return tap("Ligar agora")
+        if find("Não consegui montar", "falta memória livre") is not None:
+            note("no scene was made")
+            shot("no-scene-" + (people or "one"))
+            return False
+        if find("Do outro lado", "Dificuldade") is not None:
+            scroll()
+        time.sleep(3)
+    return False
 
 
 def main():
