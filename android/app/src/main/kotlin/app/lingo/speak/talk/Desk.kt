@@ -1,5 +1,6 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.learning.Listening
 import app.lingo.core.talk.GoalTracker
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Wav
@@ -35,11 +36,11 @@ class Desk(private val kit: Kit) {
      * @param ended why the call was over before its time, for the report
      * @param then what may only begin when the last sentence was judged and nobody is on a call
      */
-    fun take(p: Profile, session: Long, goals: List<Boolean>? = null, ended: String? = null, then: suspend () -> Unit = {}): Job {
+    fun take(p: Profile, session: Long, goals: List<Boolean>? = null, ended: String? = null, listening: Listening? = null, then: suspend () -> Unit = {}): Job {
         waiting.update { it + session }
         return kit.scope.launch {
             try {
-                if (goals != null) kit.study.hungUp(session, goals, ended)
+                if (goals != null) kit.study.hungUp(session, goals, ended, listening)
                 one.withLock { judge(p, session, goals) }
             } catch (e: CancellationException) {
                 throw e

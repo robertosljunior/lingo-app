@@ -1,5 +1,6 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupScene
@@ -22,6 +23,7 @@ import app.lingo.core.speech.Heard
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.Collections
@@ -121,6 +123,12 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** A number that may have been another one, and the sound of the sentence it was in, until the learner says which. */
     private var number: Pair<Alike.Doubt, FloatArray>? = null
+
+    /** What was said to the learner and waited for an answer, how much of it they asked to hear again, and how often that was enough. */
+    private var lines = 0
+    private var again = 0
+    private var solved = 0
+    private var wasSlow = false
 
     /** How often in a row somebody had to ask for English. */
     private var strange = 0
@@ -438,6 +446,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
         judge(at, text, pcm)
         val answer = p.answer(text, turns.count { it.byLearner })
+        if (p.slow) again++ else if (wasSlow) solved++
+        wasSlow = p.slow
         speak(if (minded) answer.notInSilence(4500) { aloud.filter { a -> engines.voices.use { it.ready(people.first(), a) } != null }.randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow)
     }
 
@@ -500,10 +510,21 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         if (slow) ambience.hush(false)
         if (said.isNotEmpty()) {
             val text = if (scenario.isGroup) said.joinToString("\n") { "${it.who}: ${it.text}" } else said.joinToString(" ") { it.text }
-            if (asks) question = text
+            if (asks) {
+                question = text
+                lines++
+            }
             turns += Turn(false, text)
             study.addTurn(view.value.sessionId, position++, false, text)
         }
+    }
+
+    /** How the others were heard, for the report; null when the learner wrote instead of speaking. */
+    private suspend fun listened(): Listening? {
+        if (turns.none { it.byLearner } || lines == 0) return null
+        val mode = kit.settings.captions(who.id).first() ?: if (who.captions) CaptionMode.LIVE else CaptionMode.OFF
+        val captions = when (mode) { CaptionMode.LIVE -> Listening.Captions.LIVE; CaptionMode.AFTER -> Listening.Captions.AFTER; CaptionMode.OFF -> Listening.Captions.OFF }
+        return Listening(captions, noise, who.voiceSpeed, lines, again, solved)
     }
 
     /** The learner asked for it: from the next sentence on everybody waits longer, today and in the calls to come. */
@@ -543,7 +564,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             engines.voices.free()
             engines.freeEars()
         }
-        kit.desk.take(who, id, goals.achieved, ended = view.value.problem) {
+        kit.desk.take(who, id, goals.achieved, ended = view.value.problem, listening = listened()) {
             if (mind && !roomy) {
                 // The language model still has the conversation to read, and the report may want a voice.
                 engines.phones.free()

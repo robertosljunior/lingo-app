@@ -6,11 +6,13 @@ import app.lingo.core.learning.Badge
 import app.lingo.core.learning.Badges
 import app.lingo.core.learning.CallSummary
 import app.lingo.core.learning.DayPlanner
+import app.lingo.core.learning.EarTraining
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.LearnerModel
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.LevelEstimator
+import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Memory
 import app.lingo.core.learning.ModuleFactory
 import app.lingo.core.learning.OwnExample
@@ -68,6 +70,8 @@ data class CallNotes(
     val margin: Int = 0,
     /** Why the call was over before its time; null when somebody said goodbye. */
     val ended: String? = null,
+    /** How the others were heard; null in reports of older versions and when everything was written. */
+    val listening: Listening? = null,
 )
 
 /** One review as it should be practised today. */
@@ -175,8 +179,15 @@ class Study(
     }
 
     /** What was reached is known the moment somebody hangs up; the marks come later. */
-    suspend fun hungUp(session: Long, goals: List<Boolean>, ended: String?) = together {
-        dao.session(session)?.takeIf { it.endedAt == 0L }?.let { s -> dao.update(s.copy(notesJson = json.encodeToString(CallNotes.serializer(), CallNotes(goals = goals, ended = ended)))) }
+    suspend fun hungUp(session: Long, goals: List<Boolean>, ended: String?, listening: Listening? = null) = together {
+        dao.session(session)?.takeIf { it.endedAt == 0L }?.let { s -> dao.update(s.copy(notesJson = json.encodeToString(CallNotes.serializer(), CallNotes(goals = goals, ended = ended, listening = listening)))) }
+    }
+
+    /** What could make the next call a little more like life, or a little easier, after [session]; null when things are fine as they are. */
+    suspend fun earTraining(p: Profile, session: Long): EarTraining.Step? {
+        val calls = dao.recentCalls(p.id, 6).filter { it.endedAt > 0 }
+        // Only the last call may ask for a change: an old report is not the place to decide about tomorrow.
+        return if (calls.firstOrNull()?.id != session) null else EarTraining.next(calls.mapNotNull { it.notes().listening })
     }
 
     /** Calls without a report in which the learner had said something, the last one first. Empty ones are dropped. @param open calls that go on, or are being judged now */
@@ -270,7 +281,7 @@ class Study(
         val badges = award(p)
         val notes = CallNotes(
             newModules = made.map { it.id }, goals = goals, newBadges = badges.map { it.id }, levelBefore = p.level, levelAfter = level,
-            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild), ended = row.notes().ended,
+            spokenWords = sum.spokenWords, judgedWords = sum.judgedWords, margin = sum.margin(p.isChild), ended = row.notes().ended, listening = row.notes().listening,
         )
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }

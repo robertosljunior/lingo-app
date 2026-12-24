@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +44,10 @@ import androidx.navigation.NavHostController
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.SpokenGrammar
 import app.lingo.core.learning.Badges
+import app.lingo.core.learning.EarTraining
 import app.lingo.core.learning.Fairness
 import app.lingo.core.learning.LearningModule
+import app.lingo.core.learning.Listening
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
@@ -54,6 +57,7 @@ import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.audio.Wav
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.SessionRow
 import app.lingo.speak.data.Study
@@ -180,6 +184,17 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             }
         }
 
+        if (!waiting) notes.listening?.let { heard ->
+            val step by produceState<EarTraining.Step?>(null, s.id) { value = kit.study.earTraining(p, s.id) }
+            EarPanel(heard, step) { x ->
+                kit.scope.launch {
+                    x.captions?.let { kit.settings.setCaptions(p.id, when (it) { Listening.Captions.LIVE -> CaptionMode.LIVE; Listening.Captions.AFTER -> CaptionMode.AFTER; Listening.Captions.OFF -> CaptionMode.OFF }) }
+                    x.noise?.let { kit.settings.setNoise(p.id, it) }
+                    x.speed?.let { v -> kit.dao.profileNow(p.id)?.let { kit.dao.update(it.copy(voiceSpeed = v)) } }
+                }
+            }
+        }
+
         Section("O que você disse")
         Text("Toque numa palavra para ver e ouvir.", style = T.small, color = L.c.soft, modifier = Modifier.padding(bottom = 8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -287,6 +302,25 @@ private fun TooShort(judged: Int, modifier: Modifier = Modifier) {
             "Deu para avaliar ${if (judged == 1) "1 palavra" else "$judged palavras"}. A partir de ${Fairness.WORDS} a nota passa a dizer mais sobre você do que sobre a sorte. O que já apareceu está aqui embaixo.",
             style = T.body, color = L.c.soft,
         )
+    }
+}
+
+/** How the others were heard, and one small change for the next call: whoever studies decides. */
+@Composable
+private fun EarPanel(heard: Listening, step: EarTraining.Step?, onTake: (EarTraining.Step) -> Unit) {
+    if (heard.lines < 4 && heard.again == 0) return
+    var taken by rememberSaveable { mutableStateOf(false) }
+    Section("Seu ouvido")
+    Panel {
+        Text(
+            if (heard.again == 0) "Você acompanhou ${heard.lines} falas sem pedir para repetir."
+            else "Você pediu para ouvir de novo ${heard.again} de ${heard.lines} falas." + if (heard.solved > 0) " Devagar e sem barulho, " + (if (heard.solved >= heard.again) "deu para entender." else "deu para entender ${heard.solved}.") else "",
+            style = T.strong,
+        )
+        if (step != null) {
+            Text(if (taken) "Combinado: a próxima ligação já vem assim. Dá para mudar em Opções." else step.text, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
+            if (!taken) QuietButton(if (step.harder) "Quero tentar" else "Quero assim", Modifier.padding(top = 12.dp)) { taken = true; onTake(step) }
+        }
     }
 }
 

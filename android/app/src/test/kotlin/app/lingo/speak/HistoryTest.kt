@@ -17,15 +17,18 @@ import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.LearningModule
+import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
 import app.lingo.core.people.People
+import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.speak.data.Backup
 import app.lingo.speak.data.BadgeRow
+import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.FactRow
 import app.lingo.speak.data.LingoDao
@@ -347,6 +350,35 @@ class HistoryTest {
         ui.shot("cena-de-outro-jeito")
         // Between friends there is no counter to stand behind, but there is always something unexpected.
         assertNull(kit.study.otherSide(ana, Scenario(kit.knowledge.situations.situations.first { it.title == "Colocando o papo em dia" }, "olivia", opener = "Hi!")))
+    }
+
+    /** 82. The report tells how the ear did, and offers one small change that whoever studies may take or leave. */
+    @Test
+    fun theEarIsTrainedOneStepAtATime() {
+        val cafe = kit.knowledge.situations.situations.first { it.title == "No café" }
+        suspend fun call(again: Int): Long {
+            val id = kit.study.startCall(ana, Scenario(cafe, "olivia", opener = "Hi!"))
+            kit.study.addTurn(id, 0, false, "Hi! What can I get for you?")
+            kit.study.addTurn(id, 1, true, "I would like a coffee, please.", FloatArray(16_000))
+            kit.study.hungUp(id, listOf(true, false, false), null, Listening(Listening.Captions.LIVE, Noise.SOFT, 1f, 8, again, again))
+            kit.study.finishCall(ana, id, listOf(true, false, false))
+            return id
+        }
+        val first = runBlocking { call(0) }
+        assertNull("one good call may be luck", runBlocking { kit.study.earTraining(ana, first) })
+        val second = runBlocking { call(0) }
+        assertNull("yesterday's report does not decide about tomorrow", runBlocking { kit.study.earTraining(ana, first) })
+        ui.show { ReportScreen(ana, Report(second), rememberNavController()) }
+        wait("Você acompanhou 8 falas sem pedir para repetir.")
+        wait("tente ouvir primeiro")
+        ui.onNodeWithText("Quero tentar").performScrollTo()
+        ui.shot("seu-ouvido")
+        ui.onNodeWithText("Quero tentar").performClick()
+        wait("Combinado")
+        ui.waitUntil(20_000) { runBlocking { kit.settings.captions(ana.id).first() } == CaptionMode.AFTER }
+        // A hard call: what helped is told, and the next one may be easier.
+        val third = runBlocking { call(4) }
+        assertFalse(runBlocking { kit.study.earTraining(ana, third) }!!.harder)
     }
 
     /** 70. Without the language model a wish in Portuguese still finds something to play. */
