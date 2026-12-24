@@ -3,7 +3,7 @@
 usage: python links.py read <phone model> <lexicon.bin> <librispeech dir> <alignments dir> <out.npz> <shard> <shards>
        python links.py blocks <phone model> <lexicon.bin> <voice folder> <british words> <sentences.bin> <out.npz> <fit|check> <shard> <shards>
        python links.py learners <phone model> <lexicon.bin> <speechocean762 dir> <out.npz> <shard> <shards>
-       python links.py golden <out.json>
+       NET=<links.onnx> python links.py golden <out.json>
        python links.py decide <out.json> <folder with fit-*.npz and check-*.npz>
 
 "Pick it up" said by somebody fluent is one stretch of sound; said in blocks, each word begins again. The transcript
@@ -15,7 +15,11 @@ Truth comes from two places, because natives hardly ever speak in blocks:
   * people reading books (LibriSpeech, CC BY 4.0) with the silences marked by the Montreal Forced Aligner (Lugosch
     et al., CC BY 4.0): dev-clean decides the numbers, test-clean, with other readers, judges them;
   * ready-made voices reading whole sentences, and the same sentences word by word with short silences between.
-The answer has three values: joined, apart, and unsure. Kotlin port: core/speech/Linking.kt.
+The answer has three values: joined, apart, and unsure.
+
+Measured by hand (NAMES) this finds few gaps once slow speech is judged by itself, so with NET=<links.onnx> in the
+environment the small network of links_gpu.py is asked instead, on the same boundaries. It learned from other people:
+readers of train-clean-100, never from the ready-made voices or the learners. The app uses the network: core/speech/Linking.kt.
 """
 from __future__ import annotations
 
@@ -78,8 +82,30 @@ class Listener:
         return G.viterbi(ph, bl, seq) if len(bl) >= len(seq) else None
 
 
+class Network:
+    """links.onnx, asked as the app asks it."""
+
+    def __init__(self, model):
+        import onnxruntime as ort
+        self.s = ort.InferenceSession(model, providers=["CPUExecutionProvider"])
+
+    def __call__(self, x, phones, at, spans):
+        k = [i for i in range(1, len(at)) if spans[at[i] - 1][0] >= 0 and spans[at[i]][0] >= 0]
+        if not k:
+            return {}
+        middle = lambda j: (spans[j][0] + spans[j][1] + 1) * 2  # noqa: E731  steps of 5 ms
+        whole = lambda v: np.array(v, np.int64)  # noqa: E731
+        z = self.s.run(None, {"sound": np.asarray(x, np.float32)[None], "a": whole([middle(at[i] - 1) for i in k]), "b": whole([middle(at[i]) for i in k]),
+                              "first": whole([G.PIDX[phones[at[i] - 1]] for i in k]), "second": whole([G.PIDX[phones[at[i]]] for i in k])})[0]
+        return dict(zip(k, z))
+
+
+NET = Network(os.environ["NET"]) if os.environ.get("NET") else None
+
+
 def boundaries(x, phones, at, spans):
-    """One row of NAMES for each pair of neighbouring words; None where a sound was not found."""
+    """One row of NAMES for each pair of neighbouring words, and what the network says; None where a sound was not found."""
+    heard = NET(x, phones, at, spans) if NET else {}
     e, v = envelope(x), voice(x)
     level, floor = np.percentile(e, 90), np.percentile(e, 5)
     floor = min(floor, level - 20)
@@ -110,13 +136,13 @@ def boundaries(x, phones, at, spans):
              "a_stop": A in STOPS, "b_stop": B in STOPS, "a_buzz": A in BUZZ, "b_buzz": B in BUZZ, "a_vowel": A in H.VOWELS, "b_vowel": B in H.VOWELS, "voiced": A in VOICED and B in VOICED, "same": A == B}
         f["quiet_a"], f["quiet_b"] = f["quiet"] * f["a_stop"], f["quiet"] * f["b_stop"]
         f["dist_a"], f["dist_b"] = f["dist"] * f["a_stop"], f["dist"] * f["b_stop"]
-        out.append([float(f[n]) for n in NAMES])
+        out.append([float(f[n]) for n in NAMES] + ([float(heard[k])] if NET else []))
     return out
 
 
 def golden(out):
-    """A few made-up sounds and what is measured in them, for the test of the Kotlin port."""
-    def sound(n, f, seed):
+    """A few made-up sentences, where their words meet, and what the network says: the Kotlin port must say the same."""
+    def sound(n, f):
         s = np.arange(n) / SR
         return sum(np.sin(2 * np.pi * f * k * s) / k for k in range(1, 20)) * .1 if f else np.zeros(n)
 
@@ -130,21 +156,23 @@ def golden(out):
     for name, phones, words, lengths, tones in (
             ("joined", ["K", "AE", "N", "AY"], [0, 0, 0, 1], [60, 160, 80, 200], [0, 130, 118, 122]),
             ("apart", ["K", "AE", "N", "AY"], [0, 0, 0, 1], [60, 160, 80, 200], [0, 130, 118, 122]),
-            ("closed", ["P", "IH", "K", "IH", "T"], [0, 0, 0, 1, 1], [60, 100, 60, 120, 60], [0, 210, 0, 220, 0])):
+            ("closed", ["P", "IH", "K", "IH", "T"], [0, 0, 0, 1, 1], [60, 100, 60, 120, 60], [0, 210, 0, 220, 0]),
+            ("three words", ["AY", "S", "IY", "Y", "UW"], [0, 1, 1, 2, 2], [180, 90, 150, 70, 220], [120, 0, 150, 140, 110])):
         x, spans, at = [np.zeros(3200)], [], 10
         for i, (n, f) in enumerate(zip(lengths, tones)):
             if name == "apart" and i == 3:
                 x.append(np.zeros(140 * 16))
                 at += 7
-            x.append(sound(n * 16, f, i))
+            x.append(sound(n * 16, f))
             spans.append((at, at + n // 20 - 1))
             at += n // 20
         x.append(np.zeros(3200))
         x = np.concatenate(x)
         x = (x + hiss(len(x), 7 + len(phones), 4e-4)).astype(np.float32)
-        row = boundaries(x, phones, [0, words.index(1)], spans)[0]
-        cases.append({"name": name, "phones": phones, "words": words, "lengths": lengths, "tones": tones, "silence": 140 if name == "apart" else 0, "spans": spans, "row": [round(v, 5) for v in row]})
-    json.dump({"names": NAMES, "cases": cases}, open(out, "w"), indent=1)
+        starts = [words.index(w) for w in range(words[-1] + 1)]
+        said = NET(x, phones, starts, spans)
+        cases.append({"name": name, "phones": phones, "words": words, "lengths": lengths, "tones": tones, "silence": 140 if name == "apart" else 0, "spans": spans, "open": [round(float(said[k]), 4) for k in range(1, len(starts))]})
+    json.dump(cases, open(out, "w"), indent=1)
 
 
 # The kinds of boundary where the app may promise a link.
@@ -337,8 +365,13 @@ def decide(out, folder):
         y.append(apart[keep].astype(float))
         w.append(g[keep] / g.sum())
     X, y, w = np.concatenate(X), np.concatenate(y), np.concatenate(w)
-    b = fit(X.astype(np.float64), y, w / w.mean())
-    sure = lambda x: x @ b[:-1] + b[-1]  # noqa: E731
+    net = X.shape[1] > len(NAMES)
+    if net:
+        # The network has learned elsewhere: here only its limits are set.
+        sure = lambda x: x[:, -1].astype(np.float64)  # noqa: E731
+    else:
+        b = fit(X.astype(np.float64), y, w / w.mean())
+        sure = lambda x: x @ b[:-1] + b[-1]  # noqa: E731
     # "Apart" is what the learner is told to work on. Of a hundred words that natives join it may be wrong about three, in
     # each kind of link by itself, and also in slow speech; new readers always do a little worse, so here it is set at one.
     x, t, k, *_ = of("fit", "natives")
@@ -401,8 +434,12 @@ def decide(out, folder):
     good = max(report["natives check: false apart"].values()) <= .03 and report["voices check: slow but joined, called apart"] <= .03 and min(report["voices check: blocks of 80 ms found"].values()) >= .8 and report["voices check: blocks called joined"] <= .05
     print("report", json.dumps(report))
     print("GOOD ENOUGH for the app" if good else "NOT good enough for the app")
+    limits = {"joined": round(joined, 4), "apart": round(apart, 4), "report": report}
+    if net:
+        json.dump({"version": 2, **limits}, open(out, "w"), indent=1)
+        return
     print("weights", {n: round(float(v), 3) for n, v in zip(NAMES + ["bias"], b)})
-    json.dump({"version": 1, "names": NAMES, "weights": [round(float(v), 5) for v in b[:-1]], "bias": round(float(b[-1]), 5), "joined": round(joined, 4), "apart": round(apart, 4), "report": report}, open(out, "w"), indent=1)
+    json.dump({"version": 1, "names": NAMES, "weights": [round(float(v), 5) for v in b[:-1]], "bias": round(float(b[-1]), 5), **limits}, open(out, "w"), indent=1)
 
 
 if __name__ == "__main__":

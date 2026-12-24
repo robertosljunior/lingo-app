@@ -1,6 +1,7 @@
 O ouvido que entende as palavras	Parakeet TDT 0.6B v2, da NVIDIA, preparado pelo projeto sherpa-onnx	CC BY 4.0	https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
 O ouvido que escuta os sons	wav2vec2-xls-r-300m-english-phoneme, de mouthfool, convertido para o celular	Apache 2.0	https://huggingface.co/mouthfool/wav2vec2-xls-r-300m-english-phoneme
 O segundo ouvido	Treinado para o Lingo com gravações do LibriSpeech (V. Panayotov, G. Chen, D. Povey, S. Khudanpur)	CC BY 4.0	https://www.openslr.org/12
+O ouvido das ligações	Treinado para o Lingo com o LibriSpeech e com as marcas de tempo de L. Lugosch e colegas (Montreal Forced Aligner)	CC BY 4.0	https://zenodo.org/records/2619474
 As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101
 A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
 As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts

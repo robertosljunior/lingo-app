@@ -5,7 +5,7 @@ name: Android lab · links
 on:
   push:
     branches: ["android-next/**"]
-    paths: ["android/tools/lab/links.py", ".github/workflows/android-lab-links.yml"]
+    paths: ["android/tools/lab/links.py", "android/app/src/main/assets/links.onnx", ".github/workflows/android-lab-links.yml"]
   workflow_dispatch:
 
 permissions:
@@ -71,6 +71,8 @@ jobs:
         with: { name: links-speech, path: speech }
       - env: { PART: "${{ matrix.part }}" }
         run: |
+          # With the network in the app it is the network that is judged; without it, the measures made by hand.
+          if [ -f $A/links.onnx ]; then export NET=$PWD/$A/links.onnx; fi
           pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
           curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
           stage=${PART%%-*}; n=${PART##*-}
