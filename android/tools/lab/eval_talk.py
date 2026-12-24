@@ -32,7 +32,7 @@ def main():
         # The app opens the call itself, so the model has to believe it already spoke.
         first = [{"role": "user", "content": "(The call connects.)"}, {"role": "assistant", "content": opener}] if opener else None
         return engine.create_conversation(
-            system_message=system, messages=first, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=420 if structured else tokens,
+            system_message=system, messages=first, thinking_config=lm.ThinkingConfig(enable_thinking=False), max_output_tokens=640 if structured else tokens,
             sampler_config=lm.SamplerConfig(top_k=40, top_p=0.95, temperature=0.3 if structured else 0.8, seed=7),
             constrained_decoding_config=lm.ConstrainedDecodingConfig(True, lm.LiteRtLmConstraintProviderType.LL_GUIDANCE) if structured else None)
 

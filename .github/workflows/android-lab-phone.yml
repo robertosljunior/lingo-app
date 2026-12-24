@@ -31,6 +31,8 @@ jobs:
           - { name: free-6144, memory: 6144, letters: "1.0", how: "" }
           - { name: free-8192, memory: 8192, letters: "1.0", how: "" }
           - { name: guided-6144, memory: 6144, letters: "1.35", how: "--no-mind" }
+          # Twenty minutes with the language model, for whoever asked for long days.
+          - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -49,7 +51,7 @@ jobs:
           pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
           curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
           curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
-          python android/tools/lab/phone/learner.py "$VOICE" words.txt mic
+          python android/tools/lab/phone/learner.py "$VOICE" words.txt mic ${{ matrix.how == '--long' && 'long' || '' }}
       - name: The app
         run: |
           cp -r android/tools/lab/phone drive

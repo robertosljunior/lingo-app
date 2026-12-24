@@ -305,6 +305,41 @@ def talk(watch, name, turns, wait=420, trials=None):
     return True
 
 
+def long_talk(watch):
+    """
+    Twenty minutes with the language model, as for somebody who asked for long days: it has to go on to the end that the app
+    chose, say goodbye by itself, and leave a report with all of it.
+    """
+    pid, began, last, seen, base = sh(f"pidof {APP}").strip(), time.time(), time.time(), 0, used()
+    watch.stage = "long"
+    while time.time() < began + 3600:
+        text = log()
+        n = used() - base
+        if n > seen:
+            seen, last = n, time.time()
+            note("long, turn", n, "after", round(time.time() - began), "s")
+            if n in (8, 16, 24):
+                shot(f"long-{n}")
+        if sh(f"pidof {APP}").strip() != pid:
+            note("THE APP IS GONE")
+            return False
+        if phases(text)[-1:] in (["DONE"], ["WRAPPING_UP"]):
+            break
+        if time.time() - last > 420:
+            note("the long talk stopped after", seen, "turns")
+            shot("long-stuck")
+            return False
+        time.sleep(3)
+    ended = re.findall(r"ligação terminada com (\d+) falas", log())
+    note("the long talk ended by itself after", ended[-1:] or "?", "answers and", round((time.time() - began) / 60, 1), "minutes")
+    watch.stage = "long, report"
+    hung = time.time()
+    while time.time() < hung + 600 and find("Objetivos", "Que conversa", "Ritmo e melodia") is None:
+        time.sleep(4)
+    shot("long-report")
+    return bool(ended) and int(ended[-1]) >= 22 and sh(f"pidof {APP}").strip() == pid
+
+
 def own_scene(wish, people=None):
     """Asks for a scene in Portuguese; False when this version cannot do it."""
     tap("Conversar")
@@ -405,6 +440,59 @@ def speak_up(watch, recordings):
     return {"whoever speaks up is listened to": ended and stopped >= 2, "and nothing of it is lost": all(whole)}
 
 
+def answer_suggested():
+    """The call that the first screen suggests; its button may be below the edge."""
+    tap("Hoje")
+    for _ in range(4):
+        if find("Atender") is not None:
+            break
+        scroll()
+    tap("Atender")
+
+
+def usual(watch, mind, recordings):
+    """The calls of an ordinary day: a scene of their own, one that is suggested, one with friends."""
+    ok, trials = [], {}
+    if mind:
+        watch.stage = "own scene"
+        own_scene("pedir um cafe e um bolo numa padaria")
+        ok.append(talk(watch, "own", 7))
+        tap("Fechar")
+        time.sleep(3)
+    # Hanging up while it rings, and calling again at once: the first call may not take anything from the second.
+    answer_suggested()
+    if tap("Desligar", wait=6):
+        time.sleep(2)
+        tap("Atender")
+    ok.append(talk(watch, "second", 5, trials=trials))
+    if mind:
+        # The language model reads the conversation once more; what it finds joins the open report.
+        began = time.time()
+        while time.time() < began + 400 and find("Relendo a conversa") is not None:
+            time.sleep(4)
+        note("nothing more to read after", round(time.time() - began), "s")
+        shot("second-review")
+        for _ in range(9):
+            if find("Do jeito de quem nasceu") is not None:
+                note("better ways to say it have come in")
+                break
+            scroll()
+        shot("second-better")
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        watch.stage = "group scene"
+        if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
+            ok.append(talk(watch, "group", 4))
+    else:
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        ok.append(written_group(watch, recordings))
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        trials.update(speak_up(watch, recordings))
+    return ok, trials
+
+
 def main():
     global OUT
     apk, catalog, recordings, OUT = sys.argv[1:5]
@@ -439,6 +527,13 @@ def main():
     tap("Continuar")
     tap("com tropeços")
     tap("Continuar")
+    if "--long" in sys.argv:
+        for _ in range(6):
+            if find("20 min") is not None:
+                break
+            scroll()
+        tap("20 min")
+        shot("long-option")
     tap("Pronto")
     # With every model in place there may be nothing left to begin.
     for _ in range(40):
@@ -451,57 +546,18 @@ def main():
     time.sleep(6)
     shot("home")
 
-    ok = []
-    if mind:
-        watch.stage = "own scene"
-        own_scene("pedir um cafe e um bolo numa padaria")
-        ok.append(talk(watch, "own", 7))
-        tap("Fechar")
-        time.sleep(3)
-    tap("Hoje")
-    for _ in range(4):
-        if find("Atender") is not None:
-            break
-        scroll()
-    # Hanging up while it rings, and calling again at once: the first call may not take anything from the second.
-    tap("Atender")
-    if tap("Desligar", wait=6):
-        time.sleep(2)
-        tap("Atender")
-    trials = {}
-    ok.append(talk(watch, "second", 5, trials=trials))
-    if mind:
-        # The language model reads the conversation once more; what it finds joins the open report.
-        began = time.time()
-        while time.time() < began + 400 and find("Relendo a conversa") is not None:
-            time.sleep(4)
-        note("nothing more to read after", round(time.time() - began), "s")
-        shot("second-review")
-        for _ in range(9):
-            if find("Do jeito de quem nasceu") is not None:
-                note("better ways to say it have come in")
-                break
-            scroll()
-        shot("second-better")
-        tap("Fechar") or sh("input keyevent BACK")
-        time.sleep(3)
-        watch.stage = "group scene"
-        if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
-            ok.append(talk(watch, "group", 4))
+    if "--long" in sys.argv:
+        answer_suggested()
+        ok, trials = [long_talk(watch)], {}
     else:
-        tap("Fechar") or sh("input keyevent BACK")
-        time.sleep(3)
-        ok.append(written_group(watch, recordings))
-        tap("Fechar") or sh("input keyevent BACK")
-        time.sleep(3)
-        trials.update(speak_up(watch, recordings))
+        ok, trials = usual(watch, mind, recordings)
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())
     kills = [l for l in adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90).stdout.decode("utf8", "replace").splitlines() if re.search(r"lowmemorykiller.*[Kk]ill|lmkd.*[Kk]ill", l)]
     open(os.path.join(OUT, "kills.log"), "w", encoding="utf8").write("\n".join(kills))
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
-    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group")]
+    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group", "long")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
     for w in re.findall(r"espera pela resposta: (.*)", log()):
         note("waiting for an answer:", w)
