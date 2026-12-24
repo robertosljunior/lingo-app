@@ -30,6 +30,7 @@ import app.lingo.speak.audio.Quiet
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
+import app.lingo.speak.speech.Voices
 import java.util.Collections
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -97,7 +98,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, engines, kit.sounds, ambience)
+    val stage = Stage(people, { who, text, natural, part -> engines.speak(who, if (natural && Voices.melts(who)) engines.knowledge.connected.of(text).voiced ?: text else text, part) }, kit.sounds, ambience)
 
     @Volatile private var noise = noise
     private val view = MutableStateFlow(CallView(goals = scenario.situation.goals.map { false }))

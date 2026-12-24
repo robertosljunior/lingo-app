@@ -9,8 +9,6 @@ import app.lingo.core.talk.Mouth
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
-import app.lingo.speak.speech.Engines
-import app.lingo.speak.speech.Voices
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -51,11 +49,17 @@ class Seat(val person: Person) {
     }
 }
 
+/** Turns a line into sound and gives it away piece by piece, until a piece is refused. */
+fun interface Voicing {
+    /** @param natural as people say it when they talk, "whatcha wanna do?" */
+    suspend fun say(who: Person, text: String, natural: Boolean, onPart: (FloatArray, Int) -> Boolean)
+}
+
 /**
  * Plays what one or several people say. Each line becomes sound while the one before it is heard, so
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
-class Stage(people: List<Person>, private val engines: Engines, private val sounds: Sounds, private val ambience: Ambience) {
+class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience) {
     val seats: List<Seat> = people.map(::Seat)
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
@@ -122,9 +126,13 @@ class Stage(people: List<Person>, private val engines: Engines, private val soun
                 val t = Take(c)
                 if (takes.trySend(t).isFailure) break
                 val who = c.who
-                if (who != null && c.text.isNotEmpty()) engines.speak(who, if (natural && Voices.melts(who)) engines.knowledge.connected.of(c.text).voiced ?: c.text else c.text) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
-                t.complete = true
-                t.parts.close()
+                try {
+                    if (who != null && c.text.isNotEmpty()) voices.say(who, c.text, natural) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                } finally {
+                    // Also when somebody interrupts while the voice is being made: whoever plays this line waits for its end.
+                    t.complete = true
+                    t.parts.close()
+                }
                 if (cut()) break
             }
             takes.close()
