@@ -8,7 +8,7 @@ usage: python settle.py cut <people folder> <birefnet_lite.onnx> <folder for the
 Two causes were found by drawing the faces with film.py:
 
 - Glances: the motion was read from two pictures of the network by optical flow, which often follows only one of the two
-  eyes: in fifteen of the twenty faces they went apart (up to 5 px against 0.3), and in others hardly any eye moved. An iris is a disc that slides under the lids, so its motion is written down here
+  eyes: in seventeen of the twenty faces they went more than 2 px apart, and in another hardly any eye moved. An iris is a disc that slides under the lids, so its motion is written down here
   directly, the same for both eyes: whole for the disc, nothing at the corners, and the upper lid goes along up and down.
 - The wall: what is behind a turning head was dragged along, because nobody had a picture of it. Shelves and picture frames
   bent with every movement. Here the person is cut out, and the wall behind them is a picture of its own that never moves.
