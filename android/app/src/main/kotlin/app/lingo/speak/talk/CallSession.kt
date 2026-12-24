@@ -23,6 +23,7 @@ import app.lingo.core.speech.Heard
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
+import app.lingo.speak.audio.Listener
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -130,6 +132,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private var solved = 0
     private var wasSlow = false
 
+    /** The learner may interrupt by speaking: whether they want to, who listens for it, and what was heard until the others stopped. */
+    @Volatile private var upright = false
+    private var watching: Job? = null
+    private var ear: Listener.Ear? = null
+
     /** How often in a row somebody had to ask for English. */
     private var strange = 0
 
@@ -183,6 +190,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 view.update { it.copy(phase = CallPhase.FAILED, problem = "A ligação caiu. O que você já falou está salvo.") }
             } finally {
                 withContext(NonCancellable) {
+                    deaf()
                     stage.hush()
                     partner?.close()
                     kit.calling.compareAndSet(view.value.sessionId, 0L)
@@ -234,7 +242,36 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         view.update { it.copy(phase = CallPhase.LISTENING) }
     }
 
+    /** Nobody listens while others talk any more, and the microphone is free. */
+    private suspend fun deaf() {
+        watching?.cancelAndJoin()
+        watching = null
+        ear?.close()
+        ear = null
+    }
+
+    /** With headphones the others hear at once when the learner has something to say. */
+    private fun watch() {
+        if (!upright || watching != null || cut || !quiet.headphones()) return
+        val e = kit.listener.ear().also { ear = it }
+        watching = scope.launch {
+            try {
+                e.watch {
+                    BlackBox.note("começou a falar por cima")
+                    tap()
+                }
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                // The call goes on as it does without headphones.
+                BlackBox.note("escutar enquanto falam", x)
+                upright = false
+            }
+        }
+    }
+
     private suspend fun hold() {
+        deaf()
         silentSince = 0
         view.update { it.copy(phase = CallPhase.PAUSED) }
         ambience.stop()
@@ -251,6 +288,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val facts = study.known(who, people)
         learner = learner.copy(memories = facts, practise = scenario.focusSkillIds.mapNotNull { Skills[it]?.english })
         everyday = who.level >= EVERYDAY_FROM && kit.settings.melted(who.id).first()
+        upright = kit.settings.speakingUp(who.id).first()
         val began = System.currentTimeMillis()
         minded = engines.hasMind && engines.roomForMind()
         val roomy = minded
@@ -336,6 +374,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 break
             }
             if (writing) {
+                deaf()
                 read()?.let { text ->
                     silences = 0
                     writing = false
@@ -376,6 +415,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     }
 
     private suspend fun hear(): FloatArray? {
+        val early = ear
+        ear = null
         tapped = false
         stage.mood(Mood.LISTENING)
         heardNow.value = Hearing(0f, false, 0)
@@ -386,9 +427,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { p ->
                 val words = ahead.begin(p.answer)
                 kit.scope.launch { engines.wait(p.pcm, { words?.await()?.getOrNull()?.text }) { turn.opinion(p.number, it) } }
-            }) { heardNow.value = it }
+            }, early) { heardNow.value = it }
                 .also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }
         } finally {
+            early?.close()
             ambience.hush(false)
         }
     }
@@ -501,12 +543,18 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                     }
                     view.update { it.copy(captions = said.takeLast(if (scenario.isGroup) 2 else 1), note = partner?.note) }
                 }
+                watch()
             }
             if (!away) break
             val left = synchronized(made) { made.drop(at.coerceAtLeast(0)) }
             // Nothing had come yet: it is asked for once more.
             next = if (left.isEmpty()) cues.onEach { made += it } else left.asFlow()
         }
+        ear?.handOver()
+        watching?.join()
+        watching = null
+        // It could not listen: the answer gets a microphone of its own.
+        if (!upright) deaf()
         if (slow) ambience.hush(false)
         if (said.isNotEmpty()) {
             val text = if (scenario.isGroup) said.joinToString("\n") { "${it.who}: ${it.text}" } else said.joinToString(" ") { it.text }
@@ -540,6 +588,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     }
 
     private suspend fun finish() {
+        deaf()
         stage.hush()
         ambience.stop()
         view.update { it.copy(phase = CallPhase.WRAPPING_UP) }

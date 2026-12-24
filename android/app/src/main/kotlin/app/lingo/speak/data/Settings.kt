@@ -59,6 +59,10 @@ class Settings(private val context: Context) {
     fun numbers(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("numbers-$profile")] != "off" }.distinctUntilChanged()
     suspend fun setNumbers(profile: Long, on: Boolean) = write(stringPreferencesKey("numbers-$profile"), if (on) "on" else "off")
 
+    /** Whether others stop talking when this learner starts to, which only works with headphones. */
+    fun speakingUp(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("up-$profile")] == "on" }.distinctUntilChanged()
+    suspend fun setSpeakingUp(profile: Long, on: Boolean) = write(stringPreferencesKey("up-$profile"), if (on) "on" else "off")
+
     /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)

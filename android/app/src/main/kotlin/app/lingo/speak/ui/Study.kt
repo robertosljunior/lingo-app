@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -376,6 +377,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Buttons { Noise.entries.forEach { n -> Choice(n.title, n == noise) { scope.launch { kit.settings.setNoise(p.id, n) } } } }
             val time by remember(p.id) { kit.settings.patience(p.id) }.collectAsStateWithLifecycle(1.0)
             Toggle("Mais tempo para pensar", "Nas ligações e nas aulas, esperam mais por você antes de achar que terminou.", time > 1.0) { v -> scope.launch { kit.settings.setMoreTime(p.id, v) } }
+            val up by remember(p.id) { kit.settings.speakingUp(p.id) }.collectAsStateWithLifecycle(false)
+            Toggle("Interromper falando (experimental)", "Só com fone de ouvido: comece a falar, e a pessoa para e escuta. Sem fone, toque na tela. Ainda não foi provado num celular de verdade.", up) { v -> scope.launch { kit.settings.setSpeakingUp(p.id, v) } }
             val still by remember { kit.settings.still }.collectAsStateWithLifecycle(false)
             Toggle("Rosto parado", "Nas ligações, a pessoa aparece numa foto que não se mexe. Gasta menos bateria.", still) { v -> scope.launch { kit.settings.setStill(v) } }
             Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
@@ -452,11 +455,12 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 
 @Composable
 private fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole line is the switch: easier to hit, and read aloud as one thing.
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = T.label)
             Text(text, style = T.small, color = L.c.soft)
         }
-        Switch(on, onChange)
+        Switch(on, null)
     }
 }

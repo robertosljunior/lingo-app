@@ -8,18 +8,22 @@ import java.io.File
 /** Uses files/mic/{name}.wav (16 kHz mono), one per turn in alphabetical order, when that folder exists. */
 fun microphone(context: Context): Microphone = File(context.filesDir, "mic").takeIf { it.isDirectory }?.let(::RecordedMicrophone) ?: PhoneMicrophone()
 
+/** An emulator has no headphones: the file mic/headphones stands for them. */
+fun pretendHeadphones(context: Context): Boolean = File(context.filesDir, "mic/headphones").exists()
+
 /** Plays recordings into the app at real speed, so whole calls can be tested on an emulator. */
 private class RecordedMicrophone(private val dir: File) : Microphone {
     private var pcm = FloatArray(0)
     private var at = 0
     private var due = 0L
+    private var taken: File? = null
 
     override fun open() {
         val next = dir.listFiles { f -> f.name.endsWith(".wav") }.orEmpty().minByOrNull { it.name }
         Log.i("Lingo", "recorded microphone: ${next?.name ?: "silence"}")
         // Half a second of quiet first, as when somebody takes a breath.
         pcm = FloatArray(MIC_RATE / 2) + (next?.let { Wav.read(it).pcm } ?: FloatArray(0))
-        next?.renameTo(File(dir, next.name + ".used"))
+        taken = next?.let { n -> File(dir, n.name + ".used").also { n.renameTo(it) } }
         at = 0
         due = System.nanoTime()
     }
@@ -31,5 +35,9 @@ private class RecordedMicrophone(private val dir: File) : Microphone {
         if (wait > 0) Thread.sleep(wait)
     }
 
-    override fun close() = Unit
+    /** Whoever closed it before the first word has not used the recording. */
+    override fun close() {
+        if (at <= MIC_RATE * 3 / 5) taken?.let { it.renameTo(File(dir, it.name.removeSuffix(".used"))) }
+        taken = null
+    }
 }

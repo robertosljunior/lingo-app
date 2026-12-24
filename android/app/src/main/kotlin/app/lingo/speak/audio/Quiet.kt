@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import androidx.core.content.ContextCompat
@@ -31,6 +32,9 @@ class Quiet(private val context: Context) {
         }.also { ContextCompat.registerReceiver(context, it, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED) }
     }
 
+    /** The others are heard in somebody's ears only, so the microphone hears nothing but the learner. */
+    fun headphones(): Boolean = pretendHeadphones(context) || manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in WORN }
+
     /** The music may come back. */
     @Synchronized
     fun leave() {
@@ -38,5 +42,12 @@ class Quiet(private val context: Context) {
         request = null
         unplugged?.let(context::unregisterReceiver)
         unplugged = null
+    }
+
+    private companion object {
+        val WORN = setOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
     }
 }

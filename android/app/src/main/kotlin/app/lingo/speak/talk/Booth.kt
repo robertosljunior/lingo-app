@@ -43,7 +43,7 @@ interface Senses {
 
 /** The microphone, the ears and the voices of this phone. */
 class PhoneSenses(private val kit: Kit) : Senses {
-    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onPause, onHear)
+    override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onPause, onHear = onHear)
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)

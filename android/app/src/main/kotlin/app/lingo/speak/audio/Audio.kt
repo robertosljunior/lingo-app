@@ -7,6 +7,7 @@ import android.media.AudioTrack
 import android.media.PlaybackParams
 import app.lingo.core.talk.LipSync
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.SpeakingUp
 import app.lingo.core.talk.TurnDetector
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Sound
@@ -35,21 +36,86 @@ class Pause(/** As in [TurnDetector.pause]. */ val number: Int, val pcm: FloatAr
     val answer: FloatArray get() = pcm.copyOf(end)
 }
 
-/** Records one answer: starts by itself when a voice begins and ends when the learner is done. */
-class Listener(private val context: Context) {
+/** Tells a voice from everything else, 32 ms at a time. */
+interface VoiceMeter {
+    fun reset()
+
+    /** 0..1, how surely there is a voice in [frame]. */
+    fun of(frame: FloatArray): Float
+    fun close()
+}
+
+private class Silero(context: Context) : VoiceMeter {
     private val vad = Vad(
         context.assets,
-        VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.int8.onnx", threshold = 0.5f, windowSize = WINDOW), sampleRate = MIC_RATE, numThreads = 1),
+        VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "silero_vad.int8.onnx", threshold = 0.5f, windowSize = Listener.WINDOW), sampleRate = MIC_RATE, numThreads = 1),
     )
+
+    override fun reset() = vad.reset()
+    override fun of(frame: FloatArray) = vad.compute(frame)
+    override fun close() = vad.release()
+}
+
+/** Records one answer: starts by itself when a voice begins and ends when the learner is done. */
+class Listener(private val voice: VoiceMeter, private val microphone: () -> Microphone) {
+    constructor(context: Context) : this(Silero(context), { microphone(context) })
+
+    internal class Frame(val pcm: FloatArray, val voice: Float)
+
+    /**
+     * A microphone that is open while others talk. It belongs to whoever asked for it, who closes it when nobody needs it any
+     * more; [listen] can go on with it, and then not even the first word of the learner is lost.
+     */
+    inner class Ear internal constructor() {
+        internal val mic = microphone()
+        internal val frames = ArrayDeque<Frame>()
+        @Volatile private var over = false
+
+        /** Listens until [handOver]. [onVoice] is told once, when the learner speaks up. */
+        suspend fun watch(onVoice: () -> Unit) = withContext(Dispatchers.IO) {
+            val up = SpeakingUp()
+            var heard = false
+            voice.reset()
+            mic.open()
+            val room = FloatArray(WINDOW)
+            while (!over) {
+                currentCoroutineContext().ensureActive()
+                mic.read(room)
+                val f = Frame(room.copyOf(), voice.of(room))
+                frames.addLast(f)
+                if (heard) continue
+                while (frames.size > PRE_ROLL + SpeakingUp.FRAMES) frames.removeFirst()
+                if (up.feed(f.voice)) {
+                    heard = true
+                    onVoice()
+                }
+            }
+            // An "mm-hm" while the others talked is no answer. Somebody who has just begun is in the middle of one.
+            if (!heard && frames.takeLast(4).none { it.voice >= 0.5f }) frames.clear()
+        }
+
+        /** The others have stopped: [watch] ends, and the microphone stays open. */
+        fun handOver() {
+            over = true
+        }
+
+        /** Not while [watch] is still going on. Closing twice does no harm. */
+        fun close() = mic.close()
+    }
+
+    fun ear() = Ear()
 
     /**
      * Returns the answer with a little silence around it, or null when nobody spoke for [giveUpMs].
      * [finishNow] lets the learner end the turn with a tap. [onPause] is told once about every longer silence and may not
      * take long: the microphone does not wait.
+     *
+     * @param ear what was heard already while the others talked, and its open microphone
      */
-    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit = {}, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
-        val mic = microphone(context)
-        vad.reset()
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit = {}, ear: Ear? = null, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
+        val mic = ear?.mic ?: microphone()
+        val early = ear?.frames
+        if (ear == null) voice.reset()
         val kept = ArrayDeque<FloatArray>()
         var spoke = false
         var waited = 0
@@ -57,14 +123,16 @@ class Listener(private val context: Context) {
         fun kept() = max(0, kept.size - max(0, turn.quietMs * MIC_RATE / 1000 / WINDOW - POST_ROLL))
         fun sound(frames: Int) = FloatArray(frames * WINDOW).also { out -> for (i in 0 until frames) kept[i].copyInto(out, i * WINDOW) }
         try {
-            mic.open()
-            val frame = FloatArray(WINDOW)
+            if (ear == null) mic.open()
+            val room = FloatArray(WINDOW)
             while (true) {
                 currentCoroutineContext().ensureActive()
-                mic.read(frame)
-                val state = turn.feed(vad.compute(frame))
+                val before = early?.removeFirstOrNull()
+                if (before == null) mic.read(room)
+                val frame = before?.pcm ?: room.copyOf()
+                val state = turn.feed(before?.voice ?: voice.of(frame))
                 onHear(Hearing(min(1f, LipSync.loudness(frame) * 9), state == TurnDetector.State.SPEAKING, turn.quietMs))
-                kept.addLast(frame.copyOf())
+                kept.addLast(frame)
                 if (state == TurnDetector.State.WAITING) {
                     // Keep the half second before the voice: the first sound of a word is quiet.
                     while (kept.size > PRE_ROLL) kept.removeFirst()
@@ -83,12 +151,12 @@ class Listener(private val context: Context) {
         sound(kept())
     }
 
-    fun close() = vad.release()
+    fun close() = voice.close()
 
-    private companion object {
+    internal companion object {
         const val WINDOW = 512
-        const val PRE_ROLL = 14
-        const val POST_ROLL = 8
+        private const val PRE_ROLL = 14
+        private const val POST_ROLL = 8
     }
 }
 

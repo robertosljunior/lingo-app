@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import urllib.request
+import wave
 import xml.etree.ElementTree as ET
 
 APP = "app.lingo.speak"
@@ -304,6 +305,48 @@ def own_scene(wish, people=None):
     return False
 
 
+def speak_up(watch, recordings):
+    """
+    With headphones, for which a file stands here, the learner may talk over the others: they have to stop, and what was said
+    has to arrive whole, although the first half second of it was heard while somebody else was still talking.
+    """
+    watch.stage = "speaking up"
+    sh(f"run-as {APP} sh -c 'rm -f files/mic/*.wav; touch files/mic/headphones'")
+    long = []
+    for f in sorted(os.listdir(recordings)):
+        with wave.open(os.path.join(recordings, f)) as w:
+            seconds = w.getnframes() / w.getframerate()
+        # Longer than the greeting, so that they really meet.
+        if seconds > 1.8 and len(long) < 3:
+            with open(os.path.join(recordings, f), "rb") as i:
+                subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/up-{len(long)}.wav'"], stdin=i, timeout=60, check=True)
+            long.append(seconds)
+    tap("Hoje")
+    if not tap("Perfil e opções", "Opções", wait=15):
+        return {"speaking up was tried": False}
+    for _ in range(14):
+        if find("Interromper falando") is not None:
+            break
+        scroll()
+    tap("Interromper falando")
+    shot("up-option")
+    sh("input keyevent BACK")
+    time.sleep(2)
+    for _ in range(4):
+        if find("Atender") is not None:
+            break
+        scroll()
+    before = len(log())
+    tap("Atender")
+    ended = talk(watch, "up", len(long))
+    now = log()[before:]
+    stopped = now.count("começou a falar por cima")
+    heard = [float(x) for x in re.findall(r"palavras: ([0-9.]+) s de fala", now)]
+    whole = [any(h >= .9 * s for h in heard) for s in long]
+    note("speaking up: stopped", stopped, "of", len(long), "; said", [round(s, 1) for s in long], "s; heard", heard)
+    return {"whoever speaks up is listened to": ended and stopped >= 2, "and nothing of it is lost": all(whole)}
+
+
 def main():
     global OUT
     apk, catalog, recordings, OUT = sys.argv[1:5]
@@ -387,6 +430,10 @@ def main():
         watch.stage = "group scene"
         if own_scene("combinar um churrasco no sabado com os amigos", "Duas"):
             ok.append(talk(watch, "group", 4))
+    else:
+        tap("Fechar") or sh("input keyevent BACK")
+        time.sleep(3)
+        trials.update(speak_up(watch, recordings))
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())
