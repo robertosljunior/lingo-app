@@ -185,7 +185,7 @@ class Actor(seed: Int, session: Int = 0) {
         yaw.to((0.26f * drift(0, 0.11f) + 0.14f * drift(1, 0.29f)) * liveliness - gazeTo.first * 0.2f, dt)
         pitch.to((0.18f * drift(2, 0.13f) + 0.1f * drift(3, 0.37f)) * liveliness - gazeTo.second * 0.14f + beat * 0.75f * look.lively + look.pitch - if (laughing) 0.2f else 0f, dt)
         roll.to((0.22f * drift(4, 0.09f) + 0.1f * drift(5, 0.23f)) * liveliness + (if (mood == Mood.LISTENING) 0.14f * drift(6, 0.05f) else 0f) + look.tilt * if (phase[4] > 3.14f) 1 else -1, dt)
-        // Laughter shakes the head, more and more, and leaves it gently.
+        // Laughter shakes the head, more and more, and leaves it gently. Nobody nods meanwhile.
         merry.to(if (laughing) 1f else 0f, dt)
         val shaking = merry.at * 0.09f * sin(time * 4.2f * 2 * PI.toFloat())
 
@@ -209,7 +209,7 @@ class Actor(seed: Int, session: Int = 0) {
         }) + look.brow + beat * 1.1f).coerceIn(-1f, 1f), dt)
 
         return Pose(
-            yaw = yaw.at.coerceIn(-1f, 1f), pitch = (pitch.at + nod + shaking).coerceIn(-1f, 1f), roll = roll.at.coerceIn(-1f, 1f), smile = smile.at.coerceIn(-0.3f, 1f), brow = brow.at.coerceIn(-1f, 1f),
+            yaw = yaw.at.coerceIn(-1f, 1f), pitch = (pitch.at + nod * (1 - merry.at) + shaking).coerceIn(-1f, 1f), roll = roll.at.coerceIn(-1f, 1f), smile = smile.at.coerceIn(-0.3f, 1f), brow = brow.at.coerceIn(-1f, 1f),
             blink = max(blink, squint.at).coerceIn(0f, 1f), gazeX = gx.at.coerceIn(-1f, 1f), gazeY = gy.at.coerceIn(-1f, 1f), mouth = Mouth(open, shape, press), breath = sin(t * 0.26f * 2 * PI.toFloat() + phase[1]),
         )
     }

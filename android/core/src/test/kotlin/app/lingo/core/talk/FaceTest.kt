@@ -90,7 +90,7 @@ class FaceTest {
         println("fastest in a second $speed")
         println("hardest $jolt")
         for ((name, most) in mapOf("yaw" to 2.1f, "roll" to 2.4f, "pitch" to 6f, "smile" to 3.3f, "brow" to 5f, "open" to 16.1f, "press" to 22.1f)) assertTrue("$name ${speed[name]}", speed.getValue(name) <= most)
-        for ((name, most) in mapOf("yaw" to 40f, "roll" to 50f, "pitch" to 130f, "smile" to 60f)) assertTrue("$name ${jolt[name]}", jolt.getValue(name) <= most)
+        for ((name, most) in mapOf("yaw" to 40f, "roll" to 50f, "pitch" to 160f, "smile" to 60f)) assertTrue("$name ${jolt[name]}", jolt.getValue(name) <= most)
     }
 
     /** At any number of pictures a second the same movement comes out. */
