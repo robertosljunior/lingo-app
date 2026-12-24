@@ -47,7 +47,7 @@ class Kit(val app: Application) {
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
     val saying = Saying(app, knowledge)
-    val study = Study(dao, settings, knowledge, recordings, together, saying)
+    val study = Study(dao, settings, knowledge, recordings, together)
     val backup = Backup(dao, together)
     val listener: Listener by lazy { Listener(app) }
 

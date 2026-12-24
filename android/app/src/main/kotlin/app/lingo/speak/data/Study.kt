@@ -49,7 +49,6 @@ import app.lingo.core.speech.Strictness
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
-import app.lingo.speak.speech.Saying
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -86,14 +85,12 @@ class Study(
     private val dao: LingoDao, private val settings: Settings, private val knowledge: Knowledge, private val recordings: File,
     /** Runs everything inside or nothing at all. */
     private val together: suspend (suspend () -> Unit) -> Unit,
-    /** Knows the strong syllables; without it a lesson about them is about longer words of any kind. */
-    private val saying: Saying? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val scenarios by lazy { ScenarioFactory(knowledge.situations) }
     private val groups by lazy { GroupFactory(knowledge.groups) }
-    private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon, stress = saying?.stress) }
+    private val lessons by lazy { ModuleFactory(knowledge.sentences, knowledge.pairs, knowledge.lexicon, stress = knowledge.stress) }
 
     fun today(): Long = Streak.today(clock(), zone)
 

@@ -4,7 +4,6 @@ import android.content.Context
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.speech.ConnectedSpeech
-import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Role
 import app.lingo.core.speech.SentencePlanner
 import app.lingo.core.speech.Stress
@@ -16,14 +15,11 @@ import app.lingo.core.speech.VoiceBlocks
  * example. All of it comes from the text and from files of the app; nothing here has listened to the learner.
  */
 class Saying(private val context: Context, private val knowledge: Knowledge) {
-    private fun text(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
-
-    private val homographs: Homographs by lazy { Homographs.parse(text("homographs.txt")) }
-    val stress: Stress by lazy { Stress(knowledge.lexicon, homographs) }
+    val stress: Stress get() = knowledge.stress
     val planner: SentencePlanner by lazy { SentencePlanner(stress, knowledge.connected) }
 
     /** What each voice was caught saying wrongly, see tools/lab/voice_check.py. */
-    val blocks: VoiceBlocks by lazy { VoiceBlocks.parse(text("voice-blocks.txt")) }
+    val blocks: VoiceBlocks by lazy { VoiceBlocks.parse(context.assets.open("voice-blocks.txt").bufferedReader().use { it.readText() }) }
 
     /** The word [word] as it is said in [sentence]; by itself without one, or when it stands there twice and is said in two ways. */
     fun reading(word: String, sentence: String? = null): StressReading {
@@ -38,7 +34,7 @@ class Saying(private val context: Context, private val knowledge: Knowledge) {
      */
     fun example(asked: Person, text: String, child: Boolean): Person? {
         val at = ConnectedSpeech.word.findAll(text).map { it.value }.toList()
-        val role: (Int) -> Role? = { i -> homographs.inSentence(at, i)?.roles?.firstOrNull() }
+        val role: (Int) -> Role? = { i -> knowledge.homographs.inSentence(at, i)?.roles?.firstOrNull() }
         fun right(p: Person) = voicesOf(p).all { blocks.says(it, text, role) }
         if (right(asked)) return asked
         return People.cast.filter { it.id != asked.id && (child || !it.child) && right(it) }.sortedBy { (if (it.accent == asked.accent) 0 else 2) + if (it.female == asked.female) 0 else 1 }.firstOrNull()
@@ -49,12 +45,10 @@ class Saying(private val context: Context, private val knowledge: Knowledge) {
          * The voices with which a person may speak, by the names of voice-blocks.txt. Somebody with more than one is an example only
          * for what all of them say right: which one will speak is decided later, by the phone and the options.
          */
-        fun voicesOf(p: Person): List<String> = listOf(
-            when (val t = Voices.CAST[p.id]) {
-                is Throat.Recording -> "pocket ${t.number}"
-                is Throat.Speaker -> "piper ${t.pack.name.lowercase()} ${t.id}"
-                null -> "piper england 58"
-            },
-        )
+        fun voicesOf(p: Person): List<String> = when (val t = Voices.CAST[p.id] ?: Throat.Speaker(Pack.ENGLAND, 58)) {
+            is Throat.Recording -> listOf("pocket ${t.number}")
+            // Whoever reads a list of words says what the list says: its faults are those of everybody who reads it.
+            is Throat.Speaker -> listOf("piper ${t.pack.name.lowercase()} ${t.id}", if (t.pack.british) "words british" else "words american")
+        }
     }
 }
