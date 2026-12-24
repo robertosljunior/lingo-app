@@ -393,6 +393,8 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
 
+        NewVoices(p) { nav.go(Models) }
+
         if (facts.isNotEmpty()) {
             Section("O que lembram de você")
             var all by remember { mutableStateOf(false) }
@@ -460,7 +462,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 }
 
 @Composable
-private fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     // The whole line is the switch: easier to hit, and read aloud as one thing.
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

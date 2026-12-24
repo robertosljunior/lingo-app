@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.lingo.core.grammar.GrammarResult
-import app.lingo.core.people.Person
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SentenceScores
@@ -26,11 +25,15 @@ import app.lingo.core.speech.Strictness
 import app.lingo.core.speech.Touch
 import app.lingo.core.speech.WordResult
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Ending
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Purpose
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ThemeChoice
-import app.lingo.speak.speech.Sound
 import app.lingo.speak.talk.Senses
 import app.lingo.speak.ui.LingoTheme
 import app.lingo.speak.ui.LocalKit
@@ -70,9 +73,15 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
     override suspend fun transcribe(pcm: FloatArray) = now!!.heard
     override suspend fun check(sentence: String) = now!!.grammar ?: GrammarResult(sentence, sentence, emptyList())
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut, n.alone) }.also { judged++ }
-    override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
-        spoken += text
-        return Sound(FloatArray(0), 24_000)
+    override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = preview(Engine.PIPER, line, onChunk)
+
+    /** Which voices were asked for, one by one, by somebody who compares. */
+    val compared = ArrayList<Engine>()
+
+    override suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): app.lingo.core.voice.Said {
+        spoken += line.said
+        if (line.purpose == Purpose.PREVIEW) compared += engine
+        return app.lingo.core.voice.Said(engine, engine, null, "pretend", false, Ending.Whole, 300, 900, 2f)
     }
 }
 

@@ -8,7 +8,6 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
-import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
@@ -27,6 +26,10 @@ import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.TurnRule
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Said
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
@@ -163,20 +166,24 @@ class Slot<T : Closeable>(private val name: String, private val refused: () -> U
  *
  * @param doubt asked to look at the files of a pack, because its model could not be opened
  */
-class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, private val doubt: (pack: String) -> Unit = {}) {
+class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, wishes: (owner: Long) -> List<Engine> = { emptyList() }, private val doubt: (pack: String) -> Unit = {}) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
     val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
     val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
     private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
-    val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    private val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads, { knowledge.homographs }) { knowledge.lexicon } }
+    private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(store.file(NEW_VOICES)) }
+
+    /** Everything that is said goes through here. */
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> e != Engine.PHONON || store.ready(NEW_VOICES) })
     val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
     val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
     /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
-    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "vozes novas" to NEW_VOICES, "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
@@ -201,7 +208,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      * rest: the ears and the voices still have to come in.
      */
     fun roomForMind(): Boolean = memory().let { m ->
-        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !voices.loaded) 700_000_000L else 0L
+        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !desk.awake) 700_000_000L else 0L
         !m.lowMemory && m.availMem > asked
     }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem; ${BlackBox.memory()}") }
 
@@ -263,17 +270,8 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
     }
 
-    /** Speaks through [onPart] while the voice is still being made. */
-    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
-        val t = System.nanoTime()
-        var first = 0L
-        return voices.use { v ->
-            v.speak(p, text) { part, rate ->
-                if (first == 0L) first = (System.nanoTime() - t) / 1_000_000
-                onPart(part, rate)
-            }
-        }.also { BlackBox.note("voz de ${p.id}: começou em $first ms, ${tenths(it.seconds)} s em ${(System.nanoTime() - t) / 1_000_000} ms") }
-    }
+    /** Says a line through [onChunk] while it is still being made. Who says it is decided by the [desk]. */
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said = desk.say(line, onChunk)
 
     private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
 
@@ -295,7 +293,12 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         mind.free()
         phones.free()
         freeEars()
-        voices.free()
+        desk.free()
         grammar.free()
+    }
+
+    companion object {
+        /** The pack of the voices that are still being tried, and where its files are. */
+        const val NEW_VOICES = "new-voices"
     }
 }

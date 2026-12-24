@@ -240,7 +240,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         job?.cancel()
         booth.hush()
         val natural = melted && !slow && s.kind != StepKind.LISTEN_PICK && s.kind != StepKind.WORDS
-        job = scope.launch { booth.say(teacher, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, slow) }
+        job = scope.launch { booth.say(teacher, text, slow, natural) }
     }
     fun listen() {
         if (booth.state.value == Booth.State.LISTENING) return booth.done() // what is, not what the screen still shows
@@ -399,7 +399,7 @@ private fun title(k: StepKind, m: LearningModule): String = when (k) {
 }
 
 /** Whoever teaches says what is written under the sentence. */
-private fun teacherOf(p: Profile): Person = People.cast.filter { (p.isChild || !it.child) && Voices.melts(it) }.random()
+private fun teacherOf(p: Profile): Person = People.cast.filter { (p.isChild || !it.child) && Voices.ability(it.id).melts }.random()
 
 /** A sentence as it is said: the strong syllable of each word stands out, arcs show which words stick together, and, if wanted, what melts is written below. */
 @Composable

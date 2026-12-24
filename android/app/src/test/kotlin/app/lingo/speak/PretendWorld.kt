@@ -206,15 +206,18 @@ class PretendVoice {
     @Implementation
     fun generateWithConfigAndCallback(text: String, config: GenerationConfig, callback: (FloatArray) -> Int): GeneratedAudio = make(text, callback)
 
+    @Implementation
+    fun generateWithConfig(text: String, config: GenerationConfig): GeneratedAudio = make(text) { 1 }
+
     private fun make(text: String, callback: (FloatArray) -> Int): GeneratedAudio {
         World.making += text
         try {
             Thread.sleep(World.slowly.entries.firstOrNull { text.startsWith(it.key) }?.value ?: 5L)
             // About three words a second, in pieces of a fifth of a second.
             val pieces = max(2, text.split(' ').size * 5 / 3)
-            for (i in 0 until pieces) if (callback(FloatArray(4_800)) == 0) return GeneratedAudio(FloatArray(0), 24_000)
+            for (i in 0 until pieces) if (callback(FloatArray(4_800) { 0.1f }) == 0) return GeneratedAudio(FloatArray(0), 24_000)
             World.made += text
-            return GeneratedAudio(FloatArray(0), 24_000)
+            return GeneratedAudio(FloatArray(4_800 * pieces) { 0.1f }, 24_000)
         } finally {
             World.making -= text
         }

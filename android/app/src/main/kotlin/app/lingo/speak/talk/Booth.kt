@@ -13,6 +13,11 @@ import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Purpose
+import app.lingo.core.voice.Said
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
@@ -39,7 +44,10 @@ interface Senses {
     suspend fun transcribe(pcm: FloatArray): String
     suspend fun check(sentence: String): GrammarResult
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
-    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said
+
+    /** The line in this kind of voice and in no other. */
+    suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): Said
 }
 
 /** The microphone, the ears and the voices of this phone. */
@@ -48,7 +56,8 @@ class PhoneSenses(private val kit: Kit) : Senses {
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
-    override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean) = kit.engines.speak(p, text, onPart)
+    override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = kit.engines.say(line, onChunk)
+    override suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean) = kit.engines.desk.preview(engine, line, onChunk)
 }
 
 /** One try at saying something, fully looked at. */
@@ -138,19 +147,35 @@ class Booth(private val kit: Kit, private val who: Profile) {
         ear.value = Hearing(0f, false, 0)
     }
 
-    suspend fun say(p: Person, text: String, slow: Boolean = false) {
-        alone(State.SPEAKING, NO_SOUND) { current ->
-            var open = false
-            kit.senses.speak(p, text) { part, rate ->
-                if (!open && current()) {
-                    open = true
-                    speaker.open(rate, if (slow) 0.72f else who.voiceSpeed)
-                }
-                current() && speaker.write(part)
-            }
-            if (current()) speaker.finish()
-        }
+    /**
+     * @param slow for who wants to hear every sound: slower than this learner is usually spoken to
+     * @param natural as people melt it, "whatcha wanna do?", while the screen shows every word
+     */
+    suspend fun say(p: Person, text: String, slow: Boolean = false, natural: Boolean = false) {
+        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.say(line(p, text, slow, natural), it) } }
     }
+
+    /** [text] in one kind of voice, for whoever compares; null when that voice could not say it. */
+    suspend fun preview(p: Person, text: String, engine: Engine): Said? =
+        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.preview(engine, line(p, text, slow = false, natural = false).copy(purpose = Purpose.PREVIEW), it) } }
+
+    private suspend fun <R> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R {
+        var open = false
+        val said = make { chunk ->
+            if (!open && current()) {
+                open = true
+                speaker.open(chunk.rate, chunk.stretch)
+            }
+            current() && speaker.write(chunk.pcm)
+        }
+        if (current()) speaker.finish()
+        return said
+    }
+
+    private fun line(p: Person, text: String, slow: Boolean, natural: Boolean) = Line(
+        p.id, text, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, if (slow) minOf(SLOWLY, who.voiceSpeed * 0.82f) else who.voiceSpeed,
+        purpose = if (text.trim().any { it == ' ' }) Purpose.LESSON else Purpose.WORD, owner = who.id,
+    )
 
     suspend fun play(s: Sound) {
         alone(State.SPEAKING, NO_SOUND) { current ->
@@ -223,6 +248,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 
     private companion object {
+        /** About 130 words a minute. */
+        const val SLOWLY = 0.72f
         const val NO_SOUND = "Não consegui tocar o som agora. Tente de novo."
         const val NO_EARS = "Não consegui ouvir. Feche outros apps que usam o microfone e tente de novo."
     }

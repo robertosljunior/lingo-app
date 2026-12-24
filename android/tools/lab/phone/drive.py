@@ -105,7 +105,8 @@ def put_models(catalog, mind):
     """The files the app would download, each written straight to its place."""
     os.makedirs("models", exist_ok=True)
     for p in json.load(open(catalog, encoding="utf8"))["packs"]:
-        if p["id"] == "mind" and not mind:
+        # What somebody has to ask for is only there when this phone is to try it.
+        if p["id"] == "mind" and not mind or p["id"] == "new-voices" and "--new-voices" not in sys.argv:
             continue
         for f in p["files"]:
             here = os.path.join("models", f["sha256"])
@@ -463,6 +464,44 @@ def speak_up(watch, recordings):
     return {"whoever speaks up is listened to": ended and stopped >= 2, "and nothing of it is lost": all(whole)}
 
 
+def new_voices():
+    """In the options: the two voices of one person are compared, and the new ones are switched on."""
+    tap("Hoje")
+    if not tap("Perfil e opções", "Opções", wait=15):
+        return {"the new voices are on": False}
+    for _ in range(16):
+        if find("Usar as vozes novas") is not None:
+            break
+        scroll()
+    scroll()
+    compared = tap("A de hoje", wait=10)
+    time.sleep(12)
+    shot("voices-today")
+    compared = tap("A nova", wait=10) and compared
+    time.sleep(12)
+    shot("voices-new")
+    on = tap("Usar as vozes novas", wait=10)
+    time.sleep(3)
+    shot("voices-on")
+    sh("input keyevent BACK")
+    time.sleep(2)
+    return {"the voices can be compared": bool(compared) and "prévia, voz: pedida PHONON, falou PHONON" in log(), "the new voices are on": bool(on)}
+
+
+def who_spoke():
+    """For each kind of voice: how many lines, how long until the first sound, and how much time a second of sound took."""
+    rows = {}
+    for asked, spoke, kept, first, long, took in re.findall(r"voz: pedida (\w+), falou (\w+)[^
+]*?, (nova|guardada), começou em (\d+) ms, ([0-9.]+) s em (\d+) ms", log()):
+        if kept == "nova" and float(long) > .3:
+            rows.setdefault((asked, spoke), []).append((int(first), int(took) / 1000 / float(long)))
+    out = {}
+    for (asked, spoke), r in rows.items():
+        a, b = sorted(q[0] for q in r), sorted(q[1] for q in r)
+        out[spoke if asked == spoke else f"{spoke} for {asked}"] = {"lines": len(r), "first sound, ms": [a[len(a) // 2], a[min(len(a) - 1, len(a) * 95 // 100)]], "time for a second of sound": [round(b[len(b) // 2], 2), round(b[min(len(b) - 1, len(b) * 95 // 100)], 2)]}
+    return out
+
+
 def answer_suggested():
     """The call that the first screen suggests; its button may be below the edge."""
     tap("Hoje")
@@ -579,11 +618,13 @@ def main():
     time.sleep(6)
     shot("home")
 
+    voices = new_voices() if "--new-voices" in sys.argv else {}
     if "--long" in sys.argv:
         answer_suggested()
         ok, trials = [long_talk(watch)], {}
     else:
         ok, trials = usual(watch, mind, recordings)
+    trials = {**voices, **trials, "who spoke": who_spoke()}
     watch.go = False
 
     open(os.path.join(OUT, "app.log"), "w", encoding="utf8").write(log())

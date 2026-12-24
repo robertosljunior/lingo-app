@@ -61,7 +61,9 @@ jobs:
           - { name: free-8192, memory: 8192, letters: "1.0", how: "" }
           - { name: guided-6144, memory: 6144, letters: "1.35", how: "--no-mind" }
           # The only one that shows moving faces: the others are told, as test phones are, to show no animations.
-          - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces" }
+          - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces --new-voices" }
+          # The voices that are still being tried, next to the language model.
+          - { name: voices-8192, memory: 8192, letters: "1.0", how: "--new-voices" }
           # Twenty minutes with the language model, for whoever asked for long days.
           - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:

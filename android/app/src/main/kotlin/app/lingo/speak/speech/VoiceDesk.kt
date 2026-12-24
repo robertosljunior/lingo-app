@@ -1,0 +1,131 @@
+package app.lingo.speak.speech
+
+import app.lingo.core.people.People
+import app.lingo.core.people.Person
+import app.lingo.core.voice.Ability
+import app.lingo.core.voice.Choice
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Kept
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Maker
+import app.lingo.core.voice.Reason
+import app.lingo.core.voice.Router
+import app.lingo.core.voice.Said
+import app.lingo.core.voice.Speaking
+import app.lingo.core.voice.Timbre
+import app.lingo.core.voice.VoiceFacts
+import app.lingo.speak.diagnostics.BlackBox
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Who speaks on this phone: what a learner asked for in the options, what was downloaded, and what this phone turned out to be
+ * able to do. Calls, lessons, reviews and words all come here, and nowhere else.
+ *
+ * @param wishes the kinds of voices a profile asked for, the favourite first
+ * @param installed whether the files of a kind are whole and here
+ */
+class VoiceDesk(
+    private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Maker> = emptyMap(),
+    private val abilities: (Engine, String) -> Ability? = { _, _ -> null }, private val obstacles: (Engine, Line) -> Reason? = { _, _ -> null }, private val kept: Kept = Kept(),
+) {
+    /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
+    private val falls = ConcurrentHashMap<Engine, Int>()
+    private val late = ConcurrentHashMap<Engine, Int>()
+
+    private val facts = object : VoiceFacts {
+        override fun wanted(owner: Long) = wishes(owner)
+
+        override fun obstacle(engine: Engine, line: Line): Reason? = when {
+            !installed(engine) -> Reason.NOT_INSTALLED
+            (falls[engine] ?: 0) >= MOST_FALLS -> Reason.RESTING
+            (late[engine] ?: 0) >= MOST_LATE -> Reason.TOO_SLOW
+            else -> obstacles(engine, line)
+        }
+
+        override fun ability(engine: Engine, person: String): Ability? = when (engine) {
+            Engine.PIPER, Engine.POCKET -> Voices.ability(person)
+            // It reads "didja" and "gonna" as people say them, and has a pace of its own.
+            Engine.PHONON -> Timbre.CAST[person]?.let { Ability(Engine.PHONON, "phonon-31m-4f0cda7c-${it.voice}", melts = true, paces = it.paces, streams = true) }
+            else -> abilities(engine, person)
+        }
+
+        override fun usual(person: String): Engine = Voices.ability(person).engine
+    }
+
+    private val list = Maker { line, said, _, wanted, onChunk -> voices.use { it.speak(person(line), said, line.pace, wanted, onChunk) } }
+    private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), said, line.pace, line.reading, wanted, onChunk) } }
+
+    private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others
+    private val speaking = Speaking(
+        Router(facts), facts::usual, makers, kept,
+        failed = { engine, why ->
+            if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else late[engine] = MOST_LATE
+            BlackBox.note("a voz ${engine.title} falhou: $why")
+        },
+        note = { said ->
+            // Whoever needs longer to make a sentence than it takes to hear it will leave holes in the next ones.
+            if (!said.kept && said.seconds > 1) late.compute(said.spoke) { _, n -> if (said.ratio > 0.95f) (n ?: 0) + 1 else 0 }
+            BlackBox.note(said.toString())
+        },
+    )
+
+    private fun person(line: Line): Person = People.all.first { it.id == line.person }
+
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said = speaking.say(line, onChunk)
+
+    /** For whoever compares: this kind of voice and no other. It throws when it cannot, and nobody helps out in secret. */
+    suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): Said {
+        val only = object : VoiceFacts by facts {
+            override fun wanted(owner: Long) = emptyList<Engine>()
+            override fun usual(person: String) = engine
+        }
+        return Speaking(Router(only), only::usual, makers, kept, note = { BlackBox.note("prévia, $it") }).say(line, onChunk)
+    }
+
+    /** Lets go of a kind of voice before [then] takes its files away. */
+    suspend fun forget(engine: Engine, then: () -> Unit) {
+        if (engine == Engine.PHONON) phonons.free()
+        kept.forget { it.engine == engine }
+        then()
+        changed()
+    }
+    fun choose(line: Line): Choice = speaking.choose(line)
+    fun ready(line: Line): Boolean = speaking.ready(line)
+
+    /**
+     * Wakes what these lines need before the first of them is said, and lets go of the rest. A voice that cannot be opened is no
+     * reason to stop: its turn passes to the next one when it has to speak.
+     */
+    suspend fun prepare(lines: List<Line>, name: String) {
+        speaking.begin()
+        val by = lines.groupBy { choose(it).engine }
+        val listed = by[Engine.PIPER].orEmpty() + by[Engine.POCKET].orEmpty()
+        if (listed.isEmpty()) voices.free() else voices.use { v ->
+            v.learn(name)
+            v.prepare(listed.map(::person))
+        }
+        val streamed = by[Engine.PHONON].orEmpty()
+        if (streamed.isEmpty()) phonons.free() else runCatching { phonons.use { p -> streamed.forEach { p.prepare(Timbre.CAST.getValue(it.person), it.pace) } } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else BlackBox.note("vozes novas não abriram", it) }
+    }
+
+    val awake: Boolean get() = voices.loaded || phonons.loaded
+
+    suspend fun free() {
+        voices.free()
+        phonons.free()
+    }
+
+    /** Another choice in the options, or files that came or went: nothing that was made before is played again, and everybody may try anew. */
+    fun changed() {
+        kept.forget()
+        falls.clear()
+        late.clear()
+        speaking.begin()
+    }
+
+    private companion object {
+        const val MOST_FALLS = 3
+        const val MOST_LATE = 3
+    }
+}

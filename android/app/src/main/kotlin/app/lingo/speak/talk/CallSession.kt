@@ -24,6 +24,8 @@ import app.lingo.core.talk.Starters
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Purpose
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Listener
@@ -31,7 +33,6 @@ import app.lingo.speak.audio.Quiet
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
-import app.lingo.speak.speech.Voices
 import java.util.Collections
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -101,7 +102,14 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, { who, text, natural, part -> engines.speak(who, if (natural && Voices.melts(who)) engines.knowledge.connected.of(text).voiced ?: text else text, part) }, kit.sounds, ambience)
+    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace), onChunk) }, kit.sounds, ambience)
+
+    /** What somebody says on this call. The captions show [text], whatever melts on the way. */
+    private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed) =
+        Line(p.id, text, if (natural) engines.knowledge.connected.of(text).voiced ?: text else text, pace, purpose = if (scenario.isGroup) Purpose.GROUP else Purpose.CALL, owner = who.id)
+
+    /** Something short that was made before it is needed, and is said the way everything else is. */
+    private fun ready(text: String) = engines.desk.ready(line(people.first(), text, everyday))
 
     @Volatile private var noise = noise
     private val view = MutableStateFlow(CallView(goals = scenario.situation.goals.map { false }))
@@ -332,10 +340,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         }
         val ready = listOf(
             launch {
-                engines.voices.use { v ->
-                    v.learn(who.name)
-                    v.prepare(people)
-                }
+                engines.desk.prepare(people.map { line(it, "") }, who.name)
             },
             launch { engines.warmEars() },
             launch(Dispatchers.Default) { engines.knowledge.lexicon },
@@ -394,7 +399,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         speak(p.open().asFlow(), slow = false)
         stage.greeting = false
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
-        if (minded) scope.launch(Dispatchers.Default) { (fillers + aloud).forEach { f -> runCatching { engines.voices.use { it.speak(people.first(), f) { _, _ -> !hangUp } } } } }
+        if (minded) scope.launch(Dispatchers.Default) { (fillers + aloud).forEach { f -> runCatching { engines.say(line(people.first(), f, everyday)) { !hangUp } } } }
         var silences = 0
         while (!hangUp && !p.finished) {
             if (away) hold()
@@ -481,7 +486,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             val words = async { ahead.of(pcm) }
             // People make a little sound while they think; here it also hides the time of the model.
             if (minded && Random.nextFloat() < 0.6f) fillers.random().let { f ->
-                if (engines.voices.use { it.ready(people.first(), f) } != null) stage.perform(flowOf(Cue(people.first(), f)), who.voiceSpeed, { cut }) { }
+                if (ready(f)) stage.perform(flowOf(Cue(people.first(), f)), who.voiceSpeed, { cut }, natural = everyday) { }
             }
             words.await()
         }
@@ -549,7 +554,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         wasSlow = p.slow
         // "That's a good question" is for whoever asked one.
         val asked = text.trimEnd().endsWith("?") || Gist.of(text).asks == true
-        speak(if (minded) answer.notInSilence(4500) { (if (asked) aloud else aloud - GOOD_QUESTION).filter { a -> engines.voices.use { it.ready(people.first(), a) } != null }.randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow)
+        speak(if (minded) answer.notInSilence(4500) { (if (asked) aloud else aloud - GOOD_QUESTION).filter(::ready).randomOrNull()?.let { Cue(people.first(), it) } } else answer, p.slow)
     }
 
     private fun judge(at: Int, text: String, pcm: FloatArray?) {
@@ -692,7 +697,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         waits.sorted().takeIf { it.isNotEmpty() }?.let { w -> BlackBox.note("espera pela resposta: metade em até ${w[w.size / 2]} ms, 95% em até ${w[(w.size * 95 / 100).coerceAtMost(w.lastIndex)]} ms, ${w.size} respostas") }
         if (!roomy) {
             // This phone cannot hold everybody at once: who spoke and who listened leaves before the judges come in.
-            engines.voices.free()
+            engines.desk.free()
             engines.freeEars()
         }
         kit.desk.take(who, id, goals.achieved, ended = view.value.problem, listening = listened()) {

@@ -24,3 +24,4 @@ Quando você termina de falar	Silero VAD	MIT	https://github.com/snakers4/silero-
 Os rostos	Pessoas inventadas: nenhuma existe. Retratos feitos com Z-Image-Turbo e movimentos com LivePortrait	Apache 2.0 e MIT	https://github.com/KwaiVGI/LivePortrait
 As letras	Gabarito, Atkinson Hyperlegible Next e Andika	SIL OFL 1.1	https://openfontlicense.org
 As peças do app	ONNX Runtime, sherpa-onnx, AndroidX, Kotlin e Material Symbols	MIT e Apache 2.0	https://onnxruntime.ai
+As vozes novas, em teste	Phonon 31M, da Gradium, e as vozes que vêm com ele, convertidos por onnx-community	Apache 2.0	https://huggingface.co/gradium/phonon-31m-en
