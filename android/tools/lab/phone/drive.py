@@ -64,19 +64,20 @@ def middle(n):
     return (x0 + x1) // 2, (y0 + y1) // 2
 
 
-def find(*texts, kind=None):
+def find(*texts, kind=None, exact=False):
+    """@param exact the whole text: the button "Duas" is not the scene "Duas verdades e uma mentira" """
     for n in nodes():
         said = {n.get("text"), n.get("content-desc")}
-        if kind and kind in n.get("class", "") or any(t in said or any(s and t in s for s in said) for t in texts):
+        if kind and kind in n.get("class", "") or any(t in said or not exact and any(s and t in s for s in said) for t in texts):
             return n
     return None
 
 
-def tap(*texts, wait=40, kind=None):
+def tap(*texts, wait=40, kind=None, exact=False):
     """Taps the first thing that says one of [texts]; closes the complaints of a slow emulator on the way."""
     end = time.time() + wait
     while time.time() < end:
-        n = find(*texts, kind=kind)
+        n = find(*texts, kind=kind, exact=exact)
         if n is not None:
             x, y = middle(n)
             sh(f"input tap {x} {y}")
@@ -347,7 +348,7 @@ def own_scene(wish, people=None):
         if find("Criar a cena") is not None:
             break
         scroll()
-    if people and not tap(people, wait=8):
+    if people and not tap(people, wait=8, exact=True):
         return False
     tap(kind="EditText")
     for w in wish.split():
