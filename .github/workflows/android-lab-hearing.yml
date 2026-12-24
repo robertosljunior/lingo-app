@@ -30,6 +30,22 @@ jobs:
   recordings:
     uses: ./.github/workflows/android-lab-recordings.yml
 
+  # Forty readers who are in no training and in no exam, to set the limits with. Fetched once from the volunteer mirrors.
+  readers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: speech, key: speech-dev-1 }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p dev speech
+          for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do curl -fsSL --retry 3 --retry-delay 30 "$m/resources/12/dev-clean.tar.gz" | tar -xz -C dev && break; done
+          tar -cf speech/dev.tar -C dev . && ls -la speech
+      - uses: actions/upload-artifact@v4
+        with: { name: speech-dev, path: speech, retention-days: 3, compression-level: 0 }
+
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -44,7 +60,7 @@ jobs:
 
   # What the app hears in recordings used to set the limits.
   fit:
-    needs: [bench, recordings]
+    needs: [bench, recordings, readers]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy: { fail-fast: false, matrix: { part: [natives-0, natives-1, natives-2, british-0, british-1, british-2, british-3, american-0, american-1, american-2, american-3] } }
@@ -58,7 +74,7 @@ jobs:
         with: { pattern: "{bench,limits,ruler}*" }
       - if: startsWith(matrix.part, 'natives') || startsWith(matrix.part, 'learners')
         uses: actions/download-artifact@v4
-        with: { name: "speech-${{ startsWith(matrix.part, 'learners') && 'learners' || github.job == 'fit' && 'few' || 'test' }}", path: speech }
+        with: { name: "speech-${{ startsWith(matrix.part, 'learners') && 'learners' || github.job == 'fit' && 'dev' || 'test' }}", path: speech }
       - name: Listen
         env: { PART: "${{ matrix.part }}", STAGE: "${{ github.job }}" }
         run: |
@@ -68,7 +84,7 @@ jobs:
           case $kind in
             natives)
               if [ $STAGE = fit ]; then tar -xf speech/dev.tar; else tar -xf speech/test.tar; fi
-              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" 1050 $n 3 ;;
+              python $LAB/habits.py natives LibriSpeech $A/lexicon.bin "$out" 2620 $n 3 ;;
             british)
               curl -fsSL --retry 5 "$TTS/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj
               curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
