@@ -16,12 +16,14 @@ import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
+import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Linking
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.TurnRule
@@ -55,6 +57,12 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     private fun text(name: String) = open(name).bufferedReader().use { it.readText() }
 
     val lexicon: Lexicon by lazy { open("lexicon.bin").use(Lexicon::load) }
+
+    /** Words that are written the same and said in another way, by what they mean. */
+    val homographs: Homographs by lazy { Homographs.parse(text("homographs.txt")) }
+
+    /** Which syllable of a word is the strong one. */
+    val stress: Stress by lazy { Stress(lexicon, homographs) }
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
