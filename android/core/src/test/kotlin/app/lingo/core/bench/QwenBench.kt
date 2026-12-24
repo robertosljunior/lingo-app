@@ -16,6 +16,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.Random
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,13 +26,14 @@ import kotlinx.serialization.json.JsonPrimitive
  * The experiment on a machine of the laboratory, with the very code of the app (V05-10).
  *
  * usage: QwenBench say <pack> <voices> <voice_lines.tsv> <out folder> <int4|int8> <threads> <whole|light> <every n-th line> <id,id,...>
- *        QwenBench speed <pack> <voices> <voice_lines.tsv> <int4|int8> <threads> <lean|usual> <title>
+ *        QwenBench speed <pack> <voices> <voice_lines.tsv> <int4|int8> <threads, 2+2 for each half> <lean|usual> <title>
  *        QwenBench load <pack> <int4|int8> <threads> <seconds>     a language model that writes all the time: the talker is one
  */
 object QwenBench {
-    private fun options(threads: Int, lean: Boolean): (String) -> OrtSession.SessionOptions = {
+    /** @param threads "2+2": for thinking of what comes next, and for making sound of it, which go on at the same time */
+    private fun options(threads: String, lean: Boolean): (String) -> OrtSession.SessionOptions = { net ->
         OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(threads)
+            setIntraOpNumThreads(threads.split('+').let { if (net == "vocoder.onnx") it.last() else it.first() }.toInt())
             setMemoryPatternOptimization(false)
             if (lean) {
                 // Weights are not laid out a second time for speed, and nothing that was used once is held back.
@@ -63,7 +65,7 @@ object QwenBench {
 
     private class Made(val pcm: FloatArray, val firstMs: Long, val wholeMs: Long)
 
-    private fun Qwen.time(text: String, voice: QwenVoice, seed: Long): Made = runBlocking {
+    private fun Qwen.time(text: String, voice: QwenVoice, seed: Long): Made = runBlocking(Dispatchers.Default) {
         val began = System.nanoTime()
         var first = 0L
         val all = ArrayList<FloatArray>()
@@ -99,7 +101,7 @@ object QwenBench {
             "say" -> {
                 val out = File(a[4]).apply { mkdirs() }
                 val clips = ArrayList<JsonObject>()
-                Qwen.open(env, File(a[1]), { null }, weights = a[5], options = options(a[6].toInt(), false)).use { q ->
+                Qwen.open(env, File(a[1]), { null }, weights = a[5], options = options(a[6], false)).use { q ->
                     for (id in a[9].split(',')) {
                         val v = voice(a[2], id, a[7] == "light")
                         for (l in lines(a[3]).filterIndexed { i, _ -> i % a[8].toInt() == 0 }) {
@@ -116,7 +118,7 @@ object QwenBench {
                 File(out, "clips.json").writeText(JsonArray(clips).toString())
             }
             "speed" -> {
-                val (threads, lean) = a[5].toInt() to (a[6] == "lean")
+                val (threads, lean) = a[5] to (a[6] == "lean")
                 val began = System.nanoTime()
                 val home = File(a[1])
                 val shape = QwenShape.parse(File(home, "config.json").readText())
@@ -147,7 +149,7 @@ object QwenBench {
             "load" -> {
                 val folder = File(a[1])
                 val shape = QwenShape.parse(File(folder, "config.json").readText())
-                QwenNet.open(env, folder, shape, a[2], options(a[3].toInt(), false)).use { n ->
+                QwenNet.open(env, folder, shape, a[2], options(a[3], false)).use { n ->
                     val end = System.nanoTime() + a[4].toLong() * 1_000_000_000
                     val r = Random(1)
                     val word = FloatArray(shape.hidden)

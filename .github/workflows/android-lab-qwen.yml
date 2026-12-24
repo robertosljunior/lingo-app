@@ -137,14 +137,14 @@ jobs:
           run() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench "$@"; }
           echo "ON $ON: $(lscpu | grep 'Model name' | sed 's/.*: *//'), $(nproc) cores" | tee "speed-$ON.txt"
           say() { run speed pack pack/voices "$LINES" $1 $2 usual "$3" | tee -a "speed-$ON.txt"; }
-          say int4 4 "int4, 4 threads"
+          say int4 2+2 "int4, 2 threads for each half"
           # The other server is only here to speak the lines; what it does in a second says little about a phone.
           if [ $ON = arm ]; then
-            for n in 1 2 3; do say int4 $n "int4, $n threads"; done
-            for n in 2 4; do say int8 $n "int8, $n threads"; done
-            run load pack int4 2 400 & load=$!
+            for n in 1+1 1+2 1+3 2+3 4+4; do say int4 $n "int4, $n threads"; done
+            say int8 2+2 "int8, 2 threads for each half"
+            run load pack int4 2 300 & load=$!
             sleep 20
-            say int4 2 "int4, 2 threads, a language model beside it"
+            say int4 1+2 "int4, 1+2 threads, a language model beside it"
             kill $load || true
           fi
       - uses: actions/upload-artifact@v4
@@ -152,7 +152,7 @@ jobs:
       - name: The frozen lines, with everybody's voice
         if: matrix.on == 'ubuntu-latest'
         run: |
-          say() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench say pack pack/voices "$LINES" "said/$1 $2" $1 4 $2 $3 $4; }
+          say() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench say pack pack/voices "$LINES" "said/$1 $2" $1 2+2 $2 $3 $4; }
           say int4 light 8 grace,marcus,olivia,priya,lindiwe,amina,lily,rohan,tom,dorothy,aoife,isla,arjun,mei,sofia,leila,elena,zoe,noah,camila
           say int4 whole 8 grace,marcus,olivia,lily,tom,dorothy,aoife,arjun,mei,noah
           say int8 light 8 grace,marcus,olivia,lily,tom,dorothy,aoife,arjun,mei,noah

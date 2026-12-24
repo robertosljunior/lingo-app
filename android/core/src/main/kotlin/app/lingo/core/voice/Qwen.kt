@@ -12,6 +12,10 @@ import java.util.Random
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
 /**
@@ -32,7 +36,7 @@ interface QwenNets : Closeable {
      */
     fun moment(first: Int, word: FloatArray, chance: FloatArray, warmth: Float, among: Int): IntArray
 
-    /** The sound of [codes], sixteen for each moment. */
+    /** The sound of [codes], sixteen for each moment. It may be asked for while the next moment is thought of. */
     fun sound(codes: IntArray): FloatArray
 
     /** The line is over, and what was remembered of it may go. */
@@ -46,6 +50,8 @@ interface QwenNets : Closeable {
  * What this export takes notice of: the text, the language, the likeness of the voice, and how much chance there is. It has no input for
  * "say it warmly" and none for the pace: whoever wants it slower has to ask the player, see [Ability.left].
  *
+ * Thinking of what to say and making sound of it go on at the same time, where there are threads for both: the sound is the slower half.
+ *
  * Used by one task at a time.
  */
 class Qwen(private val nets: QwenNets, private val text: QwenText, private val rows: QwenRows, private val shape: QwenShape, private val voices: (String) -> QwenVoice?, private val taste: Taste = Taste()) : Maker, Closeable {
@@ -56,8 +62,9 @@ class Qwen(private val nets: QwenNets, private val text: QwenText, private val r
      * loses, which keeps the voice from getting stuck; [fine] the warmth of the finer codes
      * @param first moments before the first sound is given away; then as many again as were given already, up to [most]: whoever waits
      * hears something soon, and later it costs less to make more at once
+     * @param before moments that are heard again before each piece, so that it goes on in the same voice; see V05-10 for what fewer do
      */
-    class Taste(val warmth: Float = 0.9f, val among: Int = 50, val again: Float = 1.05f, val fine: Float = 0.9f, val first: Int = 6, val most: Int = 50)
+    class Taste(val warmth: Float = 0.9f, val among: Int = 50, val again: Float = 1.05f, val fine: Float = 0.9f, val first: Int = 6, val most: Int = 50, val before: Int = BEFORE)
 
     override suspend fun make(line: Line, said: String, ability: Ability, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val voice = checkNotNull(voices(line.person)) { "${line.person} has no such voice" }
@@ -73,40 +80,68 @@ class Qwen(private val nets: QwenNets, private val text: QwenText, private val r
 
     private suspend fun speakPart(part: String, voice: QwenVoice, chance: Random, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean): Boolean {
         val prompt = prompt(part, voice)
-        val codes = Codes(voice.codes)
-        val used = HashSet<Int>()
-        val longest = longest(part)
-        var given = 0
-        var step = 0
-
-        fun give(): Boolean {
-            val from = codes.size - given
-            if (from == 0) return true
-            // It has to hear the last two seconds again, or every piece would begin with a click.
-            val before = min(shape.before, codes.first + given)
-            val pcm = nets.sound(codes.last(from + before))
-            given = codes.size
-            return onPart(FloatArray(from * shape.frame) { (pcm[before * shape.frame + it] * voice.gain).coerceIn(-1f, 1f) })
-        }
-
+        if (!wanted()) return false
         try {
-            if (!wanted()) return false
-            nets.begin(prompt.rows)
-            while (step < longest) {
-                // Whoever interrupts is obeyed within one moment, and a clock that waits for us gets its turn.
-                yield()
-                if (!wanted()) return false
-                val first = pick(nets.likely(), step, used, chance.nextDouble())
-                if (first == shape.end) break
-                used += first
-                codes += nets.moment(first, prompt.later.getOrNull(step) ?: prompt.nothing, FloatArray(shape.groups - 1) { chance.nextFloat() }, max(taste.fine, 1e-5f), if (taste.fine <= 0) 1 else taste.among)
-                step++
-                if (codes.size - given >= if (given == 0) taste.first else min(given, taste.most)) if (!wanted() || !give()) return false
+            return coroutineScope {
+                val moments = Channel<IntArray>(Channel.UNLIMITED)
+                val thinker = launch {
+                    try {
+                        think(prompt, longest(part), chance, wanted) { moments.trySend(it) }
+                    } finally {
+                        moments.close()
+                    }
+                }
+                // Whoever refuses more sound does not want more thoughts either; a moment that was begun is awaited, for it uses the networks.
+                sound(moments, voice, wanted, onPart).also { if (!it) thinker.cancelAndJoin() }
             }
-            return wanted() && give()
         } finally {
             nets.forget()
         }
+    }
+
+    private suspend fun think(prompt: Prompt, longest: Int, chance: Random, wanted: () -> Boolean, tell: (IntArray) -> Unit) {
+        val used = HashSet<Int>()
+        nets.begin(prompt.rows)
+        for (step in 0 until longest) {
+            // Whoever interrupts is obeyed within one moment, and others who share the thread get their turn.
+            yield()
+            if (!wanted()) return
+            val first = pick(nets.likely(), step, used, chance.nextDouble())
+            if (first == shape.end) return
+            used += first
+            tell(nets.moment(first, prompt.later.getOrNull(step) ?: prompt.nothing, FloatArray(shape.groups - 1) { chance.nextFloat() }, max(taste.fine, 1e-5f), if (taste.fine <= 0) 1 else taste.among))
+        }
+    }
+
+    /** Makes sound of [moments] in pieces that grow. Each piece is made without knowing the ones before to the end, so their edges are laid over each other for 20 ms. */
+    private suspend fun sound(moments: Channel<IntArray>, voice: QwenVoice, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean): Boolean {
+        val codes = Codes(voice.codes)
+        val edge = shape.frame / 4
+        var held = FloatArray(0)
+        var given = 0
+        var over = false
+        while (!over) {
+            val enough = if (given == 0) taste.first else min(given, taste.most)
+            while (!over && codes.size - given < enough) moments.receiveCatching().getOrNull()?.let { codes += it } ?: run { over = true }
+            // What was thought of while the last piece was made goes along.
+            while (!over && codes.size - given < taste.most) codes += moments.tryReceive().getOrNull() ?: break
+            if (!wanted()) return false
+            val new = codes.size - given
+            val out: FloatArray
+            if (new == 0) out = held else {
+                val before = min(taste.before, codes.first + given)
+                val pcm = nets.sound(codes.last(new + before))
+                val from = before * shape.frame
+                val end = pcm.size - if (over) 0 else edge
+                out = FloatArray(held.size + end - from) { i ->
+                    if (i >= held.size) pcm[from + i - held.size] else ((i + 1f) / (held.size + 1)).let { held[i] * (1 - it) + pcm[from - held.size + i] * it }
+                }
+                held = pcm.copyOfRange(end, pcm.size)
+                given = codes.size
+            }
+            if (!wanted() || out.isNotEmpty() && !onPart(FloatArray(out.size) { (out[it] * voice.gain).coerceIn(-1f, 1f) })) return false
+        }
+        return true
     }
 
     /** The codes of a line, after the ones of the voice it is said with. */
@@ -183,6 +218,7 @@ class Qwen(private val nets: QwenNets, private val text: QwenText, private val r
 
     companion object {
         private const val TURN = 151644
+        private const val BEFORE = 12
 
         /** So many letters are said in one go; longer lines are cut where a sentence ends, or a part of one. */
         private const val MOST = 250

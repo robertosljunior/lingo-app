@@ -9,6 +9,8 @@ import java.nio.ByteOrder
 import java.util.Random
 import kotlin.math.abs
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -62,7 +64,10 @@ class QwenTest {
     private val speaker = floatArrayOf(0f, 0f, 0f, -1f)
 
     /** Talks for [moments]; each moment sounds as loud as its first code. Remembers what it was asked. */
-    private inner class Fake(val moments: Int, val slow: Long = 0) : QwenNets {
+    private inner class Fake(val moments: Int, val slow: Long = 0, val dull: Long = 0) : QwenNets {
+        /** Moments that were thought of while sound was being made. */
+        @Volatile var meanwhile = 0
+        @Volatile var busy = false
         val words = ArrayList<Int>()
         val pieces = ArrayList<Pair<Int, Int>>()
         val firsts = ArrayList<Int>()
@@ -86,12 +91,16 @@ class QwenTest {
             words += word.read(0).first
             firsts += first
             said++
+            if (busy) meanwhile++
             return IntArray(16) { if (it == 0) first else it }
         }
 
         override fun sound(codes: IntArray): FloatArray {
             assertEquals(0, codes.size % 16)
             pieces += codes[0] to codes.size / 16
+            busy = true
+            if (dull > 0) Thread.sleep(dull)
+            busy = false
             return FloatArray(codes.size / 16 * 8) { codes[it / 8 * 16] / 4096f }
         }
 
@@ -166,10 +175,13 @@ class QwenTest {
         val got = ArrayList<FloatArray>()
         val line = "What do you want to do? What do you want to do?"
         qwen(nets, Qwen.Taste(warmth = 0f)).speak(line, QwenVoice(speaker, gain = 2f), Random(1)) { got += it; true }
-        assertEquals("a little at once, then more at a time", listOf(6, 6, 12, 24, 22), got.map { it.size / 8 })
-        assertEquals("two seconds are heard again before each piece", listOf(6, 12, 24, 48, 47), nets.pieces.map { it.second })
+        assertEquals("nothing is lost and nothing comes twice", 70 * 8, got.sumOf { it.size })
+        assertEquals("a little at once, but for the edge that waits for the next piece", 6 * 8 - 2, got[0].size)
+        assertTrue("then more at a time: ${got.map { it.size / 8 }}", got.size in 2..5)
+        assertTrue("twelve moments are heard again before each piece", nets.pieces.drop(1).all { (first, n) -> n <= 50 + 12 && first in nets.firsts })
         val whole = got.flatMap { it.toList() }.chunked(8)
-        for ((i, m) in whole.withIndex()) assertEquals("moment $i", nets.firsts[i] / 4096f * 2, m[3], 1e-5f)
+        // Within a moment all samples are alike here; two samples at the end of a piece are a mixture of both readings, which say the same.
+        for ((i, m) in whole.withIndex()) for (v in m) assertEquals("moment $i", nets.firsts[i] / 4096f * 2, v, 1e-5f)
         assertEquals("one piece of the text at each moment, then nothing", (text.of(line).toList().drop(1) + shape.textEnds + List(70) { shape.noText }).take(70), nets.words)
         assertEquals(1, nets.forgotten)
     }
@@ -181,7 +193,7 @@ class QwenTest {
         val voice = QwenVoice(speaker, "Where do you live?", IntArray(30 * 16) { 1500 + it / 16 }, FloatArray(30 * 4))
         val got = ArrayList<FloatArray>()
         qwen(nets, voice = voice).speak("What do you want to do?", voice, Random(1)) { got += it; true }
-        assertEquals("the last 25 of its 30 moments", 1505 to 31, nets.pieces[0])
+        assertEquals("the last twelve of its thirty moments", 1518, nets.pieces[0].first)
         assertEquals(10 * 8, got.sumOf { it.size })
     }
 
@@ -192,13 +204,37 @@ class QwenTest {
         val got = ArrayList<FloatArray>()
         qwen(nets).speak("What do you want to do?", QwenVoice(speaker), Random(1), { ++asked < 20 }) { got += it; true }
         assertTrue("${nets.said} moments", nets.said <= 20)
-        assertTrue("and nothing comes afterwards", got.sumOf { it.size / 8 } <= 12)
         val second = Fake(500)
         var parts = 0
-        qwen(second).speak("What do you want to do?", QwenVoice(speaker), Random(1)) { ++parts < 2 }
-        assertEquals(2, parts)
-        assertEquals(12, second.said)
+        qwen(second).speak("What do you want to do? ".repeat(4), QwenVoice(speaker), Random(1)) { ++parts < 2 }
+        assertEquals("nothing comes after the refusal", 2, parts)
+        assertTrue("and nobody goes on thinking: ${second.said}", second.said < 200)
         assertEquals("nothing is remembered", 1, second.forgotten)
+    }
+
+    /** With a thread for each, sound is made while the next words are thought of. */
+    @Test
+    fun thinkingGoesOnWhileSoundIsMade() = runBlocking(Dispatchers.Default) {
+        val nets = Fake(60, slow = 5, dull = 60)
+        val began = System.nanoTime()
+        qwen(nets).speak("What do you want to do? ".repeat(4), QwenVoice(speaker), Random(1)) { true }
+        val took = (System.nanoTime() - began) / 1_000_000
+        assertTrue("said while sound was made: ${nets.meanwhile}, $took ms", nets.meanwhile > 5)
+    }
+
+    /** What goes wrong in either half is told, and the line does not hang. */
+    @Test
+    fun aNetworkThatFailsIsNoSilence() = runTest {
+        val thought = object : QwenNets by Fake(50) {
+            override fun moment(first: Int, word: FloatArray, chance: FloatArray, warmth: Float, among: Int): IntArray = throw OutOfMemoryError("too large")
+        }
+        val sound = object : QwenNets by Fake(50) {
+            override fun sound(codes: IntArray): FloatArray = error("no such sound")
+        }
+        for (nets in listOf(thought, sound)) {
+            val why = runCatching { qwen(nets).speak("What do you want to do?", QwenVoice(speaker), Random(1)) { true } }.exceptionOrNull()
+            assertTrue("$why", why != null && why !is CancellationException)
+        }
     }
 
     /** A clock beside it gets its turn, even where there is one thread for everything. */
