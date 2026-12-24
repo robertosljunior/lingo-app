@@ -1,0 +1,94 @@
+# Lingo Android · arquitetura e engenharia
+
+[Instalação e comandos](../../android/README.md) · [Decisão do motor nativo](adr/0001-motor-novo.md) · [Resultados da 0.3](evidence/2026-12-24-terceira-rodada.md) · [Projeto da 0.5 beta](v0.5-beta/README.md)
+
+Este mapa descreve o código inspecionado em [38bfaef, versão 0.3.0](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5), em 24/12/2026. Verificar alterações da 0.4 em V05-00 e V05-03, inclusive os modelos que ainda estão em treinamento. Qwen, as novas direções de voz e os critérios da beta são projetos separados. Registrar a próxima revisão deste mapa com SHA e versão.
+
+## Componentes e responsabilidades
+
+O PWA da raiz e o aplicativo nativo têm ciclos próprios. O [ADR 0001](adr/0001-motor-novo.md) registra a decisão de construir o motor nativo. O [plano Android Next original](02-architecture.md) explica o histórico. Para depurar o APK, começar pelo código abaixo.
+
+| Onde entrar | O que encontrar | O que testar se mudar |
+|---|---|---|
+| [Gradle do app](../../android/app/build.gradle.kts) e [versões](../../android/gradle/libs.versions.toml) | `app.lingo.speak`, minSdk 28, target 37, compilação 37.2, versão 0.3.0 código 4. APKs arm64-v8a e x86_64. Kotlin, Compose, KSP | Atualização com a mesma identidade de assinatura e ABI correta. A configuração de release desta base usa chave de debug para distribuição interna |
+| [LingoApp e Kit](../../android/app/src/main/kotlin/app/lingo/speak/LingoApp.kt) | Composição única. Abre diagnóstico, preferências, Room, catálogo, conhecimento, motores, aulas, cópias de segurança, perfil ativo e fila de avaliação. `Senses` permite substituir a borda de áudio nos testes | Reinício durante download, conversa e avaliação. Alternância de perfil e falta de memória |
+| [Interface](../../android/app/src/main/kotlin/app/lingo/speak/ui) | `Shell`, `Home`, `Setup`, `Call`, `Report`, `LessonUi`, `Study`, `Words` e `Failures`. `SelfView` é a câmera local, separada dos rostos fictícios | Navegação, voltar, perda de foco, estados de permissão, TalkBack e tamanho de fonte |
+| [Domínio Kotlin](../../android/core/src/main/kotlin/app/lingo/core) | `content` e `scenario` fornecem material e situações. `people` descreve o elenco. `talk` trata turnos, respostas e animação. `speech`, `grammar` e `learning` tratam evidência, correção, revisão e progresso | Regras e resultados com entradas conhecidas, sem aparelho ou download ao vivo |
+| [Integração de modelos](../../android/app/src/main/kotlin/app/lingo/speak/speech) | `Knowledge` lê conteúdo. `Engines` cria recursos por demanda. `Models`, `Weights` e `Voices` fazem inferência, carregamento e síntese com sherpa-onnx 2.0.4, ONNX Runtime 1.32.0 e LiteRT-LM 0.21.0 | Forma, taxa, vocabulário, versão, memória, concorrência e liberação de cada recurso |
+| [Aplicação e conversa](../../android/app/src/main/kotlin/app/lingo/speak/talk) | `CallSession` coordena. `Stage` encena as falas. `Desk` processa a avaliação pendente. `Booth` atende aos exercícios | Conversa guiada e livre, grupo, interrupção, cancelamento, repetição e conclusão |
+| [Áudio](../../android/app/src/main/kotlin/app/lingo/speak/audio) e [rosto](../../android/app/src/main/kotlin/app/lingo/speak/avatar/Avatar.kt) | Microfone, reprodução, ambiente e composição OpenGL ES 3. Lábios derivados do som do personagem | Sincronia com fone e alto-falante, ritmo de quadros e recuperação da superfície |
+| [Dados](../../android/app/src/main/kotlin/app/lingo/speak/data) | Room, preferências, gravações locais, progresso por perfil, exportação e restauração | Migrações, exclusão, retenção, isolamento, reprocessamento e integridade referencial |
+| [Ferramentas](../../android/tools) | `content` produz dicionário e conteúdo. `lab` avalia, converte, calibra e gera recursos fora do APK | Revisão da fonte, licença, arquivos reproduzíveis, equivalência e desempenho no APK |
+
+## De uma fala à resposta
+
+```mermaid
+flowchart TD
+  M["Microfone e fim do turno"] --> E["Transcrição e confiança"]
+  E --> C["CallSession"]
+  C --> R["Roteiro ou Gemma"]
+  R --> S["Stage e voz do personagem"]
+  S --> P["AudioTrack"]
+  P --> F["Lábios, ator e rosto"]
+  C --> D["Desk e avaliação"]
+  D --> B["Study e Room"]
+  B --> A["Relatório, aula e revisão"]
+```
+
+1. **Captura.** `Listener` entrega áudio mono a 16 kHz. Silero detecta voz. `Ahead`, `TurnDetector` e o modelo adicional de fim de turno, quando disponível, participam da escolha do instante de responder. Registrar separadamente espera de fim de turno e tempo de reconhecimento.
+2. **Compreensão.** `Engines.hear` usa `Ears` para obter palavras, confiança e indicação de português. `GuidedTalk`, `GroupTalk` e o código de cenários selecionam respostas. A correspondência de objetivos pode usar `grammar/intent.onnx`. Na conversa livre `Mind` gera texto localmente com Gemma, sujeito à disponibilidade. A decisão pedagógica tem caminho próprio.
+3. **Saída.** [CallSession](../../android/app/src/main/kotlin/app/lingo/speak/talk/CallSession.kt) passa eventos ao [Stage](../../android/app/src/main/kotlin/app/lingo/speak/talk/Stage.kt). `Voicing` e `Engines.speak` chegam a [Voices](../../android/app/src/main/kotlin/app/lingo/speak/speech/Voices.kt). Há acessos diretos a `engines.voices.use` para preparar vozes e respostas curtas. Mapear também `prepare`, `ready` e `speak` ao introduzir um roteador. Aulas e revisão passam por [Booth](../../android/app/src/main/kotlin/app/lingo/speak/talk/Booth.kt) e `kit.senses`. Ouvir a própria gravação é reprodução independente.
+4. **Som e rosto.** A síntese entrega blocos de PCM e taxa de amostragem. [Speaker](../../android/app/src/main/kotlin/app/lingo/speak/audio/Audio.kt) toca via `AudioTrack`, ajusta velocidade e acompanha a posição reproduzida. [LipSync](../../android/core/src/main/kotlin/app/lingo/core/talk/LipSync.kt) obtém poses do áudio. Cada lugar no palco tem seu [Actor](../../android/core/src/main/kotlin/app/lingo/core/talk/Actor.kt). [Call](../../android/app/src/main/kotlin/app/lingo/speak/ui/Call.kt) liga o palco à superfície e ao modo estático. O [plano de rostos](v0.5-beta/03-rostos-e-interface.md) detalha os pontos de observação.
+5. **Avaliação.** A gravação do aluno e o texto dão origem a uma avaliação separada, que pode terminar depois da chamada. O som sintetizado não é evidência de acerto. Em laboratório medir separadamente o tempo até a primeira resposta e o tempo até o relatório.
+
+## Da evidência à próxima aula
+
+- [PronunciationAssessor](../../android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt) combina informação acústica, alinhamento CTC, calibração e verificações auxiliares. O reconhecimento de palavras e a análise fonética respondem a perguntas diferentes. Verificar a qualidade do áudio e preservar os motivos de `NotAssessed`. [Lexicon](../../android/core/src/main/kotlin/app/lingo/core/speech/Lexicon.kt), [StrongSyllable](../../android/core/src/main/kotlin/app/lingo/core/speech/StrongSyllable.kt) e [ConnectedSpeech](../../android/core/src/main/kotlin/app/lingo/core/speech/ConnectedSpeech.kt) fornecem referências para o inglês. Uma sílaba destacada na tela não prova como a pessoa a pronunciou.
+- [Gramática](../../android/core/src/main/kotlin/app/lingo/core/grammar) combina modelo e regras. `LessonFlow`, `LearnerModel`, `CallSummary`, `Memory`, `Modules` e `Skill` separam observação, seleção de atividades, revisão e progresso. Conferir o contexto de prática e a quantidade mínima de evidência antes de comparar notas. Nesta base, `Fairness.WORDS` é 30. O modelo de conversa não é o árbitro de aprendizado.
+- [Desk](../../android/app/src/main/kotlin/app/lingo/speak/talk/Desk.kt) coordena pendências e retomada. [Study](../../android/app/src/main/kotlin/app/lingo/speak/data/Study.kt) usa transações ligadas por `Kit`. Rastrear `finishCall` e `recount` ao investigar correções. Reprocessar o mesmo turno não deve multiplicar tentativas, XP ou dias de estudo.
+- [Db](../../android/app/src/main/kotlin/app/lingo/speak/data/Db.kt) e [esquemas exportados](../../android/app/schemas) são a referência para perfis, sessões, turnos, evidências, habilidades, módulos, revisões, dias, fatos, medalhas, itens vistos e cenas. Room v2 inclui migração 1 → 2. [Backup](../../android/app/src/main/kotlin/app/lingo/speak/data/Backup.kt) trabalha com JSON comprimido, remapeia IDs e exclui gravações. Verificar o que é realmente exportado antes de incluir novas preferências.
+- [Settings](../../android/app/src/main/kotlin/app/lingo/speak/data/Settings.kt) usa DataStore. Conferir o escopo de cada chave. `keepVoice` desliga a retenção por perfil e aciona a remoção da voz já guardada. A UI informa 30 dias. Não copiar gravação, transcrição, nome, segredo ou backup pessoal para Git, issues, telemetria ou treinamento. Testar exportar, restaurar e apagar com dados fictícios.
+
+### Permissões e fronteiras de dados
+
+O [manifesto](../../android/app/src/main/AndroidManifest.xml) declara internet e estado de rede, microfone, câmera, serviço em primeiro plano para sincronização e notificações. O microfone é requisito de hardware e a câmera é opcional. O backup automático do Android está desabilitado. A cópia manual do aplicativo tem contrato próprio. Ao mudar o fluxo, testar a negativa das permissões, interrupção de download e a chamada sem câmera. A opção experimental de voz não exige permissão para captar imagem ou gravar material novo.
+
+## Modelos, recursos e memória
+
+[Catálogo v2](../../android/app/src/main/assets/models.json) · [Armazenamento](../../android/app/src/main/kotlin/app/lingo/speak/models/ModelStore.kt) · [Licenças](../../android/LICENCAS.md). Tamanhos arredondados em MB decimais somando `bytes` dos arquivos. Não representam a RAM necessária.
+
+| Pacote | Uso | Arquivos base | Adicional |
+|---|---|---:|---|
+| `ears` | Parakeet TDT 0.6B v2 int8 para palavras | 661 MB | Smart Turn v3.2, cerca de 9 MB |
+| `phones` | wav2vec2 XLS-R 300M para fonemas | 355 MB | Ver também recursos de calibração no APK |
+| `voices` | Piper/VITS e Pocket TTS, léxicos e dados auxiliares | 276 MB | [Inventário das 20 vozes](v0.5-beta/elenco.tsv) |
+| `grammar` | gec-t5_small para correção | 94 MB | `intent.onnx`, cerca de 31 MB |
+| `mind` | Gemma 4 E2B para conversa livre | 2.482 MB | Pacote inteiro opcional |
+
+`ModelsScreen` e `PackRow` em [Setup](../../android/app/src/main/kotlin/app/lingo/speak/ui/Setup.kt) apresentam o catálogo. A transferência passa por `DownloadService` e `ModelStore`. O download parcial usa `.part`, tamanho e SHA-256. `present` verifica presença por tamanho e ignora os arquivos marcados `extra`. Não confundir esse atalho com verificação integral. Há download oportunista de extras. Para um pacote que exige escolha explícita, testar todas as rotas de download, reparo, remoção e atualização.
+
+[Engines](../../android/app/src/main/kotlin/app/lingo/speak/speech/Engines.kt) serializa o uso por `Slot` com um `Mutex`. Isso não limita a soma de todos os modelos. `hasMind` depende de arquivo, guarda e memória total acima de 5 bilhões de bytes. O catálogo recomenda 6 GB ou mais. `roomForMind`, `roomy` e `gasping` tratam situações diferentes. Medir a memória do processo, do sistema e o custo de recarregar modelos durante uma ligação. `MindGuard` e [BlackBox](../../android/app/src/main/kotlin/app/lingo/speak/diagnostics/BlackBox.kt) ajudam a investigar encerramentos e degradação controlada.
+
+Ao trocar um peso mapeado por [Weights](../../android/app/src/main/kotlin/app/lingo/speak/speech/Weights.kt), conferir o pequeno arquivo correspondente em `assets/slim`. Reproduzir [slim.py](../../android/tools/lab/slim.py) ou [slim_pocket.py](../../android/tools/lab/slim_pocket.py) conforme o modelo. No Pocket atual, a referência na API seleciona uma entrada pré-calculada. Trocar um WAV isolado não basta. Conferir equivalência numérica, ordem do elenco, dicionário, hashes, licença e endereço imutável do conjunto.
+
+## Como desenvolver e reproduzir
+
+Na raiz, usar o Gradle Wrapper do projeto e o SDK do módulo. O [CI Android](../../.github/workflows/android.yml) usa Temurin 25 para carregar as classes usadas pelos testes, com nível Java 17 no módulo. Conferir as versões antes de reproduzir em outra revisão.
+
+```sh
+cd android
+./gradlew :core:test --console=plain
+./gradlew :app:testDebugUnitTest --console=plain
+./gradlew :app:lintDebug :app:assembleDebug :app:assembleRelease --console=plain
+```
+
+- Os [testes do app](../../android/app/src/test/kotlin/app/lingo/speak) usam Robolectric e substitutos para cenários controlados. Começar por `JourneyTest`, `HistoryTest`, `DeskTest`, `FirstInstallTest`, `SecondDatabaseTest`, `AccessibleTest`, `LargeLettersTest` e `MindGuardTest`. `:core:bench` prepara o laboratório Java. Teste com substituto não comprova inferência móvel.
+- [Laboratório de voz](../../.github/workflows/android-lab-voices.yml), [rostos](../../.github/workflows/android-lab-avatars.yml) e [telefone](../../.github/workflows/android-lab-phone.yml) respondem a perguntas diferentes. Verificar gatilho, permissões, versão, artefatos e custo antes de executar. A referência `PUBLISHED` do telefone ainda aponta para `android-v0.2.1` nesta revisão. Parametrizar a 0.4 verificada para a próxima comparação e preservar a cobertura anterior.
+- [Preparação de modelos](../../.github/workflows/android-models.yml) tem capacidade de publicação. Não disparar para validar documentação. Separar teste sem publicação da promoção de pesos. A versão do catálogo e os nomes das releases de arquivos são independentes.
+- Em caso de falha, recolher versão, ABI, estado de memória, pacote, rota e último evento técnico pelo registro de falhas. Reproduzir com entradas sintéticas ou autorizadas. Priorizar recuperação de pacote e desativação do recurso experimental. Preservar o banco e a chave de atualização.
+
+## Histórico e manutenção
+
+A [primeira rodada](evidence/2026-12-23-app-nativo.md), a [segunda](evidence/2026-12-23-segunda-rodada.md), a [terceira](evidence/2026-12-24-terceira-rodada.md), a [fila de evolução](evolucao.md) e o [piloto PT-BR](piloto-pt-br.md) distinguem testes, hipóteses e limites. Na terceira rodada não houve homologação em aparelho real nem aprovação das vozes por audição. A ênfase sob comando e o critério fonético AND-07 ainda não passaram.
+
+Em cada PR que muda um contrato, atualizar este mapa, o guia Android, a tarefa e sua evidência. Criar um ADR para decisões duradouras, com alternativas, consequência no dispositivo, privacidade, compatibilidade e reversão. Para modelos, acrescentar ficha de dados, versão de código e pesos, licença, medições e manifesto. Manter separado o que está no APK, o que ficou em laboratório e o que foi rejeitado.

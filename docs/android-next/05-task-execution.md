@@ -1,5 +1,7 @@
 # 05 — Protocolo de execução task a task
 
+> **Protocolo original AND** · Documento histórico. Para o aplicativo nativo, consultar o [ADR 0001](adr/0001-motor-novo.md), o [mapa de engenharia atual](arquitetura-e-engenharia.md) e a [fila própria da 0.5 beta](v0.5-beta/tarefas.md).
+
 ## Regras do trabalho
 
 1. Ler [README](README.md), [history](01-history-baseline.md), [architecture](02-architecture.md), [PoC](03-acoustic-poc.md) e [roadmap](04-roadmap.md), além da issue específica. Confirmar checkout/HEAD de main; o SHA histórico é **referência**, não base automática de todo PR novo.

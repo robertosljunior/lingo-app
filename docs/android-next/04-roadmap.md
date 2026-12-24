@@ -1,5 +1,7 @@
 # 04 — Roadmap e fila de execução
 
+> **Fila original AND** · Documento histórico. Para o aplicativo nativo, consultar o [ADR 0001](adr/0001-motor-novo.md), o [mapa de engenharia atual](arquitetura-e-engenharia.md) e a [fila própria da 0.5 beta](v0.5-beta/tarefas.md).
+
 Master: [#115](https://github.com/robertosljunior/lingo-app/issues/115) | Baseline: `77e6623e669cd4fcea88f677b62951036375b1b3` | Inicialização: 21/12/2026.
 
 **Próxima ação:** aprovar/mergir PR de planejamento; então executar [AND-00 #116](https://github.com/robertosljunior/lingo-app/issues/116). Nenhuma task de implementação foi realizada no planejamento. Não trabalhar em tasks bloqueadas nem avançar após um gate NO-GO. Todas as tarefas têm issue real e descrição/aceites específicos; histórico e dívidas V1/V2 ficam preservadas em suas próprias issues.

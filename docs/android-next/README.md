@@ -1,5 +1,9 @@
 # Lingo Android Next — plano de evolução
 
+> **Por onde começar hoje** · [Aplicativo nativo](../../android/README.md) · [Arquitetura e engenharia](arquitetura-e-engenharia.md) · [Resultados da 0.3](evidence/2026-12-24-terceira-rodada.md) · [v0.5 beta e suas 42 tarefas](v0.5-beta/README.md) · [Issue #137](https://github.com/robertosljunior/lingo-app/issues/137)
+>
+> A v0.4 tem um ciclo próprio com os modelos em treinamento. Abaixo permanece o planejamento original de 21/12/2026 para consulta histórica. O [ADR 0001](adr/0001-motor-novo.md) explica a mudança de motor.
+
 **Status:** planejamento v1.0 (21/12/2026, America/Sao_Paulo). A primeira versão do app está em [`android/`](../../android/README.md); o que ela cumpre deste plano, com medidas, está em [evidence/2026-12-23-app-nativo.md](evidence/2026-12-23-app-nativo.md), e a troca do motor V2 por um novo no [ADR 0001](adr/0001-motor-novo.md).
 **Issue mestre:** [#115](https://github.com/robertosljunior/lingo-app/issues/115).
 **Baseline histórico:** [`77e6623e669cd4fcea88f677b62951036375b1b3`](https://github.com/robertosljunior/lingo-app/tree/77e6623e669cd4fcea88f677b62951036375b1b3) (merge do #113, 28/09/2026).
