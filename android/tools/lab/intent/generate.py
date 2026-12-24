@@ -2,8 +2,8 @@
 
 An open model (Qwen3 4B, Apache 2.0) first lists what a learner may have to do in a place, then writes
 sentences that do each thing and sentences that only seem to. What does one thing is also tried on its
-neighbours of the same place. The same model then reads every pair again, without knowing what was
-intended, and training keeps only the pairs where both agree. Nothing from assets/scenarios.txt is
+neighbours of the same place. The same model then reads every sentence again, without knowing what was
+intended, and says which of the goals of the place it does; training keeps only what both agree on. Nothing from assets/scenarios.txt is
 shown to it: that file is the exam.
 
 usage: python generate.py <out dir> <places>      (a GPU with 15 GB; can be stopped and started again)
@@ -55,6 +55,15 @@ The learner says: "{said}"
 Has the learner done the task with these words? Grammar mistakes do not matter, and indirect or polite ways count. If the task is to ask, only a question or a request does it, not telling the answer; if the task is to tell, a question does not do it. Being about the same subject is not enough. Answer yes or no."""
 
 
+def which_prompt(goals, said):
+    options = "; ".join(f"{LETTERS[i]}: {g}" for i, g in enumerate(goals))
+    return f"""A learner of English is practising a conversation and says: "{said}"
+Which of these tasks is the learner doing with that sentence? {options}; {LETTERS[len(goals)]}: none of them.
+Grammar mistakes do not matter, and indirect ways count. Answer with one letter."""
+
+
+LETTERS = "ABCDEFGHIJKLMNOP"
+
 # Pairs judged by hand, to know whether the judge can be trusted before it judges thousands.
 CHECK = [
     ("Compare the two bikes", "The red one is lighter but the blue one is faster.", 1), ("Compare the two bikes", "I like bikes.", 0), ("Ask when the shop opens", "What time can I come in tomorrow morning?", 1),
@@ -86,13 +95,28 @@ class Writer:
         return self.tok.batch_decode(y[:, x["input_ids"].shape[1]:], skip_special_tokens=True)
 
     @torch.inference_mode()
-    def judge(self, pairs):
-        # Sentences of the same length travel together, so less time goes into padding.
-        order = sorted(range(len(pairs)), key=lambda i: len(pairs[i][0]) + len(pairs[i][1]))
-        out = [0.0] * len(pairs)
+    def look(self, prompts):
+        """What it would write next, prompt by prompt. Those of the same length travel together, to waste less."""
+        order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
         for i in range(0, len(order), 64):
             part = order[i:i + 64]
-            z = self.net(**self.batch([judge_prompt(*pairs[k]) for k in part]), logits_to_keep=1).logits[:, -1].float()
+            yield part, self.net(**self.batch([prompts[k] for k in part]), logits_to_keep=1).logits[:, -1].float()
+
+    def which(self, asked, rng):
+        """For each (goals, sentence), how likely each goal is to be what the sentence does; the last one is none."""
+        letters = [self.tok.encode(c, add_special_tokens=False)[0] for c in LETTERS]
+        mixed = [rng.sample(range(len(g)), len(g)) for g, _ in asked]
+        out = [None] * len(asked)
+        for part, z in self.look([which_prompt([g[i] for i in m], x) for (g, x), m in zip(asked, mixed)]):
+            for k, row in zip(part, z):
+                n = len(mixed[k])
+                p = torch.softmax(row[letters[:n + 1]], 0).tolist()
+                out[k] = [p[mixed[k].index(i)] for i in range(n)] + [p[n]]
+        return out
+
+    def judge(self, pairs):
+        out = [0.0] * len(pairs)
+        for part, z in self.look([judge_prompt(*q) for q in pairs]):
             a, b = torch.logaddexp(z[:, self.yes], z[:, self.Yes]), torch.logaddexp(z[:, self.no], z[:, self.No])
             for k, p in zip(part, torch.sigmoid(a - b).tolist()):
                 out[k] = p
@@ -128,6 +152,10 @@ def main():
         if (p > .5) != bool(y):
             print(f"judge disagrees with me: {p:.2f} [{g}] {x}")
     print("judge agrees with", sum((p > .5) == bool(y) for (*_, y), p in zip(CHECK, marks)), "of", len(CHECK), flush=True)
+    names = list(dict.fromkeys(g for g, *_ in CHECK))
+    right = [(g, x) for g, x, y in CHECK if y]
+    picked = [names[max(range(len(names)), key=q.__getitem__)] if max(q) > q[-1] else "none" for q in w.which([(names, x) for _, x in right], rng)]
+    print("picks what I would pick in", sum(a == g for a, (g, _) in zip(picked, right)), "of", len(right), [(x, a) for a, (g, x) in zip(picked, right) if a != g], flush=True)
     while done < wanted:
         places = []
         for raw in w.write([goals_prompt(rng) for _ in range(8)], 170):
@@ -139,18 +167,24 @@ def main():
         flat = [g for gs in places for g in gs]
         texts = [t for i in range(0, len(flat), 40) for t in w.write([said_prompt(g, rng) for g in flat[i:i + 40]], 230)]
         said = dict(zip(flat, map(two_lists, texts)))
-        rows = []
+        rows, asked = [], [(gs, x) for gs in places for g in gs for x in said[g][0]]
+        does = iter(w.which(asked, rng))
+        not_it = iter(w.judge([(g, x) for gs in places for g in gs for x in said[g][1]]))
         for gs in places:
             here = []
             for g in gs:
-                here += [[g, x, "yes"] for x in said[g][0]] + [[g, x, "no"] for x in said[g][1]]
-                others = [x for o in gs if o != g for x in said[o][0]]
-                here += [[g, x, "rival"] for x in rng.sample(others, min(7, len(others)))]
+                for x in said[g][0]:
+                    p = next(does)
+                    here.append([g, x, "yes", round(p[gs.index(g)], 3)])
+                    # Neighbours are wrong answers only when the sentence is surely doing its own thing.
+                    if p[gs.index(g)] > .6:
+                        others = [i for i, o in enumerate(gs) if o != g and p[i] < .03]
+                        here += [[gs[i], x, "rival", round(p[i], 3)] for i in rng.sample(others, min(2, len(others)))]
+                here += [[g, x, "no", round(next(not_it), 3)] for x in said[g][1]]
             rows.append(here)
-        p = iter(w.judge([(g, x) for h in rows for g, x, _ in h]))
         with open(path, "a", encoding="utf8") as f:
             for h in rows:
-                f.write(json.dumps([[*r, round(next(p), 3)] for r in h]) + "\n")
+                f.write(json.dumps(h) + "\n")
                 done += 1
         print(done, "places", flush=True)
 

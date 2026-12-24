@@ -27,7 +27,7 @@ def pairs(path, forbidden, rng):
         for goal, said, kind, p in s:
             if plain(goal) in forbidden or plain(said) in forbidden:
                 continue
-            if kind == "yes" and p > .7:
+            if kind == "yes" and p > .5:
                 out.append((goal, said, 1.0))
             elif kind != "yes" and p < .2:
                 out.append((goal, said, 0.0))
