@@ -127,6 +127,7 @@ def say(who, packs, british, american, out):
 
     def keep(arm, r, x, rate, gain=v["gain"]):
         loud = np.abs(x * gain)
+        assert "/" not in arm
         name = f"{arm}--{r['id']}.flac"
         sf.write(os.path.join(out, name), np.clip(x * gain, -1, 1), int(rate), subtype="PCM_16")
         clips.append({"who": who, "arm": arm, "id": r["id"], "kind": r["kind"], "text": r["text"], "file": name, "clipped": float((loud > 1).mean())})
@@ -181,7 +182,7 @@ def say(who, packs, british, american, out):
                 keep(f"player {speed}", r, *stretched(x * v["gain"], rate, speed, out), gain=1.0)
             run(f"voice {speed}", app, slow=speed)
         for noise, w in ((.333, .333), (.667, .8), (.8, .9)):
-            run(f"chance {noise}/{w}", Piper(small, words, noise, w))
+            run(f"chance {noise} {w}", Piper(small, words, noise, w))
         # As fast as people talk to each other, and no faster.
         said = [c for c in clips if c["arm"] == "app"]
         rate = 60 * sum(len(c["text"].split()) for c in said) / sum(pauses(*sf.read(os.path.join(out, c["file"])))[1] for c in said)
