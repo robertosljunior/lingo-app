@@ -345,7 +345,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
                     if (hinting) {
                         Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = if (group) 9.dp else 14.dp)) {
-                            Text("Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
+                            Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
                             if (group) Text(v.hints.joinToString("   "), style = T.strong, color = Color.White, modifier = Modifier.padding(top = 2.dp)) else v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
                         }
                     }

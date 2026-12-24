@@ -66,6 +66,8 @@ data class CallView(
     val hints: List<String> = emptyList(),
     /** The word that was just explained. */
     val note: WordNote? = null,
+    /** The learner has just tried it in Portuguese. */
+    val portuguese: Boolean = false,
     val thinkingOfHints: Boolean = false,
     val turns: Int = 0,
     val sessionId: Long = 0,
@@ -275,6 +277,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val turns = ArrayList<Turn>()
     private val judging = ArrayList<Job>()
     private var partner: Partner? = null
+
+    /** How often in a row somebody had to ask for English. */
+    private var strange = 0
 
     /** From B1 on people talk as people do; asked to say it again they say every word. */
     @Volatile private var everyday = false
@@ -529,7 +534,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun think(pcm: FloatArray, p: Partner) {
         stage.nod()
         stage.mood(Mood.THINKING)
-        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList()) }
+        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), portuguese = false, captions = emptyList()) }
         val said = coroutineScope {
             val words = async { engines.hear(pcm) }
             // People make a little sound while they think; here it also hides the time of the model.
@@ -539,6 +544,15 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             words.await()
         }
         val text = said.text
+        // Nobody on the call speaks Portuguese, but nobody pretends not to have noticed either. Twice is enough: then it may be the ears.
+        if (said.portuguese && strange < 2) {
+            strange++
+            BlackBox.note("ouvi português")
+            speak(flowOf(Cue(people.first(), (if (who.isChild) inEnglishPlease.take(2) else inEnglishPlease).random())), slow = false, asks = false)
+            view.update { it.copy(portuguese = true) }
+            return askForHints()
+        }
+        strange = 0
         // Going on as if a badly heard sentence had been understood is what makes a talk feel deaf. Once is enough: twice would be a wall.
         if (text.isNotBlank() && !doubted && said.certainty < Heard.CLEAR) {
             doubted = true
@@ -553,7 +567,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private suspend fun reply(text: String, pcm: FloatArray?, p: Partner, sure: Double? = null) {
         stage.mood(Mood.THINKING)
-        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), captions = emptyList(), note = null) }
+        view.update { it.copy(phase = CallPhase.THINKING, hints = emptyList(), portuguese = false, captions = emptyList(), note = null) }
         turns += Turn(true, text)
         withContext(Dispatchers.Default) { goals.hear(text) }
         view.update { it.copy(heard = text, turns = it.turns + 1, goals = goals.achieved) }
@@ -686,6 +700,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     private companion object {
         val fillers = GuidedTalk.fillers
+        val inEnglishPlease = listOf(
+            "Oh, that sounded like Portuguese! Can you try it in English? Take your time.", "I don't speak Portuguese yet! Say it in English, any way you can. I'll help you.", "Sorry, I only speak English. Can you say that in English?",
+        )
         val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
         const val EVERYDAY_FROM = 2.5

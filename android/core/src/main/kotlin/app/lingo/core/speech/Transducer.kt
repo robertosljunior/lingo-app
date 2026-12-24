@@ -1,7 +1,7 @@
 package app.lingo.core.speech
 
 /** What was understood, and how sure the network was of the least sure piece of each word, 0..1. */
-class Heard(val text: String, val sure: List<Float>) {
+class Heard(val text: String, val sure: List<Float>, /** It was said in Portuguese, so [text] is not what was meant. */ val portuguese: Boolean = false) {
     /** Of the whole sentence; 0 when nothing was understood. */
     val certainty: Float get() = if (sure.isEmpty()) 0f else sure.average().toFloat()
 

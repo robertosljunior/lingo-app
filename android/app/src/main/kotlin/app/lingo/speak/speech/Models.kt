@@ -17,6 +17,7 @@ import app.lingo.core.talk.Intention
 import app.lingo.core.talk.WordPieces
 import app.lingo.core.speech.SoundPicture
 import app.lingo.core.speech.TokenLayout
+import app.lingo.core.speech.Tongue
 import app.lingo.core.speech.Transducer
 import app.lingo.speak.diagnostics.BlackBox
 import java.io.Closeable
@@ -203,7 +204,7 @@ class LinkNet(model: ByteArray) : LinkEar, Closeable {
  * Turns speech into words with Parakeet, a network with three parts: one listens to the whole
  * sentence, one remembers the words so far, and one puts both together (see [Transducer]).
  */
-class Ears(net: Networks, tokens: File, threads: Int) : Closeable {
+class Ears(net: Networks, tokens: File, threads: Int, private val tongue: Tongue? = null) : Closeable {
     private val env = OrtEnvironment.getEnvironment()
     private val listener = net.open("ears/encoder.int8.onnx", threads)
     private val memory = net.open("ears/decoder.int8.onnx", 1)
@@ -226,10 +227,11 @@ class Ears(net: Networks, tokens: File, threads: Int) : Closeable {
             }
         }
         val width = heard.size / moments
+        val portuguese = tongue?.isPortuguese(FloatArray(width) { i -> (0 until moments).sumOf { heard[i * moments + it].toDouble() }.div(moments).toFloat() }) == true
         val now = FloatArray(width)
         var last: OrtSession.Result? = null
         try {
-            return words.read<OrtSession.Result>(
+            val read = words.read<OrtSession.Result>(
                 moments,
                 remember = { piece, before ->
                     remember(piece, before).also {
@@ -241,6 +243,7 @@ class Ears(net: Networks, tokens: File, threads: Int) : Closeable {
                 for (i in 0 until width) now[i] = heard[i * moments + at]
                 floats(now, 1, width, 1).use { e -> judge.run(mapOf("encoder_outputs" to e, "decoder_outputs" to soFar[0] as OnnxTensor)).use { it.floats() } }
             }
+            return Heard(read.text, read.sure, portuguese)
         } finally {
             last?.close()
         }

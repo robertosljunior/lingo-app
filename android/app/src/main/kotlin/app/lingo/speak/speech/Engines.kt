@@ -21,6 +21,7 @@ import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Tongue
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
@@ -57,6 +58,9 @@ class Knowledge(private val context: Context) {
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
+    /** Null while its numbers did not pass their exam (tools/lab/tongue.py): then everything counts as English. */
+    val tongue: Tongue? by lazy { runCatching { Tongue.parse(text("tongue.json")) }.getOrNull() }
+
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     /** Null while the network is not in the app: goals then follow the words alone. */
@@ -102,7 +106,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
-    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads) }
+    val ears = Slot("ouvido") { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
     val phones = Slot("fonética") { PhoneModel(net, threads) }
     val voices = Slot("vozes") { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
     val grammar = Slot("gramática") { GrammarModel(net, knowledge.pieces, 2) }
@@ -151,7 +155,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     }
 
     /** The words, and how sure the network is of them. */
-    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure) }
+    suspend fun hear(pcm: FloatArray): Heard = timed("palavras", pcm.size / 16000f) { ears.use { it.transcribe(pcm) } }.let { Heard(Decency.meant(it.text), it.sure, it.portuguese) }
 
     suspend fun transcribe(pcm: FloatArray): String = hear(pcm).text
 
