@@ -36,6 +36,14 @@ falas) foi feito por um programa em quatro aparelhos virtuais, com o modelo gran
 | Outros apps fechados pelo Android | 32 | 0 | 0 | 0 |
 | O Lingo caiu | não | não | não | não |
 
+Na 0.1.0 a memória ainda **crescia de uma ligação para outra** e não voltava, o que combina com a história de que a
+primeira deu certo e as quedas vieram depois. No aparelho de 6 GB, no pior momento de cada etapa:
+
+| | 1ª ligação | Relatório | 2ª ligação | Relatório |
+|---|---|---|---|---|
+| 0.1.0 | 1.682 MB | 1.984 MB | 2.299 MB | 2.376 MB |
+| Agora | 640 MB | 797 MB | 860 MB | 525 MB |
+
 A 0.1.0 não caiu nem ali, então a queda **não foi reproduzida**. Mas no aparelho de 6 GB o sistema já fechava tudo o que podia,
 e um celular de verdade tem menos folga: a câmera, a placa de vídeo e os serviços do fabricante também ocupam memória, e lá o
 modelo roda na placa de vídeo, o que um emulador não faz. O registro da nova versão deve dizer o que foi.
@@ -51,6 +59,9 @@ Medido no aparelho virtual, contando só o que é do app e o sistema não pode s
 | Voz de Grace e Marcus | 560 MB | 240 MB | A cada 80 ms de fala ela copiava 49 MB de estado, feito para 80 segundos; e carregava 73 MB para escutar sempre a mesma gravação |
 | Cada pacote das outras vozes | 190 MB depois de uma frase longa | 45 MB | Memória de trabalho nunca devolvida |
 | **Uma ligação com o modelo grande** | **1,7 GB** | **0,5 a 0,6 GB** | |
+
+Depois de desligar, o relatório abre em 51 s em vez de 161 s nesse aparelho, que faz tudo no processador: as notas vêm
+primeiro, e as sugestões do modelo de linguagem entram na tela quando ficam prontas.
 
 O tempo ficou igual para as palavras (59 s contra 58 s em 196 s de fala) e menor para a voz de Grace e Marcus. As outras
 vozes ficaram de 25% a 35% mais lentas. Quando o sistema esquece os pesos, é preciso lê-los de novo: no emulador, de disco
