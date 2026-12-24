@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import app.lingo.core.TestData
 import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.Habit
 import app.lingo.core.speech.Habits
@@ -36,7 +37,7 @@ import kotlin.math.sqrt
  */
 object Bench {
     @Serializable
-    private class Item(val id: String, val wav: String, val text: String, val child: Boolean = false)
+    private class Item(val id: String, val wav: String, val text: String, val child: Boolean = false, val kind: String = "", val good: Boolean = false)
 
     @Serializable
     private class Word(
@@ -48,6 +49,8 @@ object Bench {
         /** Evidence of each candidate habit: place in the word, habit, sound before the word, ratio, then what the second ear gave to both sounds. */
         val slips: List<String>,
         val before: Double? = null, val after: Double? = null,
+        /** What would be said to somebody who asked to be judged as an American, or as a Briton. Only for good English. */
+        val us: List<String>? = null, val uk: List<String>? = null,
     )
 
     @Serializable
@@ -93,6 +96,7 @@ object Bench {
         val a = assessor.assess(item.text, pcm, post, pitch, isChild = item.child, ear = TestData.ear, witness = witness)
         val r = a.result as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name)
         val hard = assessor.assess(item.text, pcm, post, pitch, strictness = Strictness.ADVANCED, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed
+        val asked = if (item.kind == "native" || item.good) listOf(AccentTarget.AMERICAN, AccentTarget.BRITISH).map { t -> assessor.assess(item.text, pcm, post, pitch, accent = t, isChild = item.child, ear = TestData.ear).result as? SpeechAssessment.Assessed } else emptyList()
         val line = a.alignment!!
         fun said(x: SpeechAssessment.Assessed, w: Int) = SoundDiagnosis.issues(x.words[w]).map { it.skill.id + if (it.sound.certain) "!" else "" }
         val words = r.words.mapIndexed { w, word ->
@@ -109,6 +113,7 @@ object Bench {
                     }
                 },
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
+                asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
             )
         }
         return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words)

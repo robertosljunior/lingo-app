@@ -491,6 +491,11 @@ def report(out, folders):
                 c["hard"] += bool(q["hard"])
                 for s in q["said"]:
                     blame[group][s] += 1
+                for way in ("us", "uk"):
+                    c[way + " words"] += q.get(way) is not None
+                    c[way] += bool(q.get(way))
+                    for s in q.get(way) or []:
+                        blame[group, way][s.rstrip("!")] += 1
             c["sentences"] += 1
             c["clean sentences"] += not any(q["said"] for q in w)
             c["no sure alarm"] += not any(s.endswith("!") for q in w for s in q["said"])
@@ -522,6 +527,9 @@ def report(out, folders):
     R["false alarms"] = {g: {"words": c["words"], "words marked %": pct(c["said"], c["words"]), "words marked for sure %": pct(c["sure"], c["words"]), "words marked in advanced %": pct(c["hard"], c["words"]),
                              "sentences without any mark %": pct(c["clean sentences"], c["sentences"]), "sentences without a sure mark %": pct(c["no sure alarm"], c["sentences"]),
                              "most": dict(blame[g].most_common(8))} for g, c in calm.items()}
+    # The same good recordings, judged as three learners would ask for it: a preference for one accent is not a mistake in the other.
+    R["by accent asked for"] = {g: {"any": pct(c["said"], c["words"]), "american": pct(c["us"], c["us words"]), "british": pct(c["uk"], c["uk words"]),
+                                    "most, american": dict(blame[g, "us"].most_common(5)), "most, british": dict(blame[g, "uk"].most_common(5))} for g, c in calm.items() if c["us words"]}
     R["slips"] = {f"{h}{'' if l is None else ' (little word)' if l else ''}": {"n": c["n"], "found %": pct(c["said"], c["n"]), "sure %": pct(c["sure"], c["n"]), "named %": pct(c["named"], c["n"]), "found in advanced %": pct(c["hard"], c["n"])}
                   for (h, l), c in sorted(slips.items(), key=lambda t: (not t[0][0].startswith("all"), str(t[0])))}
     R["experts"] = {}
