@@ -55,6 +55,8 @@ import java.time.ZoneId
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -377,7 +379,10 @@ class Study(
     }
 
     /** The lesson that is waiting for this skill, and a new one only when there is none. */
-    suspend fun lessonFor(p: Profile, skill: Skill, known: Int? = null): String = dao.openModulesNow(p.id).firstOrNull { it.skillId == skill.id }?.id ?: lesson(p, skill, known).id
+    suspend fun lessonFor(p: Profile, skill: Skill, known: Int? = null): String = making.withLock { dao.openModulesNow(p.id).firstOrNull { it.skillId == skill.id }?.id ?: lesson(p, skill, known).id }
+
+    /** Two taps make one lesson. */
+    private val making = Mutex()
 
     suspend fun lesson(p: Profile, skill: Skill, known: Int? = null): LearningModule = withContext(Dispatchers.Default) {
         val now = clock()

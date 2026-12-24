@@ -38,6 +38,9 @@ class Settings(private val context: Context) {
     /** Reviews made by the versions that corrected only half of a sentence were read again, once for each learner. */
     suspend fun oldFixesRead(profile: Long): Boolean = context.store.data.first()[stringPreferencesKey("fixes-$profile")] != null
     suspend fun setOldFixesRead(profile: Long) = write(stringPreferencesKey("fixes-$profile"), "read")
+    /** Which news this learner has seen, as the number in [app.lingo.speak.ui.NEWS]. */
+    fun news(profile: Long): Flow<Int> = read(stringPreferencesKey("news-$profile"), "0").map { it.toIntOrNull() ?: 0 }
+    suspend fun setNews(profile: Long, number: Int) = write(stringPreferencesKey("news-$profile"), "$number")
     /** Large downloads wait for Wi-Fi unless the owner says otherwise. */
     val mobileData: Flow<Boolean> = read(MOBILE_DATA, false)
     /** Which conversation model is used: "full", "light" or "none". */

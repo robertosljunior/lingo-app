@@ -44,6 +44,8 @@ import app.lingo.speak.data.Study.Companion.notes
 import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.ui.LessonScreen
+import app.lingo.speak.ui.NEWS
+import app.lingo.speak.ui.HomeScreen
 import app.lingo.speak.ui.ProgressScreen
 import app.lingo.speak.ui.Report
 import app.lingo.speak.ui.ReportScreen
@@ -405,6 +407,29 @@ class HistoryTest {
         ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("reunião sobre uma entrega atrasada")
         ui.waitUntil(20_000) { seen("O projeto atrasado") || seen("O relatório parou no tempo") }
         ui.shot("cenas-parecidas")
+    }
+
+    /** Somebody who talked here before the update hears once what is new. Whoever has just arrived does not. */
+    @Test
+    fun whatIsNewIsToldOnce() {
+        runBlocking { kit.dao.addToDay(ana.id, kit.study.today() - 1, 10, 60_000, 1, 0) }
+        ui.show { HomeScreen(ana, rememberNavController()) }
+        wait("Novo no Lingo")
+        assertFalse("as much as they want", seen("toque numa palavra"))
+        ui.onNodeWithText("Ver").performScrollTo().performClick()
+        wait("toque numa palavra")
+        ui.shot("novidades")
+        ui.onNodeWithText("Entendi").performScrollTo().performClick()
+        ui.waitUntil(20_000) { !seen("Novo no Lingo") }
+        assertEquals(NEWS, runBlocking { kit.settings.news(ana.id).first() })
+    }
+
+    @Test
+    fun whoIsNewIsNotToldWhatIsNew() {
+        ui.show { HomeScreen(ana, rememberNavController()) }
+        wait("min falando hoje")
+        ui.waitForIdle()
+        assertFalse(seen("Novo no Lingo"))
     }
 
     /** What a lesson promised to bring back is there on the next day, in Portuguese first, and once. */

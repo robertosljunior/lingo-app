@@ -148,6 +148,9 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 }
             }
         }
+        // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
+        val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(NEWS)
+        if (news < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
         plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.let { c ->
             CallCard(c.scenario, Modifier.padding(top = 20.dp), onCall = { nav.call(c.scenario) }, onOther = { turn++ })
         }
@@ -158,7 +161,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 when (item) {
                     is PlanItem.Review -> Row1(Icons.Again, "Dizer de novo", "${item.due} frases suas voltando na hora certa", "${item.minutes} min") { nav.go(Review) }
                     is PlanItem.Lesson -> Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") {
-                        scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lesson(p, item.skill, item.slips).id)) }
+                        scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lessonFor(p, item.skill, item.slips))) }
                     }
                     is PlanItem.Call -> Unit
                 }
@@ -168,6 +171,29 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Text("Depois da primeira conversa eu já sei o que te ensinar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp))
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** Goes up when a version brings something that nobody would find alone. */
+const val NEWS = 1
+
+/** Told once, only to whoever knew the app before, and only as much as they want: the call below is what they came for. */
+@Composable
+private fun News(child: Boolean, modifier: Modifier = Modifier, onSeen: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Panel(modifier) {
+        Text("Novo no Lingo", style = T.strong, color = L.c.ink)
+        val told = listOf(
+            "Na ligação, toque numa palavra da legenda para ver o que ela quer dizer.",
+            "As pessoas lembram do que você escolheu e esperam quando você para para pensar.",
+            "Se escapar português, alguém ajuda você a dizer em inglês.",
+            "Em Progresso, veja como saem os seus dois sons de “i”, como em ship e sheep.",
+        ) + if (child) emptyList() else listOf("Em Opções: notas em palavras no lugar de números, e interromper falando, para quem usa fone.")
+        if (open) told.forEach { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
+        Buttons(Modifier.padding(top = 12.dp)) {
+            if (!open) QuietButton("Ver") { open = true }
+            QuietButton(if (open) "Entendi" else "Agora não", onClick = onSeen)
+        }
     }
 }
 
