@@ -29,11 +29,11 @@ def lines():
 
 def chatterbox(folder):
     import torch
+    # With a newer numpy than its makers had, a recording and its spectrum arrive in double precision and fit nothing else.
+    for name in ("from_numpy", "as_tensor", "tensor"):
+        setattr(torch, name, lambda a, *r, _as=getattr(torch, name), **k: _as(a.astype(np.float32) if isinstance(a, np.ndarray) and a.dtype == np.float64 else a, *r, **k))
     from chatterbox.tts_turbo import ChatterboxTurboTTS
     m = ChatterboxTurboTTS.from_pretrained(device="cuda")
-    # With a newer numpy than its makers had, a recording arrives in double precision and fits nothing else.
-    words, listen = m.s3gen.tokenizer, m.s3gen.tokenizer.log_mel_spectrogram
-    words.log_mel_spectrogram = lambda x, *a, **k: listen(torch.as_tensor(x).float(), *a, **k)
 
     def one(name):
         ref = os.path.join(folder, "refs", name + ".wav")
@@ -75,7 +75,7 @@ def vibevoice(clone):
 
     def one(who):
         # The careful reader of the library does not know the dictionary this file is made of.
-        heard = torch.load(glob.glob(os.path.join(clone, "demo", "voices", "streaming_model", f"en-{who}_*.pt"))[0], map_location="cuda", weights_only=False, pickle_module=types.SimpleNamespace(Unpickler=Careful, load=pickle.load, UnpicklingError=pickle.UnpicklingError, __name__="careful"))
+        heard = torch.load(glob.glob(os.path.join(clone, "demo", "voices", "streaming_model", f"en-{who}_*.pt"))[0], map_location="cuda", weights_only=False, pickle_module=types.SimpleNamespace(Unpickler=Careful, load=lambda f, **k: Careful(f, **k).load(), UnpicklingError=pickle.UnpicklingError, __name__="careful"))
 
         def say(text):
             torch.manual_seed(7)
