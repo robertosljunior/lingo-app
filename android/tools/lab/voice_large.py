@@ -60,7 +60,7 @@ def vibevoice(clone):
     Words.from_pretrained = classmethod(lambda c, name, **k: real(c, folder, **k))
     name, rev = "microsoft/VibeVoice-Realtime-0.5B", "6bce5f06044837fe6d2c5d7a71a84f0416bd57e4"
     reader = VibeVoiceStreamingProcessor.from_pretrained(name, revision=rev)
-    net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float32, device_map="cuda", attn_implementation="sdpa").eval()
+    net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float32, device_map="cuda", attn_implementation="sdpa").eval().float()
     net.set_ddpm_inference_steps(num_steps=5)
 
     class Careful(pickle.Unpickler):
