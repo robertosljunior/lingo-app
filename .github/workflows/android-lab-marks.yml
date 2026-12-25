@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-lab-marks-${{ github.ref }}
@@ -21,8 +22,36 @@ env:
   LAB: android/tools/lab
   # The app before the pauses, the hesitations and the reductions got tracks of their own (P1-05).
   BEFORE: 8dfcef6
+  # A run that has fetched the recordings today: the volunteers who give them away are not asked twice.
+  FETCHED: "51751305584"
 
 jobs:
+  recordings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - id: again
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with: { name: inner-speech, path: speech, run-id: "${{ env.FETCHED }}", github-token: "${{ github.token }}" }
+      - if: steps.again.outcome != 'success'
+        run: |
+          get() {
+            for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do
+              curl -fsSL --retry 3 --retry-delay 30 -o part.tar.gz "$m/resources/$1" && echo "$3  part.tar.gz" | $2 -c - && tar -xzf part.tar.gz -C "$4" && rm part.tar.gz && return 0
+              echo "$m did not deliver $1"
+            done
+            return 1
+          }
+          mkdir -p speech dev
+          get 12/dev-clean.tar.gz md5sum 42e2234ba48799c1f50f24a7926300a1 dev
+          get 101/speechocean762.tar.gz sha256sum 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5 .
+          awk '{print $2}' speechocean762/train/wav.scp | cut -d/ -f1,2 | sort -u | sed 's|^|speechocean762/|' > voices.txt
+          tar -cf speech/natives.tar -C dev .
+          tar -cf speech/teachers.tar speechocean762/resource speechocean762/train -T voices.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: marks-speech, path: speech, retention-days: 1, compression-level: 0 }
+
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -46,7 +75,7 @@ jobs:
         with: { name: both, path: both, retention-days: 2 }
 
   judge:
-    needs: bench
+    needs: [bench, recordings]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -59,8 +88,8 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: actions/download-artifact@v4
         with: { name: both, path: both }
-      - uses: actions/cache/restore@v4
-        with: { path: speech, key: inner-speech-1, fail-on-cache-miss: true }
+      - uses: actions/download-artifact@v4
+        with: { name: marks-speech, path: speech }
       - env: { PART: "${{ matrix.part }}" }
         run: |
           pip install -q soundfile scipy numpy
@@ -89,7 +118,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - uses: actions/download-artifact@v4
-        with: { pattern: "marks-*", path: heard, merge-multiple: true }
+        with: { pattern: "marks-*-*", path: heard, merge-multiple: true }
       - run: |
           pip install -q numpy
           python $LAB/marks.py marks.json heard/* | tee marks.txt
