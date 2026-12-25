@@ -41,11 +41,19 @@
   "parts": {"all": "dev"}
  },
  "speech-accent-archive": {
-  "what": "one paragraph read by 33 Brazilians and 40 natives, with every sound written down by phoneticians",
-  "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py",
+  "what": "one paragraph read by natives of English from 20 countries and by people of 187 other first languages; phoneticians wrote down every sound of 1,244 of them, 33 Brazilians among them",
+  "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py and in data/accents.tsv.gz",
   "licence": "CC BY-NC-SA 4.0", "may teach": false,
   "consent": "collected by George Mason University for the study of accents; the licence allows no commercial use",
   "speech": "English of Brazilians and of natives, read", "noise": "as recorded, very different from one to another",
+  "parts": {"all": "exam"}
+ },
+ "vctk": {
+  "what": "110 natives of eleven accents reading newspapers, with 24 sentences that all of them read",
+  "from": "https://doi.org/10.7488/ds/2645", "file": "huggingface.co/datasets/sanchit-gandhi/vctk at 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de",
+  "licence": "CC BY 4.0", "may teach": false,
+  "consent": "recorded by the University of Edinburgh for making voices; the voices of piper-vctk were made from these very people, so here they only judge",
+  "speech": "English of natives from the British Isles, North America, Australia, New Zealand, South Africa and India, read", "noise": "a studio",
   "parts": {"all": "exam"}
  },
  "edacc": {

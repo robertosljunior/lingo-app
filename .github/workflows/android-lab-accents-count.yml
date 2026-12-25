@@ -1,0 +1,43 @@
+# Counts what android-lab-accents.yml judged, without judging anybody again. The odd people first, to find out what is wrong; everybody only
+# when nothing changes any more. See tools/lab/accents.py.
+name: Android lab · accents, counted
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-accents-count.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-accents-count-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUDGED: "0"
+  PARTS: "--odd"
+  LAB: android/tools/lab
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "judged-*", path: heard, merge-multiple: true, run-id: "${{ env.JUDGED }}", github-token: "${{ github.token }}" }
+      - shell: bash -eo pipefail {0}
+        run: |
+          pip install -q numpy scipy
+          export PYTHONIOENCODING=utf8
+          mkdir report
+          for p in $PARTS; do python $LAB/accents.py natives $p "report/natives$p.json" heard/* | tee "report/natives$p.txt"; done
+          python $LAB/accents.py learners report/learners.json heard/* | tee report/learners.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: accents-report, path: report }

@@ -1,0 +1,102 @@
+# Does the judge of the sounds treat every accent of natives alike, and what does it find in people of other first languages than the
+# Chinese of the teachers? Nothing is set or taught here. See tools/lab/accents.py, where the rules stand.
+# The recordings of the Speech Accent Archive (CC BY-NC-SA 4.0) are only an exam: they stay in a cache of the machine that judges them,
+# never in an artifact. The counting is done by android-lab-accents-count.yml, which can be repeated without judging anybody again.
+name: Android lab · accents
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-accents.yml", "android/tools/lab/data/accents.tsv.gz"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-accents-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  VCTK: https://huggingface.co/datasets/sanchit-gandhi/vctk
+  AT: 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  # The archive is asked once, by one machine and politely.
+  recordings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: again
+        uses: actions/cache/restore@v4
+        with: { path: people, key: accents-1, restore-keys: accents- }
+      - if: steps.again.outputs.cache-hit != 'true'
+        run: |
+          pip install -q numpy scipy
+          python $LAB/accents.py fetch people 5
+          PYTHONIOENCODING=utf8 python $LAB/accents.py letters people
+          du -sh people
+      - if: steps.again.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: people, key: accents-1 }
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  judge:
+    needs: [bench, recordings]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { part: [archive-0, archive-1, archive-2, archive-3, archive-4, archive-5, archive-6, archive-7, archive-8, archive-9, vctk-0, vctk-1, vctk-2, vctk-3, vctk-4, vctk-5, vctk-6, vctk-7, vctk-8] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - if: startsWith(matrix.part, 'archive')
+        uses: actions/cache/restore@v4
+        with: { path: people, key: accents-1, fail-on-cache-miss: true }
+      - name: Judge
+        env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q onnxruntime soundfile scipy numpy pyarrow
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          kind=${PART%-*}; n=${PART##*-}
+          case $kind in
+            archive) python $LAB/accents.py archive people $A/ear.onnx "heard/accents-$PART" $n 10 ;;
+            vctk)
+              mkdir parts
+              curl -fsSL --retry 5 "https://huggingface.co/api/datasets/${VCTK##*/datasets/}/tree/$AT/data" | python -c "import json,sys; print('\n'.join(sorted(f['path'] for f in json.load(sys.stdin))[$n::9]))" > names.txt
+              while read -r f; do curl -fsSL --retry 5 -o "parts/${f##*/}" "$VCTK/resolve/$AT/$f"; done < names.txt
+              python $LAB/accents.py vctk "heard/accents-$PART" parts/*.parquet
+              rm -r parts ;;
+          esac
+          java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/accents-$PART/list.jsonl" "heard/accents-$PART/heard.jsonl"
+          rm heard/*/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "judged-${{ matrix.part }}", path: heard, retention-days: 30 }
