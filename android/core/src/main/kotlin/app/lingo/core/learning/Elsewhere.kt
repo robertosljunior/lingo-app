@@ -16,6 +16,9 @@ object Elsewhere {
     /** What there was to tell about [word] of an attempt: the sound the app is sure about, or else the first. Null when there was nothing. */
     fun told(a: SpeechAssessment.Assessed, word: Int): SoundIssue? = a.words[word].takeIf { it.score != null }?.let(SoundDiagnosis::issues).orEmpty().let { some -> some.firstOrNull { it.sound.certain } ?: some.firstOrNull() }
 
+    /** The sound that was [told] about is there now, in that very word: another hint is no proof of that, only the sound itself is. */
+    fun cameOut(told: SoundIssue, a: SpeechAssessment.Assessed): Boolean = a.words.filter { it.word.equals(told.word, true) }.let { some -> some.isNotEmpty() && some.none { w -> w.score == null || SoundDiagnosis.issues(w).any { it.skill == told.skill } } }
+
     /** Null when no new sentence is left: then nothing is offered, and certainly not a word by itself. */
     fun sentence(told: SoundIssue, bank: SentenceBank, lexicon: Lexicon, level: Double, kid: Boolean, seen: Set<Int>, random: Random = Random.Default): BankSentence? {
         // Thousands of sentences are asked, and most of their words are the same ones.

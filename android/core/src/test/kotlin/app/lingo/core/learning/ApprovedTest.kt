@@ -171,4 +171,18 @@ class ApprovedTest {
         assertTrue(Elsewhere.told(a, at)!!.sound.certain)
         assertNull(Elsewhere.told(a.copy(words = a.words.map { it.copy(score = null) }), at))
     }
+
+    /** "That sound came out!" is said when it did, and not when the app has found something else to talk about. */
+    @Test
+    fun whatReallyCameOut() {
+        val a = many.first { a -> a.words.indices.any { Elsewhere.told(a, it) != null } }
+        val at = a.words.indices.first { Elsewhere.told(a, it) != null }
+        val told = Elsewhere.told(a, at)!!
+        fun with(change: (WordResult) -> WordResult) = a.copy(words = a.words.map { if (it.word.equals(told.word, true)) change(it) else it })
+        assertFalse("the same try once more", Elsewhere.cameOut(told, a))
+        assertFalse("nobody has judged the word", Elsewhere.cameOut(told, with { it.copy(score = null) }))
+        assertFalse("nobody has said it", Elsewhere.cameOut(told, a.copy(words = a.words.filter { !it.word.equals(told.word, true) })))
+        val well = with { w -> SoundDiagnosis.quiet(w, w.sounds.indices.toList()).copy(score = 95) }
+        assertTrue("whatever may be wrong with the other words", Elsewhere.cameOut(told, well))
+    }
 }

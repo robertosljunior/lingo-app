@@ -18,7 +18,7 @@
 # %+ %- %! approve it, doubt it (=> what whoever proposed it says to that), answer any other doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
 # %< how somebody reminds the learner of it the next time: "Last time we decided something. We said we start with the small one."
 # %^ the scene cannot do without it: when the learner says no, whoever proposed it asks once more, and they go on together
-# %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no
+# %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no; "?somewhere else": another one, and they are asked which
 # {pilot.store/one store}            what was settled, or these words as long as nothing was
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
 # [react pilot] takes it up: the line that is written is one way to do it   [if pilot] [if not pilot] [if pilot.store] only then
@@ -475,7 +475,7 @@ words: funny, scary, boring, actor, popcorn
 %- film: A whole film about a fridge, {by}? => It's short. And the fridge is very funny.
 %- film: I'm not sure, {by}. What if I fall asleep? => You always do. We'll wake you up.
 %~ film: Okay, no fridge tonight. What do you want to watch, {name}?
-%? film pick: Is it the fridge tonight, {name}? => fridge, first one, that one: +the one about the fridge ; dinosaur, dinosaurs: the one with dinosaurs ; space: the one about space ; cars, action: the one with the cars ; another, other, something else: another one
+%? film pick: Is it the fridge tonight, {name}? => fridge, first one, that one: +the one about the fridge ; dinosaur, dinosaurs: -the one with dinosaurs ; space: -the one about space ; cars, action: -the one with the cars ; another, other, something else: -another one
 %= film: Good. So it's {film.pick/the one about the fridge}.
 %< film: We said we'd watch {film.pick/the one about the fridge}.
 A: Okay, film night! What do we want? Something funny?
@@ -497,7 +497,7 @@ A: {name}, tell us about a good film you saw. [if not lively]
 A: So, is it the fridge tonight, {name}, or something else? [?film.pick] [if lively]
 --
 A: That sounds good. How long is it? I always fall asleep. [if not lively]
-A: Okay, {film.pick/the one about the fridge}. How long is it? I always fall asleep. [if lively] [if film]
+A: Okay, {film.pick/that one}. How long is it? I always fall asleep. [if lively] [if film]
 A: Okay, no fridge. But not a long one, please. I always fall asleep. [if lively] [if not film]
 B= You do! You always do!
 A: I don't sleep. I watch with my eyes closed.
@@ -709,7 +709,7 @@ words: deadline, delay, finish, priority, on track
 %- date: This month, {by}? That's nine working days. => Nine days and a lot of coffee. It works.
 %- date: I'm worried, {by}. The client changed their mind three times. => Then we write the date down, and they sign it.
 %~ date: So that date is off. What date is realistic for you, {name}?
-%? date when: Is that realistic for you, {name}? => two weeks, more time, more weeks, next month: two weeks more ; yes, sure, think so, of course, realistic, fine: +the end of the month ; no, not, hard, difficult: two weeks more
+%? date when: Is that realistic for you, {name}? => two weeks, more time, more weeks, next month: two weeks more ; yes, sure, think so, of course, realistic, fine: +the end of the month ; no, not, hard, difficult, too much, too fast, too early, too soon, too short: two weeks more
 %= date: Okay, it's {date.when/the end of the month}. Everybody write it down.
 %< date: The new date was {date.when/the end of the month}.
 A: Good morning, everyone. Can you all see my screen?
@@ -1916,7 +1916,7 @@ A: Who would you invite, {name}? [?party.who]
 ? all|everybody|everyone => B: Everybody! I like you, {name}.
 ? tall|man|him => A: Only the tall man? Now I'm curious.
 --
-A: Great, a party with {party.who/everybody}. I'll make the cake again. {cake}. [if party]
+A: Great, a party with {party.who/good people}. I'll make the cake again. {cake}. [if party]
 A: Okay, a small party then. I'll make the cake again. {cake}. [if not party]
 B= Please write the address on your hand this time.
 A: {name}, what will you bring?
@@ -1936,18 +1936,18 @@ words: lake, cabin, train, rain, breakfast
 @ How much is the cabin? | What does the cabin cost? | Is the cabin expensive? | What is the price of the cabin? => B: Forty for each of us, for the whole time.
 @ How many beds are there? | How many rooms does it have? | Is there a bed for me? | Where do we sleep? => A: Four beds, and one very old sofa.
 @ What will the weather be like? | Is it going to rain? | How is the weather there? => B: Sunny on Friday, and maybe a little rain on Sunday.
-% cabin = take a cabin by the lake
+% cabin = go away for four days
 %+ cabin: Oh yes. A cabin means a fire in the evening, {by}.
 %+ cabin: I like it. We can cook there, so it's cheaper too.
 %+ cabin: Good idea, {by}. And no phones at the table!
-%- cabin: It sounds lovely, {by}, but what do we do if it rains for four days? => Then we play cards. I'm bringing two packs, just in case.
+%- cabin: It sounds lovely, {by}, but is there anything to eat out there? => There's a small shop, and it closes at noon. So we bring our own.
 %- cabin: Hmm. The last cabin had more spiders than beds, {by}. => This one is new. I asked about the spiders first.
 %~ cabin: Okay, no cabin. Where would you like to go, {name}?
 %~ cabin: So the lake is off. What sounds better to you, {name}?
 %? cabin day: Which day can you leave, {name}? => thursday: on Thursday ; friday: on Friday ; saturday: on Saturday ; sunday: on Sunday
-%? cabin place: Is the lake good for you, {name}, or would you like something else? => lake, cabin, water: +the lake ; beach, sea, ocean: the beach ; city, museum, town: the city ; mountain, mountains: the mountains
+%? cabin place: Is the lake good for you, {name}, or would you like something else? => lake, cabin, water: +the lake ; beach, sea, ocean: +the beach ; something else, somewhere else, another place, other place: ?somewhere else ; city, museum, town: +the city ; mountain, mountains: +the mountains
 %= cabin: Good. {cabin.place/The lake} it is.
-%< cabin: We said we'd go to {cabin.place/the lake}, {cabin.day/for four days}.
+%< cabin: We said {cabin.place/the lake}, {cabin.day/for four days}.
 A: Four free days! When did that last happen?
 B~ Never. Never in my life.
 A: We could take a cabin by the lake. It's small, it's made of wood, and there's a boat. [+cabin]
@@ -1957,7 +1957,7 @@ A: Is the lake good for you, {name}, or would you like something else? [?cabin.p
 ? beach|sea => A: The beach? In this weather? I like how you think.
 ? city|museum => B: A city has cafes. I'm not saying no.
 --
-A: All right, {cabin.place/the lake}. I'm writing it down before anybody changes their mind. [if cabin]
+A: All right. {cabin.place/Let's do that}! I'm writing it down before anybody changes their mind. [if cabin]
 A: Okay, no trip then. We stay here, and nobody has to pack a bag. [if not cabin]
 B: Now the hard part. I work until Thursday evening, and the last train leaves at seven. [if cabin]
 B: Four days on the sofa! I like it already. But I work until Thursday evening. [if not cabin]
@@ -1967,8 +1967,8 @@ A: And you, {name}? From which day are you free? [?cabin.day] [if not cabin]
 ? friday => A: Friday morning. Breakfast on the train! [if cabin]
 ? saturday|sunday => B: That's a short trip, but better than no trip. [if cabin]
 --
-B: So we leave {cabin.day/on Friday}. Who brings what? [if cabin]
-B: So we meet at my place {cabin.day/on Friday}. Who brings what? [if not cabin]
+B: So we leave {cabin.day/then}. Who brings what? [if cabin]
+B: So we meet at my place {cabin.day/then}. Who brings what? [if not cabin]
 A: I'll bring the coffee. Without coffee I'm not a nice person.
 B= That's true. I've seen it.
 A: {name}, what can you bring?
@@ -1983,7 +1983,7 @@ B: I love that plan. {name}, what do you like doing on a rainy day?
 ? sleep|read|book|film|movie|cook => A: See? {name} is made for this.
 ? nothing|hate|don't like => B: Then we need a better plan. Think, {A}!
 --
-A: Then it's settled. {cabin.place/The lake}, {cabin.day/on Friday}, and nobody forgets the coffee. [if cabin]
+A: Then it's settled. {cabin.place/One place}, {cabin.day/four days}, and nobody forgets the coffee. [if cabin]
 A: Then it's settled. No lake, no train, and nobody forgets the coffee. [if not cabin]
 B: I can't wait. {name}, what are you looking forward to most?
 
@@ -2008,10 +2008,10 @@ mode: pressure
 %- launch: I hear you, {by}. But in May half of my team is on holiday. => I know. The other half is enough for the first week.
 %- launch: May is close, {by}. What if we're not ready? => We've been getting ready for a year. It will never feel perfect.
 %~ launch: So May is off. What date would you say yes to, {name}?
-%? launch go: Do we go ahead or not, {name}? => go ahead, yes, do it, go for it, i say yes, let's go: +yes ; wait, not yet, on hold, later, postpone: -not yet
+%? launch go: Do we go ahead or not, {name}? => go ahead, launch, positive, we are ready, i agree, of course, yes, do it, go for it, i say yes, let's go: +yes ; wait, not yet, can't say yes, not a good moment, not a good time, not ready, negative, too early, too soon, too risky, on hold, later, postpone: -not yet
 %? launch date: What date do you want, {name}? => may: in May ; june: in June ; july, summer: in the summer ; september, autumn, fall: after the summer
 %= launch: Clear. We launch {launch.date/in May}.
-%< launch: We said we launch {launch.date/in May}.
+%< launch: We said we launch {launch.date/this year}.
 A: Thanks for coming so quickly. We have five minutes, and one decision.
 B~ Four minutes, now.
 A: Everything is ready. I want to launch in May. [+launch]
@@ -2045,7 +2045,7 @@ A: What date do you want, {name}? [?launch.date]
 ? may|june|july => B: Okay. I'm writing it down in red.
 ? september|autumn|later => A: That's far away. But it's a date.
 --
-B: Two minutes. So we launch {launch.date/in May}, with three people and no party. [if launch]
+B: Two minutes. So we launch {launch.date/on that date}, with three people and no party. [if launch]
 B: Two minutes. So it's not May. It's {launch.date/later}, with three people and no party. [if not launch]
 A= A small party.
 B: A very small party. {name}, is there anything that could still stop us?

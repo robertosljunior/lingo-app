@@ -1,5 +1,5 @@
-# A group that talks to each other, in the app itself on a virtual phone: as it is written, with everything turned on, taken up again, refused, and back
-# to normal in the middle. See tools/lab/phone/group.py (P3-16).
+# A group that talks to each other, in the app itself on a virtual phone: as it is written, with everything turned on, taken up again, refused, back to
+# normal in the middle, and cut into before the first question. See tools/lab/phone/group.py (P3-16).
 name: Android lab · group, on a phone
 
 on:

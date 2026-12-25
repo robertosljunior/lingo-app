@@ -2,8 +2,8 @@
 
 usage: python group.py <.apk> <models.json> <voice pack> <word list> <out> <somebody> [--new-voices]
 
-One scene, five times, without the internet: as it is written; with everything of "Ligação em grupo" turned on; taken up again from there; refused; and
-brought back to normal in the middle. [somebody] plays this scene with one other person only, so the same two are there each time. The learner is a voice
+One scene, six times, without the internet: as it is written; with everything of "Ligação em grupo" turned on; taken up again from there; refused; brought
+back to normal in the middle; and cut into with a finger before anybody has asked anything. [somebody] plays this scene with one other person only, so the same two are there each time. The learner is a voice
 of the lab and says the same sentences. What is read afterwards: what everybody said (the database of the app), how long the learner waited, how many signs
 found their pause and were heard, who spoke in which mood, memory, and falls. An emulator is no phone: nobody hears anything here.
 """
@@ -102,7 +102,21 @@ def ring(who):
     return D.seek(SCENE) is not None and D.tap(SCENE, wait=10)
 
 
-def call(watch, name, who, tts, said, at=None):
+def cut_in(seen):
+    """A finger on the screen while the first line is being said."""
+    def f(before):
+        end = time.time() + 120
+        while time.time() < end and D.phases(D.log()[before:])[-1:] != ["SPEAKING"]:
+            time.sleep(.3)
+        bar = D.find("Toque para entrar", "Toque para interromper")
+        if bar is not None:
+            D.sh("input tap %d %d" % D.middle(bar))
+            time.sleep(1)
+        seen["the finger came in while they spoke"] = "toque durante SPEAKING" in D.log()[before:]
+    return f
+
+
+def call(watch, name, who, tts, said, at=None, first=None):
     """One call; what the record of the app says about it."""
     os.makedirs("said", exist_ok=True)
     files = [f"{name}-{k}.wav" for k in range(len(said))]
@@ -114,6 +128,8 @@ def call(watch, name, who, tts, said, at=None):
         return {"ended well": False}
     pid = D.sh(f"pidof {D.APP}").strip()
     watch.stage = name
+    if first is not None:
+        first(before)
     seen, last = 0, time.time()
     while seen < TURNS and time.time() - last < 300:
         if "a ligação falhou" in D.log()[before:]:
@@ -207,9 +223,11 @@ def main():
     normal = {}
     r["normal"] = call(watch, "normal", who, tts, ["Yes, that is still right for me.", *NO[1:]], at=back_to_normal(normal))
     r["back to normal"] = {**normal, "the record says so": "a conversa volta ao modo normal" in D.log()}
+    cut = {}
+    r["cut"] = call(watch, "cut", who, tts, ["Hello everybody, I am very happy to see you.", "Yes, that is still right for me.", *NO[1:]], first=cut_in(cut))
     watch.go = False
     said = talks()
-    names = ("written", "lively", "again", "refused", "normal")
+    names = ("written", "lively", "again", "refused", "normal", "cut")
     with open(os.path.join(D.OUT, "talks.txt"), "w", encoding="utf8") as f:
         for n, t in zip(names, said):
             f.write(f"## {n}\n" + "\n".join(t) + "\n\n")
@@ -224,7 +242,7 @@ def main():
     if r["written"].get("lively"):
         wrong.append("a scene that nobody asked to be lively was")
     wrong += [f"{n} was not lively" for n in ("lively", "again", "refused") if not r[n].get("lively")]
-    if len(said) != 5:
+    if len(said) != len(names):
         wrong.append(f"{len(said)} calls are kept")
     else:
         if "still right" not in "\n".join(said[2]):
@@ -233,11 +251,16 @@ def main():
         for n, t in (("refused", "\n".join(said[3]).split("at home", 1)[-1]), ("remembered", "\n".join(said[4]).split("still right for me", 1)[-1])):
             if re.search(r"(?<!no )\b(lake|cabin|train)\b", t, re.I):
                 wrong.append(f"they went on with what was {n}")
+        # Whoever cut in has heard one line, and no question. What was left is said behind their words.
+        r["cut in"] = {**cut, "before the question": "still right" not in said[5][0], "which came then": "still right" in "\n".join(said[5][1:3]) and "\n".join(said[5]).count("Is that still right") == 1}
+        if not all(r["cut in"].values()):
+            wrong.append(f"cutting in: {r['cut in']}")
+        json.dump(r, open(os.path.join(D.OUT, "group.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
     if not all(r["back to normal"].values()):
         wrong.append("there was no way back to the plain talk")
     if r["falls"] or r["processes"] > 1 + len(names):
         wrong.append("the app fell")
-    D.note("SOMETHING IS WRONG WITH THE GROUP: " + "; ".join(wrong) if wrong else "THE GROUP TALKS, REMEMBERS, TAKES A NO AND GOES BACK TO NORMAL")
+    D.note("SOMETHING IS WRONG WITH THE GROUP: " + "; ".join(wrong) if wrong else "THE GROUP TALKS, REMEMBERS, TAKES A NO, GOES BACK TO NORMAL AND SAYS WHAT NOBODY HAS HEARD")
     sys.exit(1 if wrong else 0)
 
 

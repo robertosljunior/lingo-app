@@ -25,7 +25,7 @@ Situação em 25/12/2026. **Nada daqui está publicado nem juntado na `main`**: 
 | [02](P1-02.md) | As ferramentas do piloto com brasileiros | prontas e ensaiadas com pessoas inventadas | o dono decidir começar |
 | [03](P1-03.md) | O que pode ensinar uma rede, e o que nunca pode | aprovado | — |
 | [04](P1-04.md) | Ouvir uma camada interna da rede | aprovado para dois sons, *ship/sheep* e R; **reprovado** nos outros | brasileiros (07) |
-| [05](P1-05.md) | Frases com hesitação, repetição e ligação aprovado nos testes: dezesseis lugares em que uma pausa ou um “um” viravam erro. Em conversa livre o juiz ainda avisa demais: 4,5 de cada 100 palavras de nativos | o dono decidir se, em conversa, o app só diz aquilo de que tem certeza |
+| [05](P1-05.md) | Frases com hesitação, repetição e ligação | aprovado nos testes: dezesseis lugares em que uma pausa ou um “um” viravam erro. Em conversa livre o juiz ainda avisa demais: 4,5 de cada 100 palavras de nativos | o dono decidir se, em conversa, o app só diz aquilo de que tem certeza |
 | [06](P1-06.md) | Um segundo juiz que só conta | aprovado no computador, desligado | um celular |
 | [07](P1-07.md) | O exame com brasileiros, uma vez | **pendente**: não há gravação | gente gravando |
 | [08](P1-08.md) | Só chega ao aluno a correção que passou | aprovado como mecanismo; a lista é a de hoje | a 07 |

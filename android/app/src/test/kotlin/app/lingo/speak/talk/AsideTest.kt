@@ -154,11 +154,12 @@ class AsideTest {
     /** One comes in too early, is asked to wait, and everything that was planned is heard in its order. */
     @Test
     fun aDisputeIsHeardInItsOrder() {
-        val stage = stage(rest = 200)
-        val (seen, lines) = play(
-            stage, Cue(mei, "We could take a cabin by the lake."), Cue(tom, "But what about—", Join.OVER, act = Act.YIELD), Cue(mei, "One second, Tom.", Join.OVER, act = Act.HOLD),
+        val stage = stage(rest = 200).also { it.lively = true }
+        val said = arrayOf(
+            Cue(mei, "We could take a cabin by the lake."), Cue(tom, "But what about—", Join.OVER, act = Act.YIELD), Cue(mei, "One second, Tom.", Join.OVER, act = Act.HOLD),
             Cue(mei, "It has a boat."), Cue(mei, "Okay, Tom, your turn.", act = Act.HAND_OVER), Cue(tom, "But what about the rain?"),
         )
+        val (seen, lines) = play(stage, *said)
         assertEquals(listOf("We could take a cabin by the lake.", "But what about—", "One second, Tom.", "It has a boat.", "Okay, Tom, your turn.", "But what about the rain?"), lines)
         val (a, b, c) = stage.clock.lines
         assertTrue("Tom begins before Mei has finished", b.audible < a.over)
@@ -168,5 +169,46 @@ class AsideTest {
         assertTrue("one second, Tom: ${most(2)}", most(2) > 0.4f)
         assertTrue("your turn: ${most(4)}", most(4) > 0.4f)
         assertTrue("not all the time", seen.count { it.gaze > 0.4f } < seen.size * 0.7)
+        // In a call that nobody has changed, they look where they have always looked. Eyes wander by themselves as well, so it is the time that counts.
+        fun aside(all: List<Moment>) = all.filter { it.line == 2 || it.line == 4 }.let { l -> l.count { it.gaze > 0.4f }.toFloat() / l.size }
+        val plain = play(stage(rest = 200), *said).first
+        assertTrue("to somebody ${aside(seen)} of the time, and before ${aside(plain)}", aside(seen) > aside(plain) + 0.3f)
+    }
+
+    /** Whoever gives way gets quieter from the first word to the last, however the voice cuts its sound into pieces. */
+    @Test
+    fun whoGivesWayFadesEvenly() {
+        val sound = Collections.synchronizedList(ArrayList<Float>())
+        PretendSpeaker.writing = { sound += it.toList() }
+        try {
+            play(stage(rest = 0), Cue(tom, "But what about the rain", act = Act.YIELD))
+        } finally {
+            PretendSpeaker.writing = {}
+        }
+        // Five pieces of 0.2 s: between two of them the voice never comes back up.
+        assertEquals(24_000, sound.size)
+        assertTrue("it came back up", sound.zipWithNext().all { (a, b) -> b <= a })
+        assertTrue("from ${sound.first()} to ${sound.last()}", sound.first() > 0.08f && sound.last() < 0.035f)
+    }
+
+    /** The finger comes down while the player is still being opened: there was nothing to silence yet, and nobody speaks afterwards. */
+    @Test
+    fun aTapWhileThePlayerOpens() {
+        for (what in listOf(Cue(mei, line), Cue(mei, "Lovely.", laugh = true), Cue(tom, "", clip = "tom-mm", act = Act.CHEER))) {
+            cut = false
+            val stage = stage(rest = 0)
+            PretendSpeaker.opening = {
+                cut = true
+                stage.hush()
+            }
+            try {
+                play(stage, what)
+            } finally {
+                PretendSpeaker.opening = {}
+            }
+            assertTrue("$what", cut)
+            for (s in stage.seats) assertEquals("nothing is given to a player that nobody wants, ${what.text}", 0.0, s.voice.given + s.aside.given + s.laughter.given, 0.0)
+        }
+        cut = false
     }
 }

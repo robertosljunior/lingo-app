@@ -162,6 +162,9 @@ class CallSession(
     /** What was proposed and decided in this scene. */
     private var decided: Ledger? = null
 
+    /** What they had decided here the last time, when it was asked for in this call. */
+    private var past: Agreement? = null
+
     /** When the learner said their last word, until somebody answers; and how long each answer took, as the learner feels it. */
     private var silentSince = 0L
     private var lastVoice = 0L
@@ -229,6 +232,9 @@ class CallSession(
 
     /** The last sentence was not understood well, and the learner was asked to say it again. */
     private var doubted = false
+
+    /** Somebody has said already that they were not sure of having heard it right. */
+    private var checked = false
 
     /** The language model takes part in this call. */
     @Volatile private var minded = false
@@ -383,7 +389,9 @@ class CallSession(
         everyday = who.level >= EVERYDAY_FROM && kit.settings.melted(who.id).first()
         upright = kit.settings.speakingUp(who.id).first()
         expressive = kit.settings.expressive(who.id).first()
-        lively = if (scenario.isGroup) kit.settings.lively(who.id).first() else emptySet()
+        // The other choices belong to the first one: without it none of them is there.
+        lively = if (scenario.isGroup) kit.settings.lively(who.id).first().takeIf { Settings.Lively.LIVELY in it }.orEmpty() else emptySet()
+        stage.lively = lively.isNotEmpty()
         val began = System.currentTimeMillis()
         // What is left of a lesson: the talk comes first, and that voice again only if there is room next to it.
         engines.qwen.free()
@@ -453,7 +461,7 @@ class CallSession(
         val directs = Settings.Lively.LIVELY in lively
         val ideas = Ledger().also { decided = it }
         // The language model plays an own beginning each time; what is written may go on from the last time.
-        val past = if (directs && !minded && Settings.Lively.REMEMBER in lively) study.agreement(who, people, scene.situation.id) else null
+        past = if (directs && !minded && Settings.Lively.REMEMBER in lively) study.agreement(who, people, scene.situation.id) else null
         // It is something to try out: whatever may be wrong with it, the call itself goes on as it always did.
         fun directed(p: Partner, talk: GroupTalk): Partner = if (!directs) p else runCatching { DirectedPartner(p, director(scene, ideas), scenario, talk::alone) }.getOrElse { e ->
             BlackBox.note("sem a conversa viva, sigo o que está escrito", e)
@@ -484,6 +492,8 @@ class CallSession(
     /** Back to the plain talk, in the middle of a call: nothing that was planned is said any more, and the call goes on. */
     fun plain() {
         partner?.directed?.leave()
+        lively = emptySet()
+        stage.lively = false
         view.update { it.copy(lively = null, notice = PLAIN) }
         BlackBox.note("a conversa volta ao modo normal")
     }
@@ -622,6 +632,7 @@ class CallSession(
         // Going on as if a badly heard sentence had been understood is what makes a talk feel deaf. Once is enough: twice would be a wall.
         if (text.isNotBlank() && !doubted && said.certainty < Heard.CLEAR) {
             doubted = true
+            checked = true
             BlackBox.note("não entendi bem: certeza ${(said.certainty * 100).toInt()}%")
             view.update { it.copy(heard = text) }
             return speak(flowOf(Cue(people.first(), unsure.random())), slow = false, asks = false)
@@ -660,8 +671,12 @@ class CallSession(
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
         judge(at, text, pcm)
-        p.directed?.certainty = sure ?: 1.0
+        // Whoever has said it a second time is not asked for a third one by somebody else.
+        p.directed?.certainty = if (checked) 1.0 else sure ?: 1.0
+        checked = false
         val answer = p.answer(text, turns.count { it.byLearner })
+        // "Can we go back to normal?" is said, and the screen knows it as well.
+        p.directed?.mode?.let { m -> view.update { if (it.lively == null) it else it.copy(lively = m) } }
         if (p.slow) again++ else if (wasSlow) solved++
         wasSlow = p.slow
         // "That's a good question" is for whoever asked one.
@@ -757,6 +772,7 @@ class CallSession(
             stage.perform(script.from(at.coerceAtLeast(0)), if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
                 c.act?.let { a -> synchronized(did) { did.merge(a, 1, Int::plus) } }
+                partner?.directed?.begins(c)
                 val answers = c.text !in aloud
                 if (answers) awaited = false
                 if (silentSince > 0) {
@@ -780,6 +796,7 @@ class CallSession(
             if (!away) break
         }
         pauses.cancel()
+        if (tapped) partner?.directed?.cut()
         if (overheard) cutShort = script.lines
         script.close()
     }
@@ -819,7 +836,10 @@ class CallSession(
             view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
             return
         }
-        if (Settings.Lively.REMEMBER in lively) decided?.let { Agreement.of(scenario.situation.id, scenario.situation.title, it) }?.let { study.agree(who, people, it) }
+        if (Settings.Lively.REMEMBER in lively) decided?.let { l ->
+            // What was taken back in this call does not come up again the next time either.
+            Agreement.of(scenario.situation.id, scenario.situation.title, l)?.let { study.agree(who, people, it) } ?: past?.let { study.disagree(who, people, it.scene) }
+        }
         // What is still being judged here is judged by the desk, from the file.
         judging.forEach { it.cancel() }
         val id = view.value.sessionId

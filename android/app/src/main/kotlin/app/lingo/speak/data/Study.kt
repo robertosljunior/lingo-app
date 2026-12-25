@@ -262,6 +262,10 @@ class Study(
         dao.insertFacts(listOf(FactRow(profileId = p.id, personId = people.joinToString(FactRow.AND) { it.id }, text = a.written(), atMillis = clock())))
     }
 
+    /** Nothing of it holds any more: what they had decided with these very people is forgotten. */
+    suspend fun disagree(p: Profile, people: List<Person>, scene: String) =
+        dao.allFacts(p.id).filter { f -> Agreement.read(f.text)?.scene == scene && people.all { it.id in f.heardBy } }.forEach { dao.deleteFact(it.id) }
+
     /** What was decided there with these very people, not too long ago. */
     suspend fun agreement(p: Profile, people: List<Person>, scene: String): Agreement? = if (p.isChild) null else
         dao.allFacts(p.id).filter { f -> clock() - f.atMillis < AGREEMENTS_HOLD && people.all { it.id in f.heardBy } }.sortedByDescending { it.atMillis }.firstNotNullOfOrNull { f -> Agreement.read(f.text)?.takeIf { it.scene == scene } }

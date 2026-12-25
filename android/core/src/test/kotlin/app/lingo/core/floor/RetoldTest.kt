@@ -42,7 +42,7 @@ class RetoldTest {
             val l = Ledger()
             val g = GroupTalk(scene, listOf("tom", "dorothy").map { People[it] }, "Ana", Random(4), TestData.meaning, l)
             val opening = g.again(Agreement(scene.situation.id, scene.situation.title, listOf(Agreement.Settled("cabin", "take a cabin by the lake", "tom", true, mapOf("place" to "the lake", "day" to "on Friday")))))
-            assertTrue(opening[0].text, "We said we'd go to the lake, on Friday." in opening[0].text)
+            assertTrue(opening[0].text, "We said the lake, on Friday." in opening[0].text)
             assertEquals("Still on Friday, Ana?", g.answer("Yes, it is.").cues.last().text)
             return g to l
         }
@@ -73,6 +73,20 @@ class RetoldTest {
         val off = Retold(listOf(Cue(marcus, "No, forget it. Let's not start with one store.", claims = listOf(Proposes("pilot", "start with one store", yes = false)))))
         assertTrue(off.of(Cue(marcus, "I like it. Let's start with one store!")).claims.isEmpty())
         assertEquals(1, off.of(Cue(marcus, "Okay, let's not start with one store then.")).claims.size)
+    }
+
+    /** A plan has a name for the talk about it, and is proposed in words of its own: "go away for four days" is a cabin by the lake there. */
+    @Test
+    fun aPlanInTheWordsOfItsScene() {
+        val lake = "We could take a cabin by the lake. It's small, it's made of wood, and there's a boat."
+        fun heard(line: String, what: String, text: String) = Retold(listOf(Cue(marcus, line, claims = listOf(Proposes("x", what))))).of(Cue(elena, text)).claims.isNotEmpty()
+        assertTrue(heard(lake, "go away for four days", "How about a small cabin by the lake, with a boat?"))
+        assertFalse(heard(lake, "go away for four days", "I don't want a small cabin by a lake with a boat."))
+        assertFalse(heard(lake, "go away for four days", "There's a lake near my house."))
+        // Where the line names the plan, half of the rest is not enough.
+        val hotel = "Then we find a hotel, or we go home and try tomorrow."
+        assertTrue(heard(hotel, "find a hotel if they cancel it", "Let's find a hotel then."))
+        assertFalse(heard(hotel, "find a hotel if they cancel it", "We could go home and try tomorrow."))
     }
 
     @Test

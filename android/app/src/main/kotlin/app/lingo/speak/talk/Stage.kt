@@ -118,6 +118,9 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     /** Told when somebody who listens begins to make a sound, and with null when there was time to read it. */
     @Volatile var murmured: (Person, String?) -> Unit = { _, _ -> }
 
+    /** They look at each other when they speak to each other: only on a call that somebody wants like that. */
+    @Volatile var lively = false
+
     /** Set for the very first words: people greet before they talk. */
     @Volatile var greeting = false
 
@@ -298,6 +301,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             run.each { t ->
                 var started = false
+                var said = 0
                 for (chunk in t.parts) {
                     if (cut()) return@each false
                     // Another voice had to help out in the middle of a turn: what is on its way is heard first, then the player starts anew.
@@ -312,6 +316,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                     if (!open) {
                         withContext(Dispatchers.IO) { seat.voice.open(chunk.rate, chunk.stretch) }
                         open = true
+                        // Somebody touched the screen while the player was being opened: there was nothing to close then, and now there is.
+                        if (cut()) return@each false
                         seat.actor.turn(if (greeting) Mood.GREETING else Mood.SPEAKING)
                         speakingNow.update { it + seat.person.id }
                         seats.filter { it !== seat && it.person.id !in speakingNow.value }.forEach { it.actor.turn(Mood.LISTENING) }
@@ -320,13 +326,14 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         started = true
                         // The face means it when the words are heard, not when they were written.
                         seat.actor.feel(t.cue.intent)
-                        spokenTo(t.cue, seat)?.let { at -> spot(at).let { (x, y) -> spot(seat).let { (a, b) -> seat.actor.glance((x - a) * ASIDE, (b - y) * ASIDE) } } }
+                        if (lively) spokenTo(t.cue, seat)?.let { at -> spot(at).let { (x, y) -> spot(seat).let { (a, b) -> seat.actor.glance((x - a) * ASIDE, (b - y) * ASIDE) } } }
                         onLine(t.cue)
                         t.cue.murmur?.let { m -> murmurs += launch { murmur(m, t.breaths!!, seat, t.time?.number ?: -1, cut) } }
                     }
                     t.time?.give(chunk)
                     // The one who gives way gets quieter with every word.
-                    val pcm = if (t.cue.act == Act.YIELD) chunk.pcm.fading() else chunk.pcm
+                    val pcm = if (t.cue.act == Act.YIELD) chunk.pcm.fading(said, chunk.rate) else chunk.pcm
+                    said += chunk.pcm.size
                     if (!withContext(Dispatchers.IO) { seat.voice.write(pcm, chunk.says) }) return@each false
                 }
                 true
@@ -391,8 +398,9 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             withContext(Dispatchers.IO) {
                 seat.aside.open(Quietly.RATE)
-                seat.aside.write(soft)
+                if (!cut()) seat.aside.write(soft)
             }
+            if (cut()) return
             if (sound.says.isNotEmpty()) murmured(seat.person, sound.says)
             if (cut()) seat.aside.close() else seat.aside.finish()
             over = true
@@ -410,8 +418,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     /** Where somebody sits in the picture of a group: two side by side, the third below the first. */
     private fun spot(s: Seat): Pair<Int, Int> = seats.indexOf(s).let { it % 2 to it / 2 }
 
-    /** Down to a third of the voice, evenly. */
-    private fun FloatArray.fading() = FloatArray(size) { this[it] * (0.85f - 0.55f * it / size) }
+    /** Down to a third of the voice within a second, evenly, however the voice cuts its sound into pieces. @param from samples before this piece */
+    private fun FloatArray.fading(from: Int, rate: Int) = FloatArray(size) { this[it] * (0.85f - 0.55f * minOf(1f, (from + it).toFloat() / rate)) }
 
     private suspend fun laugh(seat: Seat, cut: () -> Boolean) {
         val l = LAUGHS[seat.person.id] ?: return
@@ -422,7 +430,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             val sound = FloatArray(pcm.size) { pcm[it] / 32768f * LAUGH_GAIN }
             withContext(Dispatchers.IO) { seat.laughter.open((Sounds.RATE * l.pitch).toInt()) }
-            withContext(Dispatchers.IO) { seat.laughter.write(sound) }
+            if (!cut()) withContext(Dispatchers.IO) { seat.laughter.write(sound) }
             if (cut()) seat.laughter.close() else seat.laughter.finish()
         } finally {
             seat.actor.turn(before)

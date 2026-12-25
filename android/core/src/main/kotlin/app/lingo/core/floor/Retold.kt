@@ -26,7 +26,8 @@ class Retold(written: List<Cue>) {
 
     private fun says(claim: Claim, line: String, clauses: List<String>): Boolean {
         val (needs, share) = when (claim) {
-            is Proposes -> stems(claim.what) to MOST
+            // "We could take a cabin by the lake" is how somebody proposes to go away for four days there: then it is the line that has to be heard again.
+            is Proposes -> stems(claim.what).let { what -> if (stems(line).let { l -> what.count { it in l } } >= what.size * MOST) what to MOST else stems(line) to HALF }
             is Settles -> stems(claim.value) to 1.0
             is Decides, is Closes -> stems(line) to HALF
         }
@@ -42,8 +43,18 @@ class Retold(written: List<Cue>) {
         }
     }
 
-    /** The learner may answer in other words as well, so it is enough that both want to know the same kind of thing. */
-    private fun asks(text: String, written: String): Boolean = Gist.sentences(text).filter { it.endsWith("?") }.any { s -> stems(s).any { it in stems(written) } || Gist.of(s).let { g -> g.asks == true && g.asksLike(Gist.of(written)) } }
+    /**
+     * The learner may answer in other words as well, so it is enough that both want to know the same kind of thing: a day, a place. "A fridge? Really?" and "do you
+     * like salt?" want a yes or a no as well, and are another question all the same.
+     */
+    private fun asks(text: String, written: String): Boolean = Gist.sentences(text).filter { it.endsWith("?") }.any { s -> same(s, written) || SpokenText.words(s).size > 2 && stems(s).any { it in stems(written) } || Gist.of(s).let { g -> g.asks == true && g.precise && g.asksLike(Gist.of(written)) } }
+
+    /** "Should I say yes?" has no word that stands for a thing, and is the same question all the same. */
+    private fun same(asked: String, written: String): Boolean {
+        fun words(t: String) = SpokenText.words(t).map { it.lowercase() }.toSet()
+        val a = words(asked)
+        return Gist.sentences(written).filter { it.endsWith("?") }.any { w -> words(w).let { b -> a.count { it in b } >= maxOf(a.size, b.size) * MOST } }
+    }
 
     private fun stems(text: String): Set<String> = Gist.content(SpokenText.words(text).joinToString(" ") { it.lowercase() }).map(Gist::stem).toSet()
 

@@ -4,10 +4,13 @@ import app.lingo.core.content.Decency
 import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Director
 import app.lingo.core.floor.Ledger
+import app.lingo.core.floor.Mode
+import app.lingo.core.floor.Proposes
 import app.lingo.core.floor.Question
 import app.lingo.core.floor.Quiet
 import app.lingo.core.floor.Reply
 import app.lingo.core.floor.Retold
+import app.lingo.core.floor.Settles
 import app.lingo.core.floor.Stopped
 import app.lingo.core.floor.Understood
 import app.lingo.core.scenario.Learner
@@ -56,7 +59,8 @@ internal interface Partner {
     fun caughtUp(before: List<Turn>): Flow<Cue>? {
         open()
         var last: Flow<Cue>? = null
-        before.filter { it.byLearner }.forEachIndexed { i, t -> last = answer(t.text, i + 1) }
+        var turn = 0
+        for (t in before) if (t.byLearner) last = answer(t.text, ++turn) else while (isNext(t.text)) step(null)
         return last?.takeIf { before.last().byLearner }
     }
 
@@ -76,16 +80,25 @@ internal interface Partner {
     /** Whoever sees to it that the others talk to each other, when somebody does. */
     val directed: DirectedPartner? get() = null
 
-    /** What sounds like "give me a moment" is what the question of this scene was about. */
-    fun timeIsTheAnswer(heard: String): Boolean = false
+    /** What sounds like "give me a moment" or "it's too much" is what the question of this scene was about. */
+    fun awaits(heard: String): Boolean = false
 
-    /** The same as [answer], or as [goOn] without words, with nobody waiting for it; null when nobody can say it before it is written. */
-    fun atOnce(heard: String?): List<Cue>? = null
+    /** These words of the others are what comes next in the scene: nobody had answered, and they had gone on by themselves. */
+    fun isNext(said: String): Boolean = false
+
+    /** Every word is written, and a whole turn is known before anybody says it: [step] is what they say. */
+    val written: Boolean get() = false
+
+    /** On by one turn, with an answer or without one, and without a sound. @return what the scene has for it */
+    fun step(heard: String?): List<Cue> = emptyList()
 
     /** The learner would rather go on to the next thing. */
     fun goOn(): Flow<Cue> = answer("Let's go on.", 0)
     fun close() {}
 }
+
+/** In a group somebody always answers quickly, and nobody in zero seconds. */
+private suspend fun aMoment() = delay(180L + Random.nextLong(320))
 
 /**
  * A group with somebody who sees to it that they talk to each other: see [Director]. Whoever writes the lines stays the same, and
@@ -93,25 +106,65 @@ internal interface Partner {
  */
 internal class DirectedPartner(private val inner: Partner, private val director: Director, private val scenario: Scenario, /** The scene keeps its ideas by itself from now on. */ private val alone: () -> Unit) : Partner {
     @Volatile private var off = false
+
+    /** What is said now comes from the director alone: it is no repetition, and explains no word. */
+    private var own = false
     override val finished: Boolean get() = inner.finished
-    override val slow: Boolean get() = inner.slow
-    override val note: WordNote? get() = inner.note
+    override val slow: Boolean get() = !own && inner.slow
+    override val note: WordNote? get() = inner.note.takeIf { !own }
     override val directed: DirectedPartner get() = this
     private val clear get() = director.question ?: inner.settles
 
-    override fun open(): List<Cue> = through(inner.open())
+    /** How they talk to each other now: whoever has asked for it is out of the pressure. */
+    val mode: Mode get() = director.floor.mode
+
+    /** The lines of this turn that have not begun yet, whether they are said for the second time, and whether somebody has cut them off. */
+    private val toCome = ArrayList<Cue>()
+    private var twice = false
+    private var wasCut = false
+
+    /** [c] begins to be heard. */
+    fun begins(c: Cue) {
+        synchronized(toCome) { toCome.indexOfFirst { it.who == c.who && it.text == c.text }.takeIf { it >= 0 }?.let(toCome::removeAt) }
+    }
+
+    /** The learner cut in: whatever has not begun by now is not heard any more. */
+    fun cut() = synchronized(toCome) { wasCut = true }
+
+    private fun plan(c: Cue): Cue = c.also { synchronized(toCome) { if (c.who != null && c.text.isNotEmpty()) toCome += c } }
+
+    /** What was still to come when the learner cut in; nothing when nobody did. A new turn begins. */
+    private fun left(): List<Cue> = synchronized(toCome) {
+        (if (wasCut) toCome.toList() else emptyList()).also {
+            toCome.clear()
+            wasCut = false
+        }
+    }
+
+    /** A whole turn. */
+    private fun say(first: List<Cue>, then: List<Cue> = emptyList(), again: Boolean = false): Flow<Cue> {
+        twice = again
+        (first + then).forEach(::plan)
+        return flow {
+            first.forEach { emit(it) }
+            if (then.isNotEmpty()) aMoment()
+            then.forEach { emit(it) }
+        }
+    }
+
+    override fun open(): List<Cue> = through(inner.open()).onEach(::plan)
 
     /** With the same luck everybody says and decides the same again, so what holds among them is known. A model only has to know where it was. */
     override fun caughtUp(before: List<Turn>): Flow<Cue>? {
-        open()
-        var last: List<Cue> = emptyList()
-        for (t in before) if (t.byLearner) {
-            val r = read(t.text)
-            val first = director.heard(r)
-            last = first.cues
-            if (first.goesOn) last = last + through(inner.atOnce(t.text.takeIf { !first.skips }) ?: return inner.caughtUp(before)?.let(::directed), begun = true)
+        through(inner.open())
+        val open = before.lastOrNull()?.takeIf { it.byLearner }
+        for (t in before) if (!t.byLearner) {
+            while (inner.isNext(t.text)) through(inner.step(null))
+        } else if (t !== open) {
+            val first = director.heard(read(t.text))
+            if (first.goesOn) through(inner.step(t.text.takeIf { !first.skips }), begun = true)
         }
-        return last.asFlow().takeIf { before.last().byLearner }
+        return open?.let { answer(it.text, before.count { t -> t.byLearner }) }
     }
 
     private fun through(lines: List<Cue>, begun: Boolean = false): List<Cue> {
@@ -120,10 +173,14 @@ internal class DirectedPartner(private val inner: Partner, private val director:
     }
 
     override fun silence(times: Int): Flow<Cue>? {
+        own = false
+        val left = left()
         if (off) return inner.silence(times)
+        // Whoever cut in and then said nothing wants to hear how it goes on.
+        if (asksIn(left) && inner.written && !twice) return say(emptyList(), left, again = true).also { own = true }
         // The first time somebody offers help, in the way of this scene; after that the scene knows what to do.
         val offered = director.quiet(times * PATIENCE, if (mute) Quiet.Because.PHONE else Quiet.Because.LEARNER, PATIENCE)
-        if (offered != null && times == 1) return offered.asFlow()
+        if (offered != null && times == 1) return say(offered).also { own = true }
         // A kind word is no moment for a new question: the old one still stands.
         return inner.silence(times)?.let { directed(it, more = times > 1) }
     }
@@ -135,30 +192,54 @@ internal class DirectedPartner(private val inner: Partner, private val director:
     var certainty = 1.0
 
     override fun answer(heard: String, turn: Int): Flow<Cue> {
+        own = false
+        val left = left()
         if (off) return inner.answer(heard, turn)
-        val reply = read(heard)
+        // "Can you hear us?" "Yes, I can hear you", while they were about to propose something: nobody has said yes to what nobody has heard.
+        val unasked = asksIn(left)
+        val reply = read(heard).let { r -> if (unasked) r.copy(claims = r.claims.filter { it is Settles }) else r }
+        // They say it now, and then it is answered.
+        if (unasked && inner.written && !twice && reply.wants == Reply.Wants.NOTHING && !reply.leaves && reply.claims.isEmpty()) return say(emptyList(), left, again = true).also { own = true }
         // Whoever did not follow, says goodbye or wants to hear it again is answered as ever.
         if (reply.wants == Reply.Wants.AGAIN || reply.wants == Reply.Wants.HELP || inner.finished) {
             director.heard(reply)
-            return directed(inner.answer(heard, turn))
+            director.begin()
+            return go(heard, turn)
         }
         val first = director.heard(reply)
-        if (!first.goesOn) return first.cues.asFlow()
-        val next = directed(if (first.skips) inner.goOn() else inner.answer(heard, turn), begun = true)
+        if (!first.goesOn) return say(first.cues).also { own = true }
+        return go(heard.takeIf { !first.skips }, turn, first.cues)
+    }
+
+    /** On with the scene or the model, behind what the others had to say first. */
+    private fun go(heard: String?, turn: Int, first: List<Cue> = emptyList()): Flow<Cue> {
+        if (inner.written) return say(first, through(inner.step(heard), begun = true))
+        val next = directed(if (heard == null) inner.goOn() else inner.answer(heard, turn), begun = true)
         return flow {
-            first.cues.forEach { emit(it) }
+            first.forEach { emit(plan(it)) }
             emitAll(next)
         }
     }
 
-    private fun read(heard: String): Reply = Understood.of(heard, certainty, clear, Following.isLost(heard), Following.wantsAgain(heard, scenario.situation.leads), scenario.cast, answers = inner.timeIsTheAnswer(heard))
+    private fun asksIn(lines: List<Cue>) = lines.any { c -> c.question != null || c.claims.any { it is Proposes } }
+
+    private fun read(heard: String): Reply =
+        Understood.of(heard, certainty, clear, Following.isLost(heard), Following.wantsAgain(heard, scenario.situation.leads), scenario.cast, answers = inner.awaits(heard))
 
     private fun directed(lines: Flow<Cue>, begun: Boolean = false, more: Boolean = true): Flow<Cue> = flow {
+        twice = false
         if (!begun) director.begin()
-        lines.collect { c -> if (off) emit(c) else director.add(c).forEach { emit(it) } }
-        if (off) return@flow
+        lines.collect { c ->
+            // The plain talk is back in the middle of a turn: a line that was waiting for this one is said first.
+            if (off) director.waiting()?.let { emit(it) }
+            if (off) emit(c) else director.add(c).forEach { emit(plan(it)) }
+        }
+        if (off) {
+            director.waiting()?.let { emit(it) }
+            return@flow
+        }
         // Whoever says goodbye asks nothing more.
-        if (inner.finished || !more) director.rest().forEach { emit(it) } else director.end().forEach { emit(it) }
+        (if (inner.finished || !more) director.rest() else director.end()).forEach { emit(plan(it)) }
     }
 
     /** Pause, another way for the sound, or the end: what was planned is worth nothing any more. */
@@ -212,27 +293,26 @@ internal class GroupPartner(private val talk: GroupTalk, /** What was decided he
     override var slow = false
     override var note: WordNote? = null
     override val settles: Question? get() = talk.settles
+    override val written get() = true
 
     override fun open() = past?.let(talk::again) ?: talk.open()
-    override fun timeIsTheAnswer(heard: String) = talk.timeIsTheAnswer(heard)
-    override fun goOn(): Flow<Cue> = play(talk.goOn())
-    override fun atOnce(heard: String?): List<Cue> = (if (heard == null) talk.goOn() else talk.answer(heard)).also(::settle).cues
-    override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(talk.silence(times))
-    override fun answer(heard: String, turn: Int): Flow<Cue> = play(talk.answer(heard))
+    override fun awaits(heard: String) = talk.awaits(heard)
+    override fun isNext(said: String) = talk.isNext(said)
+    override fun step(heard: String?): List<Cue> = said(if (heard == null) talk.goOn() else talk.answer(heard))
+    override fun goOn(): Flow<Cue> = play(step(null))
+    override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(said(talk.silence(times)))
+    override fun answer(heard: String, turn: Int): Flow<Cue> = play(step(heard))
 
-    private fun settle(a: GroupTalk.Answer) {
+    private fun said(a: GroupTalk.Answer): List<Cue> {
         finished = a.ends
         slow = a.slow
         note = a.note
+        return a.cues
     }
 
-    private fun play(a: GroupTalk.Answer): Flow<Cue> {
-        settle(a)
-        return flow {
-            // In a group somebody always answers quickly.
-            delay(180L + Random.nextLong(320))
-            a.cues.forEach { emit(it) }
-        }
+    private fun play(cues: List<Cue>): Flow<Cue> = flow {
+        aMoment()
+        cues.forEach { emit(it) }
     }
 }
 
@@ -252,14 +332,28 @@ internal class GroupMindPartner(
     private var free = 0
 
     override fun open() = opening
-    override fun timeIsTheAnswer(heard: String) = scene.timeIsTheAnswer(heard)
+    override fun awaits(heard: String) = scene.awaits(heard)
+    override fun isNext(said: String) = scene.isNext(said)
 
-    // The model was told what had been said. The written scene only has to know how far it had come.
+    // The model was told what had been said. The written scene only has to know how far it had come, and what was decided on the way.
     override fun caughtUp(before: List<Turn>): Flow<Cue>? {
         val open = before.lastOrNull()?.takeIf { it.byLearner }
-        repeat(before.count { it.byLearner } - if (open != null) 1 else 0) { if (scene.moment().isEmpty()) free++ }
+        for (t in before) when {
+            !t.byLearner -> while (isNext(t.text)) step(null)
+            t !== open -> step(t.text)
+        }
         return open?.let { answer(it.text, before.count { t -> t.byLearner }) }
     }
+
+    override fun step(heard: String?): List<Cue> {
+        if (heard == null) return scene.moment()
+        if (scene.lost(heard) || Prompts.areYouReal.containsMatchIn(heard)) return emptyList()
+        scene.hears(heard)
+        return next(heard)
+    }
+
+    /** What the scene has for them now; nothing for whoever says goodbye, or when it is over. */
+    private fun next(heard: String): List<Cue> = (if (scene.leaving(heard)) emptyList() else scene.moment()).also { if (it.isEmpty()) free++ }
 
     override fun silence(times: Int): Flow<Cue>? = when (times) {
         1 -> scene.silence(1).cues.asFlow()
@@ -278,8 +372,7 @@ internal class GroupMindPartner(
         if (!slow) scene.hears(heard)
         // What was written needs no model, and there is no room left to say it in other words.
         if (slow && full) return@flow scene.answer(heard).cues.forEach { emit(it) }
-        val next = if (slow || full || scene.leaving(heard)) emptyList() else scene.moment()
-        if (next.isEmpty() && !slow) free++
+        val next = if (slow) emptyList() else if (full) emptyList<Cue>().also { free++ } else next(heard)
         val ends = !slow && (full || free > freeTurns || scene.leaving(heard))
         next.filter { it.sound != null }.forEach { emit(it) }
         val written = next.filter { it.who != null && it.text.isNotEmpty() }

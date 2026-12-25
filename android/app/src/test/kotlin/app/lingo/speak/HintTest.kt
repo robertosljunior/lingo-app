@@ -158,6 +158,20 @@ class HintTest {
         ui.shot("dica-em-outra-frase")
     }
 
+    /** The second try left a word out, and that is what the hint is about now. The sound is as it was, and nobody says that it came out. */
+    @Test
+    fun anotherHintIsNoProofOfTheSound() {
+        open(Said(PICK, 82, cut = setOf("shop")), Said("Can you pick up for me before the shop closes tonight", 82, cut = setOf("shop")))
+        speak()
+        wait("Não ouvi “it”.")
+        val shop = assessed(kit, PICK, 82, setOf("shop"))
+        runBlocking { repeat(3) { kit.study.elsewhere(ana, Elsewhere.told(shop, shop.words.indexOfFirst { it.word == "shop" })!!) } }
+        ui.waitForIdle()
+        ui.onNodeWithText("Seguir").performClick()
+        ui.waitUntil(20_000) { !seen("Não ouvi “it”.") }
+        assertFalse("${texts()}", seen("Esse som saiu!") || seen("Saiu! O mesmo som"))
+    }
+
     @Test
     fun nothingIsSaidAboutWhatCameOutWell() {
         open(Said(PICK, 95))

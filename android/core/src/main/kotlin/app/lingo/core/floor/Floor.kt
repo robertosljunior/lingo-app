@@ -135,6 +135,8 @@ data class Reply(
     val asks: String? = null,
     /** What they told, by their words. A sentence that did not come out well is [Tone.HARD] as well: nobody laughs at that. */
     val tone: Tone = Tone.PLAIN,
+    /** They say goodbye. */
+    val leaves: Boolean = false,
 ) {
     enum class Wants { NOTHING, TIME, AGAIN, HELP, SKIP, OUT }
 }
@@ -209,6 +211,7 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
     private var around = 0
     private val helped = HashSet<String>()
     private val pressed = HashSet<String>()
+    private val checked = HashSet<String>()
 
     /** What was left open because the learner wanted to go on; they may come back to it. */
     val pending: Set<String> get() = left
@@ -424,10 +427,12 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
             }
             Reply.Wants.NOTHING -> Unit
         }
-        if (!r.sure) return help(Act.CHECK, Why.UNCLEAR)
+        // Asked for once more, and only once: whoever is never heard well has to get on as well.
+        if (!r.sure && checked.add(item)) return help(Act.CHECK, Why.UNCLEAR)
         r.claims.forEach { ideas.take(it, LEARNER, turn) }
         if (r.tone == Tone.HARD) return help(Act.SUPPORT, Why.HELP)
-        if (r.about == false) {
+        // What was not heard well is never held against anybody.
+        if (r.about == false && r.sure) {
             around++
             if (mode == Mode.PRESSURE) {
                 if (around < limits.aroundBefore) return listOf(Move(Wish(kind, Act.CLARIFY, LEARNER, intent = Intent.CURIOUS, strength = 0.3f), Why.AROUND, generation, turn, e.at, e.at + limits.holdsWords))

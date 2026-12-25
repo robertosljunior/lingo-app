@@ -181,7 +181,8 @@ class FloorTest {
         "C18" to {
             val f = floor(Mode.PRESSURE, agreed = true)
             val m = (1..5).flatMap { f.learner(Reply(sure = false, about = false), it * 5000L) }
-            assertTrue("$m", m.all { it.act == Act.CHECK && it.why == Why.UNCLEAR })
+            assertTrue("asked for once more: $m", m.first().act == Act.CHECK && m.first().why == Why.UNCLEAR)
+            assertTrue("and then they get on, and hold it against nobody: $m", m.drop(1).all { it.act == Act.WAIT })
             assertEquals(Why.PHONE_WORKS, f.on(Quiet(60_000, 30_000, Quiet.Because.PHONE, 9000)).single().why)
         },
         "C19" to {

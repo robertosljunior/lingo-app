@@ -102,6 +102,90 @@ class LivelyCallTest {
         }
     }
 
+    /** The learner cut in before anybody had proposed or asked anything: "yes" is a yes to what they have heard, and the rest is said now. Once. */
+    @Test
+    fun whoeverCutsInHasNotHeardTheRest() {
+        for (heard in listOf("Yes, I can hear you.", "Yes!", "No, not very well.", null)) for (seed in 1..4) {
+            val ideas = Ledger()
+            val p = written(ideas, seed)
+            val open = p.open().filter { it.text.isNotEmpty() }
+            assertTrue("Ana, can you hear us?" in open[0].text)
+            p.begins(open[0])
+            p.cut()
+            val rest = (if (heard == null) p.silence(1)!! else p.answer(heard, 1)).all()
+            assertEquals("$heard: the others say what they were about to say", open.drop(1).map { it.text }, rest.map { it.text })
+            assertTrue("nobody has decided anything", ideas["pilot"]!!.let { it.stands == app.lingo.core.floor.Idea.Stands.OPEN && it.details.isEmpty() })
+            assertFalse(p.slow)
+            // Cut in once more before the question: then they go on, and still nobody has said yes.
+            val again = written(ideas, seed + 10)
+            val first = again.open().filter { it.text.isNotEmpty() }
+            again.begins(first[0])
+            again.cut()
+            again.answer("Yes, I can hear you.", 1).all()
+            again.cut()
+            assertTrue("they go on", "So, one store. Tell us why, Ana." in again.answer("Yes, yes.", 2).all().text())
+            assertTrue(ideas["pilot"]!!.stands == app.lingo.core.floor.Idea.Stands.OPEN)
+            // And whoever has heard all of it has answered it.
+            rest.forEach(p::begins)
+            p.cut()
+            assertTrue(p.answer("The small one, please.", 2).all().text(), "the small one" == ideas["pilot"]!!.details["store"]!!.value)
+        }
+        // Cut in only behind the question, or not at all: nothing is said twice.
+        val q = written()
+        q.open().forEach(q::begins)
+        q.cut()
+        assertTrue("So, the small one." in q.answer("The small one.", 1).all().text())
+        val r = written()
+        r.open()
+        assertTrue("nobody cut in", "So, the small one." in r.answer("The small one.", 1).all().text())
+        // Somebody who already says which one does not have to hear the question.
+        val s = written()
+        s.begins(s.open()[0])
+        s.cut()
+        assertTrue("So, the big one downtown." in s.answer("I like the big one.", 1).all().text())
+    }
+
+    /** The learner said nothing, and the others went on: that is part of the call as well when the line is cut afterwards. */
+    @Test
+    fun silencesBeforeTheLineWasCut() {
+        for (seed in 1..4) for (directs in listOf(true, false)) {
+            fun make(l: Ledger): Partner = if (directs) written(l, seed) else GroupPartner(GroupTalk(scene, people, "Ana", Random(seed), kit.knowledge.meaning, l))
+            val ideas = Ledger()
+            val whole = make(ideas)
+            val before = arrayListOf(Turn(false, whole.open().text()))
+            fun quiet(times: Int) = whole.silence(times)!!.all().also { before += Turn(false, it.text()) }
+            quiet(1)
+            quiet(2)
+            before += Turn(true, "The big one downtown.")
+            before += Turn(false, whole.answer("The big one downtown.", 1).all().text())
+            quiet(1)
+            quiet(2)
+            val next = whole.answer("Next Monday.", 2).all()
+            val same = Ledger()
+            val again = make(same)
+            assertNull(again.caughtUp(before))
+            // How somebody finds the answer is left to chance; what the scene goes on with is not.
+            fun asked(c: List<Cue>) = c.last { "?" in it.text }.let { it.who?.id to it.text }
+            assertEquals("$seed, $directs", asked(next), asked(again.answer("Next Monday.", 2).all()))
+            assertEquals(ideas["pilot"]?.details?.mapValues { it.value.value }, same["pilot"]?.details?.mapValues { it.value.value })
+        }
+    }
+
+    /** What the director says by itself is said at the usual pace, and explains no word a second time. */
+    @Test
+    fun timeIsNotGivenSlowly() {
+        val p = written()
+        p.open()
+        p.answer("Can you repeat that, please?", 1).all()
+        assertTrue(p.slow)
+        assertEquals(Act.GIVE_TIME, p.answer("Give me a second.", 2).all().single().act)
+        assertFalse(p.slow)
+        p.answer("What does pilot mean?", 3).all()
+        val note = p.note
+        assertEquals(Act.GIVE_TIME, p.answer("Hold on, let me think.", 4).all().single().act)
+        assertNull("the word was $note", p.note)
+    }
+
     /** In the middle of a call, without ending it: what was planned is gone, and the scene goes on as it was written. */
     @Test
     fun backToThePlainTalk() {
@@ -140,6 +224,62 @@ class LivelyCallTest {
         assertFalse("told once, not every time", "It is decided" in model.asked[1])
         p.answer("I don't like it any more.", 3).all()
         assertEquals("the small one", ideas["pilot"]!!.details["store"]!!.value)
+    }
+
+    /** A line may wait for the next one while the model still writes. Pausing or going back to the plain talk takes nothing away. */
+    @Test
+    fun nothingIsLostWhileTheModelWrites() {
+        for (leaves in listOf(true, false)) for (seed in 1..6) {
+            val ideas = Ledger()
+            val talk = GroupTalk(scene, people, "Ana", Random(3), kit.knowledge.meaning, ideas, directed = true)
+            val opening = talk.open()
+            var stopped: () -> Unit = {}
+            val said = listOf("Marcus: Good. ", "Elena: The corner store is small, but it is close to the office. ", "Marcus: The mornings are busy there, and the evenings are quiet. ", "Elena: What do you think, Ana?")
+            val model = object : Writer {
+                override fun say(text: String): Flow<String> = kotlinx.coroutines.flow.flow {
+                    said.forEachIndexed { i, s ->
+                        if (i == 3) stopped()
+                        emit(s)
+                    }
+                }
+                override fun close() = Unit
+            }
+            val eager = Director(people, "Ana", Floor(cast, scene.mode, child = false, agreed = false, can = Can(), ideas = ideas), Repartee(people, "Ana", scene.matters, random = Random(seed)) { app.lingo.core.floor.Temper(eager = 0f) }, Random(seed), Can())
+            val p = DirectedPartner(GroupMindPartner(model, scenario, Learner("Ana", false, 3.0), opening, talk, freeTurns = 1, ideas = ideas), eager, scenario, talk::alone)
+            p.open()
+            stopped = { if (leaves) p.leave() else p.stop(app.lingo.core.floor.Stopped.What.PAUSE) }
+            val all = p.answer("I like the small one.", 1).all().text()
+            for (x in said) assertTrue("$leaves, $seed: $all", x.substringAfter(": ").trim() in all)
+        }
+    }
+
+    /** The line was cut, and a language model goes on: what was decided before still holds, for the scene and for the model. */
+    @Test
+    fun theModelGoesOnWithWhatWasDecided() {
+        class Nothing : Writer {
+            val asked = ArrayList<String>()
+            override fun say(text: String): Flow<String> {
+                asked += text
+                return listOf("Marcus: Okay. What do you think, Ana?").asFlow()
+            }
+            override fun close() = Unit
+        }
+        for (directs in listOf(true, false)) {
+            val ideas = Ledger()
+            val talk = GroupTalk(scene, people, "Ana", Random(3), kit.knowledge.meaning, ideas, directed = directs)
+            val opening = talk.open()
+            val model = Nothing()
+            val inner = GroupMindPartner(model, scenario, Learner("Ana", false, 3.0), opening, talk, freeTurns = 1, ideas = ideas)
+            val p = if (directs) DirectedPartner(inner, director(ideas), scenario, talk::alone) else inner
+            val before = listOf(
+                Turn(false, opening.text()), Turn(true, "The small one, please."), Turn(false, "Marcus: Great. Why, Ana?"), Turn(true, "Can you repeat that, please?"), Turn(false, "Marcus: Why the small one?"),
+                Turn(true, "Because it is cheaper."), Turn(false, "Elena: Good. Is it too much, Ana?"), Turn(true, "No, that is fine."),
+            )
+            p.caughtUp(before)!!.all()
+            assertEquals("the small one", ideas["pilot"]!!.details["store"]!!.value)
+            assertTrue(model.asked.single(), "It is decided: start with one store (the small one)." in model.asked.single())
+            assertTrue("one moment for each answer, and none for whoever wants to hear it again: ${model.asked.single()}", "we only need one person to look after it" in model.asked.single())
+        }
     }
 
     /** Two people of the same scene whose voices need nothing that has to be fetched first. */
@@ -182,10 +322,54 @@ class LivelyCallTest {
         // Another day they ask before they go on.
         val again = call(ana, listOf("Yes, it is."))
         assertTrue(again.joinToString("\n"), again.any { "Is that still right for you, ${ana.name}?" in it } && again.any { "So, the small one." in it })
+        // It is taken back, and nobody comes back to it the next time.
+        val changed = call(ana, listOf("No, I want to change it."))
+        assertTrue(changed.joinToString("\n"), changed.any { "let's look at it again" in it })
+        assertNull("what does not hold any more", runBlocking { kit.study.agreement(ana, near.map { People[it] }, scene.situation.id) })
+        // And decided once more, it is there again.
+        assertTrue(call(ana, said).none { "Is that still right for you" in it })
+        assertNotNull(runBlocking { kit.study.agreement(ana, near.map { People[it] }, scene.situation.id) })
         // With others, and for whoever wants to forget it, nothing is there.
         assertNull(runBlocking { kit.study.agreement(ana, people, scene.situation.id) })
         runBlocking { kit.dao.allFacts(ana.id).filter { Agreement.isOne(it.text) }.forEach { kit.dao.deleteFact(it.id) } }
         assertNull(runBlocking { kit.study.agreement(ana, near.map { People[it] }, scene.situation.id) })
+    }
+
+    /** "Can we go back to normal?" is enough: nobody presses any more, and the screen says so as well. */
+    @Test
+    fun outOfThePressureByVoice() {
+        allowMicrophone()
+        val ana = runBlocking { newProfile() }
+        runBlocking { for (l in listOf(Lively.LIVELY, Lively.PRESSURE)) kit.settings.setLively(ana.id, l, true) }
+        val five = kit.knowledge.groups.scenes.first { it.situation.title == "Cinco minutos para decidir" }
+        World.enter()
+        val c = RealCall(ana, Scenario(five.situation, "priya", opener = "", others = listOf("marcus")))
+        c.session.start()
+        try {
+            assertTrue("${c.view} ${World.notes()}", c.until(CallPhase.LISTENING, 60))
+            assertEquals(app.lingo.core.floor.Mode.PRESSURE, c.view.lively)
+            World.say("Can we go back to normal?", inMs = 250)
+            assertTrue("${c.view}", c.until(40) { it.turns == 1 && it.lively == app.lingo.core.floor.Mode.MEETING })
+            c.session.plain()
+            assertTrue("${c.view}", c.until(60) { it.lively == null && it.phase == CallPhase.LISTENING })
+            World.say("Yes, let's go ahead.", inMs = 250)
+            assertTrue("${c.view}", c.until(40) { it.turns == 2 })
+            assertTrue("switched off is switched off", c.until(60) { it.phase == CallPhase.LISTENING } && c.view.lively == null)
+        } finally {
+            c.leave()
+        }
+    }
+
+    /** One switch is above the others: whatever is still ticked below it does nothing by itself. */
+    @Test
+    fun withoutTheFirstChoiceTheOthersDoNothing() {
+        allowMicrophone()
+        val ana = runBlocking { newProfile() }
+        runBlocking { for (l in listOf(Lively.SIGNS, Lively.OVERLAP, Lively.ACTING, Lively.REMEMBER, Lively.PRESSURE)) kit.settings.setLively(ana.id, l, true) }
+        val turns = call(ana, listOf("I would take the small one.")) { assertNull(it.view.lively) }
+        assertEquals(1, turns.count { it.startsWith("me: ") })
+        assertTrue("nothing is kept", runBlocking { kit.dao.allFacts(ana.id) }.none { Agreement.isOne(it.text) })
+        assertFalse(World.notes(), "conversa viva" in World.notes())
     }
 
     @Test

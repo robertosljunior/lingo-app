@@ -83,6 +83,7 @@ import app.lingo.core.learning.LessonEnd
 import app.lingo.core.learning.LessonFlow
 import app.lingo.core.learning.OneHint
 import app.lingo.core.learning.Setting
+import app.lingo.core.learning.SoundIssue
 import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
 import app.lingo.core.learning.StepResult
@@ -342,11 +343,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     val judged = take?.takeIf { it.assessed != null && s.kind != StepKind.ANSWER }
     val hint = remember(judged) { judged?.let { hint(it, s, m.skillId, kit.knowledge.connected) } }
     // The sound that was told about in an earlier try, and another sentence with it, for when it comes out (P1-08).
-    var elsewhere by remember { mutableStateOf<Pair<String, BankSentence>?>(null) }
+    var elsewhere by remember { mutableStateOf<Pair<SoundIssue, BankSentence>?>(null) }
     LaunchedEffect(hint) {
         val about = hint?.word?.let { w -> judged?.assessed?.let { Elsewhere.told(it, w) } }?.takeIf { it.message == hint.say } ?: return@LaunchedEffect
         // Looked for while the learner says it again: the next try does not stop that.
-        scope.launch { elsewhere = kit.study.elsewhere(p, about)?.let { about.message to it } }
+        scope.launch { elsewhere = kit.study.elsewhere(p, about)?.let { about to it } }
     }
     val page = rememberScrollState()
     LaunchedEffect(listening, takes.size) { page.scrollTo(0) }
@@ -458,7 +459,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             }
             else -> SayBar(state, hearing.level, takes.isNotEmpty(), silent, problem, onMic = ::listen, onNext = {
                 val t = take
-                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, elsewhere = elsewhere?.takeIf { (told, _) -> told != hint?.say }?.second, read = hidden && (gaveUp || told != null && (told.score ?: 0) < LessonFlow.CLOSE), other = t.score == null && t.tells), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, elsewhere = elsewhere?.takeIf { (told, _) -> t.assessed?.let { Elsewhere.cameOut(told, it) } == true }?.second, read = hidden && (gaveUp || told != null && (told.score ?: 0) < LessonFlow.CLOSE), other = t.score == null && t.tells), evidence())
             })
         }
     }

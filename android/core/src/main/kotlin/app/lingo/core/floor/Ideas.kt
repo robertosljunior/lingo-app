@@ -24,6 +24,9 @@ data class Idea(
 ) {
     enum class Stands { OPEN, AGREED, REFUSED, CLOSED }
 
+    /** It is off, and whoever said so has said what they want instead: "No, the one with dinosaurs." Nobody asks for it once more. */
+    val replaced: Boolean get() = !yes && details.values.any { it.turn == turn }
+
     /** The newest word counts, and it is known whose it was. */
     data class Detail(val value: String, val by: String, val turn: Int)
 }

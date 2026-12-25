@@ -78,6 +78,8 @@ class Director(
         repeat(MOST_ADDED) {
             val l = last ?: return out
             if (hasAsked || asks(l)) return out
+            // Whoever ends with a question, and nobody answers it, has asked the learner: "Could you tell us a little about yourself?"
+            if (l.act !in WAITING && l.text.trimEnd().endsWith('?')) return out.also { isAsked(l) }
             val fresh = floor.ideas.current?.let { turns - (touched[it.id] ?: 0) <= 1 } == true
             val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id, fresh)).filter { it.act != Act.WAIT }
             if (moves.isEmpty()) return out
@@ -97,10 +99,12 @@ class Director(
 
     fun heard(r: Reply): Heard {
         floor.on(LearnerTakes(now))
-        // A surprise party is not called off by the first no of one friend: the others ask once more, and the story goes on.
-        val plea = r.claims.firstNotNullOfOrNull { c -> (c as? Decides)?.takeIf { !it.yes }?.let { repartee.plea(floor, it.idea) } }
-        val moves = floor.on(LearnerAnswered(now, if (plea == null) r else r.copy(claims = emptyList())), repartee.signs(LEARNER))
+        // A surprise party is not called off by the no of one friend: the others ask once more, and the story goes on.
+        val no = r.claims.firstOrNull { it is Decides && !it.yes && repartee.needs(it.idea) }
+        val moves = floor.on(LearnerAnswered(now, if (no == null) r else r.copy(claims = r.claims - no)), repartee.signs(LEARNER))
         val waits = moves.any { it.act in WAITING }
+        // What was not heard well is asked for again, and not answered in the same breath.
+        val plea = no?.takeIf { !waits }?.let { repartee.plea(floor, it.idea) }
         val said = moves.filter { it.act != Act.WAIT && !(it.act == Act.AGAIN) }.map(::cue).filter { it.text.isNotEmpty() || it.act?.sign == true }
         begin()
         r.claims.forEach { touched[it.idea] = turns }
@@ -113,11 +117,14 @@ class Director(
     /** Pause, another way for the sound, or an option: nothing of what was planned holds any more. */
     fun stop(why: Stopped.What) {
         floor.on(Stopped(now, why))
-        held = null
+        if (why == Stopped.What.END || why == Stopped.What.PROFILE) held = null
     }
 
+    /** A line that waited for the next one, as it was written: whoever wants the plain talk back does not lose it. */
+    fun waiting(): Cue? = held.also { held = null }
+
     /** "Tell us why, Caio" and "Caio, guess what!" ask as much as a question does; "bye, Caio" does not. */
-    private fun asks(c: Cue): Boolean = c.asks == LEARNER || c.text.contains(learner, ignoreCase = true) && ('?' in c.text || telling.containsMatchIn(c.text.replace(Regex("^${Regex.escape(learner)}, ", RegexOption.IGNORE_CASE), "")))
+    private fun asks(c: Cue): Boolean = c.asks == LEARNER || c.act !in AMONG && c.text.contains(learner, ignoreCase = true) && ('?' in c.text || telling.containsMatchIn(c.text.replace(Regex("^${Regex.escape(learner)}, ", RegexOption.IGNORE_CASE), "")))
 
     /** Only a line with something behind it can be cut, and nobody waits for the first word because of it. */
     private fun mayWait(c: Cue): Boolean = !first && can.overlap && clashes < CLASHES && turns - clashedAt >= CLASHES_APART && c.join == Join.AFTER && !c.laugh && opening(c.text) != null && c.asks == null && c.act == null && c.react == null
@@ -212,14 +219,18 @@ class Director(
         (c.claims.map { it.idea } + listOfNotNull(written.react)).forEach { touched[it] = turns }
         last = c
         // Each question is a matter of its own, unless it is the same one put in other words.
-        if (asks(c)) hasAsked = true
-        if (asks(c) && c.act !in WAITING) {
-            question = c.question
-            asked = question(c.text)
-            floor.on(Topic(now, c.question?.let { "${it.matter}.${it.about}" } ?: "turn $turns"))
-        }
+        if (asks(c)) isAsked(c)
         val out = listOf(if (murmur == null) c else c.copy(murmur = murmur))
         return if (c.act == Act.OBJECT && written.react != null) out + answered(written.react) else out
+    }
+
+    /** The learner was asked something with [c]. */
+    private fun isAsked(c: Cue) {
+        hasAsked = true
+        if (c.act in WAITING) return
+        question = c.question
+        asked = question(c.text)
+        floor.on(Topic(now, c.question?.let { "${it.matter}.${it.about}" } ?: "turn $turns"))
     }
 
     /** Nobody leaves a doubt in the air: whoever had the idea says something to it before anything else. */
@@ -261,6 +272,9 @@ class Director(
         /** So many words can stand alone, and after so many there is something to nod at. */
         const val ALONE = 4
         const val HEARD_ENOUGH = 5
+
+        /** Said to each other, also when somebody of them is called like the learner. */
+        val AMONG = setOf(Act.BUILD, Act.OBJECT, Act.ANSWER, Act.SUM)
         val WAITING = setOf(Act.GIVE_TIME, Act.AGAIN, Act.CHECK, Act.CLARIFY, Act.PRESS)
         val telling = Regex("(^|[.!?,] )(and |so |now |then |please |just )*(tell|guess|help|say|show|describe|explain|choose|pick|imagine|listen|try|give)\\b", RegexOption.IGNORE_CASE)
         val agreeing = Regex("^(yes|yeah|exactly|right|true|good|great|okay|sure|i agree|me too|ha|wow|oh)\\b", RegexOption.IGNORE_CASE)

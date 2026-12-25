@@ -281,11 +281,18 @@ class PretendSpeaker {
     @Volatile private var lost = 0.0
     private val lips = Spread()
 
+    companion object {
+        /** What happens while any player is being opened, and what is given to it, for whoever wants to know. */
+        @Volatile var opening: () -> Unit = {}
+        @Volatile var writing: (FloatArray) -> Unit = {}
+    }
+
     @Implementation
     fun __constructor__() = Unit
 
     @Implementation
     fun open(sampleRate: Int, speed: Float) {
+        opening()
         rate = sampleRate * speed
         until = System.nanoTime()
         lost = 0.0
@@ -295,6 +302,7 @@ class PretendSpeaker {
     @Implementation
     fun write(pcm: FloatArray, says: Spoken?): Boolean {
         if (!playing) return false
+        writing(pcm)
         says?.let { World.lips += it.sounds.filterNotNull() }
         given += pcm.size * 1000 / rate
         until = max(until, System.nanoTime()) + (pcm.size / rate * 1e9).toLong()
