@@ -25,6 +25,7 @@ import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Meaning
+import app.lingo.core.talk.Names
 import app.lingo.core.talk.TurnRule
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
@@ -64,6 +65,9 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
 
     /** Words that are written the same and said in another way, by what they mean. */
     val homographs: Homographs by lazy { Homographs.parse(text("homographs.txt")) }
+
+    /** Names of Brazil in the letters that the voices read best, found by listening to them: tools/lab/names_spelled.py. */
+    val namesForReaders: Map<String, String> by lazy { text("names.tsv").lines().filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t').trim() } }
 
     /** Which syllable of a word is the strong one. */
     val stress: Stress by lazy { Stress(lexicon, homographs) }
@@ -181,7 +185,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
 
     /** Everything that is said goes through here. */
-    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen))
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
 
     /**
      * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise

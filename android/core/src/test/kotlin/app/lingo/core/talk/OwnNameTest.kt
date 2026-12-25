@@ -38,11 +38,14 @@ class OwnNameTest {
         assertEquals("Zhoh-zeh", written("José"))
         assertEquals("Zhor-zhee", written("Jorge"))
         assertEquals("Loo-ees", written("Luiz"))
-        val own = Names.ownWords("João Pedro")
-        assertEquals("Pedro is Pedro", setOf("joao"), own.keys)
-        assertEquals("Hi, Zhoh-oun! Is this Zhoh-oun's book? Hi, Pedro.", Names.forReaders("Hi, João! Is this Joao's book? Hi, Pedro.", own))
-        assertEquals("nothing else changes", "Joan and Joana met José.", Names.forReaders("Joan and Joana met José.", own))
-        assertEquals("Hi, João!", Names.forReaders("Hi, João!", emptyMap()))
+        assertEquals("Pedro is Pedro", setOf("joao"), Names.ownWords("João Pedro").keys)
+        val forms = Names.forReaders("João Pedro", emptyMap()) { it == "pedro" }
+        assertEquals("Hi, Zhoh-oun! Is this Zhoh-oun's book? Hi, Pedro.", Names.written("Hi, João! Is this Joao's book? Hi, Pedro.", forms))
+        assertEquals("nothing else changes", "Joan and Joana met José.", Names.written("Joan and Joana met José.", forms))
+        assertEquals("Hi, João!", Names.written("Hi, João!", emptyMap()))
+        assertEquals("what was heard to be best comes first", mapOf("joao" to "Jwow"), Names.forReaders("Joao", mapOf("joao" to "Jwow")) { true })
+        assertEquals("a name that English does not have is spelled too", mapOf("eliane" to "Ay-lee-ah-nay"), Names.forReaders("Eliane", emptyMap()) { false })
+        assertEquals(emptyMap<String, String>(), Names.forReaders("Emma", emptyMap()) { true })
     }
 
     @Test

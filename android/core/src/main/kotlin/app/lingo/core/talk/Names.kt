@@ -102,14 +102,26 @@ object Names {
         return brazilian[plain(w)]?.let(Lexicon::pronunciation) ?: if (portuguese.containsMatchIn(Normalizer.normalize(w, Normalizer.Form.NFC))) read(w) else null
     }
 
-    /** The words of a learner's name that are said as at home, in plain small letters, and how. */
-    fun ownWords(name: String): Map<String, Pronunciation> = name.split(' ', '-').filter { it.any(Char::isLetter) }.mapNotNull { w -> own(w)?.let { plain(w).lowercase() to it } }.toMap()
+    private fun parts(name: String) = name.split(' ', '-').filter { it.any(Char::isLetter) }
 
-    /** [text] as a voice that reads letters should get it: the words of [own] spelled as they sound. The screen never shows that. */
-    fun forReaders(text: String, own: Map<String, Pronunciation>): String = if (own.isEmpty()) text else word.replace(text) { m ->
+    /** The words of a learner's name that are said as at home, in plain small letters, and how. */
+    fun ownWords(name: String): Map<String, Pronunciation> = parts(name).mapNotNull { w -> own(w)?.let { plain(w).lowercase() to it } }.toMap()
+
+    /**
+     * How the words of a learner's name are written for a voice that reads letters, where the usual letters would mislead it.
+     *
+     * @param best what was tried and heard, see tools/lab/names_spelled.py; @param knows whether English has the word
+     */
+    fun forReaders(name: String, best: Map<String, String>, knows: (String) -> Boolean): Map<String, String> = parts(name).mapNotNull { w ->
+        val low = plain(w).lowercase()
+        (best[low] ?: own(w)?.let(::spelled) ?: if (knows(low)) null else read(w)?.let(::spelled))?.let { low to it }
+    }.toMap()
+
+    /** [text] with the words of a name written as [forms] has them. The screen never shows that. */
+    fun written(text: String, forms: Map<String, String>): String = if (forms.isEmpty()) text else word.replace(text) { m ->
         val w = plain(m.value).lowercase()
         val base = w.removeSuffix("'s")
-        own[base]?.let { spelled(it) + if (base != w) "'s" else "" } ?: m.value
+        forms[base]?.let { it + if (base != w) "'s" else "" } ?: m.value
     }
 
     private val vowelSounds = setOf("AA", "EH", "EY", "IY", "OW", "UW", "AW", "AY", "OY")

@@ -2,7 +2,6 @@ package app.lingo.speak.speech
 
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
-import app.lingo.core.speech.Pronunciation
 import app.lingo.core.talk.Names
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Choice
@@ -47,10 +46,11 @@ interface Studio : Maker {
  * @param wishes the kinds of voices a profile asked for, the favourite first
  * @param installed whether the files of a kind are whole and here
  * @param others kinds of voices that bring everything they need with them
+ * @param spell how the words of a learner's name are written for a voice that reads letters
  */
 class VoiceDesk(
     private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Studio> = emptyMap(), private val kept: Kept = Kept(),
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val spell: (name: String) -> Map<String, String> = { emptyMap() },
 ) {
     /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
     private val falls = ConcurrentHashMap<Engine, Int>()
@@ -94,10 +94,10 @@ class VoiceDesk(
         override fun usual(person: String): Engine = Voices.ability(person).engine
     }
 
-    private val list = Maker { line, said, _, wanted, onChunk -> voices.use { it.speak(person(line), said, line.pace, wanted, onChunk) } }
-    private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), Names.forReaders(said, own), line.pace, line.reading, wanted, onChunk) } }
+    private val list = Maker { line, said, ability, wanted, onChunk -> voices.use { it.speak(person(line), if (ability.engine == Engine.POCKET) Names.written(said, written) else said, line.pace, wanted, onChunk) } }
+    private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), Names.written(said, written), line.pace, line.reading, wanted, onChunk) } }
 
-    private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others.mapValues { (_, m) -> Maker { line, said, ability, wanted, onChunk -> m.make(line, Names.forReaders(said, own), ability, wanted, onChunk) } }
+    private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others.mapValues { (_, m) -> Maker { line, said, ability, wanted, onChunk -> m.make(line, Names.written(said, written), ability, wanted, onChunk) } }
     private val speaking = Speaking(
         Router(facts), facts::usual, makers, kept, clock = clock,
         failed = { engine, why ->
@@ -117,8 +117,8 @@ class VoiceDesk(
         },
     )
 
-    /** The learner's own name, for the voices that read letters; those that read a list learn it by themselves. */
-    @Volatile private var own: Map<String, Pronunciation> = emptyMap()
+    /** How the learner's own name is written for the voices that read letters; those that read a list learn it by themselves. */
+    @Volatile private var written: Map<String, String> = emptyMap()
 
     private fun person(line: Line): Person = People.all.first { it.id == line.person }
 
@@ -161,7 +161,7 @@ class VoiceDesk(
      */
     suspend fun prepare(lines: List<Line>, name: String) {
         speaking.begin()
-        own = Names.ownWords(name)
+        written = spell(name)
         known = Engine.entries.mapNotNull { e -> usually(e)?.let { e to it } }.toMap()
         val by = lines.groupBy { choose(it).engine }
         val listed = by[Engine.PIPER].orEmpty() + by[Engine.POCKET].orEmpty()

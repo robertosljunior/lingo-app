@@ -192,7 +192,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
             if (go) 1 else 0
         }
         // The table that took the place of the encoder only wants to know who speaks.
-        tts.generateWithConfigAndCallback(Names.plain(Names.forReaders(said, own)), GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
+        tts.generateWithConfigAndCallback(Names.plain(said), GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
         problem?.let { throw it }
     }
 
