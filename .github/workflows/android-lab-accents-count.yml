@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  JUDGED: "0"
+  JUDGED: "51835770070"
   PARTS: "--odd"
   LAB: android/tools/lab
 
