@@ -178,16 +178,17 @@ def voice(who, models, british, american, taught=""):
         p = F.Phonon(home, "fp32")
         info = next(json.loads(l) for l in open(os.path.join(home, "voices", "voices.jsonl"), encoding="utf8") if vid in l)
         return f"phonon {vid}", "", info["locale"] == "en-gb", lambda t, slow, n: (p(t, vid, rng=np.random.default_rng(n + 1), delta=slowly if slow else natural), round(F.RATE * pitch))
+    # The app gives these voices plain letters, see Voices.speak: with the apostrophe of a book "can’t" would become "can".
     v = A.cast()[who]
     if v["kind"] == "pocket":
         import voice_rivals as R
         say = R.pocket(models, False)[{0: "us woman", 1: "us man"}[v["number"]]]
-        return f"pocket {v['number']}", "", False, lambda t, slow, n: say(t)[:2]
+        return f"pocket {v['number']}", "", False, lambda t, slow, n: say(t.replace("’", "'"))[:2]
     pack, words = A.PACKS[v["pack"]]
     tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, .6, .75)
 
     def say(text, slow, n):
-        x, rate = tts(text, v["sid"], v["pace"] / v["pitch"], .2)
+        x, rate = tts(text.replace("’", "'"), v["sid"], v["pace"] / v["pitch"], .2)
         return x, round(rate * v["pitch"])
     return f"piper {v['pack'].lower()} {v['sid']}", f"words {words}", words == "british", say
 
@@ -221,9 +222,9 @@ def say(who, models, british, american, taught, out):
 
     def keep(r, text, told, n, slow):
         x, rate = ask(text, slow, n)
-        f = f"{r['id']}-{told}{n}.flac"
+        f, at = f"{r['id']}-{told}{n}.flac", int(r["at"])
         sf.write(os.path.join(out, f), np.clip(np.asarray(x) / max(1e-3, np.abs(x).max()) * .7, -1, 1), int(rate), subtype="PCM_16")
-        clips.append({**{k: r[k] for k in ("id", "kind", "text", "at", "role", "said", "other", "strong")}, "file": f, "told": told, "named": text != r["text"], "slow": slow, "voice": name, "words": words, "british": brit})
+        clips.append({**{k: r[k] for k in ("id", "kind", "text", "at", "role", "said", "other", "strong")}, "file": f, "told": told, "named": at >= 0 and WORD.findall(text)[at] != WORD.findall(r["text"])[at], "slow": slow, "voice": name, "words": words, "british": brit})
     ask("Good morning.", False, 0)
     for i, r in enumerate(lines):
         # Every line twice, for a voice may be right by chance. Slowly the new voices speak anew; the others are only drawn out.
@@ -451,7 +452,7 @@ def target(r):
 
 def decide(listed, folder, out):
     listed = json.load(open(listed, encoding="utf8"))
-    heard = [r for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for r in json.load(open(f, encoding="utf8"))]
+    heard = [{**r, "file": os.path.splitext(os.path.basename(f))[0]} for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for r in json.load(open(f, encoding="utf8"))]
     pairs, by = [r for r in heard if r["told"]], collections.defaultdict(list)
     for r in heard:
         if not r["told"]:
@@ -481,13 +482,14 @@ def decide(listed, folder, out):
     for n, q in listed.items():
         for what, why in q["bad"]:
             blocks[n][what] = why
-    table = collections.defaultdict(collections.Counter)
+    table, verdicts = collections.defaultdict(collections.Counter), []
     for (v, i), some in by.items():
         r, t = some[0], table[v]
         t["lines"] += 1
         sentence = '"' + r["text"] + '"'
         if not r["words"] and i in ruler.middle:
             z = ruler(some)
+            verdicts.append({"voice": v, "id": i, "file": r["file"], "british": r["british"], "score": round(z, 3), "limit": round(limit, 3), "wrong": z < -limit, "text": r["text"], "word": target(r), "takes": [round(ruler([q]), 2) for q in some]})
             t[f"{r['kind']}: asked"] += 1
             t[f"{r['kind']}: unsure"] += ruler.far[i] <= limit or abs(z) < limit
             if z < -limit:
@@ -516,6 +518,7 @@ def decide(listed, folder, out):
         for v in sorted(blocks):
             for what in sorted(blocks[v]):
                 o.write(f"{v} | {what} | {blocks[v][what].replace('|', '/')}\n")
+    json.dump(verdicts, open(os.path.splitext(out)[0] + ".json", "w", encoding="utf8"), ensure_ascii=False, indent=0)
     print("\n", sum(len(b) for b in blocks.values()), "faults of", len(blocks), "voices and word lists written to", out)
 
 

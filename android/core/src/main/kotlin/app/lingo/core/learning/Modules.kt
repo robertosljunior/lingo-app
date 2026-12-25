@@ -141,7 +141,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun fixes(r: Request) = r.examples.filter { it.better != null && ' ' in it.said }.distinctBy { it.better }
 
     private fun steps(r: Request, shape: Shape): List<Step> {
-        // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "aGAIN".
+        // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "guiTAR".
         val place = if (r.skill.id == STRESS && stress != null) taught.keys.random(random) else null
         fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else noticed(text, r.skill)
         val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { s -> if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else fits(r.skill, s) })

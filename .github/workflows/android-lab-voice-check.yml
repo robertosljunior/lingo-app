@@ -119,4 +119,4 @@ jobs:
           python $LAB/voice_check.py decide taught/lists.json heard voice-blocks.txt | tee voice-check.txt
           grep -v '^#' voice-blocks.txt | cut -d'|' -f1 | sort | uniq -c
       - uses: actions/upload-artifact@v4
-        with: { name: voice-check, path: "voice-*.txt", retention-days: 60 }
+        with: { name: voice-check, path: "voice-*.*", retention-days: 60 }
