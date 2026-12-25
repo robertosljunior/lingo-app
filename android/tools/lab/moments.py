@@ -299,11 +299,16 @@ def sound(path, out):
                     continue
                 x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")
                 assert rate == RATE, rate
+                # A few pieces of the corpus have no sound in them.
+                if len(x) < RATE // 20:
+                    continue
                 put(tracks, (r["meeting_id"], r["speaker_id"]), r["begin_time"], *track(x if x.ndim == 1 else x.mean(1), dev))
                 n += 1
         q.close()
         os.remove(p)
         print(f, n, "pieces", flush=True)
+        if f.endswith("0-of-00042.parquet"):
+            keep(tracks, out)
     keep(tracks, out)
 
 
