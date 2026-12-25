@@ -31,6 +31,7 @@ import app.lingo.speak.data.BadgeRow
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.FactRow
+import app.lingo.speak.data.LessonDraft
 import app.lingo.speak.data.LingoDao
 import app.lingo.speak.data.LingoDb
 import app.lingo.speak.data.ModuleRow
@@ -79,7 +80,7 @@ class HistoryTest {
     }
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
 
     private fun lesson(vararg steps: Step, id: String = "snd.th-1") = LearningModule(id, "snd.th", "Som", "teste", emptyList(), steps.toList(), 2, 1)
     private fun evidence(outcome: Double = 1.0) = listOf(Evidence("snd.th", outcome, 0.5, Setting.READING, 5L, said = "think"))
@@ -154,7 +155,7 @@ class HistoryTest {
             assertTrue("what was said counts already", kit.dao.allEvidence(ana.id).isNotEmpty())
             assertEquals(listOf(9), kit.dao.seen(ana.id))
             assertEquals("no points for half a lesson", 0, kit.dao.daysNow(ana.id).sumOf { it.xp + it.lessons })
-            assertEquals(1, kit.study.lessonAt(m.id)!!.second)
+            assertEquals(1, kit.study.lessonAt(ana, m.id)!!.second)
         }
         ui.runOnIdle { open.value = true }
         ui.waitForIdle()
@@ -470,7 +471,9 @@ class HistoryTest {
         val sentence = kit.knowledge.sentences.sentences.first { it.words in 5..7 }
         val m = lesson(Step(StepKind.RECALL, sentence.english, translation = sentence.portuguese, sentenceId = sentence.id))
         keep(m)
-        kit.study.leaveLesson(ana, m, 0, evidence(), listOf(60), 4000, setOf(sentence.id), setOf(sentence.english))
+        // Left in the middle once, and finished the next time: it was promised twice and comes back once.
+        kit.study.keepLesson(ana, m, 70, LessonDraft(0, evidence(), listOf(60), 4000, setOf(sentence.id), setOf(sentence.english), kit.clock()))
+        kit.study.leaveLesson(ana, m, 70)
         kit.study.finishLesson(ana, m, evidence(), listOf(60), 4000, setOf(sentence.id), 77, setOf(sentence.english))
         val r = kit.dao.allReviews(ana.id).single()
         assertEquals(ReviewKind.SENTENCE to sentence.english, r.kind to r.text)

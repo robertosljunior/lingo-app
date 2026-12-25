@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -125,7 +126,13 @@ fun NewProfileScreen(first: Boolean, onDone: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(20.dp))
         }
+        // The button stays where it is from one question to the next: a double tap answers one of them, and makes one learner. A busy
+        // phone hands over both taps before it draws anything, so what was answered is remembered at once.
+        val ready = settled(page)
+        var answered by remember(page) { mutableStateOf(false) }
         BigButton(if (page < 3) "Continuar" else "Pronto", Modifier.fillMaxWidth().padding(bottom = 16.dp), enabled = name.isNotBlank()) {
+            if (answered || !ready()) return@BigButton
+            answered = true
             keyboard.clearFocus()
             if (page < 3) {
                 page++

@@ -11,13 +11,14 @@ class GroupScreenTest {
         val line = (31 * 0.88f * letters).dp
         val (small, label) = (18 * letters).dp to (19 * letters).dp
         val faces = tableHeight(screen.dp, people, line, small, label)
-        return (screen.dp - faces - 374.dp - small * 2 - label) / line
+        return (screen.dp - faces - 384.dp - small * 2 - label) / line
     }
 
     @Test
     fun aSentenceFitsUnderTheFaces() {
         for (people in 2..3) {
-            for (screen in 780..1000 step 20) assertTrue("$screen dp", lines(screen, 1f, people) >= 3.99f)
+            // One for each person, and two more for whoever has the floor.
+            for (screen in 780..1000 step 20) assertTrue("$screen dp", lines(screen, 1f, people) >= people + 1.99f)
             // The owner's phone: large letters.
             for (screen in 840..1000 step 20) assertTrue("$screen dp with large letters", lines(screen, 1.35f, people) >= 3.99f)
             assertTrue("the largest letters", lines(914, 1.7f, people) >= 3f)

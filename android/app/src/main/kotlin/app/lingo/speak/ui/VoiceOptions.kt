@@ -56,7 +56,11 @@ internal fun NewVoices(p: Profile, onDownload: () -> Unit) {
             val size = Formatter.formatShortFileSize(context, kit.store.left(pack))
             when (state) {
                 is PackState.Downloading, is PackState.Checking -> Text("Baixando. Pode continuar usando o Lingo.", style = T.label, color = L.c.soft, modifier = Modifier.padding(top = 12.dp))
-                else -> QuietButton("Baixar para comparar ($size)", Modifier.padding(top = 12.dp), Icons.Download, onClick = onDownload)
+                else -> {
+                    // Why it stopped, as on the page of the downloads: the button alone looks as if nobody had ever asked for them.
+                    if (state is PackState.Failed) Text(state.reason.message, style = T.label, color = L.c.miss, modifier = Modifier.padding(top = 12.dp))
+                    QuietButton("Baixar para comparar ($size)", Modifier.padding(top = 12.dp), Icons.Download, onClick = onDownload)
+                }
             }
             if (on) Text("Ligadas, mas ainda falta baixar. Até lá fala a voz de hoje.", style = T.small, color = L.c.miss, modifier = Modifier.padding(top = 8.dp))
             return@Panel

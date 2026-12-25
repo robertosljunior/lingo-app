@@ -3,6 +3,7 @@ package app.lingo.speak
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Looper
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.scenario.Scenario
@@ -144,6 +145,8 @@ object World : VoiceMeter {
         clear()
         Kit::class.java.getDeclaredField("listener\$delegate").apply { isAccessible = true }.set(kit, lazyOf(Listener(World) { Mic() }))
         File(kit.app.filesDir, "mic").apply { deleteRecursively() }.apply { if (headphones) { mkdirs(); File(this, "headphones").writeText("") } }
+        // Voices made from a recording unpack a part of themselves next to the rest, which is not here.
+        File(kit.app.filesDir, "models/voices/pocket").mkdirs()
         for (l in listOf("british", "american")) File(kit.app.filesDir, "models/voices/$l/lexicon.txt").apply { parentFile!!.mkdirs(); writeText("") }
         memory(low = false)
         kit.senses = PretendSenses(kit)
@@ -160,12 +163,28 @@ object World : VoiceMeter {
     fun withMind() = File(kit.app.filesDir, "models/mind/dev.litertlm").apply { parentFile!!.mkdirs(); writeText("pretended") }
 }
 
+/**
+ * Until a call whose screen is gone has let go of the line. It says goodbye on the thread of the screen, which only gets a turn when
+ * somebody gives it one: a test that ends before that has the call say goodbye in the middle of the next test, on a phone that is no
+ * longer its own.
+ */
+fun untilTheLineIsFree(seconds: Int = 20) {
+    val end = System.nanoTime() + seconds * 1_000_000_000L
+    while (true) {
+        shadowOf(Looper.getMainLooper()).idle()
+        // Set when the call began, before it had a number, and given back with the last thing that it does.
+        if (!kit.engines.busy) return
+        check(System.nanoTime() < end) { "after $seconds s call ${kit.calling.value} is still on the line. ${World.notes()}" }
+        Thread.sleep(10)
+    }
+}
+
 /** A real call in [World]. What the screen does with taps, the test does here. */
-class RealCall(who: Profile, scenario: Scenario) {
+class RealCall(who: Profile, scenario: Scenario, before: Long = 0) {
     /** Everything the screen would do happens on one thread, as on a phone. */
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "screen").apply { isDaemon = true } }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
-    val session = CallSession(kit, who, scenario, Noise.OFF, scope)
+    val session = CallSession(kit, who, scenario, Noise.OFF, scope, before)
     val view: CallView get() = session.state.value
 
     /** @return whether [ready] came true before [seconds] had passed */

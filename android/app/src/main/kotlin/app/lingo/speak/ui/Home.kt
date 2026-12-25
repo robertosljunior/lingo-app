@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -53,8 +54,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import app.lingo.core.learning.Begun
+import app.lingo.core.learning.DayGoal
+import app.lingo.core.learning.NextUp
 import app.lingo.core.learning.PlanItem
 import app.lingo.core.learning.Streak
 import app.lingo.core.people.People
@@ -76,6 +82,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -91,10 +98,17 @@ fun NavHostController.call(s: Scenario) = go(ringing(s))
 fun HomeScreen(p: Profile, nav: NavHostController) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
-    val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val read by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(null)
+    val days = read.orEmpty()
     var turn by remember { mutableIntStateOf(0) }
+    // What was promised for tomorrow is there when tomorrow comes, also if the app has been open all night.
+    var now by remember { mutableLongStateOf(kit.clock()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = kit.clock() }
     val plan by produceState<List<PlanItem>>(emptyList(), p.id, p.level, days.size, turn) { value = kit.study.plan(p) }
-    val interrupted by produceState<List<SessionRow>>(emptyList(), p.id) { value = kit.study.interrupted(p, kit.desk.open.value + kit.calling.value) }
+    // Calls whose line was cut: the last of them may go on, and of the others there is a report.
+    val cut by produceState<Pair<List<SessionRow>, List<Begun>>?>(null, p.id, now) { value = kit.study.interrupted(p, kit.desk.open.value + kit.calling.value).let { all -> all to listOfNotNull(all.firstOrNull()?.let { kit.study.begun(it) }) } }
+    val interrupted = cut?.first.orEmpty()
+    val waiting by remember(p.id, now, cut) { cut?.let { kit.study.nextUp(p, now, it.second) } ?: emptyFlow() }.collectAsStateWithLifecycle(null)
     val today = kit.study.today()
     val streak = Streak.current(days.filter { it.xp > 0 }.map { it.epochDay }, today)
     val spoken = days.firstOrNull { it.epochDay == today }?.speakingMs ?: 0
@@ -113,8 +127,8 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Picture(p.name, p.picture, 48.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { nav.go(Options) }.semantics { contentDescription = "Perfil e opções" })
         }
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Meter(spoken / (p.minutesPerDay * 60_000f * 0.4f), Modifier.weight(1f))
-            Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
+            Meter(spoken / DayGoal.speakingMs(p.minutesPerDay).toFloat(), Modifier.weight(1f))
+            Text("${spoken / 60_000} de ${DayGoal.speakingMinutes(p.minutesPerDay)} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
         }
 
         val fell by BlackBox.unseen.collectAsStateWithLifecycle()
@@ -138,39 +152,120 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.go(Models) }
             }
         }
-        interrupted.firstOrNull()?.let { s ->
+        // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
+        val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(null)
+        // Everything comes at once: what is still being read may not push away what a finger is about to touch.
+        val told = news ?: return@Column
+        val all = waiting ?: return@Column
+        if (plan.isEmpty() || read == null) return@Column
+        val goesOn = all.filterIsInstance<NextUp.GoOn>().firstOrNull { it.what.kind == Begun.Kind.CALL }?.what?.id
+        val lost = interrupted.filter { it.id.toString() != goesOn }
+        lost.firstOrNull()?.let { s ->
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
-                Text(if (interrupted.size == 1) "A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório" else "${interrupted.size} ligações ficaram sem relatório", style = T.strong, color = L.c.ink)
+                Text(if (lost.size == 1) "A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório" else "${lost.size} ligações ficaram sem relatório", style = T.strong, color = L.c.ink)
                 Text("O que você falou está salvo.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                BigButton(if (interrupted.size == 1) "Ver o relatório" else "Preparar os relatórios", Modifier.fillMaxWidth()) {
-                    interrupted.forEach { kit.desk.take(p, it.id) }
+                // Looking back is no exercise: the large button stays with what comes next.
+                QuietButton(if (lost.size == 1) "Ver o relatório" else "Preparar os relatórios") {
+                    lost.forEach { kit.desk.take(p, it.id) }
                     nav.go(Report(s.id, true))
                 }
             }
         }
-        // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
-        val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(NEWS)
-        if (news < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, news, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
-        plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.let { c ->
-            CallCard(c.scenario, Modifier.padding(top = 20.dp), onCall = { nav.call(c.scenario) }, onOther = { turn++ })
+        // One thing in front, always for the same reason, see [NextUp]. The others wait below it, and are smaller.
+        val front = all.first()
+        val call = plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.scenario
+        when (front) {
+            is NextUp.GoOn -> interrupted.firstOrNull { front.what.kind == Begun.Kind.CALL && it.id.toString() == front.what.id }?.let { s ->
+                CutCard(front.what, s, Modifier.padding(top = 20.dp), onReport = { kit.desk.take(p, s.id); nav.go(Report(s.id, true)) }) { nav.go(CallRoute(s.scenarioJson!!, s.id)) }
+            } ?: GoOnCard(front.what, Modifier.padding(top = 20.dp)) { nav.go(Lesson(front.what.id)) }
+            is NextUp.Review -> ReviewCard(p, front.due, now, Modifier.padding(top = 20.dp)) { nav.go(Review) }
+            NextUp.New -> if (call != null) CallCard(call, Modifier.padding(top = 20.dp), onCall = { nav.call(call) }, onOther = { turn++ })
         }
-        val rest = plan.filter { it !is PlanItem.Call }
-        if (rest.isNotEmpty()) Section("Para você, hoje")
+        if (told < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, told, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
+        val later = all.drop(1)
+        val open = (front as? NextUp.GoOn)?.what?.id
+        val lessons = plan.filterIsInstance<PlanItem.Lesson>().filter { it.moduleId == null || it.moduleId != open }
+        if (later.isNotEmpty() || lessons.isNotEmpty()) Section(if (front == NextUp.New) "Para você, hoje" else "Depois")
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            rest.forEach { item ->
-                when (item) {
-                    is PlanItem.Review -> Row1(Icons.Again, "Dizer de novo", "${item.due} frases suas voltando na hora certa", "${item.minutes} min") { nav.go(Review) }
-                    is PlanItem.Lesson -> Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") {
-                        scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lessonFor(p, item.skill, item.slips))) }
-                    }
-                    is PlanItem.Call -> Unit
+            later.forEach { x ->
+                when (x) {
+                    is NextUp.GoOn -> interrupted.firstOrNull { x.what.kind == Begun.Kind.CALL && it.id.toString() == x.what.id }?.let { s ->
+                        Row1(Icons.Call, x.what.title, "A ligação caiu. " + goalsMissing(x.what), "continuar") { nav.go(CallRoute(s.scenarioJson!!, s.id)) }
+                    } ?: Row1(Icons.School, x.what.title, NextUp.missing(x.what.left).replaceFirstChar(Char::uppercase) + ".", "continuar") { nav.go(Lesson(x.what.id)) }
+                    is NextUp.Review -> Row1(Icons.Again, "Dizer de novo", if (x.due == 1) "Uma frase voltou na hora certa" else "${x.due} frases voltaram na hora certa", "${PlanItem.Review(x.due).minutes} min") { nav.go(Review) }
+                    NextUp.New -> if (call != null) CallRow(call, onCall = { nav.call(call) }, onOther = { turn++ })
                 }
             }
+            // One that waits in the list above is not offered a second time.
+            val begun = later.filterIsInstance<NextUp.GoOn>().map { it.what.id }
+            lessons.filter { it.moduleId !in begun }.forEach { item ->
+                Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") { scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lessonFor(p, item.skill, item.slips))) } }
+            }
         }
-        if (plan.isNotEmpty() && rest.isEmpty()) {
+        if (front == NextUp.New && lessons.isEmpty()) {
             Text("Depois da primeira conversa eu já sei o que te ensinar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp))
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+/** Something was left in the middle: how much of it is still to come, and the way back to it. */
+@Composable
+private fun GoOnCard(b: Begun, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Panel(modifier, color = L.c.accentSoft) {
+        Text("Você parou no meio", style = T.label, color = if (L.c.dark) L.c.ink else L.c.accent)
+        Text(b.title, style = T.title, modifier = Modifier.padding(top = 4.dp))
+        Text(NextUp.missing(b.left).replaceFirstChar(Char::uppercase) + ".", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        Meter(b.share, Modifier.padding(top = 12.dp))
+        BigButton("Continuar a aula", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Play, onClick = onClick)
+    }
+}
+
+private fun goalsMissing(b: Begun): String = NextUp.missing(b.left, "objetivo", "objetivos", feminine = false).replaceFirstChar(Char::uppercase) + "."
+
+/** The line was cut in the middle of a call: the same people are still there, and what was said is not lost. */
+@Composable
+private fun CutCard(b: Begun, s: SessionRow, modifier: Modifier = Modifier, onReport: () -> Unit, onClick: () -> Unit) {
+    val scene = remember(s.id) { s.scenario() }
+    Panel(modifier, color = L.c.accentSoft) {
+        Text("A ligação caiu no meio", style = T.label, color = if (L.c.dark) L.c.ink else L.c.accent)
+        Text(b.title, style = T.title, modifier = Modifier.padding(top = 4.dp))
+        Text(listOfNotNull(scene?.cast?.names()?.let { "Com $it." }, goalsMissing(b)).joinToString(" "), style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        Meter(b.share, Modifier.padding(top = 12.dp))
+        BigButton("Continuar a ligação", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Call, onClick = onClick)
+        QuietButton("Ver o relatório", Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onReport)
+    }
+}
+
+/** What was promised to come back is here. The first of the sentences stands on the card, as it is asked: in Portuguese. */
+@Composable
+private fun ReviewCard(p: Profile, due: Int, now: Long, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val kit = LocalKit.current
+    val first by produceState<String?>(null, p.id, due, now) { value = kit.study.firstDue(p, now) }
+    Panel(modifier, color = L.c.accentSoft) {
+        Text("Voltou hoje, como combinado", style = T.label, color = if (L.c.dark) L.c.ink else L.c.accent)
+        Text(if (due == 1) "Uma frase para dizer de novo" else "$due frases para dizer de novo", style = T.title, modifier = Modifier.padding(top = 4.dp))
+        // Two lines from the beginning: the button below stays where it is when the sentence comes.
+        Text(first.orEmpty(), style = T.body, color = L.c.soft, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        BigButton("Dizer de novo", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Again, onClick = onClick)
+    }
+}
+
+/** Somebody wants to talk, and something else comes first today: the same call, in one line. */
+@Composable
+private fun CallRow(s: Scenario, onCall: () -> Unit, onOther: () -> Unit) {
+    Panel(pad = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.size(if (s.isGroup) 76.dp else 60.dp, 60.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(s.person.skyNow())), Arrangement.spacedBy(2.dp)) { s.cast.forEach { PersonFace(it, Modifier.weight(1f).fillMaxHeight()) } }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(if (s.isGroup) "${s.cast.names()} querem falar com você" else "${s.person.name} quer falar com você", style = T.small, color = L.c.soft)
+                Text(s.situation.title, style = T.heading)
+            }
+        }
+        Buttons(Modifier.padding(top = 10.dp)) {
+            QuietButton("Atender", icon = Icons.Call, onClick = onCall)
+            QuietButton("Outra ligação", icon = Icons.Again, onClick = onOther)
+        }
     }
 }
 
@@ -224,7 +319,9 @@ fun CallCard(s: Scenario, modifier: Modifier = Modifier, onCall: () -> Unit, onO
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text(if (s.isGroup) "Ligação em grupo, ${s.soundsLike.title}" else "${p.accent.flag} ${p.city}, ${p.now().format(clock)}", style = T.label, color = Color.White)
             val kit = LocalKit.current
-            Text((if (s.isGroup) s.cast.tie().orEmpty() else p.accent.dialCode) + if (remember { kit.engines.hasMind }) "  ·  conversa livre" else "  ·  conversa guiada", style = T.small, color = Color(0xCCFFFFFF))
+            // Not everybody who calls together is a family: then there is nothing to say about it, and no dot after nothing.
+            val how = listOf(if (s.isGroup) s.cast.tie().orEmpty() else p.accent.dialCode, if (remember { kit.engines.hasMind }) "conversa livre" else "conversa guiada")
+            Text(how.filter { it.isNotEmpty() }.joinToString("  ·  "), style = T.small, color = Color(0xCCFFFFFF))
             Spacer(Modifier.height(212.dp))
             Text(if (s.isGroup) "${s.cast.names()} querem falar com você" else "${p.name} quer falar com você", style = T.label, color = Color(0xE6FFFFFF))
             Text(s.situation.title, style = T.hero, color = Color.White, modifier = Modifier.padding(top = 2.dp))

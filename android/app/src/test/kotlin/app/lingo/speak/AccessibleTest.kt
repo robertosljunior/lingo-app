@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Step
@@ -59,6 +61,10 @@ class AccessibleTest {
     /** @param shows something that is there when the screen is ready */
     private fun check(what: String, shows: String, buttons: Boolean = true, screen: @Composable () -> Unit) {
         ui.show(content = screen)
+        look(what, shows, buttons)
+    }
+
+    private fun look(what: String, shows: String, buttons: Boolean = true) {
         ui.waitUntil(20_000) { ui.onAllNodes(hasText(shows, substring = true)).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
         val density = ui.density.density
@@ -102,6 +108,28 @@ class AccessibleTest {
     fun review() {
         runBlocking { kit.dao.insertReviews(listOf(ReviewRow(profileId = ana.id, kind = ReviewKind.FIX, text = "I went home early.", said = "I go home early yesterday", due = 1))) }
         check("review", "I go home early yesterday") { ReviewScreen(ana, rememberNavController()) }
+    }
+
+    /** What waits on the first screen (P2-03). */
+    @Test
+    fun whatWaits() {
+        val m = LearningModule("snd.th-1", "snd.th", "O TH de “think”", "teste", emptyList(), List(3) { Step(StepKind.SAY_SENTENCE, "Can you pick it up for me?") }, 2, 1)
+        runBlocking {
+            kit.dao.upsert(ModuleRow(m.id, ana.id, m.skillId, Json.encodeToString(LearningModule.serializer(), m), System.currentTimeMillis(), nextStep = 1))
+            kit.dao.insertReviews(listOf(ReviewRow(profileId = ana.id, kind = ReviewKind.SENTENCE, text = "I went home early.", due = 1)))
+        }
+        check("home with something waiting", "Continuar a aula") { HomeScreen(ana, rememberNavController()) }
+    }
+
+    /** One hint, the piece to hear, and the way on (P2-04). */
+    @Test
+    fun hint() {
+        val m = LearningModule("snd.th-1", "snd.th", "Som", "teste", emptyList(), listOf(Step(StepKind.SAY_SENTENCE, "Can you pick it up for me before six?")), 2, 1)
+        runBlocking { kit.dao.upsert(ModuleRow(m.id, ana.id, m.skillId, Json.encodeToString(LearningModule.serializer(), m), 1)) }
+        kit.senses = PretendSenses(kit, Said("Can you pick it up for me before six", 93, alone = setOf("it")))
+        check("lesson", "Diga a frase") { LessonScreen(ana, m.id, rememberNavController()) }
+        ui.onNodeWithContentDescription("Falar").performClick()
+        look("a hint", "saíram separadas")
     }
 
     @Test

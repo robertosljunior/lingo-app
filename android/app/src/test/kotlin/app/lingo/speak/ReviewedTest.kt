@@ -67,7 +67,13 @@ class ReviewedTest {
             ui.mainClock.advanceTimeBy(ms / 3)
         }
         ui.onNodeWithText("Seguir").performClick()
-        pass(150)
+        // The next sentence comes in when this answer is written down, and the second tap falls on it in that very moment.
+        var pictures = 0
+        while (ui.onAllNodes(hasText("Pular")).fetchSemanticsNodes().isEmpty()) {
+            assertTrue("the next sentence comes", pictures++ < 400)
+            ui.mainClock.advanceTimeByFrame()
+            Thread.sleep(5)
+        }
         ui.onAllNodes(hasText("Pular")).onFirst().performClick()
         pass(100)
         ui.mainClock.autoAdvance = true
