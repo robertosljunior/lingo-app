@@ -671,10 +671,10 @@ def recipe(out, names, folders):
         json.dump(res, open(out, "w"), indent=1)
 
 
-def dearer(d, f, seeds, base):
+def dearer(d, f, seeds, base, of=tuple(s for s, _ in PRICES)):
     """The truth in which a family costs clearly more false alarms than today; None when it does so in none."""
     mean = np.mean(seeds, 0)
-    for s, _ in PRICES:
+    for s in of:
         m = (d.family == f) & ~d.wrong & (d.source == s)
         if m.any():
             back, w = draw(d, d.who[m], np.random.default_rng(6))
@@ -762,7 +762,10 @@ def recipe_teach(out, name, chosen, folders):
 
 
 def exam(out, folder, folders):
-    """Everything is fixed. One look, at people and sentences that taught nothing; the archive only here."""
+    """Everything is fixed. One look, at people and sentences that taught nothing; the archive only here, where it can only speak against.
+
+    A family passes that went on from the validation, finds more than today by the same rule (verdict), is not clearly worse among the Brazilians and
+    costs clearly more false alarms nowhere: more found for more false alarms is another limit, not a better ear."""
     import onnxruntime as ort
     rule = json.load(open(os.path.join(folder, "inner.json")))
     s = ort.InferenceSession(os.path.join(folder, "inner.onnx"), providers=["CPUExecutionProvider"])
@@ -779,11 +782,21 @@ def exam(out, folder, folders):
         print(f"{k:18s}", res[k])
     for f in d.families:
         r = {"won in validation": f in rule["goes on"], "head": verdict(d, f, [new.astype(float)] * SEEDS, base)}
+        v = r["head"]
+        _, w = lead(d, new.astype(float), base, (d.source == "phoneticians") & (d.family == f) & d.wrong)
+        dear = dearer(d, f, [new.astype(float)], base, ("teachers", "natives", "voices", "phoneticians", "natives of the archive"))
+        r["why not"] = ("did not go on from the validation" if not r["won in validation"] else v["why"] if not v["goes on"] else "worse among the Brazilians" if w is not None and np.quantile(w, .975) < 0
+                        else f"clearly more false alarms among {dear}" if dear else "")
+        r["passes"] = not r["why not"]
+        t = (d.family == f) & (d.source == "teachers")
+        r["precision among learners %"] = {k: round(100 * float((a[t] & d.wrong[t]).sum() / a[t].sum()), 1) if a[t].any() else None for k, a in (("today", base), ("head", new))}
         fine = lambda a, m: round(100 * share(a[(d.family == f) & ~d.wrong & m], d.weight[(d.family == f) & ~d.wrong & m]), 2)  # noqa: B023, E731
         r["false alarms %"] = {n: {"today": fine(base, m), "head": fine(new, m)} for n, m in (("learners", d.source == "teachers"), ("Brazilians", d.source == "phoneticians"), ("natives", d.source == "natives"), ("natives of the archive", d.source == "natives of the archive"), ("voices", d.source == "voices"))}
         res["families"][f] = r
         h = r["head"]
-        print(f"{'*' if r['won in validation'] else ' '} {f:16s} teachers {h['teachers']['wrong']:4d}: {h['teachers']['found today %']} -> {h['teachers']['found %']} | voices {h['voices']['wrong']:4d}: {h['voices']['found today %']} -> {h['voices']['found %']} | Brazilians {h['phoneticians']['wrong']:4d}: {h['phoneticians']['found today %']} -> {h['phoneticians']['found %']} | together {h.get('together, points')} | false {r['false alarms %']}")
+        print(f"{'*' if r['won in validation'] else ' '} {f:16s} teachers {h['teachers']['wrong']:4d}: {h['teachers']['found today %']} -> {h['teachers']['found %']} | voices {h['voices']['wrong']:4d}: {h['voices']['found today %']} -> {h['voices']['found %']} | Brazilians {h['phoneticians']['wrong']:4d}: {h['phoneticians']['found today %']} -> {h['phoneticians']['found %']} | together {h.get('together, points')} | false {r['false alarms %']} | precision among learners {r['precision among learners %']} | {'PASSES' if r['passes'] else 'stays: ' + r['why not']}")
+    res["passes"] = [f for f, r in res["families"].items() if r["passes"]]
+    print("pass the exam:", res["passes"])
     json.dump(res, open(out, "w"), indent=1)
 
 

@@ -138,6 +138,16 @@ class Inner(unittest.TestCase):
         I.recipe_teach(out, "6 pressed", os.path.join(self.dir.name, "chosen.json"), d.folders)
         with open(os.path.join(out, "inner.json")) as f:
             self.assertEqual(([6], True, ["snd.ih_iy"]), (lambda r: (r["layers"], r["beside habits"], r["goes on"]))(json.load(f)))
+        # And the exam, with people whom nobody has heard before.
+        rng = np.random.default_rng(9)
+        held = [folder(self.dir.name, "held-learners", "learner", [f"{k:04d}" for k in range(500, 512)], rng, 1.0, "test"), folder(self.dir.name, "held-natives", "native", [str(900 + k) for k in range(6)], rng, 1.0, "test-clean")]
+        I.exam(os.path.join(self.dir.name, "exam.json"), out, held)
+        with open(os.path.join(self.dir.name, "exam.json")) as f:
+            r = json.load(f)
+        self.assertGreater(r["head everywhere"]["teachers, adults"], r["today"]["teachers, adults"] + 20)
+        self.assertEqual([True, False], [r["families"][f]["won in validation"] for f in ("snd.ih_iy", "snd.sk")])
+        self.assertEqual(["snd.ih_iy"], r["passes"], "whoever did not go on from the validation has no exam to pass")
+        self.assertLess(r["head where it won"]["teachers, adults"], r["head everywhere"]["teachers, adults"], "elsewhere the judge of today stays")
 
     def test_the_price_is_never_more_than_today(self):
         z, w = np.array([.1, .2, .3, .4, .5]), np.ones(5)
