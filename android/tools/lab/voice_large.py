@@ -31,6 +31,12 @@ def chatterbox(folder):
     import torch
     from chatterbox.tts_turbo import ChatterboxTurboTTS
     m = ChatterboxTurboTTS.from_pretrained(device="cuda")
+    # With a newer numpy than its makers had, a table of filters comes out in double precision and fits nothing else.
+    for part in (m.t3, m.s3gen, m.ve):
+        for q in part.modules():
+            for name, b in list(q._buffers.items()):
+                if b is not None and b.dtype == torch.float64:
+                    q._buffers[name] = b.float()
 
     def one(name):
         ref = os.path.join(folder, "refs", name + ".wav")
