@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -166,5 +167,8 @@ private fun WithProfile(content: @Composable (Profile) -> Unit) {
     // Nothing is drawn before both are known: a number that was turned off must not flash.
     val who = p
     val shown = numbers
-    if (who == null || shown == null) Box(Modifier.fillMaxSize().background(L.c.bg)) else CompositionLocalProvider(LocalNumbers provides shown) { content(who) }
+    if (who == null || shown == null) Box(Modifier.fillMaxSize().background(L.c.bg)) else CompositionLocalProvider(LocalNumbers provides shown) {
+        // Another learner is another screen: nothing that was read for the one before stays for a moment under the name of the next.
+        key(who.id) { content(who) }
+    }
 }

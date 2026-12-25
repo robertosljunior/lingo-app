@@ -96,9 +96,11 @@ import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressReading
+import app.lingo.speak.data.LessonDraft
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewTask
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
@@ -129,7 +131,7 @@ private fun WithMic(onLeave: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 fun LessonScreen(p: Profile, id: String, nav: NavHostController) {
     val kit = LocalKit.current
-    val m by produceState<Pair<LearningModule, Int>?>(null, id) { value = kit.study.lessonAt(id) }
+    val m by produceState<Pair<LearningModule, Int>?>(null, p.id, id) { value = kit.study.lessonAt(p, id) }
     m?.let { (lesson, from) -> WithMic({ nav.back() }) { Running(p, lesson, from, nav) } } ?: Box(Modifier.fillMaxSize().background(L.c.bg), Alignment.Center) { CircularProgressIndicator() }
 }
 
@@ -147,14 +149,17 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     var count by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     var calling by remember { mutableStateOf(false) }
+    suspend fun finish() = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed)
     DisposableEffect(Unit) {
         onDispose {
             booth.close()
             kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
-            // Left in the middle: what was done is kept, and the lesson goes on from here another day.
+            // Left in the middle: what was done is kept, and the lesson goes on from here another day. It is asked for at once, so that
+            // whoever opens the lesson again in this very moment waits for it. The last page is only an invitation: there it is done.
             if (step != null && !calling && count > 0) {
-                val at = flow.next
-                kit.scope.launch { kit.study.leaveLesson(p, m, at, evidence, scores, booth.spokenMs, flow.sentencesSaid, flow.owed) }
+                val said = booth.spokenMs
+                val over = step?.kind == StepKind.MINI_CALL
+                kit.scope.launch(start = CoroutineStart.UNDISPATCHED) { if (over) finish() else kit.study.leaveLesson(p, m, began, said) }
             }
         }
     }
@@ -170,11 +175,20 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         booth.hush()
         evidence += found
         r.score?.takeIf { r.key == null || r.key == KeyWord.Verdict.SAID }?.let { scores += it }
-        step = flow.next(r)
+        val following = flow.next(r)
         count++
-        if (step == null) scope.launch {
+        if (following == null) {
+            step = null
             // Whoever closes the screen at this moment has still finished the lesson.
-            points = kit.scope.async { kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed) }.await()
+            scope.launch { points = kit.scope.async { finish() }.await() }
+            return
+        }
+        // Written down first, and only then does the next question come in: whoever loses the phone now loses nothing.
+        val draft = LessonDraft(flow.next, evidence.toList(), scores.toList(), booth.spokenMs, flow.sentencesSaid.toSet(), flow.owed.toSet(), kit.clock())
+        val kept = kit.scope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { kit.study.keepLesson(p, m, began, draft) }.onFailure { BlackBox.note("a aula em curso", it) } }
+        scope.launch {
+            kept.await()
+            step = following
         }
     }
     BackHandler { nav.back() }
@@ -195,7 +209,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
                     calling = true
                     scope.launch {
                         val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                        points = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed)
+                        points = finish()
                         nav.navigate(ringing(call)) { popUpTo<Lesson> { inclusive = true } }
                     }
                 }
@@ -622,6 +636,8 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
         onDispose {
             booth.close()
             kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
+            // What was said counts, also when the rest waits for another time.
+            if (counted > 0 && points == null) kit.scope.launch { kit.study.finishReviews(p, sitting.await(), counted, booth.spokenMs) }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
@@ -690,7 +706,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                         // Read from the screen it was not remembered, however well it was said; and whoever knew it at once may go on practising.
                         val mark = first?.score ?: x?.score?.let { m -> if (shown || first != null) minOf(m, 71) else m }
                         // Silence, noise and skipping say nothing about remembering: the sentence stays in the queue as it was.
-                        kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech, if (mark == null) null else sitting.await())
+                        kit.study.reviewed(p, t, if (x == null) Attempt.Skipped else if (mark == null) Attempt.NotAssessed else Attempt.Scored(mark), x?.speech, if (mark == null) null else sitting.await(), booth.spokenMs)
                         if (mark != null) counted++
                         i++
                     }

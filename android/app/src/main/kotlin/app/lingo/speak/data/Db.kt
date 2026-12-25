@@ -221,8 +221,10 @@ interface LingoDao {
     @Query("SELECT * FROM turn WHERE sessionId = :s ORDER BY position") suspend fun turns(s: Long): List<TurnRow>
     @Query("SELECT * FROM turn WHERE sessionId = :s ORDER BY position") fun turnsFlow(s: Long): Flow<List<TurnRow>>
     @Query("SELECT COUNT(*) FROM turn WHERE sessionId = :s AND position = :position") suspend fun turnsAt(s: Long, position: Int): Int
-    @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'LESSON' AND moduleId = :module AND startedAt = :startedAt LIMIT 1") suspend fun lessonRun(p: Long, module: String, startedAt: Long): SessionRow?
-    @Query("DELETE FROM session WHERE profileId = :p AND kind = 'REVIEW' AND endedAt = 0") suspend fun dropUnfinishedReviews(p: Long)
+    @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'LESSON' AND moduleId = :module AND startedAt = :startedAt AND endedAt > 0 LIMIT 1") suspend fun lessonRun(p: Long, module: String, startedAt: Long): SessionRow?
+
+    /** Lessons and reviews that somebody is in the middle of, or was when the app was closed, see [LessonDraft]. */
+    @Query("SELECT * FROM session WHERE kind != 'CALL' AND endedAt = 0") suspend fun openSittings(): List<SessionRow>
     @Query("SELECT audio FROM turn WHERE audio IS NOT NULL") suspend fun allRecordings(): List<String>
     @Query("SELECT t.audio FROM turn t JOIN session s ON t.sessionId = s.id WHERE s.profileId = :p AND s.endedAt > 0 AND t.audio IS NOT NULL") suspend fun recordingsOf(p: Long): List<String>
     @Query("UPDATE turn SET audio = NULL WHERE sessionId IN (SELECT id FROM session WHERE profileId = :p AND endedAt > 0)") suspend fun forgetAllRecordingsOf(p: Long)

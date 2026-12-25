@@ -126,6 +126,7 @@ class LingoApp : Application() {
         super.onCreate()
         BlackBox.open(this)
         kit = Kit(this)
+        kit.scope.launch { kit.study.settleAll() }
         kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
         kit.engines.qwen.begin(innocent = BlackBox.lastEnd in BlackBox.harmless)
         // The app fell while a model was being opened: a damaged file does that every time, until somebody looks at it.

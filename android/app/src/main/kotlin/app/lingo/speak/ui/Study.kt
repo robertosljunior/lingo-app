@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Badges
@@ -82,6 +85,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -91,7 +95,9 @@ private val PT = Locale.forLanguageTag("pt-BR")
 fun PracticeScreen(p: Profile, nav: NavHostController) {
     val kit = LocalKit.current
     val open by remember(p.id) { kit.dao.openModules(p.id) }.collectAsStateWithLifecycle(emptyList())
-    val due by remember(p.id) { kit.dao.dueCount(p.id, System.currentTimeMillis()) }.collectAsStateWithLifecycle(0)
+    var now by remember { mutableLongStateOf(kit.clock()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { now = kit.clock() }
+    val due by remember(p.id, now) { kit.dao.dueCount(p.id, now) }.collectAsStateWithLifecycle(0)
     val rows by remember(p.id) { kit.dao.skillsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
     val seen = rows.associate { it.skillId to SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) }
     var area by remember { mutableStateOf(SkillArea.SOUNDS) }
@@ -153,6 +159,7 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
     val s = Skills[id] ?: return
     val evidence by remember(id) { kit.dao.evidence(p.id, id) }.collectAsStateWithLifecycle(emptyList())
     var making by remember { mutableStateOf(false) }
+    val waiting by remember(p.id, id) { kit.dao.openModules(p.id).map { all -> all.firstOrNull { it.skillId == id && it.nextStep > 0 } } }.collectAsStateWithLifecycle(null)
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(Modifier.padding(vertical = 12.dp)) { RoundButton(Icons.Back, "Voltar") { nav.back() } }
@@ -173,12 +180,12 @@ fun SkillScreen(p: Profile, id: String, nav: NavHostController) {
                 Panel { mine.forEach { e -> Text(e.said!!, style = T.strong, modifier = Modifier.padding(top = 6.dp)); if (e.better != null && s.area == SkillArea.GRAMMAR) Text(e.better, style = T.body, color = L.c.good) } }
             }
         }
-        BigButton(if (making) "Montando…" else "Começar uma aula", Modifier.fillMaxWidth().padding(vertical = 14.dp), Icons.Play, enabled = !making) {
+        BigButton(if (making) "Montando…" else if (waiting != null) "Continuar a aula" else "Começar uma aula", Modifier.fillMaxWidth().padding(vertical = 14.dp), Icons.Play, enabled = !making) {
             making = true
             scope.launch {
-                val m = kit.study.lesson(p, s)
+                val m = waiting?.id ?: kit.study.lessonFor(p, s)
                 making = false
-                nav.go(Lesson(m.id))
+                nav.go(Lesson(m))
             }
         }
     }
