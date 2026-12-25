@@ -384,7 +384,7 @@ class WithTheApp(unittest.TestCase):
                 assets = os.path.join(android, "app", "src", "main", "assets")
                 subprocess.run(["java", "-Dlingo.assets=" + assets, "-cp", os.path.join(os.environ["BENCH"], "*"), "app.lingo.core.bench.Bench", os.environ["PHONES"], os.path.join(assets, "habits.json"), os.path.join(out, "list.jsonl"), heard], check=True)
                 told = P.told(p, heard, "exam")
-                by = {t["id"]: (told[t["code"]], P.questions(t["text"])[1]) for t in p.pieces}
+                by = {t["item"]: (told[t["code"]], P.questions(t["text"])[1]) for t in p.pieces}
 
                 def marks(item, family, what="marked"):
                     said, asked = by[item]
