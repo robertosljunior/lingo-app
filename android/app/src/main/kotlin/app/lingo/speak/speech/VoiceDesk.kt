@@ -47,10 +47,11 @@ interface Studio : Maker {
  * @param installed whether the files of a kind are whole and here
  * @param others kinds of voices that bring everything they need with them
  * @param spell how the words of a learner's name are written for a voice that reads letters
+ * @param patience how long a voice that somebody asked for may take to its first sound, in milliseconds
  */
 class VoiceDesk(
     private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Studio> = emptyMap(), private val kept: Kept = Kept(),
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val spell: (name: String) -> Map<String, String> = { emptyMap() },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val spell: (name: String) -> Map<String, String> = { emptyMap() }, patience: Long = 6000,
 ) {
     /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
     private val falls = ConcurrentHashMap<Engine, Int>()
@@ -94,14 +95,25 @@ class VoiceDesk(
         override fun usual(person: String): Engine = Voices.ability(person).engine
     }
 
-    private val list = Maker { line, said, ability, wanted, onChunk -> voices.use { it.speak(person(line), if (ability.engine == Engine.POCKET) Names.written(said, written) else said, line.pace, wanted, onChunk) } }
+    /** Who speaks on this call or in this lesson, by one line of each, and what the learner is called. */
+    @Volatile private var cast: List<Line> = emptyList()
+    @Volatile private var called = ""
+
+    /** A kind of voice that has to be opened for the line that is asked for now: if it comes late, that says nothing about how quick it is. */
+    @Volatile private var cold: Engine? = null
+
+    private val list = Maker { line, said, ability, wanted, onChunk -> voices.use { v ->
+        // Also when it only helps out: nobody loses their name because another voice has failed.
+        if (called.isNotEmpty()) v.learn(called)
+        v.speak(person(line), if (ability.engine == Engine.POCKET) Names.written(said, written) else said, line.pace, wanted, onChunk)
+    } }
     private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), Names.written(said, written), line.pace, line.reading, wanted, onChunk) } }
 
     private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others.mapValues { (_, m) -> Maker { line, said, ability, wanted, onChunk -> m.make(line, Names.written(said, written), ability, wanted, onChunk) } }
     private val speaking = Speaking(
-        Router(facts), facts::usual, makers, kept, clock = clock,
+        Router(facts), facts::usual, makers, kept, patience = { patience }, clock = clock,
         failed = { engine, why ->
-            if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else {
+            if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else if (engine != cold) {
                 late[engine] = MOST_LATE
                 others[engine]?.late()
             }
@@ -125,9 +137,21 @@ class VoiceDesk(
     /** On a phone that makes sound more slowly than it is heard, the first pieces wait for the next ones, see [HeadStart]. */
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said {
         val who = choose(line).ability
-        val ratio = (if (who.streams) usually(who.engine) else null) ?: return speaking.say(line, onChunk)
-        val start = HeadStart(ratio, HeadStart.seconds(line.text, line.pace), onChunk)
-        return speaking.say(line, start::take).also { start.rest(); if (start.needed > 0 && !it.kept) BlackBox.note("a voz esperou por %.1f s de som antes de começar".format(java.util.Locale.ROOT, start.needed)) }
+        cold = who.engine.takeIf { if (it == Engine.PHONON) !phonons.loaded else others[it]?.awake == false }
+        val start = HeadStart((if (who.streams) usually(who.engine) else null) ?: 0f, HeadStart.seconds(line.text, line.pace), onChunk)
+        val said = speaking.say(line, start::take)
+        start.rest()
+        if (start.needed > 0 && !said.kept) BlackBox.note("a voz esperou por %.1f s de som antes de começar".format(java.util.Locale.ROOT, start.needed))
+        letGo(line)
+        return said
+    }
+
+    /** Whoever gave way, and will not be asked again by anybody here, does not stay in memory next to the one that helps out. */
+    private suspend fun letGo(line: Line) {
+        // A sentence of the report or of the words, by somebody who was not in the last call, says nothing about who is needed.
+        val by = cast.ifEmpty { return }.takeIf { all -> all.any { it.person == line.person } }?.map { choose(it).engine } ?: return
+        for ((e, studio) in others) if (studio.awake && e !in by) studio.free()
+        if (phonons.loaded && Engine.PHONON !in by) phonons.free()
     }
 
     /**
@@ -152,6 +176,9 @@ class VoiceDesk(
         then()
         changed()
     }
+    /** Whether this learner asked for this kind of voice, which does not mean that it can speak here and now. */
+    fun wished(owner: Long, engine: Engine): Boolean = engine in wishes(owner)
+
     fun choose(line: Line): Choice = speaking.choose(line)
     fun ready(line: Line): Boolean = speaking.ready(line)
 
@@ -160,9 +187,11 @@ class VoiceDesk(
      * reason to stop: its turn passes to the next one when it has to speak.
      */
     suspend fun prepare(lines: List<Line>, name: String) {
-        speaking.begin()
+        called = name
         written = spell(name)
         known = Engine.entries.mapNotNull { e -> usually(e)?.let { e to it } }.toMap()
+        speaking.begin(lines)
+        cast = lines
         val by = lines.groupBy { choose(it).engine }
         val listed = by[Engine.PIPER].orEmpty() + by[Engine.POCKET].orEmpty()
         if (listed.isEmpty()) voices.free() else voices.use { v ->
@@ -177,6 +206,7 @@ class VoiceDesk(
     val awake: Boolean get() = voices.loaded || phonons.loaded || others.values.any { it.awake }
 
     suspend fun free() {
+        cast = emptyList()
         voices.free()
         phonons.free()
         others.values.forEach { it.free() }
@@ -189,6 +219,7 @@ class VoiceDesk(
         late.clear()
         ratios.clear()
         known = emptyMap()
+        cast = emptyList()
         speaking.begin()
     }
 

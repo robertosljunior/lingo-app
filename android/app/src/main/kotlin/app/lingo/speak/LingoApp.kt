@@ -29,9 +29,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -62,7 +64,11 @@ class Kit(val app: Application) {
     init {
         // Another choice, or files that have just come: what was made with the old voices is not played again.
         val here = store.state.map { s -> listOf(Engines.NEW_VOICES, Engines.QWEN).filter { s[it] == PackState.Ready } }
-        scope.launch { combine(settings.newVoices, settings.qwenFor, engines.qwen.memo.state, here) { all -> all.toList() }.distinctUntilChanged().drop(1).collect { engines.desk.changed() } }
+        scope.launch { combine(settings.newVoices, settings.qwenFor, engines.qwen.memo.state, here) { all -> all.toList() }.distinctUntilChanged().drop(1).collectLatest {
+            // Nobody gets another voice in the middle of a call.
+            while (engines.busy) delay(500)
+            engines.desk.changed()
+        } }
     }
     val backup = Backup(dao, together)
     val listener: Listener by lazy { Listener(app) }

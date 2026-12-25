@@ -131,11 +131,15 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     /** People like to hear their own name, and as it is said at home: the packs learn how to say it. */
     @Synchronized
     fun learn(name: String) {
+        if (name == learned) return
+        learned = name
         own = Names.ownWords(name)
         for ((w, p) in own) for ((n, q) in listOf(WordList.ownName(w) to p, WordList.ownName("$w's") to Names.possessive(p))) if (n !in extra) add(n, q)
         lists.values.forEach { it.own = own.keys }
         for (w in SpokenText.words(Names.plain(name))) if (!knows(w)) Names.read(name.split(' ').firstOrNull { Names.plain(it).equals(w, true) } ?: w)?.let { add(w, it) }
     }
+
+    private var learned = ""
 
     /** Who is spoken to, by the words of their name that English would say in another way. */
     private var own: Map<String, Pronunciation> = emptyMap()
@@ -167,13 +171,14 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
         val rate = (tts.sampleRate() * t.pitch).toInt()
         val shake = t.shake.takeIf { it > 0 }?.let { Tremble(rate, it) }
+        val own = pace.coerceIn(PACES)
         for ((i, sentence) in Breath.sentences(text).withIndex()) {
             if (!wanted()) return
-            val made = tts.generateWithConfig(lists.getValue(t.pack.british).write(sentence), GenerationConfig(silenceScale = 1f, speed = t.pace * t.pack.calm * pace / t.pitch, sid = t.id)).samples
+            val made = tts.generateWithConfig(lists.getValue(t.pack.british).write(sentence), GenerationConfig(silenceScale = 1f, speed = t.pace * t.pack.calm * own / t.pitch, sid = t.id)).samples
             val spoken = Breath.trim(made, tts.sampleRate()).let { shake?.apply(it) ?: it }.louder(t.gain)
             // The breath belongs to the sentence that follows: after the last one there is none.
-            val quiet = if (i == 0) 0 else (Breath.BETWEEN * rate / pace).toInt()
-            if (!wanted() || !onChunk(Chunk(if (quiet == 0) spoken else FloatArray(quiet) + spoken, rate))) return
+            val quiet = if (i == 0) 0 else (Breath.BETWEEN * rate / own).toInt()
+            if (!wanted() || !onChunk(Chunk(if (quiet == 0) spoken else FloatArray(quiet) + spoken, rate, pace / own))) return
         }
     }
 
@@ -266,6 +271,9 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     }
 
     companion object {
+        /** What the voices of a list do by themselves without sounding drunk or breathless; the player does the rest. */
+        private val PACES = 0.55f..1.5f
+
         /** How much of a reading is left to chance. With twice as much, as their makers do, they sound less natural: tools/lab/voice_audit.py. */
         private const val CHANCE = 0.333f
 
@@ -274,7 +282,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
         fun ability(id: String): Ability = when (val t = throatOf(id)) {
             is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true)
-            is Throat.Speaker -> Ability(Engine.PIPER, "piper-2-${t.pack}-${t.id}", melts = true, paces = 0.55f..1.5f)
+            is Throat.Speaker -> Ability(Engine.PIPER, "piper-2-${t.pack}-${t.id}", melts = true, paces = PACES)
         }
 
         /**

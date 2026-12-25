@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -32,8 +33,8 @@ fun interface Maker {
     suspend fun make(line: Line, said: String, ability: Ability, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean)
 }
 
-/** Who speaks a line, and why it is not who was asked for. */
-class Choice(val ability: Ability, val asked: Engine, val because: Reason?) {
+/** Who speaks a line, and why it is not who was asked for. @param passed everybody who was wished for more, and what was in the way */
+class Choice(val ability: Ability, val asked: Engine, val because: Reason?, val passed: Map<Engine, Reason> = emptyMap()) {
     val engine: Engine get() = ability.engine
 }
 
@@ -47,14 +48,14 @@ class Router(private val facts: VoiceFacts) {
     fun choose(line: Line, tired: Map<Engine, Reason> = emptyMap()): Choice {
         val usual = facts.usual(line.person)
         val wishes = facts.wanted(line.owner).filter { it != usual }
-        var why: Reason? = null
+        val passed = LinkedHashMap<Engine, Reason>()
         for (e in wishes) {
             val reason = tired[e] ?: facts.obstacle(e, line)
             val ability = if (reason == null) facts.ability(e, line.person) else null
-            if (ability != null) return Choice(ability, wishes.first(), why)
-            why = why ?: reason ?: Reason.NO_VOICE
+            if (ability != null) return Choice(ability, wishes.first(), passed.values.firstOrNull(), passed)
+            passed[e] = reason ?: Reason.NO_VOICE
         }
-        return Choice(checkNotNull(facts.ability(usual, line.person)) { "${line.person} has no voice" }, wishes.firstOrNull() ?: usual, why)
+        return Choice(checkNotNull(facts.ability(usual, line.person)) { "${line.person} has no voice" }, wishes.firstOrNull() ?: usual, passed.values.firstOrNull(), passed)
     }
 }
 
@@ -72,9 +73,15 @@ class Speaking(
 ) {
     private val tired = HashMap<String, Map<Engine, Reason>>()
 
-    /** A new call, lesson or switch: whoever failed may be asked again. */
+    /**
+     * A new call, lesson or switch: whoever failed may be asked again. Who speaks for whom is settled here for all of it, by one line
+     * of everybody: a voice that had no room at the beginning does not come in later, when some other app has been closed.
+     */
     @Synchronized
-    fun begin() = tired.clear()
+    fun begin(lines: List<Line> = emptyList()) {
+        tired.clear()
+        for (l in lines) router.choose(l).passed.let { if (it.isNotEmpty()) tired[l.person] = tired[l.person].orEmpty() + it }
+    }
 
     /** Within one call a person keeps the voice they have: after a failure they stay with the one that helped out. */
     fun choose(line: Line): Choice = router.choose(line, synchronized(this) { tired[line.person].orEmpty() })
@@ -88,7 +95,7 @@ class Speaking(
             val c = choose(line)
             val name = Kept.name(line, c.ability)
             kept.find(name)?.let { clip ->
-                val went = onChunk(clip.chunk())
+                val went = onChunk(clip.chunk(c.ability.left(line.pace)))
                 return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
             }
             val last = c.engine == usual(line.person)
@@ -111,7 +118,9 @@ class Speaking(
         var broken: String? = null
         // Set by the clock of the patience, read by the engine between two pieces.
         val sounded = CompletableDeferred<Unit>()
-        fun wanted() = !stopped && !late && broken == null
+        // Whoever interrupts or hangs up cancels who asked for this line, also while its first pieces are kept back and nobody is offered any.
+        val asked = currentCoroutineContext()[Job]
+        fun wanted() = asked?.isActive != false && !stopped && !late && broken == null
         val ending = try {
             coroutineScope {
                 val watch: Job? = if (!last) launch {

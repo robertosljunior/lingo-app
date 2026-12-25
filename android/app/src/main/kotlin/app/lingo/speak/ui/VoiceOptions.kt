@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lingo.core.people.People
 import app.lingo.core.voice.Engine
@@ -27,6 +29,7 @@ import app.lingo.speak.speech.Engines.Companion.NEW_VOICES
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
 import java.util.Locale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Long enough to hear how somebody breathes and asks, short enough to hear it four times. */
@@ -77,14 +80,19 @@ private fun Compare(p: Profile, other: Engine) {
     val scope = rememberCoroutineScope()
     val booth = remember(p.id) { Booth(kit, p) }
     DisposableEffect(booth) { onDispose(booth::close) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
     val people = remember(p.isChild) { People.cast.filter { it.id in Timbre.CAST && (p.isChild || !it.child) } }
     var at by rememberSaveable { mutableIntStateOf(0) }
     val who = people[at % people.size]
     var note by remember(at) { mutableStateOf<String?>(null) }
-    fun hear(e: Engine) = scope.launch {
-        note = null
-        val said = booth.preview(who, SAMPLE, e)
-        note = if (said == null) "Não consegui tocar essa voz agora." else if (said.kept) null else "Aqui ela começou a falar em ${String.format(Locale.GERMANY, "%.1f", said.firstMs / 1000f)} s."
+    var job by remember { mutableStateOf<Job?>(null) }
+    fun hear(e: Engine) {
+        job?.cancel()
+        job = scope.launch {
+            note = null
+            val said = booth.preview(who, SAMPLE, e)
+            note = if (said != null && !said.kept) "Aqui ela começou a falar em ${String.format(Locale.GERMANY, "%.1f", said.firstMs / 1000f)} s." else if (booth.problem.value != null) "Não consegui tocar essa voz agora." else null
+        }
     }
     Column(Modifier.padding(top = 14.dp)) {
         Text("Compare a voz de ${who.name}", style = T.label)

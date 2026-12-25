@@ -1,5 +1,6 @@
 package app.lingo.core.voice
 
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -94,6 +95,48 @@ class SpeakingTest {
         assertEquals("what this voice cannot show is the plain one", 2, q.asked)
         s.say(line.copy(owner = 1, reading = 1), Heard()::take)
         assertEquals("another reading of the same words", 3, q.asked)
+    }
+
+    /** "Can you say that again, slowly?" A voice with one pace gives the same sound, and the player draws it out more than before. */
+    @Test
+    fun slowlyIsSlowAlsoWhenTheSoundIsThere() = runTest {
+        val q = Fake(0.7f)
+        val s = speaking(Facts(usual, Ability(Engine.QWEN, "qwen-1")), Fake(0.2f), q)
+        s.say(line, Heard()::take)
+        val slow = Heard()
+        val said = s.say(line.copy(pace = 0.7f), slow::take)
+        assertTrue("made once", said.kept && q.asked == 1)
+        assertEquals(0.7f, slow.chunks.single().stretch, 1e-4f)
+        val again = Heard()
+        s.say(line, again::take)
+        assertEquals(1f, again.chunks.single().stretch, 1e-4f)
+    }
+
+    /** What stood in the way when the call began is not asked again at every line: nobody changes their voice because memory became free. */
+    @Test
+    fun whoSpeaksForWhomIsSettledWhenTheCallBegins() {
+        val f = Facts(usual, qwen).apply { obstacle = Reason.NO_ROOM }
+        val s = speaking(f, Fake(0.2f), Fake(0.7f))
+        s.begin(listOf(line))
+        f.obstacle = null
+        s.choose(line).let { assertEquals(Engine.PIPER, it.engine); assertEquals(Reason.NO_ROOM, it.because) }
+        s.begin(listOf(line))
+        assertEquals("the next call finds the room", Engine.QWEN, s.choose(line).engine)
+    }
+
+    /** The first pieces of a slow voice are kept back, and nobody is offered any: whoever hangs up is obeyed all the same. */
+    @Test
+    fun aVoiceThatIsNotHeardYetIsStoppedToo() = runTest {
+        var made = 0
+        val slow = Maker { _, _, _, wanted, onChunk -> while (wanted() && made < 1000) { made++; delay(100); onChunk(Chunk(FloatArray(2400) { 0.5f }, 24_000)) } }
+        val s = Speaking(Router(Facts(usual, qwen)), { Engine.PIPER }, mapOf(Engine.PIPER to slow, Engine.QWEN to slow), Kept(), clock = { testScheduler.currentTime })
+        var given = 0
+        val start = HeadStart(3f, 60f) { given++; true }
+        val job = launch { s.say(line, start::take) }
+        delay(450)
+        job.cancelAndJoin()
+        assertEquals("nothing was given away yet", 0, given)
+        assertTrue("$made pieces", made in 4..6)
     }
 
     @Test

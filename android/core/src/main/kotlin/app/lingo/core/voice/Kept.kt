@@ -5,7 +5,8 @@ class Clip(val pcm: ShortArray, val rate: Int, val stretch: Float) {
     val bytes: Int get() = pcm.size * 2
     val seconds: Float get() = pcm.size / rate.toFloat()
 
-    fun chunk() = Chunk(FloatArray(pcm.size) { pcm[it] / 32768f }, rate, stretch)
+    /** @param stretch what is left for the player at the pace that is asked for now: the same sound serves "slowly" too */
+    fun chunk(stretch: Float = this.stretch) = Chunk(FloatArray(pcm.size) { pcm[it] / 32768f }, rate, stretch)
 
     companion object {
         fun of(parts: List<Chunk>): Clip? {

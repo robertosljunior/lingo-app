@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lingo.core.people.People
 import app.lingo.core.voice.Engine
@@ -178,6 +180,7 @@ internal fun QwenOption(p: Profile) {
     val mobile by remember { kit.settings.mobileData }.collectAsStateWithLifecycle(false)
     val known by studio.memo.state.collectAsStateWithLifecycle()
     val booth = remember(p.id) { Booth(kit, p) }
+    var job by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(booth) {
         onDispose {
             booth.close()
@@ -185,12 +188,13 @@ internal fun QwenOption(p: Profile) {
             kit.scope.launch { if (!kit.engines.busy) studio.free() }
         }
     }
+    // Nobody hears a sentence out of a pocket that was asked for a minute ago.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { job?.cancel(); booth.hush() }
     val people = remember { People.cast.filter { it.id in Qwens.CAST } }
     var at by rememberSaveable { mutableIntStateOf(0) }
     val who = people[at % people.size]
     var note by remember(at) { mutableStateOf<String?>(null) }
     var line by remember { mutableStateOf<Int?>(null) }
-    var job by remember { mutableStateOf<Job?>(null) }
 
     /** One thing at a time: whatever begins ends the one before, also in the middle of a word. */
     fun begin(work: suspend () -> Unit) {

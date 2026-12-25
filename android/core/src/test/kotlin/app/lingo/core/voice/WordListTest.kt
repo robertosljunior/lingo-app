@@ -63,6 +63,12 @@ class WordListTest {
         assertEquals(listOf("It costs 3.50.", "No, wait"), Breath.sentences("It costs 3.50. No, wait"))
         assertEquals(listOf("So...", "yes."), Breath.sentences("So... yes."))
         assertEquals(emptyList<String>(), Breath.sentences("...!"))
+        // A point that ends nothing: nobody breathes between "Mr." and "Smith".
+        for (whole in listOf("Good morning, Mr. Smith.", "Dr. Lee and Mrs. Hall live in St. Louis.", "We open at 8 a.m. on Monday.", "It's room No. 5.", "Look at lingo.app today."))
+            assertEquals(listOf(whole), Breath.sentences(whole))
+        assertEquals(listOf("It was 8 p.m.", "We left."), Breath.sentences("It was 8 p.m. We left."))
+        assertEquals(listOf("No.", "I'm fine."), Breath.sentences("No. I'm fine."))
+        assertEquals(listOf("I saw it.", "So did he!"), Breath.sentences("I saw it. So did he!"))
     }
 
     @Test

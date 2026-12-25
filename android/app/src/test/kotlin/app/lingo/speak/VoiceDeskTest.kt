@@ -1,5 +1,6 @@
 package app.lingo.speak
 
+import android.media.AudioTrack
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Ending
@@ -8,6 +9,7 @@ import app.lingo.core.voice.Line
 import app.lingo.core.voice.Maker
 import app.lingo.core.voice.Purpose
 import app.lingo.core.voice.Reason
+import app.lingo.core.voice.WordList
 import app.lingo.speak.speech.Phonons
 import app.lingo.speak.speech.Slot
 import app.lingo.speak.speech.Studio
@@ -17,6 +19,8 @@ import app.lingo.speak.speech.Networks
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.Senses
 import java.io.File
+import java.util.Collections
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +32,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAudioTrack
 
 /** Who speaks on a phone: everything that is said asks the same desk, and a voice on trial can never take the talk down. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,9 +48,9 @@ class VoiceDeskTest {
     private val networks by lazy { Networks(kit.app.assets) { File(kit.app.filesDir, "nowhere/$it").apply { parentFile!!.mkdirs() } } }
 
     /** The new voices of this phone have damaged files: they never open, unless [others] stand in for them. */
-    private fun desk(others: Map<Engine, Studio> = emptyMap(), clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
+    private fun desk(others: Map<Engine, Studio> = emptyMap(), patience: Long = 6000, clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
         Slot("vozes") { Voices(networks, File(kit.app.filesDir, "voices"), kit.app.cacheDir.apply { mkdirs() }, 2, { kit.knowledge.homographs }) { kit.knowledge.lexicon } },
-        Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock,
+        Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock, patience = patience,
     )
 
     private fun VoiceDesk.said(l: Line) = runBlocking { val chunks = ArrayList<Chunk>(); say(l) { chunks += it; true } to chunks }
@@ -223,6 +230,88 @@ class VoiceDeskTest {
         assertEquals(List(3) { "made" } + List(3) { "heard" }, order)
         assertEquals(Engine.QWEN, said.spoke)
         assertEquals("a preview turns nothing on", Engine.POCKET, d.choose(line).engine)
+    }
+
+    /** The new voice gives way, and the usual one says the name as at home, although nobody had prepared it for this call. */
+    @Test
+    fun whoeverHelpsOutKnowsTheNameToo() {
+        wish = listOf(Engine.QWEN)
+        val d = desk(mapOf(Engine.QWEN to Pretending { _, _, _, _, _ -> error("broken") }))
+        runBlocking { d.prepare(listOf(line), "João") }
+        World.made.clear()
+        d.said(line.copy(person = "olivia", text = "Hi, João!", said = "Hi, João!"))
+        assertEquals("the list has the name under a name of its own", listOf("Hi, ${WordList.ownName("joao")}!"), World.made.toList())
+    }
+
+    /** One and a half gigabytes do not stay next to the voice that helps out. */
+    @Test
+    fun aVoiceThatGaveWayGivesBackItsMemory() {
+        wish = listOf(Engine.QWEN)
+        var broken = false
+        val q = Pretending { _, _, _, _, onChunk -> if (broken) error("broken"); onChunk(sound) }
+        val d = desk(mapOf(Engine.QWEN to q))
+        val two = listOf(line, line.copy(person = "marcus"))
+        runBlocking { d.prepare(two, "Ana") }
+        d.said(line)
+        assertTrue(q.awake)
+        broken = true
+        d.said(line.copy(text = "One.", said = "One."))
+        assertTrue("Marcus may still speak with it", q.awake)
+        d.said(two[1].copy(text = "Two.", said = "Two."))
+        assertFalse("nobody here will ask it again", q.awake)
+    }
+
+    /** It had to be opened first, and came too late for one line: that says nothing about how quick it is. */
+    @Test
+    fun aColdStartIsNoProofOfSlowness() {
+        wish = listOf(Engine.QWEN)
+        val q = Pretending { _, _, _, wanted, onChunk -> while (wanted()) delay(20); onChunk(sound) }
+        val d = desk(mapOf(Engine.QWEN to q), patience = 200)
+        assertEquals(Engine.POCKET, d.said(line).first.spoke)
+        assertEquals("nothing is written down against it", 0, q.late)
+        assertEquals("another person may try", Engine.QWEN, d.choose(line.copy(person = "marcus")).engine)
+        q.awake = true
+        d.said(line.copy(person = "marcus"))
+        assertEquals("awake and still too late", 1, q.late)
+    }
+
+    /** Listening to a sentence takes as long as it lasts. That is no time of making it, and never spent on the thread of the screen. */
+    @Test
+    @Config(sdk = [35], shadows = [PretendVoice::class, SlowTrack::class])
+    fun listeningIsNoWork() = runBlocking {
+        var inHere = 0L
+        SlowTrack.threads.clear()
+        kit.senses = object : Senses by kit.senses {
+            override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): app.lingo.core.voice.Said {
+                val t = System.nanoTime()
+                repeat(5) { onChunk(sound) }
+                inHere = (System.nanoTime() - t) / 1_000_000
+                return app.lingo.core.voice.Said(Engine.PIPER, Engine.PIPER, null, "", false, Ending.Whole, 1, inHere, 1f)
+            }
+        }
+        val booth = Booth(kit, newProfile())
+        val t = System.nanoTime()
+        booth.say(app.lingo.core.people.People["olivia"], "Hello there.")
+        val whole = (System.nanoTime() - t) / 1_000_000
+        assertTrue("the voice stood still for $inHere ms", inHere < 100)
+        assertTrue("and the sentence was heard to its end, $whole ms", whole >= 900)
+        assertTrue("${SlowTrack.threads}", SlowTrack.threads.isNotEmpty() && Thread.currentThread().name !in SlowTrack.threads)
+        booth.close()
+    }
+
+    /** A loudspeaker that takes a tenth of a second for whatever it is given, as a full one does. */
+    @Implements(AudioTrack::class)
+    class SlowTrack : ShadowAudioTrack() {
+        @Implementation
+        fun write(pcm: FloatArray, offset: Int, size: Int, mode: Int): Int {
+            threads += Thread.currentThread().name
+            Thread.sleep(100)
+            return size
+        }
+
+        companion object {
+            val threads: MutableSet<String> = Collections.synchronizedSet(HashSet())
+        }
     }
 
     @Test

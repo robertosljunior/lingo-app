@@ -144,6 +144,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     DisposableEffect(Unit) {
         onDispose {
             booth.close()
+            kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
             // Left in the middle: what was done is kept, and the lesson goes on from here another day.
             if (step != null && !calling && count > 0) {
                 val at = flow.next
@@ -152,7 +153,10 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
-    LaunchedEffect(Unit) { kit.scope.launch { kit.engines.warmEars(); kit.engines.phones.warm() } }
+    LaunchedEffect(Unit) {
+        kit.scope.launch { kit.engines.warmEars(); kit.engines.phones.warm() }
+        kit.scope.launch { booth.wake(teacher) }
+    }
 
     // A step leaves its evidence when the learner moves on, not at each recording: trying ten times is one occasion.
     fun advance(r: StepResult, found: List<Evidence>) {
@@ -574,7 +578,13 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
     var i by remember { mutableIntStateOf(0) }
     var counted by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
-    DisposableEffect(Unit) { onDispose { booth.close() } }
+    DisposableEffect(Unit) {
+        kit.scope.launch { booth.wake(teacher) }
+        onDispose {
+            booth.close()
+            kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {

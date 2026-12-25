@@ -30,6 +30,11 @@ import app.lingo.speak.speech.Sound
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,18 +164,50 @@ class Booth(private val kit: Kit, private val who: Profile) {
     suspend fun preview(p: Person, text: String, engine: Engine, reading: Int = 0): Said? =
         alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.preview(engine, line(p, text, slow = false, natural = false).copy(purpose = Purpose.PREVIEW, reading = reading), it) } }
 
-    private suspend fun <R> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R {
-        var open = false
-        val said = make { chunk ->
-            if (!open && current()) {
-                open = true
-                speaker.open(chunk.rate, chunk.stretch)
+    /**
+     * The voice makes the sound on one side and the player takes it on the other. In one line of work the voice would stand still while
+     * its pieces are heard: it could never be ahead, and its time would count the listening too. Never on the thread of the screen.
+     * Null when somebody stopped it.
+     */
+    private suspend fun <R : Any> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R? = coroutineScope {
+        val parts = Channel<Chunk>(Channel.UNLIMITED)
+        val player = launch(Dispatchers.IO) {
+            var open = false
+            for (c in parts) {
+                if (!current()) break
+                if (!open) {
+                    open = true
+                    speaker.open(c.rate, c.stretch)
+                }
+                if (!speaker.write(c.pcm)) break
             }
-            current() && speaker.write(chunk.pcm)
+            if (open && current()) speaker.finish()
         }
-        if (current()) speaker.finish()
-        return said
+        val maker = async {
+            try {
+                make { c -> current() && parts.trySend(c).isSuccess }
+            } finally {
+                parts.close()
+            }
+        }
+        // Whoever stops the sound does not wait for the rest of the sentence to be made.
+        val guard = launch {
+            while (current()) delay(40)
+            maker.cancel()
+        }
+        try {
+            maker.await().also { player.join() }
+        } catch (e: CancellationException) {
+            // Only the sentence was cancelled, or everything around it as well?
+            ensureActive()
+            null
+        } finally {
+            guard.cancel()
+        }
     }
+
+    /** Wakes the voice that will teach here, so that the first sentence does not wait for it. */
+    suspend fun wake(p: Person) = kit.engines.desk.prepare(listOf(line(p, "Hello there.", slow = false, natural = false)), who.name)
 
     private fun line(p: Person, text: String, slow: Boolean, natural: Boolean) = Line(
         p.id, text, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, if (slow) minOf(SLOWLY, who.voiceSpeed * 0.82f) else who.voiceSpeed,

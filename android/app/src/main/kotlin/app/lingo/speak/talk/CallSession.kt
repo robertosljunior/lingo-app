@@ -25,6 +25,7 @@ import app.lingo.core.speech.Heard
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.TurnDetector
 import app.lingo.core.voice.Direction
+import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Line
 import app.lingo.core.voice.Moment
 import app.lingo.core.voice.Purpose
@@ -37,6 +38,7 @@ import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.Collections
 import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -334,6 +336,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         upright = kit.settings.speakingUp(who.id).first()
         expressive = kit.settings.expressive(who.id).first()
         val began = System.currentTimeMillis()
+        // What is left of a lesson: the talk comes first, and that voice again only if there is room next to it.
+        engines.qwen.free()
         minded = engines.hasMind && engines.roomForMind()
         val roomy = minded
         // Awake and without room for the others: it goes back before the voices and the ears come in.
@@ -344,8 +348,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             engines.phones.free()
             engines.grammar.free()
         }
+        val awake = CompletableDeferred<Unit>()
         val ready = listOf(
             launch {
+                // A voice that takes as much memory as the language model asks for its room when that one is in its place.
+                if (minded && engines.desk.wished(who.id, Engine.QWEN)) awake.await()
                 engines.desk.prepare(people.map { line(it, "") }, who.name)
             },
             launch { engines.warmEars() },
@@ -361,6 +368,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else {
             (if (minded) awaken { MindPartner(it.call(Prompts.persona(scenario, learner), scenario.opener), scenario, learner, if (who.minutesPerDay >= 20) VERY_LONG_CALL else LONG_CALL) } else null) ?: GuidedPartner(scenario, who.name, scene, engines.knowledge.meaning)
         }
+        awake.complete(Unit)
         ready.joinAll()
         val gasped = minded && engines.gasping()
         if (gasped) {
