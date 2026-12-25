@@ -7,6 +7,7 @@ import app.lingo.core.TestData
 import app.lingo.core.content.Decency
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Habit
@@ -83,6 +84,8 @@ object Bench {
         val kept: List<List<Int>>? = null,
         /** The words that could touch the one before them, as far as the text goes: only there does the app have anything to say about joining. */
         val links: List<Int> = emptyList(),
+        /** The mark of the sounds, had other silences been forgiven; only when it was asked for (-Dlingo.pauses=1). */
+        val forgiven: Map<String, Int>? = null,
     )
 
     /** The numbers of the sounds, one row after the other, in the order of the machine. */
@@ -140,7 +143,7 @@ object Bench {
         }
     }
 
-    private fun judge(item: Item, pcm: FloatArray, post: PhonePosteriors, assessor: PronunciationAssessor, inside: List<Inside> = emptyList(), numbers: Numbers? = null): Row {
+    private fun judge(item: Item, pcm: FloatArray, post: PhonePosteriors, assessor: PronunciationAssessor, inside: List<Inside> = emptyList(), numbers: Numbers? = null, others: Map<String, PronunciationAssessor> = emptyMap()): Row {
         val slips = HashMap<Int, ArrayList<Triple<Habit, Double, FloatArray?>>>()
         val vowels = HashMap<Pair<Int, Boolean>, Double>()
         val witness = object : Witness {
@@ -188,7 +191,8 @@ object Bench {
                 listOf(w, k, n.add(a.signs!![i], inside.flatMap { listOf(it.of(line.spans, i), it.of(line.spans, i, REACH)) }.map { it ?: return@mapNotNull null }))
             }
         }
-        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words, kept = kept, links = places)
+        val forgiven = others.mapValues { (_, o) -> (o.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed).scores.pronunciation }.ifEmpty { null }
+        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words, kept = kept, links = places, forgiven = forgiven)
     }
 
     @JvmStatic
@@ -200,7 +204,11 @@ object Bench {
         val workers = Runtime.getRuntime().availableProcessors()
         val session = env.createSession(model, OrtSession.SessionOptions().apply { setIntraOpNumThreads(1); setInterOpNumThreads(1) })
         val linking = Linking(checkNotNull(TestData.links), TestData.asset("links.json").readText())
-        val assessor = PronunciationAssessor(TestData.lexicon, Calibration.parse(TestData.asset("calibration.json").readText()), Habits.parse(File(habits).readText()), "bench", linking, TestData.homographs)
+        val calibration = Calibration.parse(TestData.asset("calibration.json").readText())
+        val rules = Habits.parse(File(habits).readText())
+        val assessor = PronunciationAssessor(TestData.lexicon, calibration, rules, "bench", linking, TestData.homographs)
+        val others = if (System.getProperty("lingo.pauses") == null) emptyMap() else mapOf("none" to emptySet(), "ideas" to setOf(Breaths.Stop.IDEA), "all" to Breaths.Stop.entries.toSet())
+            .mapValues { (_, f) -> PronunciationAssessor(TestData.lexicon, calibration, rules, "bench", null, TestData.homographs, f) }
         checkNotNull(TestData.ear)
         val folder = File(list).absoluteFile.parentFile
         val items = File(list).readLines().filter { it.isNotBlank() }.map { json.decodeFromString<Item>(it) }
@@ -211,7 +219,7 @@ object Bench {
                 pool.submit {
                     val pcm = wav(File(folder, item.wav))
                     val inside = if (numbers == null) null else ArrayList<Inside>()
-                    val row = json.encodeToString(judge(item, pcm, posteriors(env, session, pcm, inside), assessor, inside.orEmpty(), numbers))
+                    val row = json.encodeToString(judge(item, pcm, posteriors(env, session, pcm, inside), assessor, inside.orEmpty(), numbers, others))
                     synchronized(w) { w.append(row).append('\n') }
                     done.incrementAndGet().let { if (it % 100 == 0) println("$it of ${items.size}") }
                 }

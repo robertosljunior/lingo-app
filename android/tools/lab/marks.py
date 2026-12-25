@@ -43,6 +43,7 @@ def follow(a, b, who, rng, draws=1000):
 def main(out, names):
     rng = np.random.default_rng(5)
     by, other, example, blamed = collections.defaultdict(list), collections.Counter(), [], [collections.Counter(), collections.Counter()]
+    choice = collections.defaultdict(list)
     for n in names:
         old, new = ({r["id"]: r for r in rows(os.path.join(n, x, "heard.jsonl"))} for x in ("before", "after"))
         for i in rows(os.path.join(n, "after", "list.jsonl")):
@@ -63,6 +64,8 @@ def main(out, names):
                             if not v.startswith("GOOD"):
                                 count[w["w"].lower(), k, p, v, heard] += 1
             by[group].append((str(i.get("who")), [a[k] for k in MARKS], [b[k] for k in MARKS], [10 * i["marks"][k] for k in MARKS] if i.get("marks") else None))
+            if b.get("forgiven"):
+                choice[group].append((str(i.get("who")), {**b["forgiven"], "ideas and searches": b["pronunciation"]}, 10 * i["marks"]["pronunciation"] if i.get("marks") else None))
     R = {"verdicts": {f"{g}, {k}": v for (g, k), v in sorted(other.items())}, "marks": {}}
     print(R["verdicts"])
     for g, some in by.items():
@@ -78,6 +81,18 @@ def main(out, names):
                     r["those that moved: teachers"], r["those that moved: difference, 95%"] = follow([a[moved, k], b[moved, k]], t[moved], who[moved], rng)
             R["marks"][f"{g}, {m}"] = r
             print(f"{g:9s} {m:14s} " + ", ".join(f"{x}: {y}" for x, y in r.items()))
+    # Which silences should cost nothing in the mark of the sounds: none, those between ideas, a single search as well, or all.
+    for g, some in choice.items():
+        who = np.array([w for w, _, _ in some])
+        marks = {k: np.array([m[k] for _, m, _ in some], float) for k in ("none", "ideas", "ideas and searches", "all")}
+        r = {k: {"mean": round(float(v.mean()), 1), "lower than without any pause, by 3 or more": int((v <= marks["all"] - 3).sum())} for k, v in marks.items()}
+        if some[0][2] is not None:
+            t = np.array([x for _, _, x in some], float)
+            for k in ("ideas", "ideas and searches", "all"):
+                both, r[k]["difference to none, 95%"] = follow([marks["none"], marks[k]], t, who, rng)
+                r["none"]["follows the teachers"], r[k]["follows the teachers"] = both
+        R.setdefault("forgiven", {})[g] = r
+        print(f"forgiven, {g}, {len(some)} sentences: " + "; ".join(f"{k}: {v}" for k, v in r.items()))
     print("\nsounds that natives are blamed for:", [sum(c.values()) for c in blamed], "before and after")
     for k, n in blamed[1].most_common(70):
         print("  ", n, *k)

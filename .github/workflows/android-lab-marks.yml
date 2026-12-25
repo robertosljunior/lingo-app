@@ -104,7 +104,7 @@ jobs:
             python $LAB/habits.py natives libri $A/lexicon.bin "heard/$PART/after" 1600 $n 2
           fi
           for v in before after; do
-            java -Xmx10g -Dlingo.assets=$A -cp "both/$v/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/$PART/after/list.jsonl" "heard/$PART/$v/heard.jsonl"
+            java -Xmx10g -Dlingo.assets=$A -Dlingo.pauses=1 -cp "both/$v/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/$PART/after/list.jsonl" "heard/$PART/$v/heard.jsonl"
           done
           rm heard/$PART/after/*.wav
       - uses: actions/upload-artifact@v4
