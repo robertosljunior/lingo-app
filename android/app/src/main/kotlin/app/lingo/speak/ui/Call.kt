@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -393,8 +395,8 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
     val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky)).focusProperties { onEnter = { if (!begun && talking && v.phase != CallPhase.WRITING) { begun = true; bar.requestFocus() } } }.focusGroup()) {
         val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
-        // Next to a hint there have to be two lines of the question, however large the letters are.
-        val captionHeight = if (!hinting) maxHeight * 0.2f else maxOf(maxHeight * 0.26f, with(LocalDensity.current) { T.speech.lineHeight.toDp() * 2 + T.small.lineHeight.toDp() + T.strong.lineHeight.toDp() * 2 } + 44.dp)
+        // Next to a hint there have to be two lines of the question, however large the letters are, and whatever word was just explained.
+        val captionHeight = if (!hinting) maxHeight * 0.2f else maxOf(maxHeight * 0.26f, with(LocalDensity.current) { T.speech.lineHeight.toDp() * 2 + T.small.lineHeight.toDp() + T.strong.lineHeight.toDp() * (if (v.note == null) 2 else 3) } + 52.dp)
         val stageHeight = with(LocalDensity.current) { tableHeight(maxHeight, cast.size, (T.speech.lineHeight * GROUP_LETTERS).toDp(), T.small.lineHeight.toDp(), T.label.lineHeight.toDp()) }
         // Large letters on a small phone: what is said needs every bit of room that signs and gaps can spare.
         val tight = tight() || maxHeight < 680.dp
@@ -482,6 +484,7 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
 }
 
 /** What was said, by whom, and whatever helps to answer it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines, speaking: Set<String>, modifier: Modifier, hands: CallHands) {
     val group = s.isGroup
@@ -515,14 +518,14 @@ private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines,
             LaunchedEffect(v.hints, size, room) { if (size != IntSize.Zero) here.bringIntoView() }
             Column(Modifier.padding(top = 10.dp).onSizeChanged { size = it }.bringIntoViewRequester(here).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = 9.dp)) {
                 Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
-                Buttons(Modifier.padding(top = 2.dp)) { v.hints.forEach { Text(it, style = T.strong, color = Color.White) } }
+                FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(2.dp)) { v.hints.forEach { Text(it, style = T.strong, color = Color.White) } }
             }
         }
     }
 }
 
 /** How much of the place for the words fades out where they go on beyond its edge. */
-private val EDGE = 26.dp
+private val EDGE = 14.dp
 
 /** Lines at the edge of their place fade out, instead of being cut in half. @param above how much of the text is over the upper edge, @param below the same at the lower one */
 private fun Modifier.fading(above: () -> Int, below: () -> Int): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
