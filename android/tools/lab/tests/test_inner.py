@@ -39,7 +39,13 @@ def folder(home, name, kind, people, rng, planted, part, sentences=60):
             truth.append([sounds, marks, 5])
             words.append({"w": text.split()[k], "little": False, "score": 50, "said": [], "hard": [], "sounds": told, "slips": [], "kin": [{"TH": "snd.th", "IH": "snd.ih_iy"}.get(p, "snd.sk") for p in sounds]})
         truth.append([["K"], [2.0], 10])
-        words.append({"w": text.split()[2], "little": False, "score": 90, "said": [], "hard": [], "sounds": ["K 90 GOOD -"], "slips": [], "kin": ["snd.sk"]})
+        # Now and then a word that no dictionary has: its numbers are kept, and nobody judged it.
+        known = n % 5 > 0
+        if not known:
+            kept.append([2, 0, len(signs)])
+            signs.append(rng.normal(0, 1, 131))
+            inner.append(rng.normal(0, 1, (1, 2, 1024)))
+        words.append({"w": text.split()[2], "little": False, "score": 90 if known else None, "said": [], "hard": [], "sounds": ["K 90 GOOD -"] if known else [], "slips": [], "kin": ["snd.sk"] if known else []})
         i = {"id": f"{name}-{n + 1}", "wav": "", "text": text, "kind": kind, "who": who, "part": part}
         items.append({**i, **({"child": n % 4 == 0, "truth": truth, "marks": {}} if kind == "learner" else {"style": "clean", "session": "1"})})
         rows.append({"id": i["id"], "overall": 80, "words": words, "kept": kept})

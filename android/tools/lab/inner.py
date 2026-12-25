@@ -134,6 +134,8 @@ def gather(folders, clean=True):
             truth = {(c.word, c.spot): c for c in J.cases(item, row, at_home) if c.spot is not None} if kind != "swap" else {}
             for w, k, at in row["kept"]:
                 q = words[w]
+                if not q["sounds"]:
+                    continue  # a word that no dictionary has was guessed from its letters: nobody is judged by it
                 sound = q["sounds"][k].split()
                 alarm, habit, sampled = not sound[2].startswith("GOOD"), None, item.get("keep", 1.0)
                 if kind == "swap":
