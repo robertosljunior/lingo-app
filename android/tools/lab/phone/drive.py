@@ -106,7 +106,7 @@ def put_models(catalog, mind):
     os.makedirs("models", exist_ok=True)
     for p in json.load(open(catalog, encoding="utf8"))["packs"]:
         # What somebody has to ask for is only there when this phone is to try it.
-        if p["id"] == "mind" and not mind or p["id"] == "new-voices" and "--new-voices" not in sys.argv:
+        if p["id"] == "mind" and not mind or p["id"] == "new-voices" and "--new-voices" not in sys.argv or p.get("manual"):
             continue
         for f in p["files"]:
             here = os.path.join("models", f["sha256"])
@@ -554,6 +554,160 @@ def usual(watch, mind, recordings):
     return ok, trials
 
 
+def airplane():
+    # Some emulators need to be told more than once.
+    for _ in range(8):
+        sh("cmd connectivity airplane-mode enable; svc wifi disable; svc data disable")
+        time.sleep(2)
+        plane, silent = sh("settings get global airplane_mode_on").strip(), "bytes from" not in sh("ping -c 2 -W 2 8.8.8.8")
+        offline = silent and not sh("dumpsys connectivity | grep 'Active default network: [0-9]'").strip()
+        if offline:
+            break
+    note("airplane mode", plane, "- nothing reaches the internet:", offline)
+    return offline
+
+
+def until(*texts, wait):
+    """Waits for the first of [texts], and brings it into sight when it is below the edge."""
+    end = time.time() + wait
+    while time.time() < end:
+        n = find(*texts)
+        if n is not None:
+            return n
+        time.sleep(3)
+    note("waited in vain for", texts)
+    shot("waited-" + re.sub(r"\W+", "-", texts[0]))
+    return None
+
+
+def seek(*texts, times=20):
+    """Goes down the screen until one of [texts] is there."""
+    for _ in range(times):
+        n = find(*texts)
+        if n is not None:
+            return n
+        scroll()
+    note("nowhere on the screen:", texts)
+    shot("sought-" + re.sub(r"\W+", "-", texts[0]))
+    return None
+
+
+def switch(name):
+    """The state of the switch that belongs to [name]: (on, may be touched)."""
+    for n in nodes():
+        if n.get("checkable") == "true" and any(name in (c.get("text") or "") for c in n.iter("node")):
+            return n.get("checked") == "true", n.get("enabled") == "true"
+    return None
+
+
+def experiment(watch):
+    """
+    The experiment of the options as somebody would try it: asked for, fetched by the app itself, stopped and taken up again; then
+    without the internet it is compared, measured on this phone, and in the end taken away. What it did is read from the diary.
+    """
+    r = {}
+    models = f"run-as {APP} sh -c 'du -sk files/models/qwen 2>/dev/null'"
+    r["nothing of it is here before somebody asks"] = not sh(models).strip()
+    tap("Hoje")
+    tap("Perfil e opções", "Opções", wait=15)
+    if seek("812 MB") is None:
+        return {**r, "the experiment is in the options": False}
+    tap("812 MB", wait=5)
+    seek("Baixar agora", times=3)
+    shot("qwen-asks")
+    r["it asks before it fetches"] = find("Baixar não liga a voz") is not None and not sh(models).strip()
+    watch.stage = "qwen, download"
+    tap("Baixar agora", wait=10)
+    until("Baixando", wait=60)
+    time.sleep(12)
+    shot("qwen-coming")
+    tap("Parar", wait=10)
+    time.sleep(3)
+    before = sh(models).split()[:1]
+    r["it can be stopped and taken up again"] = until("Continuar a baixar", wait=20) is not None
+    shot("qwen-stopped")
+    tap("Continuar a baixar", wait=10)
+    seek("Baixar agora", times=3)
+    tap("Baixar agora", wait=10)
+    began = time.time()
+    ready = until("Medir neste celular", wait=2400) is not None
+    note("downloaded and checked in", round(time.time() - began), "s, after", before, "kB before the stop; now", sh(models).split()[:1])
+    r["the app fetched and checked it by itself"] = ready
+    if not ready:
+        return r
+    offline = airplane()
+    r["without the internet"] = offline
+    seek("Usar voz Qwen", times=5)
+    r["it cannot be turned on before it was measured"] = switch("Usar voz Qwen") == (False, False)
+    watch.stage = "qwen, compare"
+    shot("qwen-ready")
+    tap("A de hoje", wait=10)
+    until("Falou o", wait=120)
+    tap("A do Qwen", wait=10)
+    r["it speaks"] = until("Falou o Qwen3-TTS", wait=300) is not None
+    shot("qwen-spoke")
+    watch.stage = "qwen, measure"
+    tap("Medir neste celular", wait=10)
+    time.sleep(4)
+    shot("qwen-measures")
+    until("serve só para comparar", "dá conta: ela começa", "não funcionou bem", "medir até o fim", wait=900)
+    shot("qwen-measured")
+    found = re.findall(r"voz Qwen medida neste celular: (.*)", log())
+    r["what this phone can do with it"] = found[-1] if found else None
+    state, fits = switch("Usar voz Qwen"), bool(found) and found[-1].startswith("CALLS")
+    r["it can be turned on only if it keeps up"] = state == (False, fits)
+    if found and not fits:
+        # As if this phone were quick enough, to see what happens when it is not: the switch, a real call, holes, and the way back.
+        watch.stage = "qwen, call"
+        pretend(watch, r)
+    watch.stage = "qwen, goodbye"
+    seek("Apagar do celular", times=6)
+    tap("Apagar do celular", wait=10)
+    seek("Ela sai de todos os perfis", times=3)
+    seek("Agora não", times=2)
+    shot("qwen-goodbye")
+    tap("Apagar", wait=10, exact=True)
+    time.sleep(6)
+    size = (sh(f"run-as {APP} sh -c 'find files/models/qwen -type f 2>/dev/null | wc -l'").split() or ["0"])[0]
+    r["its files go when somebody says so"] = size == "0" and until("Baixar para comparar", wait=20) is not None
+    shot("qwen-gone")
+    return r
+
+
+def pretend(watch, r):
+    """Writes into the notes of the app that it was quick here, turns it on, and calls."""
+    prefs = f"/data/data/{APP}/shared_prefs/qwen.xml"
+    text = sh(f"run-as {APP} cat {prefs}")
+    sh(f"am force-stop {APP}")
+    time.sleep(2)
+    changed = re.sub(r'(name="fit">)[A-Z]+', r"\1CALLS", text)
+    subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > {prefs}'"], input=changed.encode("utf8"), timeout=60)
+    sh(f"am start -n {APP}/.MainActivity")
+    time.sleep(12)
+    tap("Hoje", wait=60)
+    tap("Perfil e opções", "Opções", wait=15)
+    seek("Usar voz Qwen")
+    tap("Usar voz Qwen (beta)", wait=10)
+    time.sleep(3)
+    shot("qwen-on")
+    r["pretending that it is quick: it can be turned on"] = switch("Usar voz Qwen") == (True, True)
+    sh("input keyevent BACK")
+    time.sleep(2)
+    began = len(log())
+    answer_suggested()
+    r["pretending that it is quick: the call ends well"] = talk(watch, "qwen-call", 4)
+    said = [" ".join(x for x in q if x) for q in re.findall(r"voz: pedida (\w+), falou (\w+)(?: \((\w+)\))?", log()[began:])]
+    r["pretending that it is quick: who spoke"] = {k: said.count(k) for k in dict.fromkeys(said)}
+    tap("Fechar") or sh("input keyevent BACK")
+    time.sleep(3)
+    tap("Hoje")
+    tap("Perfil e opções", "Opções", wait=15)
+    seek("Usar voz Qwen")
+    shot("qwen-after-the-call")
+    text = find("Ligada, mas agora fala a voz de hoje", "Ligada para este perfil")
+    r["and afterwards the options say"] = text.get("text") if text is not None else None
+
+
 def main():
     global OUT
     apk, catalog, recordings, OUT = sys.argv[1:5]
@@ -566,18 +720,10 @@ def main():
     for f in sorted(os.listdir(recordings)):
         with open(os.path.join(recordings, f), "rb") as i:
             subprocess.run(["adb", "exec-in", f"run-as {APP} sh -c 'cat > files/mic/{f}'"], stdin=i, timeout=60, check=True)
-    # From here on there is no internet: everything has to happen on the phone.
     # An emulator has a keyboard of its own and hides the one on the screen, which on a phone covers half of it.
     sh("settings put secure show_ime_with_hard_keyboard 1")
-    # Some emulators need to be told more than once.
-    for _ in range(8):
-        sh("cmd connectivity airplane-mode enable; svc wifi disable; svc data disable")
-        time.sleep(2)
-        plane, silent = sh("settings get global airplane_mode_on").strip(), "bytes from" not in sh("ping -c 2 -W 2 8.8.8.8")
-        offline = silent and not sh("dumpsys connectivity | grep 'Active default network: [0-9]'").strip()
-        if offline:
-            break
-    note("airplane mode", plane, "- nothing reaches the internet:", offline)
+    # From here on there is no internet: everything has to happen on the phone. Only the experiment is fetched by the app itself.
+    offline = "--qwen" not in sys.argv and airplane()
     adb("logcat", "-G", "8M")
     adb("logcat", "-c")
     watch = Watch()
@@ -618,7 +764,9 @@ def main():
     shot("home")
 
     voices = new_voices() if "--new-voices" in sys.argv else {}
-    if "--long" in sys.argv:
+    if "--qwen" in sys.argv:
+        ok, trials = [], experiment(watch)
+    elif "--long" in sys.argv:
         answer_suggested()
         ok, trials = [long_talk(watch)], {}
     else:
@@ -630,7 +778,7 @@ def main():
     kills = [l for l in adb("logcat", "-b", "all", "-d", "-v", "time", timeout=90).stdout.decode("utf8", "replace").splitlines() if re.search(r"lowmemorykiller.*[Kk]ill|lmkd.*[Kk]ill", l)]
     open(os.path.join(OUT, "kills.log"), "w", encoding="utf8").write("\n".join(kills))
     open(os.path.join(OUT, "exits.log"), "w", encoding="utf8").write(sh(f"dumpsys activity exit-info {APP}"))
-    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group", "long")]
+    calls = [r for r in watch.rows if r["stage"].split(",")[0] in ("own", "second", "group", "long", "qwen", "qwen-call")]
     top = lambda k, f: f((r[k] for r in calls), default=0)  # noqa: E731
     for w in re.findall(r"espera pela resposta: (.*)", log()):
         note("waiting for an answer:", w)
@@ -638,7 +786,7 @@ def main():
     sh("input keyevent BACK")
     time.sleep(3)
     tap("Progresso", wait=8) and shot("progress")
-    r = {"calls that ended well": ok, "without the internet": offline, **trials, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
+    r = {"calls that ended well": ok, "without the internet": offline, **trials, "its own at most, by stage": {s: max(q["own"] for q in watch.rows if q["stage"] == s) for s in dict.fromkeys(q["stage"] for q in watch.rows)}, "processes": watch.pids, "resident at most": top("resident", max), "its own at most": top("own", max), "available at least": top("available", min), "other apps closed": sum(APP not in k for k in kills), "Lingo closed": [k for k in kills if APP in k]}
     json.dump({**r, "rows": watch.rows}, open(os.path.join(OUT, "phone.json"), "w"), indent=1)
     note(json.dumps(r, indent=1))
 

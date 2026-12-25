@@ -155,9 +155,9 @@ class Booth(private val kit: Kit, private val who: Profile) {
         alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.say(line(p, text, slow, natural), it) } }
     }
 
-    /** [text] in one kind of voice, for whoever compares; null when that voice could not say it. */
-    suspend fun preview(p: Person, text: String, engine: Engine): Said? =
-        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.preview(engine, line(p, text, slow = false, natural = false).copy(purpose = Purpose.PREVIEW), it) } }
+    /** [text] in one kind of voice, for whoever compares; null when that voice could not say it. Another [reading] is made anew. */
+    suspend fun preview(p: Person, text: String, engine: Engine, reading: Int = 0): Said? =
+        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.preview(engine, line(p, text, slow = false, natural = false).copy(purpose = Purpose.PREVIEW, reading = reading), it) } }
 
     private suspend fun <R> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R {
         var open = false

@@ -70,6 +70,19 @@ class Settings(private val context: Context) {
     val newVoices: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("new-voices")] == true }.distinctUntilChanged()
     suspend fun setNewVoices(on: Boolean) = write(booleanPreferencesKey("new-voices"), on)
 
+    /** Whether the experiment speaks to this learner. Off until they turn it on, and never taken over from another profile. */
+    fun qwen(profile: Long): Flow<Boolean> = context.store.data.map { it[qwenKey(profile)] == "on" }.distinctUntilChanged()
+    suspend fun setQwen(profile: Long, on: Boolean) = write(qwenKey(profile), if (on) "on" else "off")
+    private fun qwenKey(profile: Long) = stringPreferencesKey("$QWEN$profile")
+
+    /** Everybody who has turned it on. */
+    val qwenFor: Flow<Set<Long>> = context.store.data.map { p -> p.asMap().entries.filter { (k, v) -> k.name.startsWith(QWEN) && v == "on" }.mapNotNull { it.key.name.removePrefix(QWEN).toLongOrNull() }.toSet() }.distinctUntilChanged()
+
+    /** Its files are gone: nobody has it on any more, and it does not come back by itself together with them. */
+    suspend fun forgetQwen() {
+        context.store.edit { p -> p.asMap().keys.filter { it.name.startsWith(QWEN) }.forEach { p.remove(it) } }
+    }
+
     /** Whether faces and pace follow how a line is meant. Nobody has checked yet that people see in it what was meant: it stays off until somebody turns it on. */
     fun expressive(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("expressive-$profile")] == "on" }.distinctUntilChanged()
     suspend fun setExpressive(profile: Long, on: Boolean) = write(stringPreferencesKey("expressive-$profile"), if (on) "on" else "off")
@@ -98,6 +111,7 @@ class Settings(private val context: Context) {
     }
 
     private companion object {
+        const val QWEN = "qwen-"
         val PROFILE = longPreferencesKey("profile")
         val THEME = stringPreferencesKey("theme")
         val KEEP_AUDIO = booleanPreferencesKey("keepRecordings")

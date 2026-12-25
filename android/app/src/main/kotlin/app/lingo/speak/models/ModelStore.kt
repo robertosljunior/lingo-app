@@ -39,6 +39,8 @@ data class ModelPack(
     /** Without it the app cannot listen, speak or judge. The conversation model is optional. */
     val required: Boolean,
     val licence: String, val source: String, val files: List<ModelFile>,
+    /** Never offered by itself: only whoever looks for it in the options is told about it, and asked before anything is fetched. */
+    val manual: Boolean = false,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 }
@@ -89,6 +91,12 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
 
     /** What still has to be fetched: an update may bring only a few new files of a pack. */
     fun left(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes }
+
+    /** The same, without what an interrupted download has brought already. */
+    fun remaining(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes - part(it).length() }
+
+    /** Free space on this phone. */
+    val space: Long get() = root.usableSpace
 
     /** A finished file only gets its final name after the check, so name and size are enough here. */
     private fun here(f: ModelFile) = file(f.path).length() == f.bytes
@@ -255,7 +263,8 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
         return d.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
+    companion object {
+        /** What has to stay free on the phone after a download. */
         const val SPARE = 300L shl 20
     }
 }

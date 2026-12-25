@@ -161,7 +161,7 @@ fun ModelsScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val states by kit.store.state.collectAsStateWithLifecycle()
     val mobile by kit.settings.mobileData.collectAsStateWithLifecycle(false)
-    val packs = kit.store.catalog.packs
+    val packs = kit.store.catalog.packs.filter { !it.manual }
     val required = packs.filter { it.required }
     val running = states.values.any { it is PackState.Downloading || it is PackState.Checking }
     val askNotice = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }

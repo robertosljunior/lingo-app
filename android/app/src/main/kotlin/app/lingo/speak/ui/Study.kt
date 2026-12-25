@@ -396,6 +396,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
         }
 
         NewVoices(p) { nav.go(Models) }
+        QwenOption(p)
 
         if (facts.isNotEmpty()) {
             Section("O que lembram de você")
@@ -406,7 +407,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 
         Section("Partes do Lingo")
         LaunchedEffect(Unit) { kit.store.refresh() }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.filter { !it.manual }.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
 
         Section("Cópia de segurança")
         var note by remember { mutableStateOf<String?>(null) }
@@ -464,13 +465,13 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 }
 
 @Composable
-internal fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     // The whole line is the switch: easier to hit, and read aloud as one thing.
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, enabled, Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = T.label)
+            Text(title, style = T.label, color = if (enabled) L.c.ink else L.c.soft)
             Text(text, style = T.small, color = L.c.soft)
         }
-        Switch(on, null)
+        Switch(on, null, enabled = enabled)
     }
 }

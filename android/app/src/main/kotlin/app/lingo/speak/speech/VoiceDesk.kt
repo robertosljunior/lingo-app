@@ -20,17 +20,35 @@ import app.lingo.core.voice.VoiceFacts
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.concurrent.ConcurrentHashMap
 
+/** A kind of voice with files, memory and limits of its own, for whoever wants to try it. */
+interface Studio : Maker {
+    /** Whether it takes memory at this moment. */
+    val awake: Boolean
+
+    /** What it can do for [person]; null when this person has no voice there. */
+    fun ability(person: String): Ability?
+
+    /** What stands in the way of it here and now, apart from what the desk knows by itself. */
+    fun obstacle(line: Line): Reason?
+
+    suspend fun wake()
+    suspend fun free()
+
+    /** Told when it has left holes three times in a row. */
+    fun late() {}
+}
+
 /**
  * Who speaks on this phone: what a learner asked for in the options, what was downloaded, and what this phone turned out to be
  * able to do. Calls, lessons, reviews and words all come here, and nowhere else.
  *
  * @param wishes the kinds of voices a profile asked for, the favourite first
  * @param installed whether the files of a kind are whole and here
+ * @param others kinds of voices that bring everything they need with them
  */
 class VoiceDesk(
-    private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Maker> = emptyMap(),
-    private val abilities: (Engine, String) -> Ability? = { _, _ -> null }, private val obstacles: (Engine, Line) -> Reason? = { _, _ -> null }, private val kept: Kept = Kept(),
-    clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Studio> = emptyMap(), private val kept: Kept = Kept(),
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
     private val falls = ConcurrentHashMap<Engine, Int>()
@@ -61,14 +79,14 @@ class VoiceDesk(
             !installed(engine) -> Reason.NOT_INSTALLED
             (falls[engine] ?: 0) >= MOST_FALLS -> Reason.RESTING
             (late[engine] ?: 0) >= MOST_LATE && helps(usual(line.person), engine) -> Reason.TOO_SLOW
-            else -> obstacles(engine, line)
+            else -> others[engine]?.obstacle(line)
         }
 
         override fun ability(engine: Engine, person: String): Ability? = when (engine) {
             Engine.PIPER, Engine.POCKET -> Voices.ability(person)
             // It reads "didja" and "gonna" as people say them, and has a pace of its own.
             Engine.PHONON -> Timbre.CAST[person]?.let { Ability(Engine.PHONON, "phonon-31m-4f0cda7c-${it.voice}", melts = true, paces = it.paces, streams = true) }
-            else -> abilities(engine, person)
+            else -> others[engine]?.ability(person)
         }
 
         override fun usual(person: String): Engine = Voices.ability(person).engine
@@ -87,7 +105,7 @@ class VoiceDesk(
         note = { said ->
             // Whoever needs longer to make a sentence than it takes to hear it will leave holes in the next ones.
             if (!said.kept && said.seconds > 1 && said.ending == Ending.Whole) {
-                late.compute(said.spoke) { _, n -> if (said.ratio > 0.95f) (n ?: 0) + 1 else 0 }
+                if (late.compute(said.spoke) { _, n -> if (said.ratio > 0.95f) (n ?: 0) + 1 else 0 } == MOST_LATE) others[said.spoke]?.late()
                 ratios.compute(said.spoke) { _, r -> (r.orEmpty() + said.ratio).takeLast(5) }
             }
             BlackBox.note(said.toString())
@@ -104,18 +122,24 @@ class VoiceDesk(
         return speaking.say(line, start::take).also { start.rest(); if (start.needed > 0 && !it.kept) BlackBox.note("a voz esperou por %.1f s de som antes de começar".format(java.util.Locale.ROOT, start.needed)) }
     }
 
-    /** For whoever compares: this kind of voice and no other. It throws when it cannot, and nobody helps out in secret. */
+    /**
+     * For whoever compares: this kind of voice and no other. It throws when it cannot, and nobody helps out in secret. One that may not
+     * keep up with itself is heard when it has finished: what is compared is the sound, and the time is told in numbers.
+     */
     suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): Said {
         val only = object : VoiceFacts by facts {
             override fun wanted(owner: Long) = emptyList<Engine>()
             override fun usual(person: String) = engine
         }
-        return Speaking(Router(only), only::usual, makers, kept, note = { BlackBox.note("prévia, $it") }).say(line, onChunk)
+        val whole = ArrayList<Chunk>()
+        val said = Speaking(Router(only), only::usual, makers, kept, clock = clock, note = { BlackBox.note("prévia, $it") }).say(line) { if (engine in others) whole.add(it) else onChunk(it) }
+        for (c in whole) if (!onChunk(c)) break
+        return said
     }
 
     /** Lets go of a kind of voice before [then] takes its files away. */
     suspend fun forget(engine: Engine, then: () -> Unit) {
-        if (engine == Engine.PHONON) phonons.free()
+        if (engine == Engine.PHONON) phonons.free() else others[engine]?.free()
         kept.forget { it.engine == engine }
         then()
         changed()
@@ -138,13 +162,15 @@ class VoiceDesk(
         }
         val streamed = by[Engine.PHONON].orEmpty()
         if (streamed.isEmpty()) phonons.free() else runCatching { phonons.use { p -> streamed.forEach { p.prepare(Timbre.CAST.getValue(it.person), it.pace) } } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else BlackBox.note("vozes novas não abriram", it) }
+        for ((e, studio) in others) if (by[e].isNullOrEmpty()) studio.free() else runCatching { studio.wake() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else BlackBox.note("${e.title} não abriu", it) }
     }
 
-    val awake: Boolean get() = voices.loaded || phonons.loaded
+    val awake: Boolean get() = voices.loaded || phonons.loaded || others.values.any { it.awake }
 
     suspend fun free() {
         voices.free()
         phonons.free()
+        others.values.forEach { it.free() }
     }
 
     /** Another choice in the options, or files that came or went: nothing that was made before is played again, and everybody may try anew. */

@@ -53,14 +53,16 @@ class Kit(val app: Application) {
 
     /** Known at every moment: somebody who has to speak cannot wait for the disk. */
     private val newVoices = settings.newVoices.stateIn(scope, SharingStarted.Eagerly, false)
-    val engines = Engines(app, store, knowledge, wishes = { if (newVoices.value) listOf(Engine.PHONON) else emptyList() }) { pack -> scope.launch { store.verify(pack) } }
+    private val qwenFor = settings.qwenFor.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    val engines = Engines(app, store, knowledge, wishes = { owner -> listOfNotNull(Engine.QWEN.takeIf { owner in qwenFor.value }, Engine.PHONON.takeIf { newVoices.value }) }) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
     val study = Study(dao, settings, knowledge, recordings, together)
 
     init {
         // Another choice, or files that have just come: what was made with the old voices is not played again.
-        scope.launch { combine(settings.newVoices, store.state.map { it[Engines.NEW_VOICES] == PackState.Ready }) { a, b -> a to b }.distinctUntilChanged().drop(1).collect { engines.desk.changed() } }
+        val here = store.state.map { s -> listOf(Engines.NEW_VOICES, Engines.QWEN).filter { s[it] == PackState.Ready } }
+        scope.launch { combine(settings.newVoices, settings.qwenFor, engines.qwen.memo.state, here) { all -> all.toList() }.distinctUntilChanged().drop(1).collect { engines.desk.changed() } }
     }
     val backup = Backup(dao, together)
     val listener: Listener by lazy { Listener(app) }
@@ -84,7 +86,7 @@ class Kit(val app: Application) {
     val desk = Desk(this)
 
     /** What the parts of the app say about themselves, for the technical record. */
-    fun summary(): String = "Arquivos: ${store.summary()}\nLigações esperando notas: ${desk.open.value.size}; conversa livre: ${if (engines.hasMind) "disponível" else if (engines.mindResting) "em repouso" else "não"}, quedas ${engines.guard.falls}; em ligação: ${calling.value != 0L}"
+    fun summary(): String = "Arquivos: ${store.summary()}\nLigações esperando notas: ${desk.open.value.size}; conversa livre: ${if (engines.hasMind) "disponível" else if (engines.mindResting) "em repouso" else "não"}, quedas ${engines.guard.falls}; voz Qwen: ${engines.qwen.summary()}; em ligação: ${calling.value != 0L}"
 
     /** The call the language model is still reading again, 0 when none. */
     val reviewing = MutableStateFlow(0L)
@@ -103,6 +105,7 @@ class LingoApp : Application() {
         BlackBox.open(this)
         kit = Kit(this)
         kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
+        kit.engines.qwen.begin(innocent = BlackBox.lastEnd in BlackBox.harmless)
         // The app fell while a model was being opened: a damaged file does that every time, until somebody looks at it.
         BlackBox.lastFall()?.let(kit.engines::suspect)?.let { pack -> kit.scope.launch { kit.store.verify(pack) } }
         // The dictionaries are ready before anybody taps anything.

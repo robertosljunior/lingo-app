@@ -25,3 +25,4 @@ Os rostos	Pessoas inventadas: nenhuma existe. Retratos feitos com Z-Image-Turbo 
 As letras	Gabarito, Atkinson Hyperlegible Next e Andika	SIL OFL 1.1	https://openfontlicense.org
 As peças do app	ONNX Runtime, sherpa-onnx, AndroidX, Kotlin e Material Symbols	MIT e Apache 2.0	https://onnxruntime.ai
 As vozes novas, em teste	Phonon 31M, da Gradium, e as vozes que vêm com ele, convertidos por onnx-community	Apache 2.0	https://huggingface.co/gradium/phonon-31m-en
+A voz Qwen, em teste	Qwen3-TTS 0.6B, da equipe Qwen (Alibaba), convertido por YofarDev. As vozes foram inventadas a partir de descrições escritas, com o Qwen3-TTS VoiceDesign	Apache 2.0	https://github.com/QwenLM/Qwen3-TTS

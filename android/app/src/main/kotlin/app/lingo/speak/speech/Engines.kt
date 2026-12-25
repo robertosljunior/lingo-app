@@ -29,6 +29,7 @@ import app.lingo.core.talk.TurnRule
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Line
+import app.lingo.core.voice.Reason
 import app.lingo.core.voice.Said
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
@@ -176,14 +177,27 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     private val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads, { knowledge.homographs }) { knowledge.lexicon } }
     private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(net, store.file(NEW_VOICES)) }
 
+    /** The experiment of the options. Nothing of it is opened before somebody asks for it. */
+    val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
+
     /** Everything that is said goes through here. */
-    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> e != Engine.PHONON || store.ready(NEW_VOICES) })
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen))
+
+    /**
+     * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise
+     * what is in the way.
+     */
+    suspend fun roomForQwen(line: Line): Reason? {
+        if (busy) return Reason.NOT_HERE
+        if (!qwen.awake) rest()
+        return qwen.obstacle(line)
+    }
     val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
     val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
     /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
-    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "vozes novas" to NEW_VOICES, "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "vozes novas" to NEW_VOICES, "voz Qwen" to QWEN, "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
@@ -300,5 +314,9 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     companion object {
         /** The pack of the voices that are still being tried, and where its files are. */
         const val NEW_VOICES = "new-voices"
+
+        /** The pack of the experiment. */
+        const val QWEN = "qwen"
+        private val packOf = mapOf(Engine.PHONON to NEW_VOICES, Engine.QWEN to QWEN)
     }
 }

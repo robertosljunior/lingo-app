@@ -354,6 +354,59 @@
    ]
   },
   {
+   "id": "qwen",
+   "title": "Voz Qwen (beta)",
+   "about": "Um experimento: uma voz maior para seis das pessoas dos Estados Unidos. É lenta demais para ligações na maioria dos celulares.",
+   "required": false,
+   "licence": "Apache-2.0",
+   "source": "Alibaba Qwen3-TTS 0.6B Base, convertido por YofarDev",
+   "manual": true,
+   "files": [
+    {
+     "path": "qwen/config.json",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/config.json",
+     "bytes": 1264,
+     "sha256": "2cc8bf82a3b269ae51ff7eab681d4d2396a7c65e6bda7d9f96dc069f2e600cea"
+    },
+    {
+     "path": "qwen/tokenizer/merges.txt",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/tokenizer/merges.txt",
+     "bytes": 1671839,
+     "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"
+    },
+    {
+     "path": "qwen/text_embeddings.q8",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/text_embeddings.q8",
+     "bytes": 156190220,
+     "sha256": "6a21d229cb6d5f6172b6b6124937bd199866472eed87137059ea723d2a29e67d"
+    },
+    {
+     "path": "qwen/codec_embeddings.bin",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/codec_embeddings.bin",
+     "bytes": 524288,
+     "sha256": "9f687a006568c4fdf23ad03443fa9ef83c8c80b5b97c05392d06feef1044548a"
+    },
+    {
+     "path": "qwen/vocoder.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/vocoder.onnx",
+     "bytes": 231473971,
+     "sha256": "0a18bef4a7cb3f160d6720a992f2b1fe21ff26c11ab4589a47d79da3e819140a"
+    },
+    {
+     "path": "qwen/int4/talker.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/int4/talker.onnx",
+     "bytes": 279333288,
+     "sha256": "bc52d3e9d3407171082b6074f8415d2ccc7e9dd5b109606dd5a5b60bf80d526d"
+    },
+    {
+     "path": "qwen/int4/code_predictor.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/int4/code_predictor.onnx",
+     "bytes": 143242285,
+     "sha256": "f333eaa1e11040bbe95b6bb25ef1143760ce643e8e10003201a95bc8d6e59b73"
+    }
+   ]
+  },
+  {
    "id": "mind",
    "title": "Conversa livre",
    "about": "Conversas sem roteiro e cenas criadas com as suas palavras. Pede um celular com 6 GB de memória ou mais.",

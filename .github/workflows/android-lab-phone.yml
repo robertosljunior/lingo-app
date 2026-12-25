@@ -64,6 +64,8 @@ jobs:
           - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces --new-voices" }
           # The voices that are still being tried, next to the language model.
           - { name: voices-8192, memory: 8192, letters: "1.0", how: "--new-voices" }
+          # The experiment of the options, fetched by the app itself, compared, measured and taken away again.
+          - { name: qwen-8192, memory: 8192, letters: "1.0", how: "--no-mind --qwen" }
           # Twenty minutes with the language model, for whoever asked for long days.
           - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:

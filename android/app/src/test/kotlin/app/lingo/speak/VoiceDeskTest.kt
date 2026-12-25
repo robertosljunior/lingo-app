@@ -1,6 +1,8 @@
 package app.lingo.speak
 
+import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Ending
 import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Line
 import app.lingo.core.voice.Maker
@@ -8,6 +10,7 @@ import app.lingo.core.voice.Purpose
 import app.lingo.core.voice.Reason
 import app.lingo.speak.speech.Phonons
 import app.lingo.speak.speech.Slot
+import app.lingo.speak.speech.Studio
 import app.lingo.speak.speech.VoiceDesk
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.speech.Networks
@@ -36,7 +39,7 @@ class VoiceDeskTest {
     private val networks by lazy { Networks(kit.app.assets) { File(kit.app.filesDir, "nowhere/$it").apply { parentFile!!.mkdirs() } } }
 
     /** The new voices of this phone have damaged files: they never open, unless [others] stand in for them. */
-    private fun desk(others: Map<Engine, Maker> = emptyMap(), clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
+    private fun desk(others: Map<Engine, Studio> = emptyMap(), clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
         Slot("vozes") { Voices(networks, File(kit.app.filesDir, "voices"), kit.app.cacheDir.apply { mkdirs() }, 2, { kit.knowledge.homographs }) { kit.knowledge.lexicon } },
         Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock,
     )
@@ -116,15 +119,113 @@ class VoiceDeskTest {
         assertTrue("the voices that read letters leave it to the player", slow.all { it.stretch == 0.8f })
     }
 
+    /** A kind of voice that does what [work] says, for Grace and Marcus. */
+    private class Pretending(private val work: Maker) : Studio, Maker by work {
+        override var awake = false
+        var obstacle: Reason? = null
+        var late = 0
+        override fun ability(person: String) = if (person == "grace" || person == "marcus") Ability(Engine.QWEN, "pretend-$person", streams = true) else null
+        override fun obstacle(line: Line) = obstacle
+        override suspend fun wake() { awake = true }
+        override suspend fun free() { awake = false }
+        override fun late() { late++ }
+    }
+
+    private val sound = Chunk(FloatArray(4800) { 0.1f }, 24_000)
+
+    /** Everybody has their own switch, people without that voice keep theirs, and what stands in the way is told. */
+    @Test
+    fun theExperimentSpeaksOnlyWhereItMay() {
+        val q = Pretending { _, _, _, _, onChunk -> onChunk(sound) }
+        val d = VoiceDesk(desk().let { Slot("vozes") { error("nobody opens it") } }, Slot("vozes novas") { error("nobody opens it") }, wishes = { owner -> if (owner == 1L) listOf(Engine.QWEN) else emptyList() }, installed = { here }, others = mapOf(Engine.QWEN to q))
+        assertEquals(Engine.QWEN, d.choose(line).engine)
+        assertEquals("another learner", Engine.POCKET, d.choose(line.copy(owner = 2)).engine)
+        for (who in listOf("olivia", "isla", "zoe")) d.choose(line.copy(person = who)).let { assertEquals(Engine.PIPER, it.engine); assertEquals(Reason.NO_VOICE, it.because) }
+        for (r in listOf(Reason.UNTESTED, Reason.TOO_SLOW, Reason.NO_ROOM, Reason.RESTING)) {
+            q.obstacle = r
+            d.choose(line).let { assertEquals(Engine.POCKET, it.engine); assertEquals(r, it.because); assertEquals(Engine.QWEN, it.asked) }
+        }
+        q.obstacle = null
+        here = false
+        assertEquals(Reason.NOT_INSTALLED, d.choose(line).because)
+        here = true
+        runBlocking {
+            d.prepare(listOf(line), "Ana")
+            assertTrue("awake for a call that needs it", q.awake && d.awake)
+            wish = emptyList()
+            desk(mapOf(Engine.QWEN to q)).prepare(listOf(line), "Ana")
+            assertFalse("and gone for one that does not", q.awake)
+        }
+    }
+
+    /** It breaks before anybody has heard anything: the usual voice says the line, once. It breaks later: nobody begins again. */
+    @Test
+    fun aLineIsNeverHeardTwice() {
+        wish = listOf(Engine.QWEN)
+        var pieces = 0
+        val d = desk(mapOf(Engine.QWEN to Pretending { _, _, _, _, onChunk -> repeat(pieces) { onChunk(sound) }; error("broken") }))
+        d.said(line).let { (said, chunks) ->
+            assertEquals(Engine.POCKET, said.spoke)
+            assertEquals(Reason.RESTING, said.because)
+            assertEquals(Ending.Whole, said.ending)
+            assertTrue(chunks.isNotEmpty() && chunks.none { it === sound })
+        }
+        d.changed()
+        pieces = 2
+        d.said(line).let { (said, chunks) ->
+            assertEquals(Engine.QWEN, said.spoke)
+            assertTrue((said.ending as Ending.Failed).heard)
+            assertEquals("what was heard, and nothing else", 2, chunks.size)
+        }
+        assertEquals("the rest of the call is said by the usual voice", Engine.POCKET, d.choose(line).engine)
+    }
+
+    /** Whoever hangs up or interrupts is obeyed, and that is no failure. */
+    @Test
+    fun whoeverInterruptsIsObeyed() {
+        wish = listOf(Engine.QWEN)
+        var made = 0
+        val d = desk(mapOf(Engine.QWEN to Pretending { _, _, _, wanted, onChunk -> while (made < 100 && wanted()) { made++; onChunk(sound) } }))
+        val said = runBlocking { var n = 0; d.say(line) { ++n < 3 } }
+        assertEquals(Ending.Stopped, said.ending)
+        assertEquals(3, made)
+        assertEquals("nobody lost their voice for that", Engine.QWEN, d.choose(line).engine)
+        assertFalse("half a line is not kept", d.ready(line))
+    }
+
+    /** What cannot keep up with itself is compared as a whole, and says nothing in secret. */
+    @Test
+    fun aPreviewIsHeardWhenItIsFinished() {
+        wish = emptyList()
+        val order = ArrayList<String>()
+        val d = desk(mapOf(Engine.QWEN to Pretending { _, _, _, _, onChunk -> repeat(3) { order += "made"; onChunk(sound) } }))
+        val said = runBlocking { d.preview(Engine.QWEN, line.copy(purpose = Purpose.PREVIEW)) { order += "heard"; true } }
+        assertEquals(List(3) { "made" } + List(3) { "heard" }, order)
+        assertEquals(Engine.QWEN, said.spoke)
+        assertEquals("a preview turns nothing on", Engine.POCKET, d.choose(line).engine)
+    }
+
+    @Test
+    fun whoeverStumblesInACallIsTold() {
+        wish = listOf(Engine.QWEN)
+        var now = 0L
+        val q = Pretending { _, _, _, _, onChunk -> repeat(6) { now += 300; onChunk(sound) } }
+        val d = desk(mapOf(Engine.QWEN to q)) { now }
+        repeat(2) { d.said(line.copy(text = "Number $it is here.", said = "Number $it is here.")) }
+        assertEquals(0, q.late)
+        d.said(line.copy(text = "Number 3 is here.", said = "Number 3 is here."))
+        assertEquals("three in a row", 1, q.late)
+    }
+
     /** A phone where each kind of voice takes its own time for a second of sound. Each line lasts two seconds and comes in ten pieces. */
     private inner class SlowPhone(vararg speeds: Pair<Engine, Float>) {
         private var now = 0L
         val speed = mutableMapOf(*speeds)
         private var n = 0
-        val desk = desk(Engine.entries.associateWith { e -> Maker { _, _, _, wanted, onChunk ->
+        val desk = desk(speed.keys.associateWith { e -> Pretending { _, _, _, wanted, onChunk ->
             repeat(10) {
                 now += (speed.getValue(e) * 200).toLong()
-                if (!wanted() || !onChunk(Chunk(FloatArray(4800) { 0.1f }, 24_000))) return@Maker
+                if (!wanted() || !onChunk(Chunk(FloatArray(4800) { 0.1f }, 24_000))) return@Pretending
             }
         } }) { now }
 
