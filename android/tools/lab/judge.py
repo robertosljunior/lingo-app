@@ -288,7 +288,8 @@ def meet(a, b):
     return out
 
 
-Case = collections.namedtuple("Case", "group who id word place sound decided wrong mark alarm sure named heard truth variant misheard")
+# [place] is where the sound stands in the word as it should be said, [spot] where the app has it: none when it took another way of saying the word.
+Case = collections.namedtuple("Case", "group who id word place spot sound decided wrong mark alarm sure named heard truth variant misheard grew")
 
 
 def group_of(item):
@@ -343,14 +344,16 @@ def cases(item, row, at_home):
         if q is not None and not s:
             q = None  # a word that no dictionary has
         if truth is None and q is None:
-            yield Case(g, who, item["id"], k, 0, "?", False, False, 2.0, False, False, False, None, None, False, False)
+            yield Case(g, who, item["id"], k, 0, None, "?", False, False, 2.0, False, False, False, None, None, False, False, False)
             continue
         where = meet(meant, [t[0] for t in s])
         for i, p in enumerate(meant):
             j = where.get(i)
             verdict = s[j] if j is not None else None
-            alarm = verdict is not None and (not verdict[2].startswith("GOOD") or j in added)
-            sure = alarm and (verdict[2].endswith("!") or j in added)
+            # Teachers mark sounds, and none of their marks says that a vowel was added: that alarm is counted apart, neither right nor wrong.
+            grew = j is not None and j in added
+            alarm = verdict is not None and (not verdict[2].startswith("GOOD") or grew and item["kind"] != "learner")
+            sure = alarm and (verdict[2].endswith("!") or grew)
             told = None if verdict is None or verdict[3] == "-" else verdict[3]
             if item["kind"] == "native":
                 mark, wrong, real = 2.0, False, p
@@ -364,7 +367,7 @@ def cases(item, row, at_home):
                 extra = [v for v in more if v in ("IY", "IH", "EH", "AH")] and (i == len(meant) - 1 and p not in H.VOWELS or i == 0 and p == "S")
                 wrong = None if any(m in half for m in marks.split()) or real == "?" else bool(real != p and rare or extra)
                 mark = None
-            yield Case(g, who, item["id"], k, i, p, q is not None, wrong, mark, alarm, sure, alarm and real is not None and told == real, told, real, q is not None and j is None, False)
+            yield Case(g, who, item["id"], k, i, j, p, q is not None, wrong, mark, alarm, sure, alarm and real is not None and told == real, told, real, q is not None and j is None, False, grew)
     if item.get("heard") and judged is not None:
         # Words that nobody said: whatever is told about them is about somebody else's mistake.
         back = {v: k for k, v in pair.items()}
@@ -373,8 +376,8 @@ def cases(item, row, at_home):
                 continue
             added = {int(a.split()[0]) for a in q.get("added") or []}
             for i, t in enumerate(t.split() for t in q["sounds"]):
-                alarm = not t[2].startswith("GOOD") or i in added
-                yield Case(g, who, item["id"], j, i, t[0], True, False, None, alarm, alarm and t[2].endswith("!"), False, None if t[3] == "-" else t[3], None, False, True)
+                alarm = not t[2].startswith("GOOD") or i in added and item["kind"] != "learner"
+                yield Case(g, who, item["id"], j, i, i, t[0], True, False, None, alarm, alarm and t[2].endswith("!"), False, None if t[3] == "-" else t[3], None, False, True, i in added)
 
 
 def every_case(folders):
@@ -458,6 +461,7 @@ def kinds(out, folders):
             n["wrong, not judged"] += c.wrong is True and not c.decided
             n["wrong, taken for fine"] += c.wrong is True and c.decided and not c.alarm
             n["doubtful for who listened"] += c.wrong is None
+            n["added vowels, about which teachers say nothing"] += c.grew and not c.alarm
             if not c.alarm:
                 continue
             n["alarms"] += 1
@@ -475,7 +479,7 @@ def kinds(out, folders):
         R[g] = {**{k: int(v) for k, v in n.items()}, "people": len({c.who for c in cs})}
         a = max(n["alarms"], 1)
         print(f"{g:44s} {n['sounds']:7d} sounds, {n['alarms']:5d} alarms: real {n['real']:5d} ({100 * n['real'] / a:3.0f}%), accent {n['accent']:5d} ({100 * n['accent'] / a:3.0f}%), noise {n['noise']:5d} ({100 * n['noise'] / a:3.0f}%), "
-              f"words {n['words']:5d} ({100 * n['words'] / a:3.0f}%), doubtful {n['doubtful']:3d} | wrong sounds {n['wrong']}: taken for fine {n['wrong, taken for fine']}, not judged {n['wrong, not judged']}")
+              f"words {n['words']:5d} ({100 * n['words'] / a:3.0f}%), doubtful {n['doubtful']:3d}, added vowels nobody marked {n['added vowels, about which teachers say nothing']:4d} | wrong sounds {n['wrong']}: taken for fine {n['wrong, taken for fine']}, not judged {n['wrong, not judged']}")
     json.dump(R, open(out, "w"), indent=1)
     return R
 
