@@ -5,7 +5,7 @@ usage: python eval_ideas.py play <model.litertlm> <ideas.json> <out.json> <seed>
 
 ideas.json comes from core/floor/IdeasDump.kt: the very words of the app. The learner says the same things each time, first a yes or a no to the plan of
 the others, and then what belongs to the scene. "plain" is the talk as it was; "told" is the one in which the app says what holds among them.
-Counted by words: whether somebody asks once more what was answered, and whether somebody goes on as if a plan that was refused still held. What the
+What is counted, is counted by words: whether somebody asks once more what was answered, and whether somebody goes on as if a plan that was refused still held. What the
 words catch is kept with its line, so that a person can say whether it is really one.
 """
 import collections
