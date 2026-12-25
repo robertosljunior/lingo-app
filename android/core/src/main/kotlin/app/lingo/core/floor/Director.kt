@@ -37,6 +37,9 @@ class Director(
     private var clashes = 0
     private var first = true
 
+    /** The learner was asked something in this turn already, and somebody has only added a word to it. */
+    private var hasAsked = false
+
     /** What was asked last, when it settles something. */
     var question: Question? = null
         private set
@@ -49,6 +52,7 @@ class Director(
         held = null
         last = null
         first = true
+        hasAsked = false
         turns++
     }
 
@@ -69,7 +73,7 @@ class Director(
         // One takes the idea up, another has a doubt, and then it is the learner's turn: never more than that.
         repeat(MOST_ADDED) {
             val l = last ?: return out
-            if (asks(l)) return out
+            if (hasAsked || asks(l)) return out
             val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id))
             val said = moves.filter { it.act != Act.WAIT }.map(::cue)
             if (said.isEmpty()) return out
@@ -106,11 +110,12 @@ class Director(
     private fun asks(c: Cue): Boolean = c.asks == LEARNER || '?' in c.text && c.text.contains(learner, ignoreCase = true)
 
     /** Only a line with something behind it can be cut, and nobody waits for the first word because of it. */
-    private fun mayWait(c: Cue): Boolean = !first && can.overlap && clashes < CLASHES && turns - clashedAt >= CLASHES_APART && c.join == Join.AFTER && !c.laugh && Clauses.of(c.text).size >= 2 && c.asks == null && c.act == null
+    private fun mayWait(c: Cue): Boolean = !first && can.overlap && clashes < CLASHES && turns - clashedAt >= CLASHES_APART && c.join == Join.AFTER && !c.laugh && Clauses.of(c.text).size >= 2 && c.asks == null && c.act == null && c.react == null
 
     private fun clashes(a: Cue, b: Cue): Boolean {
         val other = b.who ?: return false
-        if (other == a.who || b.laugh || b.join != Join.AFTER || b.act != null) return false
+        // What somebody makes of an idea is only decided when it is their turn: until then nobody knows its first words.
+        if (other == a.who || b.laugh || b.join != Join.AFTER || b.act != null || b.react != null) return false
         val rest = Clauses.of(a.text).drop(1).joinToString(" ") { it.text }
         // Whoever is spoken to does not cut, and an agreement needs no permission.
         if (SpokenText.words(rest).size < 4 || rest.contains(other.name) || agreeing.containsMatchIn(b.text) || SpokenText.words(b.text).size < 5) return false
@@ -131,7 +136,7 @@ class Director(
         val hold = moves.firstOrNull { it.act == Act.HOLD } ?: return out + play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text)))) + play(b)
         clashedAt = turns
         clashes++
-        out += Cue(other, SpokenText.tokens(b.text).take(CUT_AFTER).joinToString(" ") { it.written } + "—", Join.OVER, act = Act.YIELD)
+        out += Cue(other, b.text.substring(0, SpokenText.tokens(b.text).take(CUT_AFTER).last().end) + "—", Join.OVER, act = Act.YIELD)
         out += Cue(who, repartee.words(hold, floor.mode), Join.OVER, act = Act.HOLD, intent = hold.wish.intent)
         out += play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text))), murmurs = false)
         for (m in floor.on(Ended(now))) if (m.act == Act.HAND_OVER) out += Cue(who, repartee.words(m, floor.mode), act = Act.HAND_OVER) else if (m.act.says) out += play(b)
@@ -174,17 +179,25 @@ class Director(
         now = at
         floor.heard()
         last = c
-        c.question?.let { question = it } ?: run { if (asks(c)) question = null }
-        if (asks(c)) asked = c.text
+        // Each question is a matter of its own, unless it is the same one put in other words.
+        if (asks(c)) hasAsked = true
+        if (asks(c) && c.act !in WAITING) {
+            question = c.question
+            asked = question(c.text)
+            floor.on(Topic(now, c.question?.let { "${it.matter}.${it.about}" } ?: "turn $turns"))
+        }
         return listOf(if (murmur == null) c else c.copy(murmur = murmur))
     }
+
+    /** The question of a line, without what stands before it. */
+    private fun question(text: String): String = text.split(Regex("(?<=[.!?])\\s+")).lastOrNull { it.endsWith("?") } ?: text
 
     /** A move becomes something that is said. */
     private fun cue(m: Move): Cue {
         val who = people.firstOrNull { it.id == m.who } ?: people.first()
         val text = repartee.words(m, floor.mode, asked)
         val q = if (m.act == Act.INVITE) m.wish.idea?.let { id -> repartee.questionOf(id, text) } else null
-        return Cue(who, text, laugh = m.act == Act.LAUGH, intent = m.wish.intent, act = m.act, asks = if (m.act == Act.INVITE || m.act == Act.PRESS || '?' in text && m.wish.to == LEARNER) LEARNER else null, question = q, strength = m.wish.strength, clip = m.wish.clip)
+        return Cue(who, text, laugh = m.act == Act.LAUGH, intent = m.wish.intent, act = m.act, asks = if (m.act == Act.INVITE || m.act in WAITING || '?' in text && m.wish.to == LEARNER) LEARNER else null, question = q, strength = m.wish.strength, clip = m.wish.clip)
     }
 
     private companion object {
@@ -196,7 +209,7 @@ class Director(
         const val CLASHES_APART = 3
         const val CUT_AFTER = 3
         const val MOST_ADDED = 3
-        val WAITING = setOf(Act.GIVE_TIME, Act.AGAIN, Act.CHECK, Act.PRESS)
+        val WAITING = setOf(Act.GIVE_TIME, Act.AGAIN, Act.CHECK, Act.CLARIFY, Act.PRESS)
         val agreeing = Regex("^(yes|yeah|exactly|right|true|good|great|okay|sure|i agree|me too|ha|wow|oh)\\b", RegexOption.IGNORE_CASE)
     }
 }

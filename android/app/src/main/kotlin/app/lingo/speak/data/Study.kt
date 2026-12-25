@@ -1,5 +1,6 @@
 package app.lingo.speak.data
 
+import app.lingo.core.floor.Agreement
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Badge
@@ -205,8 +206,19 @@ class Study(
     /** What the people of this call know about the learner: what was said to one of them. */
     suspend fun known(p: Profile, people: List<Person>, count: Int = 5): List<String> {
         val ids = people.map { it.id }.toSet()
-        return dao.allFacts(p.id).sortedByDescending { it.atMillis }.filter { f -> f.heardBy.any { it in ids } }.map { it.text }.distinct().take(count)
+        return dao.allFacts(p.id).sortedByDescending { it.atMillis }.filter { f -> f.heardBy.any { it in ids } && !Agreement.isOne(f.text) }.map { it.text }.distinct().take(count)
     }
+
+    /** Something was decided in a scene. Only the last word on each scene stays, and nothing of a child's. */
+    suspend fun agree(p: Profile, people: List<Person>, a: Agreement) {
+        if (p.isChild) return
+        dao.allFacts(p.id).filter { Agreement.read(it.text)?.scene == a.scene }.forEach { dao.deleteFact(it.id) }
+        dao.insertFacts(listOf(FactRow(profileId = p.id, personId = people.joinToString(FactRow.AND) { it.id }, text = a.written(), atMillis = clock())))
+    }
+
+    /** What was decided there with these very people, not too long ago. */
+    suspend fun agreement(p: Profile, people: List<Person>, scene: String): Agreement? = if (p.isChild) null else
+        dao.allFacts(p.id).filter { f -> clock() - f.atMillis < AGREEMENTS_HOLD && people.all { it.id in f.heardBy } }.sortedByDescending { it.atMillis }.firstNotNullOfOrNull { f -> Agreement.read(f.text)?.takeIf { it.scene == scene } }
 
     /** From now on nothing stays, and what is there goes. */
     suspend fun forgetVoice(p: Profile) = withContext(Dispatchers.IO) {
@@ -564,6 +576,9 @@ class Study(
 
     companion object {
         private const val KEEP_RECORDINGS = 30 * 86_400_000L
+
+        /** After two months nobody asks "is that still right for you?" any more. */
+        private const val AGREEMENTS_HOLD = 60 * 86_400_000L
         val json = Json { ignoreUnknownKeys = true }
 
         fun TurnRow.speech(): SpeechAssessment? = assessmentJson?.let { runCatching { json.decodeFromString(SpeechAssessment.serializer(), it) }.getOrNull() }

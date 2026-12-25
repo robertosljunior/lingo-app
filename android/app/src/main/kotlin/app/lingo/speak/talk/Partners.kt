@@ -1,10 +1,13 @@
 package app.lingo.speak.talk
 
 import app.lingo.core.content.Decency
+import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Director
+import app.lingo.core.floor.Ledger
 import app.lingo.core.floor.Question
 import app.lingo.core.floor.Quiet
 import app.lingo.core.floor.Reply
+import app.lingo.core.floor.Retold
 import app.lingo.core.floor.Stopped
 import app.lingo.core.floor.Understood
 import app.lingo.core.scenario.Learner
@@ -160,13 +163,13 @@ internal class GuidedPartner(private val scenario: Scenario, name: String, scene
 }
 
 /** Several people from a written scene. */
-internal class GroupPartner(private val talk: GroupTalk) : Partner {
+internal class GroupPartner(private val talk: GroupTalk, /** What was decided here the last time. */ private val past: Agreement? = null) : Partner {
     override var finished = false
     override var slow = false
     override var note: WordNote? = null
     override val settles: Question? get() = talk.settles
 
-    override fun open() = talk.open()
+    override fun open() = past?.let(talk::again) ?: talk.open()
     override fun goOn(): Flow<Cue> = play(talk.goOn())
     override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(talk.silence(times))
     override fun answer(heard: String, turn: Int): Flow<Cue> = play(talk.answer(heard))
@@ -188,7 +191,12 @@ internal class GroupPartner(private val talk: GroupTalk) : Partner {
  * happens next, and the model plays it in its own words around what the learner has just said. When
  * the scene is over they improvise a little more, and the app decides when to say goodbye.
  */
-internal class GroupMindPartner(private val call: Writer, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk, private val freeTurns: Int) : Partner {
+internal class GroupMindPartner(
+    private val call: Writer, private val scenario: Scenario, private val learner: Learner, private val opening: List<Cue>, private val scene: GroupTalk, private val freeTurns: Int,
+    /** What was proposed and decided, when somebody keeps it: the model is told, each time it has changed. */
+    private val ideas: Ledger? = null,
+) : Partner {
+    private var told = ""
     override var finished = false
     override var slow = false
     private var free = 0
@@ -208,6 +216,7 @@ internal class GroupMindPartner(private val call: Writer, private val scenario: 
     private fun reply(heard: String, slow: Boolean): Flow<Cue> = flow {
         if (Prompts.areYouReal.containsMatchIn(heard)) return@flow emit(Cue(scenario.cast.random(), Prompts.CHARACTER))
         val full = call.full
+        if (!slow) scene.hears(heard)
         // What was written needs no model, and there is no room left to say it in other words.
         if (slow && full) return@flow scene.answer(heard).cues.forEach { emit(it) }
         val next = if (slow || full || scene.leaving(heard)) emptyList() else scene.moment()
@@ -216,12 +225,16 @@ internal class GroupMindPartner(private val call: Writer, private val scenario: 
         next.filter { it.sound != null }.forEach { emit(it) }
         val written = next.filter { it.who != null && it.text.isNotEmpty() }
         val note = if (slow) Prompts.again(learner) else if (ends) Prompts.farewell(learner) else Prompts.moment(learner, written.map { it.who!!.name to it.text })
+        val standing = ideas?.let { Prompts.standing(learner, it, scenario.cast) }.orEmpty().takeIf { !slow && !ends && it != told }.orEmpty()
+        if (standing.isNotEmpty()) told = standing
+        // In its own words it may leave out what somebody was to propose: then it was not proposed.
+        val retold = Retold(written)
         var last: Cue? = null
         var asked = false
-        play(Prompts.heard(learner, heard, note), heard) {
+        play(Prompts.heard(learner, heard, if (standing.isEmpty()) note else "$standing $note"), heard) {
             asked = '?' in it.text || asked && last?.who == it.who
             last = it
-            emit(it)
+            emit(retold.of(it))
         }
         // Nothing usable came: the scene goes on as it was written.
         if (last == null) (if (ends || written.isEmpty()) scene.answer(heard).cues else next.filter { it.sound == null }).forEach { emit(it) } else if (!ends && !asked) emit(scene.invite(last!!.who))

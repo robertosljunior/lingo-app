@@ -32,11 +32,11 @@ class Matter(
 
 /** A question for the learner that settles something, with what they may answer. */
 class Question(val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>) {
-    /** A value that begins with a minus says no: "wait, not yet: -not yet". */
+    /** Some answers decide as well: "+the small one" says yes to the plan, "-not yet" says no. A date alone says neither. */
     private class Choice(words: List<String>, value: String) {
         private val trigger = Trigger(words)
-        val yes = !value.startsWith("-")
-        val value = value.removePrefix("-")
+        val yes = if (value.startsWith("+")) true else if (value.startsWith("-")) false else null
+        val value = value.removePrefix("-").removePrefix("+")
         fun fits(heard: String) = trigger.fits(heard) || trigger.fits(heard, waiting = true)
     }
 
@@ -47,7 +47,7 @@ class Question(val matter: String, /** "store" */ val about: String, val text: S
         val chosen = all.firstOrNull { it.fits(heard) }
         val words = SpokenText.words(heard).map { it.lowercase() }
         return when {
-            chosen != null -> listOf(Decides(matter, chosen.yes), Settles(matter, about, chosen.value))
+            chosen != null -> listOfNotNull(chosen.yes?.let { Decides(matter, it) }, Settles(matter, about, chosen.value))
             against.containsMatchIn(words.joinToString(" ")) || words.firstOrNull() in no && words.getOrNull(1) != "idea" -> listOf(Decides(matter, false))
             words.firstOrNull() in yes && Denial.clauses(heard).none(Denial::of) -> listOf(Decides(matter, true))
             else -> emptyList()
@@ -114,7 +114,8 @@ class Repartee(
     fun reactions(floor: Floor, matter: String, who: String, written: String): List<Wish> {
         val idea = floor.ideas[matter] ?: return emptyList()
         val p = people.first { it.id == who }
-        return about(matters.getValue(matter), idea, p, floor) + Wish(who, Act.BUILD, idea.by, written, matter, yes = true, Intent.PLEASED, 0.4f)
+        // The scene has a place for it: how many have spoken before does not matter, what is true does.
+        return (about(matters.getValue(matter), idea, p, floor) + Wish(who, Act.BUILD, idea.by, written, matter, yes = true, Intent.PLEASED, 0.4f)).map { it.copy(written = true) }
     }
 
     /** The question behind the words of an invitation. */
@@ -135,6 +136,7 @@ class Repartee(
             Act.CHECK -> check
             Act.SUPPORT -> support
             Act.NEXT -> if (m.why == Why.SKIPPED) skipped else next
+            Act.CLARIFY -> clarify
             Act.PRESS -> press
             Act.INVITE -> invite
             else -> return ""
@@ -166,6 +168,7 @@ class Repartee(
         val support = listOf("That's okay, {name}. We're all here to help.", "Oh, {name}. Take all the time you need.", "It's fine, {name}. Say it any way you like.")
         val next = listOf("Okay, next item.", "Good. Next one.", "All right, let's move on.")
         val skipped = listOf("No problem, we can come back to that. Next one.", "Okay, let's leave that for later.", "That's fine, {name}. We'll come back to it.")
+        val clarify = listOf("I see. And in one sentence, {name}? {question}", "Okay. So what does that mean for us, {name}? {question}", "Help me here, {name}. {question}")
         val press = listOf("I'm still not following, {name}. Be direct. {question}", "Let me stop you there, {name}. I need a clear answer. {question}", "I hear you, {name}, but that's not an answer yet. {question}")
         val invite = listOf("What do you think, {name}?", "And you, {name}? What would you do?", "{name}, help us here. What do you say?", "How do you see it, {name}?")
     }

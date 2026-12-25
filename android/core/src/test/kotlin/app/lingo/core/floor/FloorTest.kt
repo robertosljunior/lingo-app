@@ -25,7 +25,7 @@ class FloorTest {
         doubts = listOf("I see your point, {by}. I'm worried one store won't tell us enough.", "One store is cheap, but we lose a whole month."),
         instead = listOf("Okay, so no test in one store. What would you try instead, {name}?"),
         asks = listOf(
-            Question("pilot", "store", "Which store would you pick, {name}?", listOf(listOf("small", "corner") to "the small one", listOf("big", "downtown") to "the big one downtown")),
+            Question("pilot", "store", "Which store would you pick, {name}?", listOf(listOf("small", "corner") to "+the small one", listOf("big", "downtown") to "+the big one downtown")),
             Question("pilot", "date", "When should we start, {name}?", listOf(listOf("march") to "in March", listOf("may") to "in May", listOf("wait") to "-later")),
         ),
         sums = listOf("Then it's settled. We start with {pilot.store/one store}."),

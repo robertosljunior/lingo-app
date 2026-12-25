@@ -1,5 +1,7 @@
 package app.lingo.core.floor
 
+import app.lingo.core.people.Person
+
 /**
  * How somebody is in a talk, 0 to 1. It decides what they reach for first, never what is true: the same plan is good news for one
  * and a list of questions for another, and both speak of the same plan.
@@ -33,5 +35,11 @@ data class Temper(
         )
 
         fun of(id: String): Temper = all[id] ?: Temper()
+
+        /** The same in words, for a language model: who doubts, who speaks up, who wants to know exactly. Only what sets them apart. */
+        fun told(people: List<Person>): String {
+            fun one(what: (Temper) -> Float, least: Float, says: String): String? = people.maxByOrNull { what(of(it.id)) }?.takeIf { what(of(it.id)) >= least }?.let { "${it.name} $says" }
+            return listOfNotNull(one({ it.doubting }, 0.4f, "is the one who has a doubt, and says which."), one({ it.eager }, 0.6f, "speaks up first."), one({ it.detail }, 0.7f, "wants to know exactly.")).joinToString(" ")
+        }
     }
 }

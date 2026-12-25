@@ -16,7 +16,7 @@
 # Something the people can talk about beyond their lines, for the talk that is not only read (core/floor):
 # % pilot = start with one store     an idea, in the words that follow "if we"
 # %+ %- %! approve it, doubt it, answer the doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
-# %? pilot store: Which store? => small, corner: the small one ; big: the big one     a question, and what its answers settle
+# %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no
 # {pilot.store/one store}            what was settled, or these words as long as nothing was
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
 # [react pilot] takes it up: the line that is written is one way to do it   [if pilot] [if not pilot] [if pilot.store] only then
@@ -1716,7 +1716,7 @@ words: store, test, cost, team, weekend
 %! pilot: True. We can add a second store after two weeks.
 %~ pilot: Okay, so no test in one store. What would you try instead, {name}?
 %~ pilot: Then that plan is off. What else could we do, {name}?
-%? pilot store: Which store would you pick, {name}? => small, smallest, corner, little: the small one ; big, biggest, downtown, centre, center: the big one downtown ; new, newest, mall: the new one
+%? pilot store: Which store would you pick, {name}? => small, smallest, corner, little: +the small one ; big, biggest, downtown, centre, center: +the big one downtown ; new, newest, mall: +the new one
 %? pilot date: When should we start, {name}? => monday: on Monday ; next week, tomorrow, this week: next week ; two weeks, fortnight: in two weeks ; next month, march, april, first: next month
 %= pilot: Then it's settled. We start with {pilot.store/one store}.
 %= pilot: So we all agree. It's {pilot.store/one store} first.
@@ -1784,7 +1784,7 @@ words: cake, party, bell, plate, balloon
 %- party: Hmm. What if they bring the wrong cake too?
 %! party: Then we sit on the floor. That's how good parties end anyway.
 %~ party: Okay, no strangers at the party. Who should come then, {name}?
-%? party who: Who would you invite, {name}? => all, everybody, everyone, them: all of them ; tall, man, him, guy: the tall man ; family, mother, brother, sister, friends, friend: only friends and family
+%? party who: Who would you invite, {name}? => all, everybody, everyone, them: +all of them ; tall, man, him, guy: +the tall man ; family, mother, brother, sister, friends, friend: only friends and family
 %= party: So it's a party, and we invite {party.who/everybody}.
 cake: chocolate and orange / three kinds of chocolate / lemon with a lot of cream
 A: You won't believe what I did on Saturday. I made a cake for my cousin. Three hours of work!
@@ -1851,7 +1851,7 @@ words: lake, cabin, train, rain, breakfast
 %~ cabin: Okay, no cabin. Where would you like to go, {name}?
 %~ cabin: So the lake is off. What sounds better to you, {name}?
 %? cabin day: Which day can you leave, {name}? => thursday: on Thursday ; friday: on Friday ; saturday: on Saturday ; sunday: on Sunday
-%? cabin place: Is the lake good for you, {name}, or would you like something else? => lake, cabin, water: the lake ; beach, sea, ocean: the beach ; city, museum, town: the city ; mountain, mountains: the mountains
+%? cabin place: Is the lake good for you, {name}, or would you like something else? => lake, cabin, water: +the lake ; beach, sea, ocean: the beach ; city, museum, town: the city ; mountain, mountains: the mountains
 %= cabin: Good. {cabin.place/The lake} it is.
 A: Four free days! When did that last happen?
 B~ Never. Never in my life.
@@ -1908,7 +1908,7 @@ mode: pressure
 %- launch: May is close, {by}. What if we're not ready?
 %! launch: We've been getting ready for a year. It will never feel perfect.
 %~ launch: So May is off. What date would you say yes to, {name}?
-%? launch go: Do we go ahead or not, {name}? => go ahead, yes, do it, go for it, i say yes, let's go: yes ; wait, not yet, on hold, later, postpone: -not yet
+%? launch go: Do we go ahead or not, {name}? => go ahead, yes, do it, go for it, i say yes, let's go: +yes ; wait, not yet, on hold, later, postpone: -not yet
 %? launch date: What date do you want, {name}? => may: in May ; june: in June ; july, summer: in the summer ; september, autumn, fall: after the summer
 %= launch: Clear. We launch {launch.date/in May}.
 A: Thanks for coming so quickly. We have five minutes, and one decision.

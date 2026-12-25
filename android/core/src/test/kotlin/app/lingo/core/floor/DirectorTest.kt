@@ -29,7 +29,7 @@ class DirectorTest {
         val talk = GroupTalk(scene, people, "Caio", Random(seed), TestData.meaning, ideas, directed = true)
         val floor = Floor(cast, mode, child, agreed = true, can = can, ideas = ideas)
         private val some = if (sounds) cast.flatMap { p -> listOf(Sound(p, Act.LISTEN, "$p-mm", 320), Sound(p, Act.LISTEN, "$p-yeah", 280), Sound(p, Act.LAUGH, "$p-ha", 400)) } else emptyList()
-        val director = Director(people, "Caio", floor, Repartee(people, "Caio", scene.matters, some, Random(seed + 1)) { temper ?: Temper.of(it) }, can, scene.situation.words)
+        val director = Director(people, "Caio", floor, Repartee(people, "Caio", scene.matters, some, Random(seed + 1)) { temper ?: Temper.of(it) }, Random(seed + 2), can, scene.situation.words)
         var over = false
 
         fun open(): List<Cue> = director.begin().let { talk.open().flatMap(director::add) + director.end() }
@@ -147,12 +147,14 @@ class DirectorTest {
             calls++
             var cues = c.open()
             var turns = 0
+            var heard = ""
             while (true) {
                 val w = "${g.situation.title}, $cast, $seed, turn $turns:\n${cues.words()}"
                 val said = cues.filter { it.text.isNotEmpty() && it.who != null }
                 assertTrue("nothing was said, $w", said.isNotEmpty())
                 assertTrue("a hole, $w", said.none { '{' in it.text || '[' in it.text || "  " in it.text })
-                if (!c.over) assertTrue("nobody asks the learner anything, $w", said.takeLast(4).any { '?' in it.text || "Caio" in it.text || "Go on" in it.text || "Tell us" in it.text })
+                // Asked to say it again, somebody says the end of it again, whatever that is.
+                if (!c.over && "repeat" !in heard && "understand" !in heard) assertTrue("nobody asks the learner anything, $w", said.takeLast(4).any { '?' in it.text || "Caio" in it.text || "Go on" in it.text || "Tell us" in it.text })
                 assertTrue("two murmurs in a turn, $w", cues.count { it.murmur != null } <= 1 + cues.map { it.who }.distinct().size)
                 for (q in cues) q.murmur?.let { m ->
                     murmurs++
@@ -162,7 +164,8 @@ class DirectorTest {
                 }
                 assertTrue("nobody presses in ${g.mode}, $w", cues.none { it.act == Act.PRESS } || g.mode == Mode.PRESSURE)
                 if (c.over || turns++ > 40) break
-                cues = c.hears(answers.random(r))
+                heard = answers.random(r)
+                cues = c.hears(heard)
             }
             assertTrue("a call that never ends: ${g.situation.title}", c.over)
         }
@@ -189,11 +192,16 @@ class DirectorTest {
         val c = Call(five, listOf("leila", "elena"), 2)
         c.open()
         val beside = "Well, there are many things to think about in this company."
-        c.floor.on(Topic(0, "go"))
         val first = c.hears(beside)
-        assertTrue(first.words(), first.none { it.act == Act.PRESS })
-        val all = (1..3).flatMap { c.hears(beside) }
-        assertTrue(all.words(), all.count { it.act == Act.PRESS } <= 1)
+        assertTrue("first a kind question: ${first.words()}", first.single().act == Act.CLARIFY && first.single().text.endsWith("Do we go ahead or not, Leila?".replace("Leila", "Caio")))
+        val second = c.hears(beside)
+        assertTrue("then a straight one: ${second.words()}", second.single().act == Act.PRESS && "Do we go ahead or not, Caio?" in second.single().text)
+        val third = c.hears(beside)
+        assertTrue("and then they go on: ${third.words()}", third.none { it.act == Act.PRESS || it.act == Act.CLARIFY } && third.size > 1)
+        // Whoever answers, asks for help or needs time is never pressed.
+        val kind = Call(five, listOf("leila", "elena"), 3)
+        kind.open()
+        assertTrue(listOf("Give me a second.", "I don't understand.", "Yes, let's go ahead.").flatMap(kind::hears).none { it.act == Act.PRESS || it.act == Act.CLARIFY })
         val meeting = Call(five, listOf("leila", "elena"), 2, mode = Mode.MEETING)
         meeting.open()
         assertTrue((1..5).flatMap { meeting.hears(beside) }.none { it.act == Act.PRESS })

@@ -38,7 +38,10 @@ enum class Act(
     HOLD, YIELD, HAND_OVER,
 
     /** All that is for the learner. */
-    INVITE, SUPPORT, GIVE_TIME, AGAIN, CHECK, NEXT, PRESS,
+    INVITE, SUPPORT, GIVE_TIME, AGAIN, CHECK, NEXT,
+
+    /** "And in one sentence?" comes before [PRESS], which comes once at most. */
+    CLARIFY, PRESS,
 }
 
 /** Something somebody would like to do. Whether they may is for the [Floor] to say. */
@@ -426,8 +429,9 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
         if (r.tone == Tone.HARD) return help(Act.SUPPORT, Why.HELP)
         if (r.about == false) {
             around++
-            if (mode == Mode.PRESSURE && around >= limits.aroundBefore && pressed.add(item)) {
-                return listOf(Move(Wish(kind, Act.PRESS, LEARNER, intent = Intent.SERIOUS, strength = 0.5f), Why.AROUND, generation, turn, e.at, e.at + limits.holdsWords))
+            if (mode == Mode.PRESSURE) {
+                if (around < limits.aroundBefore) return listOf(Move(Wish(kind, Act.CLARIFY, LEARNER, intent = Intent.CURIOUS, strength = 0.3f), Why.AROUND, generation, turn, e.at, e.at + limits.holdsWords))
+                if (pressed.add(item)) return listOf(Move(Wish(kind, Act.PRESS, LEARNER, intent = Intent.SERIOUS, strength = 0.5f), Why.AROUND, generation, turn, e.at, e.at + limits.holdsWords))
             }
         } else if (r.about == true) {
             around = 0

@@ -1,5 +1,6 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Can
 import app.lingo.core.floor.Director
 import app.lingo.core.floor.Floor
@@ -32,6 +33,7 @@ import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.TurnDetector
 import app.lingo.core.voice.Direction
 import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Intent
 import app.lingo.core.voice.Line
 import app.lingo.core.voice.Moment
 import app.lingo.core.voice.Purpose
@@ -113,11 +115,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace), onChunk) }, kit.sounds, ambience, kit.murmurs)
+    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace, cue.intent.takeIf { Settings.Lively.ACTING in lively } ?: Intent.PLAIN), onChunk) }, kit.sounds, ambience, kit.murmurs)
 
     /** What somebody says on this call. The captions show [text], whatever melts on the way. */
-    private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed) =
-        Line(p.id, text, if (natural) engines.knowledge.connected.of(text).voiced ?: text else text, pace, purpose = if (scenario.isGroup) Purpose.GROUP else Purpose.CALL, owner = who.id)
+    private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed, intent: Intent = Intent.PLAIN) =
+        Line(p.id, text, if (natural) engines.knowledge.connected.of(text).voiced ?: text else text, pace, intent, purpose = if (scenario.isGroup) Purpose.GROUP else Purpose.CALL, owner = who.id)
 
     /** Something short that was made before it is needed, and is said the way everything else is. */
     private fun ready(text: String) = engines.desk.ready(line(people.first(), text, everyday))
@@ -139,6 +141,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** The others talk to each other as well, for whoever turned that on: see [DirectedPartner]. */
     private var lively = emptySet<Settings.Lively>()
+
+    /** What was proposed and decided in this scene. */
+    private var decided: Ledger? = null
 
     /** When the learner said their last word, until somebody answers; and how long each answer took, as the learner feels it. */
     private var silentSince = 0L
@@ -412,16 +417,18 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val written = engines.knowledge.groups[scenario.situation.id]
         val scene = written ?: GroupScene.improvised(scenario)
         val directs = Settings.Lively.LIVELY in lively
-        val ideas = Ledger()
+        val ideas = Ledger().also { decided = it }
+        // The language model plays an own beginning each time; what is written may go on from the last time.
+        val past = if (directs && !minded && Settings.Lively.REMEMBER in lively) study.agreement(who, people, scene.situation.id) else null
         fun directed(p: Partner, talk: GroupTalk): Partner = if (directs) DirectedPartner(p, director(scene, ideas), scenario, talk::alone) else p
-        fun written(): Partner = GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning, ideas = ideas, directed = directs).let { directed(GroupPartner(it), it) }
+        fun written(): Partner = GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning, ideas = ideas, directed = directs).let { directed(GroupPartner(it, past), it) }
         if (!minded) return written()
         return awaken { mind ->
             // Of an own scene only the beginning is written: the rest is for the language model to play.
             val talk = GroupTalk(if (written == null) scene.onlyOpening() else scene, people, who.name, meaning = engines.knowledge.meaning, ideas = ideas, directed = directs)
             val opening = talk.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
-            directed(GroupMindPartner(mind.call(Prompts.group(scenario, learner), lines, longest = 190), scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3), talk)
+            directed(GroupMindPartner(mind.call(Prompts.group(scenario, learner, listening = directs), lines, longest = 190), scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3, ideas = ideas.takeIf { directs }), talk)
         } ?: written()
     }
 
@@ -635,7 +642,12 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun speak(written: Flow<Cue>, slow: Boolean, asks: Boolean = true, moment: Moment = Moment()) {
         var spoken = 0
         // Sounds and laughs keep their place; only what is said is meant in some way.
-        val cues = if (!expressive) written else written.map { c -> if (c.who == null || c.text.isEmpty() || c.text in aloud) c else c.copy(intent = Direction.of(moment, c.text, spoken++)) }
+        val shown = expressive || Settings.Lively.ACTING in lively
+        val cues = written.map { c ->
+            if (c.who == null || c.text.isEmpty() || c.text in aloud) c
+            // Whoever has something in mind in a lively talk knows better than the place of a line how it is meant.
+            else c.copy(intent = if (!shown) Intent.PLAIN else if (c.intent != Intent.PLAIN) c.intent else Direction.of(moment, c.text, spoken++))
+        }
         // Whoever asked to hear it again hears it without the street behind it.
         if (slow) ambience.hush(true)
         val said = ArrayList<Caption>()
@@ -743,6 +755,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             view.update { it.copy(phase = CallPhase.DONE, sessionId = 0) }
             return
         }
+        if (Settings.Lively.REMEMBER in lively) decided?.let { Agreement.of(scenario.situation.id, scenario.situation.title, it) }?.let { study.agree(who, people, it) }
         // What is still being judged here is judged by the desk, from the file.
         judging.forEach { it.cancel() }
         val id = view.value.sessionId

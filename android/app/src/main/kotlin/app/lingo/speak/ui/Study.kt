@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import app.lingo.core.floor.Agreement
 import app.lingo.core.learning.Badges
 import app.lingo.core.learning.EarAndMouth
 import app.lingo.core.learning.Evidence
@@ -331,7 +332,9 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
     val theme by kit.settings.theme.collectAsStateWithLifecycle(ThemeChoice.SYSTEM)
     val keep by remember(p.id) { kit.settings.keepRecordings(p.id) }.collectAsStateWithLifecycle(true)
     val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
-    val facts by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val remembered by remember(p.id) { kit.dao.factsFlow(p.id) }.collectAsStateWithLifecycle(emptyList())
+    // What was decided in a scene is no fact about anybody: it has its place next to the group calls.
+    val facts = remembered.filter { !Agreement.isOne(it.text) }
     var speed by remember(p.id) { mutableFloatStateOf(p.voiceSpeed) }
     val chosenNoise by remember(p.id) { kit.settings.noise(p.id) }.collectAsStateWithLifecycle(null)
     val noise = chosenNoise ?: Noise.forLevel(p.level, p.isChild)

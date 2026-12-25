@@ -90,10 +90,11 @@ class Settings(private val context: Context) {
     /**
      * The talk among the others on a group call, each choice of its own and all of it off until somebody turns it on: whether they take
      * up ideas, come in and remember ([LIVELY]); whether short sounds like "mm-hmm" are heard ([SIGNS]) or are only nods; whether two may be
-     * heard at once for a moment ([OVERLAP]); whether voices act where they can ([ACTING]); and whether a meeting may press for an answer
+     * heard at once for a moment ([OVERLAP]); whether voices act where they can ([ACTING]); whether they come back to what was decided the
+     * last time ([REMEMBER], never for a child); and whether a meeting may press for an answer
      * ([PRESSURE]), which is never taken over from another profile and never there for a child.
      */
-    enum class Lively(val key: String) { LIVELY("lively"), SIGNS("signs"), OVERLAP("overlap"), ACTING("acting"), PRESSURE("pressure") }
+    enum class Lively(val key: String) { LIVELY("lively"), SIGNS("signs"), OVERLAP("overlap"), ACTING("acting"), REMEMBER("remember"), PRESSURE("pressure") }
     fun lively(profile: Long): Flow<Set<Lively>> = context.store.data.map { p -> Lively.entries.filter { p[stringPreferencesKey("${it.key}-$profile")] == "on" }.toSet() }.distinctUntilChanged()
     suspend fun setLively(profile: Long, what: Lively, on: Boolean) = write(stringPreferencesKey("${what.key}-$profile"), if (on) "on" else "off")
 

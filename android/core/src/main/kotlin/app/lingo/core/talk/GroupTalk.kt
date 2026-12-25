@@ -1,8 +1,10 @@
 package app.lingo.core.talk
 
 import app.lingo.core.floor.Act
+import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Claim
 import app.lingo.core.floor.Closes
+import app.lingo.core.floor.Decides
 import app.lingo.core.floor.LEARNER
 import app.lingo.core.floor.Ledger
 import app.lingo.core.floor.Murmur
@@ -71,8 +73,44 @@ class GroupTalk(
 
     fun open(): List<Cue> = beat()
 
+    /** Something from another call that somebody has asked about, and nobody has answered yet. */
+    private var recalled: Agreement? = null
+    val recalling: Boolean get() = recalled != null
+
+    /** They have decided something here before: is it still so? */
+    fun again(a: Agreement): List<Cue> {
+        ideas.recall(a)
+        val i = a.ideas.first()
+        val sum = matters[i.id]?.sums?.takeIf { i.yes }?.random(random)?.let { fill(it, cast, cast.first()) } ?: if (i.yes) "We said yes to it: ${i.what}." else "We said no to it: ${i.what}."
+        recalled = a
+        asker = cast.first()
+        question = "Is that still right for you, $learner?"
+        val hello = againLines.random(random).replace("{name}", learner)
+        return listOf(Cue(asker, "$hello $sum", asks = null), Cue(cast.last(), question, asks = LEARNER, question = Question(i.id, "again", question, listOf(changed to "-changed"))))
+    }
+
+    private fun after(a: Agreement, heard: String): Answer {
+        recalled = null
+        val i = a.ideas.first()
+        val r = Question(i.id, "again", question, listOf(changed to "-changed")).read(heard)
+        // Whoever is not sure any more goes through it once more: that costs nothing, and an old yes is no yes.
+        if (r.firstOrNull() == Decides(i.id, true)) {
+            // The beginning is where it was proposed: they go on from there.
+            at = if (scene.beats.size > 1 && scene.beats.first().lines.any { l -> l.marks.any { it.kind == Mark.Kind.PROPOSES && it.matter == i.id } }) 1 else 0
+            return Answer(say(accepted) + beat())
+        }
+        a.ideas.forEach { ideas.forget(it.id) }
+        at = 0
+        return Answer(listOf(Cue(cast.last(), "Okay, then let's look at it again.")) + beat())
+    }
+
     /** The next written moment, for a language model to play in its own words; empty when the scene is over. */
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
+
+    /** What the learner has decided with these words, when nobody else keeps it. */
+    fun hears(heard: String) {
+        if (!directed) settles?.read(heard)?.forEach { ideas.take(it, LEARNER, at) }
+    }
 
     /** The learner would rather go on: nobody says anything about it. */
     fun goOn(): Answer = if (at >= scene.beats.size) finish(emptyList()) else Answer(beat())
@@ -90,8 +128,9 @@ class GroupTalk(
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
         called = cast.firstOrNull { p -> words.any { it == p.name.lowercase() } }
-        if (!directed) settles?.read(heard)?.forEach { ideas.take(it, LEARNER, at) }
+        hears(heard)
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
+        recalled?.let { a -> if (!lost(heard) && !Talk.leaving(heard)) return after(a, heard) }
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
         val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
@@ -223,6 +262,8 @@ class GroupTalk(
     companion object {
         // Android wants the closing brace escaped too, unlike Java.
         private val hole = Regex("\\{([^\\}]+)\\}")
+        private val againLines = listOf("Good to see you again, {name}! Last time we decided something.", "Hey, {name}, we were here before, remember?", "Welcome back, {name}. Before we start, here's what we said last time.")
+        private val changed = listOf("change", "changed", "different", "no longer", "not anymore", "not any more", "another", "instead")
         private val notHeard = listOf("A: Sorry, {name}, we didn't catch that.", "B: I think we lost you for a second, {name}.", "A: {name}, the sound went away. Say it again?")
         private val lostOnes = listOf("A: No problem, let me say it again.", "B: Me neither, sometimes. Say it again, {A}!")
         private val more = listOf("B: Tell us more!", "A: Go on, {name}, we're listening.", "B: And why is that?", "A: Ooh. Why?")

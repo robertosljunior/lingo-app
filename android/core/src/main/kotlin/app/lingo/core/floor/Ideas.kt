@@ -19,6 +19,8 @@ data class Idea(
     val turn: Int = 0,
     /** What has been settled about it: "store" is "the small one", "date" is "the fifth of March". */
     val details: Map<String, Detail> = emptyMap(),
+    /** Who said yes or no to it last. */
+    val decidedBy: String? = null,
 ) {
     enum class Stands { OPEN, AGREED, REFUSED, CLOSED }
 
@@ -46,18 +48,19 @@ data class Closes(override val idea: String) : Claim
  * proposed nothing.
  */
 class Ledger {
-    private val all = LinkedHashMap<String, Idea>()
+    private val ideas = LinkedHashMap<String, Idea>()
+    val all: List<Idea> get() = ideas.values.toList()
 
     private class Coming(val turn: Int, val by: String, val claims: List<Claim>)
 
     private var coming: Coming? = null
 
     /** What people are talking about: the last idea that somebody touched, unless it is closed. */
-    val current: Idea? get() = all.values.maxByOrNull { it.turn }?.takeIf { it.stands != Idea.Stands.CLOSED }
+    val current: Idea? get() = ideas.values.maxByOrNull { it.turn }?.takeIf { it.stands != Idea.Stands.CLOSED }
 
-    operator fun get(id: String): Idea? = all[id]
-    val open: List<Idea> get() = all.values.filter { it.stands == Idea.Stands.OPEN }
-    val agreed: List<Idea> get() = all.values.filter { it.yes && it.stands == Idea.Stands.AGREED }
+    operator fun get(id: String): Idea? = ideas[id]
+    val open: List<Idea> get() = ideas.values.filter { it.stands == Idea.Stands.OPEN }
+    val agreed: List<Idea> get() = ideas.values.filter { it.yes && it.stands == Idea.Stands.AGREED }
 
     /** Somebody begins to say this. */
     fun says(turn: Int, by: String, claims: List<Claim>) {
@@ -76,12 +79,22 @@ class Ledger {
         coming = null
     }
 
+    /** From another call: it holds as soon as somebody has asked whether it still does. */
+    fun recall(a: Agreement) = a.ideas.forEach { i ->
+        ideas[i.id] = Idea(i.id, i.what, i.by, i.yes, if (i.yes) Idea.Stands.AGREED else Idea.Stands.REFUSED, 0, i.details.mapValues { Idea.Detail(it.value, LEARNER, 0) }, LEARNER)
+    }
+
+    /** It does not hold any more, and everything about it is open. */
+    fun forget(id: String) {
+        ideas.remove(id)
+    }
+
     fun take(c: Claim, by: String, turn: Int) {
-        val old = all[c.idea]
-        all[c.idea] = when (c) {
+        val old = ideas[c.idea]
+        ideas[c.idea] = when (c) {
             // Proposed again after a no, it is open again; a change of mind by anybody turns it off.
-            is Proposes -> Idea(c.idea, c.what, if (old != null && !c.yes) old.by else by, c.yes, if (c.yes) Idea.Stands.OPEN else Idea.Stands.REFUSED, turn, old?.details.orEmpty())
-            is Decides -> (old ?: return).copy(yes = c.yes, stands = if (c.yes) Idea.Stands.AGREED else Idea.Stands.REFUSED, turn = turn)
+            is Proposes -> Idea(c.idea, c.what, if (old != null && !c.yes) old.by else by, c.yes, if (c.yes) Idea.Stands.OPEN else Idea.Stands.REFUSED, turn, old?.details.orEmpty(), if (c.yes) null else by)
+            is Decides -> (old ?: return).copy(yes = c.yes, stands = if (c.yes) Idea.Stands.AGREED else Idea.Stands.REFUSED, turn = turn, decidedBy = by)
             is Settles -> (old ?: return).let { o ->
                 val now = o.details[c.about]
                 // The learner has put it right: nobody brings the old date back.
