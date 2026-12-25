@@ -64,9 +64,9 @@ jobs:
           - phonon:grace phonon:marcus phonon:mei
           - phonon:sofia phonon:leila phonon:elena
           - phonon:olivia phonon:priya phonon:lindiwe
-          - phonon:amina phonon:tom phonon:dorothy
-          - phonon:arjun phonon:zoe phonon:camila
-          - phonon:noah phonon:lily phonon:rohan
+          - phonon:amina phonon:tom phonon:zoe
+          - phonon:camila phonon:noah
+          - phonon:lily phonon:rohan
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -186,13 +186,18 @@ def voice(who, models, british, american, taught=""):
     v = A.cast()[who]
     if v["kind"] == "pocket":
         import voice_rivals as R
-        say = R.pocket(models, False)[{0: "us woman", 1: "us man"}[v["number"]]]
+        say = R.pocket(models, True)[{0: "us woman", 1: "us man"}[v["number"]]]
         return f"pocket {v['number']}", "", False, lambda t, slow, n: say(t.replace("’", "'"))[:2]
     pack, words = A.PACKS[v["pack"]]
-    tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, .6, .75)
+    # As Voices.speak: calm, sentence by sentence, with a breath in between; "slowly" is within the voice as well.
+    code = open(A.KOTLIN, encoding="utf8").read()
+    calm, chance = float(re.search(rf'{v["pack"]}\("[^"]*", (?:true|false), ([\d.]+)f\)', code)[1]), float(re.search(r"CHANCE = ([\d.]+)f", code)[1])
+    tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, chance, chance)
 
     def say(text, slow, n):
-        x, rate = tts(text.replace("’", "'"), v["sid"], v["pace"] / v["pitch"], .2)
+        made = [tts(q, v["sid"], v["pace"] * calm * (.72 if slow else 1) / v["pitch"], 1.) for q in A.sentences(text.replace("’", "'"))]
+        rate = made[0][1]
+        x = np.concatenate([np.concatenate([A.spoken(x, rate), np.zeros(int(.35 * rate))]) for x, _ in made])
         return x, round(rate * v["pitch"])
     return f"piper {v['pack'].lower()} {v['sid']}", f"words {words}", words == "british", say
 
@@ -231,12 +236,12 @@ def say(who, models, british, american, taught, out):
         clips.append({**{k: r[k] for k in ("id", "kind", "text", "at", "role", "said", "other", "strong")}, "file": f, "told": told, "named": at >= 0 and WORD.findall(text)[at] != WORD.findall(r["text"])[at], "slow": slow, "voice": name, "words": words, "british": brit})
     ask("Good morning.", False, 0)
     for i, r in enumerate(lines):
-        # Every line twice, for a voice may be right by chance. Slowly the new voices speak anew; the others are only drawn out.
+        # Every line twice, for a voice may be right by chance. Slowly most voices speak anew; Pocket is only drawn out by the player.
         which = words.split()[1] if words else ""
         text = r[which] if which else r["text"]
         for n in range(2):
             keep(r, text, "", n, False)
-            if name.startswith("phonon") and r["kind"] != "stress":
+            if not name.startswith("pocket") and r["kind"] != "stress":
                 keep(r, text, "", n + 2, True)
             for told in TOLD if which and r[f"right {which}"] else ():
                 a, b = [m.span() for m in WORD.finditer(text)][int(r["at"])]
@@ -475,7 +480,7 @@ def decide(listed, folder, out):
     elsewhere = {(n, what) for n, q in listed.items() for what, _ in q["bad"]}
     twice, tried = collections.defaultdict(list), []
     for r in heard:
-        if r["words"] and (r["told"] == "wrong" or not r["told"] and (r["named"] if r["kind"] == "homograph" else r["at"] >= 0 and (r["words"], target(r)) not in elsewhere)):
+        if r["words"] and not r["slow"] and (r["told"] == "wrong" or not r["told"] and (r["named"] if r["kind"] == "homograph" else r["at"] >= 0 and (r["words"], target(r)) not in elsewhere)):
             twice[r["voice"], r["id"], r["told"] == ""].append(r)
     for v in sorted({r["voice"] for r in pairs}):
         ruler = Ruler([r for r in pairs if r["voice"] != v])
