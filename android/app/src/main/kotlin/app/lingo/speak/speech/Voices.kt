@@ -164,38 +164,36 @@ class Voices(private val net: Networks, private val dir: File, private val cache
      * Hands over sound as it is made, until [wanted] or [onChunk] say no.
      *
      * @param said what to read; @param pace 1 is how people talk to each other; @param intent how it is meant, for whoever can show it
+     * @param pauses its pauses stay as long as the voice makes them
      */
     @Synchronized
-    fun speak(p: Person, said: String, pace: Float, wanted: () -> Boolean, intent: Intent = Intent.PLAIN, onChunk: (Chunk) -> Boolean) = when (val t = throat(p)) {
-        is Throat.Speaker -> read(t, said, pace, wanted, onChunk)
-        is Throat.Recording -> act(t, said, pace, intent, wanted, onChunk)
+    fun speak(p: Person, said: String, pace: Float, wanted: () -> Boolean, intent: Intent = Intent.PLAIN, pauses: Boolean = false, onChunk: (Chunk) -> Boolean) = when (val t = throat(p)) {
+        is Throat.Speaker -> read(t, said, pace, pauses, wanted, onChunk)
+        is Throat.Recording -> act(t, said, pace, intent, pauses, wanted, onChunk)
     }
 
     /**
      * As in 0.4, for whoever listened liked that better than a calmer way with a breath between the sentences (V05-08). Only who asks for
      * another pace gets it from the voice itself now: stretched by the player it sounds like a machine (V05-04).
      */
-    private fun read(t: Throat.Speaker, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
+    private fun read(t: Throat.Speaker, said: String, pace: Float, pauses: Boolean, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val text = lists.getValue(t.pack.british).write(sayable(Names.plain(said)))
         val tts = pack(t.pack)
         // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
         val rate = (tts.sampleRate() * t.pitch).toInt()
         val shake = t.shake.takeIf { it > 0 }?.let { Tremble(rate, it) }
         val own = pace.coerceIn(PACES)
-        make(tts, text, GenerationConfig(silenceScale = silence(t, pace), speed = t.pace * own / t.pitch, sid = t.id), wanted) { onChunk(Chunk((shake?.apply(it) ?: it).louder(t.gain), rate, pace / own)) }
+        make(tts, text, GenerationConfig(silenceScale = if (pauses) 1f else SHORT, speed = t.pace * own / t.pitch, sid = t.id), wanted) { onChunk(Chunk((shake?.apply(it) ?: it).louder(t.gain), rate, pace / own)) }
     }
 
     /** The two that read letters. Their pace is their own: the player has to do what is left. */
-    private fun act(t: Throat.Recording, said: String, pace: Float, intent: Intent, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
+    private fun act(t: Throat.Recording, said: String, pace: Float, intent: Intent, pauses: Boolean, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val tts = pocket()
         val mood = t.moods[intent]
         // The table that took the place of the encoder only wants to know who speaks, and in which mood.
-        val who = GenerationConfig(silenceScale = silence(t, pace), referenceAudio = floatArrayOf((mood?.number ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
+        val who = GenerationConfig(silenceScale = if (pauses) 1f else SHORT, referenceAudio = floatArrayOf((mood?.number ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
         make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain * (mood?.gain ?: 1f)), tts.sampleRate(), pace)) }
     }
-
-    /** How much is left of a silence inside a text. */
-    private fun silence(t: Throat, pace: Float): Float = if (pace <= t.rests) 1f else SHORT
 
     private fun make(tts: OfflineTts, text: String, how: GenerationConfig, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean) {
         var problem: Throwable? = null
@@ -292,8 +290,8 @@ class Voices(private val net: Networks, private val dir: File, private val cache
 
         /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
         fun ability(id: String): Ability = when (val t = throatOf(id)) {
-            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true, intents = t.moods.keys, rests = t.rests, breathes = t.breathes)
-            is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES, rests = t.rests, breathes = t.breathes)
+            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true, intents = t.moods.keys, rests = t.rests, breathes = t.breathes, shortens = true)
+            is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES, rests = t.rests, breathes = t.breathes, shortens = true)
         }
 
         /**

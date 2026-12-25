@@ -2,6 +2,8 @@
 
 usage: python lively.py play <lively.json> <models> <british.txt> <american.txt> <sounds of who listens> <out folder> [scene,scene]
        python lively.py pairs <out folder> <pairs folder>       two ways of the same scene, nobody knows which is which
+       python lively.py meet <lively.json> <models> <british.txt> <american.txt> <sounds of who listens>
+                                                                 the usual voices: how many of these signs find a pause, as they speak now and with their pauses whole
 
 lively.json is written by the code of the app (core/floor/LivelyDump.kt): the same answers of the learner, the same seed, with the director and without.
 The voices are those of the app, the new ones where a person has one. The sound is put together as talk/Stage.kt does it: whoever cuts in begins 0.42 s before
@@ -151,6 +153,38 @@ def play(plan, models, british, american, sounds, out, only=""):
     json.dump(listing, open(os.path.join(out, "plays.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
 
 
+def meet(plan, models, british, american, sounds):
+    import tempfile
+
+    import soundfile as sf
+    from voice_listen import A, Cast
+    cast = Cast(models, british, american, tempfile.mkdtemp())
+    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(sounds, "all.tsv"), encoding="utf8")]
+    lengths = {}
+    for r in rows:
+        if r[1] == "LISTEN" and int(r[3]) <= 560:
+            lengths.setdefault(r[0], []).append(int(r[3]) / 1000)
+    lines = {(l["who"], l["text"], l["after"]): l for p in json.load(open(plan, encoding="utf8")) if p["way"] == "lively" for l in p["lines"] if l.get("listener") and l["who"] in cast.old and cast.old[l["who"]]["kind"] != "pocket"}
+    print("| Pausas | Falas | Acham a pausa | Cabe o sinal mais curto de quem escuta | Pausa do meio, s | Quanto a fala fica mais longa, s |\n|---|---|---|---|---|---|")
+    first = {}
+    for silence in (.2, 1.):
+        found, fits, longer = [], 0, []
+        for k, l in lines.items():
+            v = cast.old[l["who"]]
+            name, words = A.PACKS[v["pack"]]
+            if v["pack"] not in cast.packs:
+                cast.packs[v["pack"]] = A.Piper(os.path.join(models, f"vits-piper-{name}-int8"), cast.lists[words], .6, .75)
+            x, rate = cast.packs[v["pack"]](l["text"], v["sid"], v["pace"] / v["pitch"], silence)
+            x = at_rate(np.asarray(x, np.float32), round(rate * v["pitch"]))
+            b = behind(breaths(x), l["pieces"], l["after"], len(x) / RATE)
+            first.setdefault(k, len(x) / RATE)
+            longer.append(len(x) / RATE - first[k])
+            if b:
+                found.append(b[1] - b[0])
+                fits += min(lengths.get(l["listener"], [9.])) <= b[1] - b[0] + COVERS
+        print(f"| {'um quinto, como hoje' if silence < 1 else 'inteiras'} | {len(lines)} | {len(found)} | {fits} | {np.median(found) if found else 0:.2f} | {np.median(longer):.2f} |", flush=True)
+
+
 def pairs(folder, out):
     import shutil
     os.makedirs(out, exist_ok=True)
@@ -170,4 +204,4 @@ def pairs(folder, out):
 
 
 if __name__ == "__main__":
-    {"play": play, "pairs": pairs}[sys.argv[1]](*sys.argv[2:])
+    {"play": play, "pairs": pairs, "meet": meet}[sys.argv[1]](*sys.argv[2:])

@@ -167,7 +167,7 @@ class SpeakingTest {
         assertEquals("a short sentence stays in one piece", "I stayed because it rained.", Kept.said(slow.copy(text = "I stayed because it rained.", said = "I stayed because it rained."), breathing))
         assertNotEquals("another sound has another name", Kept.name(slow, breathing).said, Kept.name(slow.copy(pace = 0.9f), breathing).said)
         // The player does the pace of this one: what differs is only how long the voice rests at its commas.
-        val resting = Ability(Engine.POCKET, "1", rests = 0.72f)
+        val resting = Ability(Engine.POCKET, "1", rests = 0.72f, shortens = true)
         assertNotEquals("nor is the slow one played as talk", Kept.name(slow, resting), Kept.name(slow.copy(pace = 1f), resting))
         assertEquals(Kept.name(slow.copy(pace = 0.85f), resting), Kept.name(slow.copy(pace = 1f), resting))
         // Who does, by the second run of tools/lab/voice_phrasing.py.

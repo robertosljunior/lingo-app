@@ -143,6 +143,24 @@ class VoiceDeskTest {
         assertEquals("a comma that is written stays", true to 0.2f, given("grace", 0.72f, "When you get home, call me and tell me all about it."))
     }
 
+    /** "We could start small, [mm-hmm] and then see": a pause that was cut to a fifth has no room for that. Only this line keeps its own. */
+    @Test
+    fun whereSomebodyMurmursThePauseStays() {
+        wish = emptyList()
+        val d = desk()
+        fun pause(l: Line): Float? {
+            World.pauses.clear()
+            d.said(l)
+            return World.pauses.values.singleOrNull()
+        }
+        for (who in listOf("olivia", "grace")) {
+            val l = line.copy(person = who, text = "We could start small, and then we see.", said = "We could start small, and then we see.")
+            assertEquals(1f, pause(l.copy(pauses = true)))
+            assertEquals("what was made for that is not played as plain talk", 0.2f, pause(l))
+            assertEquals("each is made once", null, pause(l.copy(pauses = true)))
+        }
+    }
+
     @Test
     fun theSameLineIsMadeOnce() {
         wish = emptyList()

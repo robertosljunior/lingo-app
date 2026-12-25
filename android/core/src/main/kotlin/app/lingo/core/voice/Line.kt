@@ -34,9 +34,10 @@ enum class Purpose(val title: String) {
  * @param reading which reading of the same words this is. The same number gives the same sound again, as somebody who asked to
  * hear it again expects; another number may be said a little differently, as people do
  * @param owner the profile it is said to, so that nothing of one learner is played to another
+ * @param pauses somebody else is going to say "mm-hmm" in one of its pauses, so they are left as long as the voice makes them
  */
 data class Line(
-    val person: String, val text: String, val said: String = text, val pace: Float = 1f, val intent: Intent = Intent.PLAIN, val purpose: Purpose = Purpose.CALL, val reading: Int = 0, val owner: Long = 0,
+    val person: String, val text: String, val said: String = text, val pace: Float = 1f, val intent: Intent = Intent.PLAIN, val purpose: Purpose = Purpose.CALL, val reading: Int = 0, val owner: Long = 0, val pauses: Boolean = false,
 ) {
     init {
         require(pace in 0.4f..1.6f) { "nobody speaks at $pace" }
@@ -60,7 +61,12 @@ class Ability(
     val rests: Float = 0f,
     /** At this pace and slower it pauses between two ideas, see Phrasing. Zero: never, because it loses a word or itself by that. */
     val breathes: Float = 0f,
+    /** The app cuts its pauses short, as it always did: only where a line asks for them, or at the pace of [rests], they stay whole. */
+    val shortens: Boolean = false,
 ) {
+    /** Whether the pauses of [line] stay as the voice makes them: that is another sound. */
+    fun wholePauses(line: Line): Boolean = shortens && (line.pauses || line.pace <= rests)
+
     /** How much of [pace] is left for the player, which stretches what is ready: 1 is nothing. */
     fun left(pace: Float): Float = pace / pace.coerceIn(paces)
 }

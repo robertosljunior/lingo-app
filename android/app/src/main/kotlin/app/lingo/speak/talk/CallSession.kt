@@ -125,11 +125,11 @@ class CallSession(
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace, cue.intent.takeIf { Settings.Lively.ACTING in lively } ?: Intent.PLAIN), onChunk) }, kit.sounds, ambience, kit.murmurs).also { it.murmured = ::murmur }
+    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace, cue.intent.takeIf { Settings.Lively.ACTING in lively } ?: Intent.PLAIN, pauses = cue.murmur?.clip != null), onChunk) }, kit.sounds, ambience, kit.murmurs).also { it.murmured = ::murmur }
 
     /** What somebody says on this call. The captions show [text], whatever melts on the way. */
-    private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed, intent: Intent = Intent.PLAIN) =
-        Line(p.id, text, if (natural) engines.knowledge.connected.of(text).voiced ?: text else text, pace, intent, purpose = if (scenario.isGroup) Purpose.GROUP else Purpose.CALL, owner = who.id)
+    private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed, intent: Intent = Intent.PLAIN, pauses: Boolean = false) =
+        Line(p.id, text, if (natural) engines.knowledge.connected.of(text).voiced ?: text else text, pace, intent, purpose = if (scenario.isGroup) Purpose.GROUP else Purpose.CALL, owner = who.id, pauses = pauses)
 
     /** Something short that was made before it is needed, and is said the way everything else is. */
     private fun ready(text: String) = engines.desk.ready(line(people.first(), text, everyday))

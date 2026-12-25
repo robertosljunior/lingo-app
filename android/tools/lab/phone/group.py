@@ -68,8 +68,12 @@ def sideways(y, text, times=14):
 
 
 def ring(who):
-    """The scene, with [who] in it."""
-    D.tap("Conversar")
+    """The scene, with [who] in it. The app is opened anew: it remembers whom somebody has chosen, and a second tap would take that back."""
+    D.sh(f"am force-stop {D.APP}")
+    time.sleep(2)
+    D.sh(f"am start -n {D.APP}/.MainActivity")
+    time.sleep(12)
+    D.tap("Conversar", wait=90)
     time.sleep(2)
     for _ in range(3):
         D.scroll(up=True)
@@ -82,7 +86,7 @@ def ring(who):
     time.sleep(2)
     # The same words stand over a row of cards further up: the one that can be tapped is the choice.
     for _ in range(12):
-        chip = next((n for n in D.nodes() if n.get("clickable") == "true" and "Em grupo" in {c.get("text") for c in n.iter("node")} and D.middle(n)[1] < 1050), None)
+        chip = next((n for n in D.nodes() if n.get("clickable") == "true" and {c.get("text") for c in n.iter("node")} - {"", None} == {"Em grupo"} and D.middle(n)[1] < 1050), None)
         if chip is not None:
             break
         D.sh("input swipe 270 800 270 560 300")
@@ -103,9 +107,10 @@ def call(watch, name, who, tts, said, at=None):
     for f, t in zip(files, said):
         L.say(tts, t, os.path.join("said", f))
     D.hand_over("said", files, name)
-    before, base, pid = len(D.log()), D.used(), D.sh(f"pidof {D.APP}").strip()
+    before, base = len(D.log()), D.used()
     if not ring(who):
         return {"ended well": False}
+    pid = D.sh(f"pidof {D.APP}").strip()
     watch.stage = name
     seen, last = 0, time.time()
     while seen < TURNS and time.time() - last < 300:
@@ -227,7 +232,7 @@ def main():
             wrong.append("they went on with what was refused")
     if not all(r["back to normal"].values()):
         wrong.append("there was no way back to the plain talk")
-    if r["falls"] or r["processes"] != 1:
+    if r["falls"] or r["processes"] > 1 + len(names):
         wrong.append("the app fell")
     D.note("SOMETHING IS WRONG WITH THE GROUP: " + "; ".join(wrong) if wrong else "THE GROUP TALKS, REMEMBERS, TAKES A NO AND GOES BACK TO NORMAL")
     sys.exit(1 if wrong else 0)

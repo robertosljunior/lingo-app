@@ -35,11 +35,11 @@ jobs:
       - name: The short sounds, for this machine only
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          pip install -q numpy
-          gh run download 51749976801 -R "$GITHUB_REPOSITORY" -n murmurs -D murmurs
-          F=$(dirname "$(find murmurs -name all.tsv | head -1)")
-          cut -f3 "$F/all.tsv" > all.txt
-          python android/tools/lab/murmurs.py take "$F" all.txt android/app/src/main/assets/murmurs
+          pip install -q numpy scipy soundfile
+          gh run download 51749976801 -R "$GITHUB_REPOSITORY" -p 'acted--*' -D tries
+          python android/tools/lab/murmurs.py choose tries murmurs | tail -5
+          cut -f3 murmurs/all.tsv > all.txt
+          python android/tools/lab/murmurs.py take murmurs all.txt android/app/src/main/assets/murmurs
       - run: |
           mkdir -p ~/.gradle
           echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties

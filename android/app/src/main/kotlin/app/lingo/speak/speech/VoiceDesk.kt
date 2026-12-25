@@ -107,7 +107,7 @@ class VoiceDesk(
     private val list = Maker { line, said, ability, wanted, onChunk -> voices.use { v ->
         // Also when it only helps out: nobody loses their name because another voice has failed.
         if (called.isNotEmpty()) v.learn(called)
-        v.speak(person(line), if (ability.engine == Engine.POCKET) Names.written(said, written) else said, line.pace, wanted, line.intent, onChunk)
+        v.speak(person(line), if (ability.engine == Engine.POCKET) Names.written(said, written) else said, line.pace, wanted, line.intent, ability.wholePauses(line), onChunk)
     } }
     private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), Names.written(said, written), line.pace, line.reading, wanted, onChunk) } }
 
