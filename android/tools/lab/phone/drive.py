@@ -95,9 +95,10 @@ def tap(*texts, wait=40, kind=None, exact=False):
     return False
 
 
-def scroll():
+def scroll(up=False):
     w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
-    sh(f"input swipe {w // 2} {h * 7 // 10} {w // 2} {h * 4 // 10} 300")
+    a, b = (4, 7) if up else (7, 4)
+    sh(f"input swipe {w // 2} {h * a // 10} {w // 2} {h * b // 10} 300")
     time.sleep(1)
 
 
@@ -592,6 +593,30 @@ def seek(*texts, times=20):
     return None
 
 
+def look(*texts, times=3):
+    """Brings one of [texts] into sight, a little further down or up: a panel grows and shrinks with what it has to say."""
+    for up in (False, True):
+        for _ in range(times * (2 if up else 1)):
+            n = find(*texts)
+            if n is not None:
+                return n
+            scroll(up)
+    return find(*texts)
+
+
+def told(*texts, wait):
+    """As [until], for something that may appear below or above what is seen."""
+    end = time.time() + wait
+    while time.time() < end:
+        n = find(*texts) or look(*texts)
+        if n is not None:
+            return n
+        time.sleep(8)
+    note("waited in vain for", texts)
+    shot("waited-" + re.sub(r"\W+", "-", texts[0]))
+    return None
+
+
 def switch(name):
     """The state of the switch that belongs to [name]: (on, may be touched)."""
     for n in nodes():
@@ -630,33 +655,36 @@ def experiment(watch):
     seek("Baixar agora", times=3)
     tap("Baixar agora", wait=10)
     began = time.time()
-    ready = until("Medir neste celular", wait=2400) is not None
+    ready = until("A do Qwen", wait=2400) is not None and look("Medir neste celular") is not None
     note("downloaded and checked in", round(time.time() - began), "s, after", before, "kB before the stop; now", sh(models).split()[:1])
     r["the app fetched and checked it by itself"] = ready
     if not ready:
         return r
     offline = airplane()
     r["without the internet"] = offline
-    seek("Usar voz Qwen", times=5)
+    look("Usar voz Qwen")
     r["it cannot be turned on before it was measured"] = switch("Usar voz Qwen") == (False, False)
     watch.stage = "qwen, compare"
     shot("qwen-ready")
+    look("A do Qwen")
     tap("A de hoje", wait=10)
-    until("Falou o", wait=120)
+    told("Falou o", wait=120)
+    look("A do Qwen")
     tap("A do Qwen", wait=10)
     # Without the instructions that phones have for such networks this machine is some fifty times slower than an ARM server.
-    until("Falou o Qwen3-TTS", "Parei de esperar", "Não consegui", wait=1000)
+    told("Falou o Qwen3-TTS", "Parei de esperar", "Não consegui", wait=1000)
     r["it speaks"] = bool(re.search(r"prévia, voz: pedida QWEN, falou QWEN, nova, .* Whole", log()))
     shot("qwen-spoke")
     watch.stage = "qwen, measure"
+    look("Medir neste celular")
     tap("Medir neste celular", wait=10)
     time.sleep(4)
     shot("qwen-measures")
-    until("serve só para comparar", "dá conta: ela começa", "ela não serve", "Parei de esperar", wait=1800)
+    told("serve só para comparar", "dá conta: ela começa", "ela não serve", "Parei de esperar", wait=1800)
     shot("qwen-measured")
     found = re.findall(r"voz Qwen medida neste celular: (.*)", log())
     r["what this phone can do with it"] = found[-1] if found else None
-    seek("Usar voz Qwen", times=4)
+    look("Usar voz Qwen")
     state, fits = switch("Usar voz Qwen"), bool(found) and found[-1].startswith("CALLS")
     r["it can be turned on only if it keeps up"] = state == (False, fits)
     if found and not fits:

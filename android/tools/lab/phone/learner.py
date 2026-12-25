@@ -69,17 +69,26 @@ LONG = [
 ]
 
 
+def voice(pack, words):
+    return so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, vits=so.OfflineTtsVitsModelConfig(
+        model=glob.glob(os.path.join(pack, "*.onnx"))[0], tokens=os.path.join(pack, "tokens.txt"), lexicon=words))))
+
+
+def say(tts, text, path):
+    """Writes [text] as this learner says it, and returns how many seconds that takes."""
+    o = tts.generate(text, sid=20, speed=.95)
+    x = resample_poly(np.asarray(o.samples, np.float64), 16000, o.sample_rate)
+    sf.write(path, (x / max(1e-3, np.abs(x).max()) * .5).astype(np.float32), 16000, subtype="PCM_16")
+    return len(x) / 16000
+
+
 def main():
     pack, words, out = sys.argv[1:4]
     said = LONG if "long" in sys.argv[4:] else SAID
     os.makedirs(out, exist_ok=True)
-    tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=2, vits=so.OfflineTtsVitsModelConfig(
-        model=glob.glob(os.path.join(pack, "*.onnx"))[0], tokens=os.path.join(pack, "tokens.txt"), lexicon=words))))
+    tts = voice(pack, words)
     for i, t in enumerate(said):
-        o = tts.generate(t, sid=20, speed=.95)
-        x = resample_poly(np.asarray(o.samples, np.float64), 16000, o.sample_rate)
-        sf.write(os.path.join(out, f"{i + 1:02d}.wav"), (x / max(1e-3, np.abs(x).max()) * .5).astype(np.float32), 16000, subtype="PCM_16")
-        print(f"{i + 1:02d} {len(x) / 16000:.1f} s  {t}")
+        print(f"{i + 1:02d} {say(tts, t, os.path.join(out, f'{i + 1:02d}.wav')):.1f} s  {t}")
 
 
 if __name__ == "__main__":

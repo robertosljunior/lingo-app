@@ -159,6 +159,52 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "phone-update-${{ matrix.from }}", path: "phone-update", retention-days: 14 }
 
+  # Two lessons and the review of the next day: the learner of the lab says what the screen shows. See tools/lab/phone/lesson.py.
+  lesson:
+    needs: apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: usual, how: "" }
+          - { name: voices, how: "--new-voices" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Room for the models and the phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The voice of the learner
+        run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
+      - uses: actions/download-artifact@v4
+        with: { name: apks }
+      - run: cp -r android/tools/lab/phone drive && ls -la *.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 14000M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/lesson.py new.apk new-models.json "$VOICE" words.txt phone-lesson ${{ matrix.how }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "phone-lesson-${{ matrix.name }}", path: "phone-lesson", retention-days: 14 }
+
   # 0.4 and this version on one machine, one after the other and back again: is anybody slower, or larger? See tools/lab/phone/compare.py.
   compare:
     needs: apks
