@@ -90,7 +90,7 @@ class VoiceDesk(
         override fun ability(engine: Engine, person: String): Ability? = when (engine) {
             Engine.PIPER, Engine.POCKET -> Voices.ability(person)
             // It reads "didja" and "gonna" as people say them, and has a pace of its own.
-            Engine.PHONON -> Timbre.CAST[person]?.let { Ability(Engine.PHONON, it.version, melts = true, paces = it.paces, streams = true) }
+            Engine.PHONON -> Timbre.CAST[person]?.let { Ability(Engine.PHONON, it.version, melts = true, paces = it.paces, streams = true, breathes = it.breathes) }
             else -> others[engine]?.ability(person)
         }
 

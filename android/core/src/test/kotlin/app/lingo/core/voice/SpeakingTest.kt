@@ -152,6 +152,28 @@ class SpeakingTest {
         assertNotEquals(Kept.name(line, plain), Kept.name(line, Ability(Engine.PHONON, "2", paces = 0.7f..1.1f)))
     }
 
+    /**
+     * P0-04. Slowly, and only with a voice that gained by it in the exam, there is a pause between two ideas. The screen never shows it,
+     * and at the pace of a conversation nothing changes.
+     */
+    @Test
+    fun slowSpeechPausesBetweenTwoIdeas() {
+        val text = "My cousin is getting married on Saturday and I have nothing to wear."
+        val slow = line.copy(text = text, said = text, pace = 0.72f)
+        val breathing = Ability(Engine.PHONON, "1", melts = true, breathes = 0.85f)
+        assertEquals("My cousin is getting married on Saturday, and I have nothing to wear.", Kept.said(slow, breathing))
+        assertEquals("as people talk", text, Kept.said(slow.copy(pace = 1f), breathing))
+        assertEquals("a voice that lost something by it says it as before", text, Kept.said(slow, usual))
+        assertEquals("a short sentence stays in one piece", "I stayed because it rained.", Kept.said(slow.copy(text = "I stayed because it rained.", said = "I stayed because it rained."), breathing))
+        assertNotEquals("another sound has another name", Kept.name(slow, breathing).said, Kept.name(slow.copy(pace = 0.9f), breathing).said)
+        // The player does the pace of this one: what differs is only how long the voice rests at its commas.
+        val resting = Ability(Engine.POCKET, "1", rests = 0.72f)
+        assertNotEquals("nor is the slow one played as talk", Kept.name(slow, resting), Kept.name(slow.copy(pace = 1f), resting))
+        assertEquals(Kept.name(slow.copy(pace = 0.85f), resting), Kept.name(slow.copy(pace = 1f), resting))
+        // Who does, by the second run of tools/lab/voice_phrasing.py.
+        assertEquals(mapOf("amina" to 0.72f, "noah" to 0.72f, "sofia" to 0.72f, "zoe" to 0.72f), Timbre.CAST.filterValues { it.breathes > 0 }.mapValues { it.value.breathes })
+    }
+
     @Test
     fun itFailsBeforeAnybodyHeardIt() = runTest {
         val told = ArrayList<Said>()

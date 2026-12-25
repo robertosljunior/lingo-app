@@ -1,6 +1,7 @@
 package app.lingo.speak
 
 import android.media.AudioTrack
+import app.lingo.core.people.People
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Ending
@@ -120,6 +121,30 @@ class VoiceDeskTest {
         booth.say(app.lingo.core.people.People["olivia"], "Hello there.")
         assertEquals(listOf("Hello there."), asked)
         booth.close()
+    }
+
+    /**
+     * P0-04. Asked to speak slowly, Dorothy pauses between two ideas, for as long as her voice does it, and Grace where a comma is written: only
+     * they gained by it in the exam of tools/lab/voice_phrasing.py. At the pace of a conversation, and for everybody else, nothing changes.
+     */
+    @Test
+    fun onlyWhoGainsByItPausesInSlowSpeech() {
+        wish = emptyList()
+        assertEquals(mapOf("dorothy" to 0.72f), People.cast.associate { it.id to Voices.ability(it.id).breathes }.filterValues { it > 0 })
+        assertEquals(mapOf("grace" to 0.72f, "dorothy" to 0.72f), People.cast.associate { it.id to Voices.ability(it.id).rests }.filterValues { it > 0 })
+        val d = desk()
+        fun given(who: String, pace: Float, text: String = "My cousin is getting married on Saturday and I have nothing to wear."): Pair<Boolean, Float> {
+            World.pauses.clear()
+            d.said(line.copy(person = who, text = text, said = text, pace = pace))
+            return World.pauses.entries.single().let { (it.key.count { c -> c == ',' } == 1) to it.value }
+        }
+        assertEquals(true to 1f, given("dorothy", 0.72f))
+        assertEquals("not yet at this pace", false to 0.2f, given("dorothy", 0.85f))
+        assertEquals("as people talk", false to 0.2f, given("dorothy", 1f))
+        assertEquals("not for the others", false to 0.2f, given("olivia", 0.72f))
+        assertEquals("no comma of her own", false to 1f, given("grace", 0.72f))
+        assertEquals(true to 1f, given("grace", 0.72f, "When you get home, call me and tell me all about it."))
+        assertEquals("the slow one is not played again as talk", true to 0.2f, given("grace", 0.85f, "When you get home, call me and tell me all about it."))
     }
 
     @Test
