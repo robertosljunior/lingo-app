@@ -1,5 +1,5 @@
 # A nervous finger, a hundred times each way: double taps, back, and the app closed by force. The screens alone, and on a virtual phone,
-# see tools/lab/phone/cycles.py. There a hundred calls and a hundred lessons took an hour and a half, so it does twenty of each.
+# see tools/lab/phone/cycles.py. There a hundred calls and a hundred lessons took more than an hour, so it does twenty of each.
 name: Android lab · cycles
 
 on:

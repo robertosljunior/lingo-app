@@ -2,7 +2,8 @@
 
 usage: python cycles.py <.apk> <models.json> <voice pack> <word list> <out> [calls=100] [lessons=100] [learners=100]
 
-A hundred calls take a quarter of an hour, a hundred lessons fifty minutes, a hundred changes of learner half an hour.
+A hundred calls took a quarter of an hour, a hundred lessons fifty minutes, and a hundred changes of learner an hour and three quarters,
+most of it spent on looking for a button far down in the options, which is no longer looked for.
 
 - a lesson is opened from the first screen, one step of it is done, and it is closed; every tenth time the app is killed instead. After each
   time the database has to say: one step further, and no evidence twice.
@@ -278,8 +279,8 @@ def learners(times):
             r["wrong"].append(f"time {k}: no {to}")
             break
         double(n)
-        if wait(f"Apagar o perfil de {to}", seconds=8) is None:
-            D.look(f"Apagar o perfil de {to}")
+        time.sleep(1)
+        # Who it is now is read on the first screen.
         D.sh("input keyevent BACK")
         if wait(HOME) is None or wait(to, exact=True, seconds=10) is None:
             r["wrong"].append(f"time {k}: {to} is not greeted")
