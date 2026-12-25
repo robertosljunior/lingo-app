@@ -89,18 +89,21 @@ class PronunciationAssessor(
         // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
         val careful = isChild
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
-        // Where two sounds of English meet, the one is as right as the other.
-        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> Meeting.twins(u.word, u.sounds, i - starts[wordOf[i]]) } }
+        // Where two sounds of English meet, the one is as right as the other. Over a pause nothing meets.
+        fun then(i: Int): Phone? = if (i + 1 < seq.size && !spans[i].isEmpty && !spans[i + 1].isEmpty && (spans[i + 1].start - spans[i].end) * post.frameMs < PAUSE_MS) sounds[i + 1].phone else null
+        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> Meeting.twins(u.word, u.sounds, i - starts[wordOf[i]], then(i)) } }
         fun doubled(i: Int) = i + 1 < seq.size && wordOf[i + 1] != wordOf[i] && Meeting.doubled(sounds[i].phone, sounds[i + 1].phone)
+        val other = seq.indices.map { i -> Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) } }
+        // Either ear will do: the one that knows the text writes "have to" with a V, whatever was said.
+        val asTwin = seq.indices.map { i -> twins[i].isNotEmpty() && (other[i] in twins[i] || opinions?.get(i)?.let { o -> Phone.entries.maxBy { o[it.ordinal] } } in twins[i]) }
         val slips = seq.indices.map { i ->
             val u = units[wordOf[i]]
-            val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
-            slip?.takeIf { (it.certain || !careful) && it.habit.becomes !in twins[i] && !(it.habit.becomes == null && doubled(i)) }
+            // What became its twin is not missing either.
+            val fine = twins[i] + if (doubled(i) || asTwin[i]) setOf(null) else emptySet()
+            (if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness, fine) else null)?.takeIf { it.certain || !careful }
         }
         val excused = BooleanArray(seq.size) { i ->
-            if (slips[i] != null || twins[i].isEmpty() && !doubled(i)) return@BooleanArray false
-            val other = Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
-            other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal)
+            slips[i] == null && (asTwin[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other[i].ordinal))
         }
         val phoneScores = rows.mapIndexed { i, x ->
             val mark = min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0)
@@ -371,8 +374,8 @@ class PronunciationAssessor(
         /** What a sound gets, of the 2 that experts give, when it was heard as its twin, see [Meeting]. */
         private const val FINE = 1.6
 
-        /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). */
-        private const val RULES = 2
+        /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). 3: what gives way where words meet is no slip, see [Meeting]. */
+        private const val RULES = 3
 
         /** From here on a silence between two words is a pause; what is shorter belongs to how they were joined. */
         private const val PAUSE_MS = 250

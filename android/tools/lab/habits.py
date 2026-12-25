@@ -70,6 +70,15 @@ SMALL = set("the a an and to of in on at for from with is are was were be been a
             "their this that these those as or but if so not than then there what who when where which how why all some any no up out by into about".split())
 # "in the", "is there": natives let the TH melt into these, and the app does not judge it there.
 MELTING = set("T D N L S Z TH DH SH CH JH".split())
+# "Fresh snow", "these small ones": the two hiss as one, and the voice of the S is not judged after them.
+HISSING = set("S Z SH CH JH".split())
+
+
+def unjudged(place, name, before):
+    """Where the app lets a habit pass whatever was heard, see Habits.kt. [place] in the word, as the bench writes it."""
+    return place == "0" and (name.startswith("DH") and before in MELTING or name.endswith("@HUMMING") and before in HISSING)
+
+
 SOUNDS = G.PHONES + ["AO", "ZH"]
 DIMENSIONS = ("overall", "pronunciation", "fluency", "melody")
 
@@ -354,7 +363,7 @@ def evidence(folders):
             words[group] += 1
             for s in w["slips"]:
                 p, h, before, *v = s.split()
-                if p == "0" and h.startswith("DH") and before in MELTING or group == "bad" and h != item["habit"]:
+                if unjudged(p, h, before) or group == "bad" and h != item["habit"]:
                     continue
                 out[group][h, w["little"]].append([float(t) for t in v])
             for h, v in (("S>+@CLUSTER", w.get("before")), ("*>+@LAST", w.get("after"))):

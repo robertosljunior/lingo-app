@@ -104,7 +104,7 @@ def margin(slips, k, limits, child=False):
     for t in slips:
         p, name, before, *v = t.split()
         h = limits.get(name)
-        if int(p) != k or h is None or p == "0" and name.startswith("DH") and before in H.MELTING:
+        if int(p) != k or h is None or H.unjudged(p, name, before):
             continue
         w = (h["ear"] or {}).get("weight", 0) if h["becomes"] else 0
         value = float(v[0]) if len(v) < 3 else float(v[0]) + w * np.log((np.exp(float(v[2])) + h["ear"]["floor"]) / (np.exp(float(v[1])) + h["ear"]["floor"]))

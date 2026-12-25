@@ -436,7 +436,7 @@ def evidence(folders, everybody=True):
         for n, w in enumerate(row["words"]):
             for s in w["slips"]:
                 p, name, before, *v = s.split()
-                if p == "0" and name.startswith("DH") and before in H.MELTING or g == "voices, slips" and (n != item["word"] or name != item["habit"]):
+                if H.unjudged(p, name, before) or g == "voices, slips" and (n != item["word"] or name != item["habit"]):
                     continue
                 ev[name, w["little"]][g].append((f"{k} {item['who']}", [float(x) for x in v]))
     return ev

@@ -49,12 +49,7 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
             out.keys.toList().forEach { p -> add(dropCodaR(p, nextVowel), Variant.Origin.NON_RHOTIC) }
         }
         out.keys.toList().forEach { p -> yod(p)?.forEach { add(it, Variant.Origin.YOD) } }
-        if (key.endsWith("ing") && key.length > 4) {
-            out.keys.toList().forEach { p ->
-                val s = p.sounds
-                if (s.last().phone == Phone.NG) add(Pronunciation(s.dropLast(1) + Lexicon.sound("N")), Variant.Origin.REDUCED)
-            }
-        }
+        out.keys.toList().forEach { p -> if (Meeting.ing(key, p.sounds)) add(Pronunciation(p.sounds.dropLast(1) + Lexicon.sound("N")), Variant.Origin.REDUCED) }
         // American flap: a T between vowels before an unstressed one sounds like a quick D ("water").
         val nextStartsWithVowel = next?.let { n -> lexicon.find(n)?.pronunciations?.first()?.sounds?.first()?.phone?.isVowel } ?: false
         if (accent != AccentTarget.BRITISH) out.keys.toList().forEach { p -> flap(p, nextStartsWithVowel)?.let { add(it, Variant.Origin.FLAP) } }
@@ -218,6 +213,7 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
             "mobile" to p("M OW1 B AY0 L"), "herb" to p("HH ER1 B"), "lieutenant" to p("L EH0 F T EH1 N AH0 N T"), "yogurt" to p("Y AA1 G ER0 T"),
             "ate" to p("EH1 T"), "been" to p("B IY1 N"), "again" to p("AH0 G EY1 N"), "patriotic" to p("P AE2 T R IY0 AA1 T IH0 K"),
             "process" to p("P R OW1 S EH2 S"), "progress" to p("P R OW1 G R EH2 S"), "route" to p("R UW1 T"), "z" to p("Z EH1 D"),
+            "resource" to p("R IH0 Z AO1 R S"), "resources" to p("R IH0 Z AO1 R S IH0 Z"), "details" to p("D IY1 T EY2 L Z"), "theatre" to p("TH IH1 AH0 T ER0"),
         )
     }
 }

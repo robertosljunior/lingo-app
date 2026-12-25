@@ -29,7 +29,8 @@ The rules, written before the first trial
   5. The exam is looked at once: the Speech Accent Archive, where nobody taught anything (33 Brazilians, 171 people of languages like ours, 1,026 others,
      natives of every accent), readers of VCTK who did not teach, and the halves of speechocean762, LibriSpeech and the voices that are kept for it.
   6. A difficulty passes when it went on, finds more among the Brazilians and the languages like ours taken together (interval above zero), and costs clearly
-     more false alarms nowhere, no accent of natives with eight people or more excepted.
+     more false alarms nowhere, no accent of natives with eight people or more excepted. Some twenty-five groups are looked at, and one of them would seem
+     dearer by mere chance every other time: so the interval of each is widened for their number.
 """
 from __future__ import annotations
 
@@ -365,14 +366,14 @@ def lead_of(d, f, seeds, base, judged, truths):
     return r
 
 
-def dearer(d, f, seeds, base, judged, kinds, group=None):
+def dearer(d, f, seeds, base, judged, kinds, group=None, level=.025):
     mean = np.mean(seeds, 0)
     for s in kinds:
         m = judged & ((d.source if group is None else group) == s) & (d.family == f) & ~d.wrong
         if m.any():
-            back, w = I.draw(d, d.who[m], np.random.default_rng(6))
+            back, w = I.draw(d, d.who[m], np.random.default_rng(6), 2000 if level > .01 else 10_000)
             g, n = np.bincount(back, (mean[m] - base[m]) * d.weight[m], w.shape[1]), np.bincount(back, d.weight[m], w.shape[1])
-            if np.quantile((w @ g) / np.maximum(w @ n, 1e-9), .025) > 0:
+            if np.quantile((w @ g) / np.maximum(w @ n, 1e-9), level) > 0:
                 return s
     return None
 
@@ -459,7 +460,7 @@ def exam(out, folder, folders):
         b = (who == "Brazil") & (d.family == f) & d.wrong
         r["Brazil"] = {"wrong": int(b.sum()), "today": int(base[b].sum()), "new": int(new[b].sum())}
         big = [g for g in sorted(set(who)) if len(set(d.who[who == g])) >= 8]
-        dear = dearer(d, f, [new.astype(float)], base, everybody, big, who)
+        dear = dearer(d, f, [new.astype(float)], base, everybody, big, who, .025 / len(big))
         went = f in rule["goes on"]
         r["why not"] = "did not go on" if not went else "fewer than 20 mistakes of ours" if n < 20 else "the interval holds zero" if I.quant(w)[0] <= 0 else f"clearly more false alarms among {dear}" if dear else ""
         r["passes"] = not r["why not"]
