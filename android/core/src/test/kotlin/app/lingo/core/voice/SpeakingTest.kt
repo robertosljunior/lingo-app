@@ -296,6 +296,20 @@ class SpeakingTest {
         assertEquals(1, kept.hits)
     }
 
+    /** Whoever keeps the time knows of every piece who said it, also when somebody else had to help out, and whether that voice was awake (P0-02). */
+    @Test
+    fun everyPieceTellsWhereItComesFrom() = runTest {
+        var asleep = true
+        val (p, q) = Fake(0.2f) to Fake(0.7f, breaksAfter = 0)
+        val s = Speaking(Router(Facts(usual, qwen)), { Engine.PIPER }, mapOf(Engine.PIPER to p, Engine.QWEN to q), Kept(), clock = { 0 }, cold = { it == Engine.PIPER && asleep })
+        suspend fun origins(l: Line) = Heard().also { s.say(l, it::take) }.chunks.map { it.by }.toSet()
+        assertEquals(setOf(Origin(Engine.PIPER, cold = true)), origins(line))
+        asleep = false
+        assertEquals(setOf(Origin(Engine.PIPER)), origins(line.copy(text = "And you?", said = "And you?")))
+        assertEquals("what was made before is nobody's quickness", setOf(Origin(Engine.PIPER, kept = true)), origins(line))
+        assertEquals("as long as it is heard", 125.0, Chunk(FloatArray(2400), 24_000, stretch = 0.8f).ms, 1e-9)
+    }
+
     /** What is written down about a line tells who spoke and how fast, and none of its words. */
     @Test
     fun theDiaryHasNoWords() = runTest {

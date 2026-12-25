@@ -59,8 +59,16 @@ class Ability(
     fun left(pace: Float): Float = pace / pace.coerceIn(paces)
 }
 
+/** Who made a piece of sound, for whoever keeps the time. @param cold a network had to be opened for it first; @param kept it was made for an earlier line */
+data class Origin(val engine: Engine, val cold: Boolean = false, val kept: Boolean = false)
+
 /** A piece of sound, in order. */
-class Chunk(val pcm: FloatArray, val rate: Int, /** What the player still has to do about the pace: 1 is nothing. */ val stretch: Float = 1f)
+class Chunk(val pcm: FloatArray, val rate: Int, /** What the player still has to do about the pace: 1 is nothing. */ val stretch: Float = 1f, /** Null when nobody said it. */ val by: Origin? = null) {
+    /** How long it is heard, in milliseconds. */
+    val ms: Double get() = pcm.size * 1000.0 / (rate * stretch)
+
+    fun from(o: Origin) = Chunk(pcm, rate, stretch, o)
+}
 
 /** How saying a line came to its end. */
 sealed interface Ending {

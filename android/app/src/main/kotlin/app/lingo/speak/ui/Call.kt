@@ -465,7 +465,7 @@ private fun Faces(session: CallSession, modifier: Modifier) {
     Box(modifier) {
         rigs?.takeIf { r -> r.any { it != null } }?.let { r ->
             AndroidView(
-                factory = { c -> FaceView(c, r, { w, h -> share(r.size, w, h, gap, radius) }, { i, dt -> seats[i].let { it.actor.step(dt, it.mouth()) } }, { alive = it }) { broken = true } },
+                factory = { c -> FaceView(c, r, { w, h -> share(r.size, w, h, gap, radius) }, { i, dt -> seats[i].let { it.actor.step(dt, it.mouth()) } }, { alive = it }, session.stage.clock.faces) { broken = true } },
                 modifier = Modifier.fillMaxSize(), onRelease = { it.onPause() },
             )
         }

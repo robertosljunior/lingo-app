@@ -9,6 +9,7 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.Spread
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Microphone
@@ -244,6 +245,11 @@ class PretendSpeaker {
     @Volatile private var until = 0L
     private var rate = 24_000f
 
+    /** Milliseconds of sound so far, and how many of them were cut off at the end. */
+    @Volatile private var given = 0.0
+    @Volatile private var lost = 0.0
+    private val lips = Spread()
+
     @Implementation
     fun __constructor__() = Unit
 
@@ -251,12 +257,14 @@ class PretendSpeaker {
     fun open(sampleRate: Int, speed: Float) {
         rate = sampleRate * speed
         until = System.nanoTime()
+        lost = 0.0
         playing = true
     }
 
     @Implementation
     fun write(pcm: FloatArray): Boolean {
         if (!playing) return false
+        given += pcm.size * 1000 / rate
         until = max(until, System.nanoTime()) + (pcm.size / rate * 1e9).toLong()
         World.quietFrom = until
         while (playing && until - System.nanoTime() > 250_000_000L) Thread.sleep(5)
@@ -276,8 +284,30 @@ class PretendSpeaker {
     fun mouth(): Mouth = Mouth.CLOSED
 
     @Implementation
+    fun getGiven(): Double = given
+
+    /** Here every sound is heard at once. */
+    @Implementation
+    fun getHeard(): Double = given - if (playing) max(0L, until - System.nanoTime()) / 1e6 else lost
+
+    @Implementation
+    fun getDelay(): Double = 0.0
+
+    @Implementation
+    fun getSure(): Boolean = true
+
+    @Implementation
+    fun getLips(): Spread = lips
+
+    @Implementation
+    fun getMoves(): Int = 0
+
+    @Implementation
     fun close() {
-        if (playing) World.quietFrom = minOf(World.quietFrom, System.nanoTime())
+        if (playing) {
+            World.quietFrom = minOf(World.quietFrom, System.nanoTime())
+            lost = max(0L, until - System.nanoTime()) / 1e6
+        }
         playing = false
     }
 }
