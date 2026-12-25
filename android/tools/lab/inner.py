@@ -25,11 +25,12 @@ Who tells right from wrong:
 Rules, written before the first trial (docs/android-next/pos-0.5/evidence/P1-04.md):
   * Whoever judges a person was never heard by it: five groups of people take turns. A sentence of the group that is judged is left out of what
     teaches, and a sentence of the exam is left out altogether (rights.py).
+  * Among the learners of the training half the judge of today is measured with marks that were taught by the others, in the same way and with the same
+    signs: its own were learned from these very people. (Added on 25 December, before the first trial was read.)
   * Every family gets a limit of its own, set with the other four groups, at which the head raises no more false alarms than the judge of today: not
     among the fine sounds of learners, not among those of natives and not among those of voices, each by itself. One in a thousand is as few as
     can be counted with the natives and the voices there are; nobody is asked for less.
-  * The judge of today learned its marks from these very learners, and its limits were set with these natives and voices. The head never heard whom it
-    judges. What it is ahead here it is ahead in spite of that.
+  * The limits of today were set with these natives and voices. The head never heard whom it judges. What it is ahead here it is ahead in spite of that.
   * The best trial is the one that finds most, the mean of teachers and voices; between two that differ by less than one point, the smaller one.
   * A family goes on to the exam when it finds more than today, with an interval of 95% (drawing people) above zero for the mean of the truths that
     have 20 cases or more, with each of the three seeds, and is not clearly worse for any of them.
@@ -95,8 +96,8 @@ def thin(folder, share):
 Row = collections.namedtuple("Row", "phone family source who sentence child calm target wrong alarm sure habit little weight mark over folder at")
 
 
-def margin(slips, k, limits):
-    """How far the clearest habit at place [k] of a word is over its limit, as Habits.kt counts it; below zero none is."""
+def margin(slips, k, limits, child=False):
+    """How far the clearest habit at place [k] of a word is over its limit, as Habits.kt counts it; below zero none is. Children are only told what is sure."""
     best = -9.0
     for t in slips:
         p, name, before, *v = t.split()
@@ -105,7 +106,7 @@ def margin(slips, k, limits):
             continue
         w = (h["ear"] or {}).get("weight", 0) if h["becomes"] else 0
         value = float(v[0]) if len(v) < 3 else float(v[0]) + w * np.log((np.exp(float(v[2])) + h["ear"]["floor"]) / (np.exp(float(v[1])) + h["ear"]["floor"]))
-        best = max(best, (value - h["limit"]) / (1 + w))
+        best = max(best, (value - h["sure" if child else "limit"]) / (1 + w))
     return best
 
 
@@ -151,7 +152,7 @@ def gather(folders, clean=True):
                         continue
                     target = c.mark if c.mark is not None else 0.0 if c.wrong else 2.0
                 rows.append(Row(G.PIDX[sound[0]] + len(G.PHONES) * q["little"], q["kin"][k], source, who, R.plain(item["text"]), bool(item.get("child")), source in ("natives", "voices", "natives of the archive"), target, target < J.WRONG,
-                                alarm, alarm and sound[2].endswith("!"), habit, q["little"], 1 / sampled, 0.0, margin(q["slips"], k, limits[q["little"]]), folders.index(f), at))
+                                alarm, alarm and sound[2].endswith("!"), habit, q["little"], 1 / sampled, 0.0, margin(q["slips"], k, limits[q["little"]], bool(item.get("child"))), folders.index(f), at))
     return rows
 
 
@@ -176,6 +177,18 @@ class Data:
         h = np.maximum(((self.signs - np.array(w["mean"], np.float32)) * np.array(w["scale"], np.float32)) @ np.array(w["w1"], np.float32).reshape(w["hidden"], -1).T + np.array(w["b1"], np.float32), 0)
         self.mark = np.clip(h @ np.array(w["w2"], np.float32) + w["b2"], 0, 2)
         self.normal = np.where(self.child, c["thresholds"]["child"]["normal"], c["thresholds"]["adult"]["normal"])
+        self.today, self.known_by_heart = self.alarm.astype(bool), None
+        t = np.flatnonzero(self.source == "teachers")
+        if clean and len(t):
+            # The marks of today were learned from these very learners: among them the judge finds more than among people it never heard (P1-01). So
+            # everybody is judged by marks that the others taught, with the recipe of calibrate.py and the same signs; limits and habits stay.
+            from calibrate import fit
+            turn = self.turns()[t]
+            w = np.where(self.target[t] < J.WRONG, 3.0, np.where(self.target[t] < J.OFF, 2.0, 1.0))
+            unseen, _, _ = fit(self.signs[t], self.target[t].astype(np.float32), w, turn, 32)
+            self.known_by_heart = self.mark[t].copy()
+            self.mark[t] = np.clip(unseen, 0, 2)
+            self.today[t] = (self.mark[t] < self.normal[t]) | (self.over[t] > 0)
         for s in sorted(set(self.source)):
             m = self.source == s
             print(f"{s}: {m.sum()} sounds of {len(set(self.who[m]))} people, {self.wrong[m].sum()} wrong", flush=True)
@@ -417,7 +430,7 @@ def anew(d, turn):
                 m = use & here
                 bad = m & d.wrong
                 fine = [(m & ~d.wrong & (d.source == s), least) for s, least in PRICES]
-                fine = [(i, max(least, share(d.alarm[i], d.weight[i]))) for i, least in fine if i.any()]
+                fine = [(i, max(least, share(d.today[i], d.weight[i]))) for i, least in fine if i.any()]
                 best = None
                 for x in steps_a:
                     for y in steps_b:
@@ -491,21 +504,22 @@ def silence(d, z, lim_of, m):
 def families(out, trial, folders):
     d = Data(folders)
     turn = d.turns()
-    base = d.alarm.astype(bool)
+    base = d.today
     marks = [in_turns(d, trial, s, turn) for s in range(SEEDS)]
     new = [fair(d, z, base, turn) for z in marks]
     old = anew(d, turn)
-    res = {"trial": trial, "today": tell(d, base), "limits set anew": tell(d, old), "head, each seed": [tell(d, a) for a in new], "families": {}}
+    res = {"trial": trial, "today, knowing the learners": tell(d, d.alarm.astype(bool)), "today": tell(d, base), "limits set anew": tell(d, old), "head, each seed": [tell(d, a) for a in new], "families": {}}
     ens = np.mean(marks, 0)
     together = fair(d, ens, base, turn)
     res["three heads together"] = tell(d, together)
+    print("today, by heart   ", res["today, knowing the learners"])
     print("today             ", res["today"])
     print("limits set anew   ", res["limits set anew"])
     for r in res["head, each seed"]:
         print("head              ", r)
     print("three heads as one", res["three heads together"])
     for f in d.families:
-        r = {"head": verdict(d, f, [a.astype(float) for a in new], base), "limits set anew": verdict(d, f, [old.astype(float)] * SEEDS, base)}
+        r = {"found by heart %": round(100 * share(d.alarm[(d.family == f) & d.wrong & (d.source == "teachers")], np.ones(((d.family == f) & d.wrong & (d.source == "teachers")).sum())), 1), "head": verdict(d, f, [a.astype(float) for a in new], base), "limits set anew": verdict(d, f, [old.astype(float)] * SEEDS, base)}
         fine = lambda a, s: round(100 * share(a[(d.family == f) & ~d.wrong & s], d.weight[(d.family == f) & ~d.wrong & s]), 2)  # noqa: B023, E731
         r["false alarms %"] = {n: {"today": fine(base, s), "anew": fine(old, s), "head": round(float(np.mean([fine(a, s) for a in new])), 2)} for n, s in (("learners", d.source == "teachers"), ("natives", d.source == "natives"), ("voices", d.source == "voices"))}
         res["families"][f] = r
@@ -537,7 +551,7 @@ def teach(out, trial, chosen, folders):
     import torch
     d = Data(folders)
     layers, around, signs = trials()[trial]
-    turn, base = d.turns(), d.alarm.astype(bool)
+    turn, base = d.turns(), d.today
     ens = np.mean([in_turns(d, trial, s, turn) for s in range(SEEDS)], 0)
     lim = limits(d, ens, base, np.ones(d.n, bool))
     X = d.inner(layers, around) if layers else None
@@ -576,7 +590,7 @@ def exam(out, folder, folders):
     d = Data(folders, clean=False)
     X = d.inner(rule["layers"], rule["reach"] > 0)
     z = np.concatenate([s.run(None, {"inner": X[a:a + 4096], "signs": d.signs[a:a + 4096], "phone": d.phone[a:a + 4096].astype(np.int64)})[0] for a in range(0, d.n, 4096)])
-    base = d.alarm.astype(bool)
+    base = d.today
     lim = {(f, y): rule["families"].get(f, {}).get("child" if y else "adult", -np.inf) for f in d.families for y in (False, True)}
     new = under(d, z, lim)
     # What would happen with the head only where it won, and today's judge everywhere else.
