@@ -27,11 +27,17 @@ A voice that reads letters is another kind of voice, so there is a control on th
 ever read as the verb, and a common word ("water") has its strong syllable where it belongs. What is called wrong there is mostly an
 alarm of the ruler. So the limit for readings is moved until one common noun in a hundred is called wrong. Strong syllables of such
 voices are only written down for people to listen to: too few of the wrong ones are found, and half of the finds are alarms. People have to listen to what is blocked as well, and to a part of what is not: this only finds where to begin.
+
+No two exams find the same: what lies near the limit is over it today and under it tomorrow, and a voice says a sentence anew each
+time. So what an earlier exam found (it is read from <voice-blocks.txt> before that is written anew) stays on the list until every take
+of this one is right. It also leaves with the voice, when nobody in the app has that any more. And the list names the sound of every
+voice that was examined, in the words of the app: a voice that sounds in another way since then was not examined.
 """
 from __future__ import annotations
 
 import collections
 import glob
+import hashlib
 import json
 import os
 import re
@@ -127,10 +133,17 @@ def apart(a, b):
     return d[-1]
 
 
+def pinned():
+    """Which lists the phones read, by the first letters of their hash."""
+    packs = json.load(open(os.path.join(HERE, "..", "..", "app", "src", "main", "assets", "models.json"), encoding="utf8"))["packs"]
+    return {f"words {w}": f["sha256"][:12] for p in packs for f in p["files"] for w in ("british", "american") if f["path"] == f"voices/{w}/lexicon.txt"}
+
+
 def lists(british, american, taught, out):
     words, lines = rows(os.path.join(taught, "words.tsv")), rows(os.path.join(taught, "lines.tsv"))
     found = {}
     for name, path in (("words british", british), ("words american", american)):
+        assert hashlib.sha256(open(path, "rb").read()).hexdigest().startswith(pinned()[name]), f"{path} is not the list that the phones read"
         said, bad, compared = marks(path), [], 0
         for w in words:
             m = said.get(plain(w["word"]))
@@ -454,6 +467,14 @@ class Ruler:
         return float(np.mean([(evidence(r) - self.middle[r["id"]]) / self.size @ self.w[r["kind"]] for r in some]))
 
 
+def sound(v):
+    """What the app calls the sound of a voice today, from its code: another network, recording or speaker is another sound."""
+    code = open(A.KOTLIN, encoding="utf8").read() + open(os.path.join(HERE, "..", "..", "core", "src", "main", "kotlin", "app", "lingo", "core", "voice", "Timbre.kt"), encoding="utf8").read()
+    name = lambda q: re.search(rf'"({q}[^"$]*)\$', code)[1]  # noqa: E731
+    kind, *rest = v.split()
+    return pinned()[v] if kind == "words" else name(kind + "-") + ("-".join([rest[0].upper(), rest[1]]) if kind == "piper" else rest[0])
+
+
 def kind(i):
     """What a line asks, from its name: stress-004."""
     return i.rsplit("-", 1)[0]
@@ -471,6 +492,12 @@ def decide(listed, folder, out):
         if not r["told"]:
             by[r["voice"], r["id"]].append(r)
     print(len(heard), "clips of", len({r["voice"] for r in heard}), "voices\n")
+    # What earlier exams found.
+    before = collections.defaultdict(dict)
+    for l in open(out, encoding="utf8").read().splitlines():
+        if l and not l.startswith("#"):
+            v, what, why = l.split(" | ", 2)
+            before[v][what] = why
 
     # How good the ruler is: tried on every voice that reads a list, after learning from the others. What it was told to say is known.
     elsewhere = {(n, what) for n, q in listed.items() for what, _ in q["bad"]}
@@ -504,7 +531,7 @@ def decide(listed, folder, out):
     if nouns:
         limits["homograph"] = max(limits["homograph"], -float(np.quantile(nouns, .01)))
         print(f"  the voices that read letters call for a limit of {-limits['homograph']:.2f} for readings: one in a hundred of {len(nouns)} common nouns is under it")
-    table, verdicts, gone_in = collections.defaultdict(collections.Counter), [], collections.defaultdict(list)
+    table, verdicts, gone_in, stays = collections.defaultdict(collections.Counter), [], collections.defaultdict(list), []
     for (v, i), some in by.items():
         r, t = some[0], table[v]
         t["lines"] += 1
@@ -522,6 +549,9 @@ def decide(listed, folder, out):
                     blocks[v][sentence] = f"soa como o contrário {often}"
                 elif r["kind"] == "homograph":
                     blocks[v][f"{target(r)}:{r['role']}"] = f"soa como a outra leitura {often}"
+            elif r["kind"] == "homograph" and f"{target(r)}:{r['role']}" in before[v] and min(ruler([q]) for q in some) < 0:
+                blocks[v][f"{target(r)}:{r['role']}"] = f"já soou como a outra leitura, e agora em {sum(ruler([q]) < 0 for q in some)} de {len(some)} vezes"
+                stays.append((v, target(r)))
         # At the natural pace or slowly: a word that is gone in one of them is gone for whoever asks for that pace.
         for slow in (False, True):
             q = [x for x in some if x["slow"] == slow]
@@ -535,6 +565,16 @@ def decide(listed, folder, out):
     for t, q in gone_in.items():
         for v, why in q if t not in habits else ():
             blocks[v][t] = why
+    for (v, _), clips in by.items():
+        sentence = '"' + clips[0]["text"] + '"'
+        again = [q for q in clips if lost(q)] if sentence in before[v] and sentence not in blocks[v] and sentence not in habits else ()
+        if again:
+            blocks[v][sentence] = f"já faltou uma palavra, e agora falta “{sorted(lost(again[0]))[0]}” em {len(again)} de {len(clips)} vezes: {again[0]['heard'][0][:60]}"
+            stays.append((v, sentence))
+    left = {v: sorted(set(q) - set(blocks.get(v, ())) - {w for w in q if w.startswith("=")}) for v, q in before.items()}
+    print("KNOWN BEFORE, and not right every time now, so it stays:", len(stays), stays)
+    print("KNOWN BEFORE, and right every time now, so it leaves:", {v: q for v, q in left.items() if q and v in table})
+    print("GONE with their voices:", {v: len(q) for v, q in left.items() if q and v not in table and not v.startswith("words")})
     print("NOT HEARD in one or two voices:", len(gone_in) - len(habits), "sentences, blocked; in three or more, so left alone:", ", ".join(habits) or "none")
     print("THE CONTROL, on the voices that read letters:", "; ".join(f"{k}: {np.mean(q):.1%} of {len(q)} called wrong" for k, q in some.items() if q))
     keys = [f"{k}: {q}" for k in ("homograph", "stress", "sense") for q in ("asked", "unsure", "wrong")] + ["lines", "words lost", "words lost, slowly"]
@@ -544,6 +584,9 @@ def decide(listed, folder, out):
     head = [l for l in open(out, encoding="utf8").read().splitlines() if l.startswith("#")]
     with open(out, "w", encoding="utf8", newline="\n") as o:
         o.write("\n".join(head) + "\n")
+        run = os.environ.get("GITHUB_RUN_ID", "neste computador")
+        for v in sorted([*table, *(n for n in listed if n.startswith("words"))]):
+            o.write(f"{v} | = {sound(v)} | {'conferida palavra por palavra' if v.startswith('words') else str(table[v]['lines']) + ' frases ouvidas'}, execução {run}\n")
         for v in sorted(blocks):
             for what in sorted(blocks[v]):
                 o.write(f"{v} | {what} | {blocks[v][what].replace('|', '/')}\n")

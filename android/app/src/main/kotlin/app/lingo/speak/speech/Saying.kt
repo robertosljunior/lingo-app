@@ -74,14 +74,16 @@ class Saying(private val context: Context, private val knowledge: Knowledge, pri
         val words = told(text)
         // A voice that nobody has examined may say what can only be said in one way.
         val plain by lazy { words.all { (w, _) -> oneWay(w) } }
-        // Every voice that was examined has some fault on the list, or its list of words has: one without any was not examined.
-        fun right(p: Person) = heardWith(p.id).all { e -> names(p, e)?.takeIf { some -> some.any { it in blocks.voices } }?.all { v -> blocks.says(v, text) { words[it].second?.roles?.firstOrNull() } } ?: plain }
+        fun right(p: Person) = heardWith(p.id).all { e -> names(p, e)?.takeIf { some -> some.isNotEmpty() && blocks.examined(some.first(), sound(p, e)) && some.drop(1).all { blocks.examined(it) } }?.all { v -> blocks.says(v, text) { words[it].second?.roles?.firstOrNull() } } ?: plain }
         if (right(asked)) return asked
         return People.cast.filter { it.id != asked.id && (child || !it.child) && right(it) }.sortedBy { (if (it.accent == asked.accent) 0 else 2) + if (it.female == asked.female) 0 else 1 }.firstOrNull()
     }
 
     companion object {
-        /** What voice-blocks.txt calls the voice that [p] has of this kind; null for a kind that was never examined. */
+        /** Which sound this voice has today: the list says with which one it was examined. */
+        fun sound(p: Person, engine: Engine): String? = if (engine == Engine.PHONON) Timbre.CAST[p.id]?.version else Voices.ability(p.id).takeIf { it.engine == engine }?.version
+
+        /** What voice-blocks.txt calls the voice that [p] has of this kind, and then the list it reads; null for a kind that was never examined. */
         fun names(p: Person, engine: Engine): List<String>? = when (engine) {
             Engine.PIPER, Engine.POCKET -> when (val t = Voices.throatOf(p.id)) {
                 is Throat.Recording -> listOf("pocket ${t.number}")
