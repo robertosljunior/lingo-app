@@ -329,6 +329,14 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 202 | A nuvem baixava todas as bibliotecas a cada envio, até ser recusada, e usava um Java mais velho do que o modelo de linguagem pede | guardadas entre as execuções, com paciência, e o mesmo Java do computador |
 | 203 | O laboratório da fala examinava limites sorteados de novo a cada vez, e não os do app: duas rodadas iguais deram 43% e 39% nas palavrinhas | examina os próprios arquivos do app; limites novos só quando pedidos |
 
+### Para depois da 0.5 beta, 25/12/2026
+
+| Nº | O quê | Situação |
+|---|---|---|
+| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | provado em laboratório: com a sexta camada, acha 84,6% dos sons errados de adultos em vez de 77,3%, com os mesmos alarmes falsos ([V05-21](evidence/V05-21.md)) |
+| 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | falta gravar e marcar; sem isso o app não avalia a força da palavra |
+| 206 | As vozes que leem letras dizem quase todo verbo como o substantivo (“reCORD” sai “REcord”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
+
 ## Entregas
 
 Cada lote traz o commit testado, o que mudou para quem usa, antes e depois, custo, lacunas e como desfazer.

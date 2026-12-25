@@ -47,29 +47,28 @@ def level(x):
     return x * 10 ** ((-20 - 10 * np.log10(e[e > np.quantile(e, .9) / 100].mean() + 1e-10)) / 20)
 
 
-def main(folder, british, american, out):
-    import phonon as F
-    import soundfile as sf
-    from scipy.signal import resample_poly
-    os.makedirs(out, exist_ok=True)
-    cast, new = A.cast(), timbres()
-    rows = [r for r in R.lines("kept") if r["id"] not in TOO_SHORT]
-    rng = np.random.default_rng(20261224)
-    rng.shuffle(rows)
-    p = F.Phonon(os.path.join(folder, "phonon"), "fp32")
-    F.fetch(os.path.join(folder, "phonon"), [t["voice"] for t in new.values()])
-    packs, letters = {}, R.pocket(folder, False)
+class Cast:
+    """Everybody with the voice of version 0.4, with the same one as calm as it is now, and with the new one."""
 
-    def listed(who, text, calm):
-        v = cast[who]
+    def __init__(self, folder, british, american, out, whole=False):
+        import phonon as F
+        self.folder, self.lists, self.out = folder, {"british": british, "american": american}, out
+        self.old, self.new, self.packs = A.cast(), timbres(), {}
+        F.fetch(os.path.join(folder, "phonon"), [t["voice"] for t in self.new.values()])
+        self.phonon = F.Phonon(os.path.join(folder, "phonon"), "fp32")
+        # Whether Grace and Marcus hear all of their recording, as they do since 0.5, once asked to be calm.
+        self.letters = {False: R.pocket(folder, False), True: R.pocket(folder, True) if whole else None}
+
+    def listed(self, who, text, calm):
+        v = self.old[who]
         if v["kind"] == "pocket":
-            x, rate, _, _ = letters["us woman" if who == "grace" else "us man"](text)
+            x, rate, _, _ = (self.letters[calm] or self.letters[False])["us woman" if who == "grace" else "us man"](text)
             return x, rate
         key = v["pack"], calm
-        if key not in packs:
+        if key not in self.packs:
             name, words = A.PACKS[v["pack"]]
-            packs[key] = A.Piper(os.path.join(folder, f"vits-piper-{name}-int8"), british if words == "british" else american, *((.333, .333) if calm else (.6, .75)))
-        tts = packs[key]
+            self.packs[key] = A.Piper(os.path.join(self.folder, f"vits-piper-{name}-int8"), self.lists[words], *((.333, .333) if calm else (.6, .75)))
+        tts = self.packs[key]
         if not calm:
             x, rate = tts(text, v["sid"], v["pace"] / v["pitch"], .2)
         else:
@@ -81,19 +80,28 @@ def main(folder, british, american, out):
         rate = round(rate * v["pitch"])
         return A.tremble(x, rate, v["shake"]), rate
 
-    def streamed(who, text):
-        t = new[who]
+    def streamed(self, who, text):
+        t = self.new[who]
         d, left = delta(t)
-        x, rate = p(text, t["voice"], rng=np.random.default_rng(abs(hash(text)) % 1000), delta=d), round(24000 * t["pitch"])
-        return A.stretched(np.clip(x * t["gain"], -1, 1), rate, left, out) if left < .97 else (x, rate)
+        x, rate = self.phonon(text, t["voice"], rng=np.random.default_rng(abs(hash(text)) % 1000), delta=d), round(24000 * t["pitch"])
+        return A.stretched(np.clip(x * t["gain"], -1, 1), rate, left, self.out) if left < .97 else (x, rate)
 
+
+def main(folder, british, american, out):
+    import soundfile as sf
+    from scipy.signal import resample_poly
+    os.makedirs(out, exist_ok=True)
+    cast = Cast(folder, british, american, out)
+    rows = [r for r in R.lines("kept") if r["id"] not in TOO_SHORT]
+    rng = np.random.default_rng(20261224)
+    rng.shuffle(rows)
     # Everybody who has a new voice twice, against 0.4 and against the calmer voice of 0.5: the new ones also speak more slowly, and
     # only the second pair tells whether it is the voice or the pace that people like. And the voices that stay, calmer, against 0.4.
-    plan = [(who, "new", other) for who in new for other in ("0.4", "calm")] + [(who, "calm", "0.4") for who in ("dorothy", "arjun", "aoife", "isla", "olivia", "tom", "mei", "zoe")]
+    plan = [(who, "new", other) for who in cast.new for other in ("0.4", "calm")] + [(who, "calm", "0.4") for who in ("dorothy", "arjun", "aoife", "isla", "olivia", "tom", "mei", "zoe")]
     key = []
     for n, (who, one, other) in enumerate(plan):
         text = rows[n]["text"]
-        make = {"0.4": lambda: listed(who, text, False), "calm": lambda: listed(who, text, True), "new": lambda: streamed(who, text)}  # noqa: B023
+        make = {"0.4": lambda: cast.listed(who, text, False), "calm": lambda: cast.listed(who, text, True), "new": lambda: cast.streamed(who, text)}  # noqa: B023
         clips = {one: make[one](), other: make[other]()}
         order = [one, other] if rng.integers(2) else [other, one]
         for side, kind in zip("ab", order):
