@@ -236,6 +236,16 @@ class AnswersInCallsTest {
         assertTrue(twice.joinToString("\n"), twice.isEmpty())
     }
 
+    /** Heard on a virtual phone: "From which day are you free?" "From Friday, I think." "I didn't know that about you, Ana." */
+    @Test
+    fun aDayIsWrittenDownAndNotAdmired() {
+        for (seed in 1..20) {
+            val c = at("Quatro dias livres", "No, I would rather stay at home this time.", seed = seed)
+            val said = c.hears("From Friday, I think.").words()
+            assertTrue(said, "So we meet at my place on Friday." in said && listOf("about you", "so you", "interesting", "the same", "agree with", "like that", "did you hear").none { it in said })
+        }
+    }
+
     /** The app will misunderstand somebody again. Whoever says so is heard, and does not have to answer the wrong question first. */
     @Test
     fun whoeverIsMisunderstoodSaysSo() {

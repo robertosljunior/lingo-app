@@ -248,6 +248,8 @@ class GroupTalk(
                 Talk.andYou.containsMatchIn(text) -> aboutUs
                 Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted
                 words.size <= 6 && unsure.containsMatchIn(text) -> neither
+                // "From Friday." is written down, and nobody finds it interesting.
+                last?.read(heard)?.any { it is Settles } == true -> taken
                 Gist.of(heard).asks == null -> if (heard.trim().endsWith("?")) accepted else neutral
                 heard.trim().endsWith("?") || Gist.of(heard).asks == true -> asked
                 Talk.feeling(heard) == false -> sorry
@@ -446,6 +448,7 @@ class GroupTalk(
             "A: Oh, okay!", "B: I didn't know that about you, {name}.", "A: Ha! I like that.", "B: Really? Okay!", "A: I see. {B}, did you hear that? | B: I did!", "A: That's so you, {name}.", "B: Now I know you a little better.",
         )
         private val neutral = listOf("A: Okay, nice.", "A: Right, got it.", "B: Good answer.", "B: I was thinking the same.", "A: I see. {B}, did you hear that? | B: I did!", "B: Hmm, interesting.", "A: All right!", "B: I agree with {name}. | A: You always agree with {name}.")
+        private val taken = listOf("A: Perfect.", "B: Good.", "A: Right, got it.", "A: Okay, nice.", "B: That works.", "A: All right!")
         private val invitations = listOf("What do you think, {name}?", "And you, {name}?", "How about you, {name}?", "What would you do, {name}?", "Do you agree, {name}?")
         private val patient = listOf("B: Take your time, {name}.", "A: No hurry, {name}. What do you think?", "B: {name}, are you still there?", "A: Just a few words, {name}. Anything you like.")
         private val later = listOf("B: You can tell us later. Let's go on!", "A: That's okay, {name}. Think about it. Let's go on.")
