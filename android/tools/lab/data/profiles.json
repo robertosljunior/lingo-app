@@ -1,0 +1,7 @@
+[
+ {"id": "ana", "name": "Ana", "child": false, "level": 2.5, "minutes": 10, "letters": 1.0, "options": {}, "stands for": "an adult in the middle, with everything as it comes"},
+ {"id": "leo", "name": "Leo", "child": true, "level": 1.2, "minutes": 5, "letters": 1.0, "options": {"numbers": "off"}, "stands for": "a child who begins: kind people, no numbers, never the talk under pressure"},
+ {"id": "bia", "name": "Bia", "child": false, "level": 1.0, "minutes": 10, "letters": 1.35, "options": {"patience": "more", "captions": "LIVE"}, "stands for": "an adult who begins, with large letters, who needs time"},
+ {"id": "caio", "name": "Caio", "child": false, "level": 4.2, "minutes": 20, "letters": 1.0, "options": {"speakingUp": "on", "expressive": "on", "newVoices": "on"}, "stands for": "an adult who speaks well, with headphones, who turned everything on"},
+ {"id": "rita", "name": "Rita", "child": false, "level": 2.0, "minutes": 10, "letters": 1.3, "options": {"captions": "OFF", "still": "on"}, "stands for": "somebody with a screen reader, without moving pictures"}
+]

@@ -1,0 +1,1600 @@
+{
+ "0.3.0": {
+  "commit": "38bfaef19518bd2fa58602f92ed399aaac407bd5",
+  "part": "published before",
+  "apk": null,
+  "date": "2026-12-24T14:10:17-03:00",
+  "version": "0.3.0",
+  "code": 4,
+  "android": [
+   28,
+   37
+  ],
+  "database": 2,
+  "libraries": {
+   "onnxruntime": "1.32.0",
+   "sherpa": "2.0.4",
+   "litertlm": "0.21.0",
+   "composeBom": "2026.12.00",
+   "navigation": "2.10.2",
+   "kotlin": "2.5.0"
+  },
+  "catalogue sha256": "790adbcebafd21bb5cc4b73dd37b5fb3ae9bcc0edc7d77271e26cbecbd2f5276",
+  "packs": [
+   {
+    "id": "ears",
+    "required": true,
+    "only when asked for": false,
+    "files": 5,
+    "bytes": 669967708,
+    "sha256 of its files": "af1764feffccde9a2b2e01065ebb8bdf0f73d412e07a3cc2d7ed71662197ffb4"
+   },
+   {
+    "id": "phones",
+    "required": true,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 355019830,
+    "sha256 of its files": "ca934715a424d2e3ac94c6ec24ae69550795b340e460371353c3f17dab26898d"
+   },
+   {
+    "id": "voices",
+    "required": true,
+    "only when asked for": false,
+    "files": 22,
+    "bytes": 275893621,
+    "sha256 of its files": "59220d9eae6d45a876a43ac8d08541b9b0c18ae7b08b1a9d65be88b3ca32a359"
+   },
+   {
+    "id": "grammar",
+    "required": true,
+    "only when asked for": false,
+    "files": 3,
+    "bytes": 125383584,
+    "sha256 of its files": "a8483f2384e5c0f06ecd26d4adaeb25de3b01ca7c7b61ab832c4688148182d15"
+   },
+   {
+    "id": "mind",
+    "required": false,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 2481831936,
+    "sha256 of its files": "89c693ff9c30662696af01906ffbbf36d03b13b6c60ac3302bd0e81363220b83"
+   }
+  ],
+  "networks and tables": {
+   "calibration.json": {
+    "bytes": 284652,
+    "sha256": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51"
+   },
+   "ear.onnx": {
+    "bytes": 4590456,
+    "sha256": "13c96b90396d43215fb9312c593d4b1bfe96b5b4dbe56411c781c4c4f96cf6d3"
+   },
+   "grammar-vocab.tsv": {
+    "bytes": 679537,
+    "sha256": "40370f53747aeb13f649f045cd71ad6b66aa82ccf302150ee70dc2cd6188dbe8"
+   },
+   "groups.txt": {
+    "bytes": 92932,
+    "sha256": "2e9620ce724a07738d0b130c8ee6e939bcf1b99e2b73e945ee8f788435e757c8"
+   },
+   "habits.json": {
+    "bytes": 13406,
+    "sha256": "52e247aae7979a1ec1b16b64efb3938753bbf3bafa0239662723e00ce6ec6480"
+   },
+   "intent-words.txt": {
+    "bytes": 182537,
+    "sha256": "6b834a18cef95751aa09b8bb30f9a8c74db21d54b5eaf044ea22ded8bc81e30a"
+   },
+   "intent.json": {
+    "bytes": 71,
+    "sha256": "a643359ee8beacbcc04c9dd4c536934d51412f4996fbdf3a0b68ce9e4c89a37e"
+   },
+   "lexicon.bin": {
+    "bytes": 953885,
+    "sha256": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11"
+   },
+   "links.onnx": {
+    "bytes": 2209363,
+    "sha256": "452e5e1b8aff083a4a9190d041d7b7674157e7a220870803eda15c2bd5221788"
+   },
+   "meaning.bin": {
+    "bytes": 2024064,
+    "sha256": "0c658ba32fe648fabbb153beb5970b0f520a76c04bc322043071bcaaa47fc190"
+   },
+   "minimal_pairs.tsv": {
+    "bytes": 4546,
+    "sha256": "511c64d2f6b931e844b83f1b793c0e3f8e021519cd201cca06e6337e65e8e2de"
+   },
+   "models.json": {
+    "bytes": 10784,
+    "sha256": "790adbcebafd21bb5cc4b73dd37b5fb3ae9bcc0edc7d77271e26cbecbd2f5276"
+   },
+   "scenarios.txt": {
+    "bytes": 329732,
+    "sha256": "acc685024b8a124e9413c3052e091cba33d4cb5dd0cdf49b2126de104f95a739"
+   },
+   "sentences.bin": {
+    "bytes": 547498,
+    "sha256": "da4d3368cdf0059f421690f8e2c5e602f8b5d6a55b4c8a9066863747ac7f0707"
+   },
+   "silero_vad.int8.onnx": {
+    "bytes": 212860,
+    "sha256": "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"
+   },
+   "tongue.json": {
+    "bytes": 415,
+    "sha256": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a"
+   },
+   "tongue.onnx": {
+    "bytes": 1200573,
+    "sha256": "07525f09b486581166c11b12e83f4d30311a1e05c3889a3258f72efe6c364f0a"
+   },
+   "turns.json": {
+    "bytes": 1479,
+    "sha256": "fc991e917a6b50a93222ce3699f8f1f5f3193a776793b156bf96ef737612c1a6"
+   }
+  },
+  "options": {
+   "theme": {
+    "of": "the phone",
+    "kind": "ThemeChoice",
+    "before anybody chooses": "ThemeChoice.SYSTEM"
+   },
+   "keepRecordings": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "mobileData": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "mind": {
+    "of": "the phone",
+    "kind": "String",
+    "before anybody chooses": "what is on the phone"
+   },
+   "noise": {
+    "of": "each profile",
+    "kind": "Noise?",
+    "before anybody chooses": "follows the learner"
+   },
+   "captions": {
+    "of": "each profile",
+    "kind": "CaptionMode?",
+    "before anybody chooses": "follows the learner"
+   },
+   "melted": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "numbers": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "speakingUp": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "still": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "patience": {
+    "of": "each profile",
+    "kind": "Double",
+    "before anybody chooses": "usual"
+   }
+  },
+  "routes": {
+   "screens": [
+    "About",
+    "CallRoute",
+    "Failures",
+    "Lesson",
+    "Models",
+    "NewProfile",
+    "Options",
+    "Practice",
+    "Progress",
+    "Report",
+    "Review",
+    "SkillRoute",
+    "TalkRoute",
+    "Today"
+   ],
+   "a line is said for": [],
+   "engines": [],
+   "sound leaves by": [
+    "loudspeaker",
+    "wire",
+    "Bluetooth"
+   ],
+   "talk": [
+    "written",
+    "language model"
+   ],
+   "people": [
+    "one",
+    "group"
+   ]
+  },
+  "people": {
+   "grace": {
+    "name": "Grace",
+    "age": 34,
+    "accent": "AMERICAN",
+    "city": "Chicago",
+    "usual voice": "pocket 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "372c28f8ee2af0e5"
+   },
+   "marcus": {
+    "name": "Marcus",
+    "age": 41,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "pocket 1",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_man\", 0",
+    "face": "1cb0ac4cb93b0039"
+   },
+   "olivia": {
+    "name": "Olivia",
+    "age": 29,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 85",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "dccc34d377d5063b"
+   },
+   "tom": {
+    "name": "Tom",
+    "age": 52,
+    "accent": "ENGLISH",
+    "city": "Manchester",
+    "usual voice": "piper north 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_man\", 2",
+    "face": "08ba8f3cccb3aee4"
+   },
+   "aoife": {
+    "name": "Aoife",
+    "age": 31,
+    "accent": "IRISH",
+    "city": "Dublin",
+    "usual voice": "piper ireland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "cd72310e507d11fb"
+   },
+   "isla": {
+    "name": "Isla",
+    "age": 37,
+    "accent": "SCOTTISH",
+    "city": "Edimburgo",
+    "usual voice": "piper scotland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": null,
+    "face": "5179c1674c9812fd"
+   },
+   "priya": {
+    "name": "Priya",
+    "age": 35,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 68",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "e9fce2be3517cb48"
+   },
+   "arjun": {
+    "name": "Arjun",
+    "age": 44,
+    "accent": "INDIAN",
+    "city": "Mumbai",
+    "usual voice": "piper world 3",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": null,
+    "face": "3386ff20b5e8b412"
+   },
+   "lindiwe": {
+    "name": "Lindiwe",
+    "age": 30,
+    "accent": "ENGLISH",
+    "city": "Chester",
+    "usual voice": "piper england 73",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "b2efa054dd337990"
+   },
+   "mei": {
+    "name": "Mei",
+    "age": 28,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 281",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 5",
+    "face": "4e3557f8e448831d"
+   },
+   "sofia": {
+    "name": "Sofia",
+    "age": 36,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 310",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "1b5bc32e075fc5b4"
+   },
+   "leila": {
+    "name": "Leila",
+    "age": 45,
+    "accent": "AMERICAN",
+    "city": "Seattle",
+    "usual voice": "piper america 711",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "e4d9b4d95ae102fb"
+   },
+   "elena": {
+    "name": "Elena",
+    "age": 54,
+    "accent": "AMERICAN",
+    "city": "Nova York",
+    "usual voice": "piper america 379",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "b430161018ecd4af"
+   },
+   "amina": {
+    "name": "Amina",
+    "age": 23,
+    "accent": "ENGLISH",
+    "city": "Birmingham",
+    "usual voice": "piper england 89",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "acefda3b36dbc915"
+   },
+   "dorothy": {
+    "name": "Dorothy",
+    "age": 78,
+    "accent": "ENGLISH",
+    "city": "Stockport",
+    "usual voice": "piper elder 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "86a799ca079f389c"
+   },
+   "zoe": {
+    "name": "Zoe",
+    "age": 10,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "piper america 179",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 0",
+    "face": "761809cce09a1ec6"
+   },
+   "noah": {
+    "name": "Noah",
+    "age": 11,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 639",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 2",
+    "face": "2bc39ba5a92916ba"
+   },
+   "lily": {
+    "name": "Lily",
+    "age": 9,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 43",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 4",
+    "face": "9e8a3f15f4faf295"
+   },
+   "rohan": {
+    "name": "Rohan",
+    "age": 12,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 100",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 1",
+    "face": "4395d0707aef0bb0"
+   },
+   "camila": {
+    "name": "Camila",
+    "age": 8,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 757",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 3",
+    "face": "84fe7ae195e096f7"
+   }
+  }
+ },
+ "0.4.0": {
+  "commit": "87d67671eb0a52620b947a1f31741adb7ea97701",
+  "part": "control",
+  "apk": null,
+  "date": "2026-12-24T19:26:05-03:00",
+  "version": "0.4.0",
+  "code": 5,
+  "android": [
+   28,
+   37
+  ],
+  "database": 2,
+  "libraries": {
+   "onnxruntime": "1.32.0",
+   "sherpa": "2.0.4",
+   "litertlm": "0.21.0",
+   "composeBom": "2026.12.00",
+   "navigation": "2.10.2",
+   "kotlin": "2.5.0"
+  },
+  "catalogue sha256": "790adbcebafd21bb5cc4b73dd37b5fb3ae9bcc0edc7d77271e26cbecbd2f5276",
+  "packs": [
+   {
+    "id": "ears",
+    "required": true,
+    "only when asked for": false,
+    "files": 5,
+    "bytes": 669967708,
+    "sha256 of its files": "af1764feffccde9a2b2e01065ebb8bdf0f73d412e07a3cc2d7ed71662197ffb4"
+   },
+   {
+    "id": "phones",
+    "required": true,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 355019830,
+    "sha256 of its files": "ca934715a424d2e3ac94c6ec24ae69550795b340e460371353c3f17dab26898d"
+   },
+   {
+    "id": "voices",
+    "required": true,
+    "only when asked for": false,
+    "files": 22,
+    "bytes": 275893621,
+    "sha256 of its files": "59220d9eae6d45a876a43ac8d08541b9b0c18ae7b08b1a9d65be88b3ca32a359"
+   },
+   {
+    "id": "grammar",
+    "required": true,
+    "only when asked for": false,
+    "files": 3,
+    "bytes": 125383584,
+    "sha256 of its files": "a8483f2384e5c0f06ecd26d4adaeb25de3b01ca7c7b61ab832c4688148182d15"
+   },
+   {
+    "id": "mind",
+    "required": false,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 2481831936,
+    "sha256 of its files": "89c693ff9c30662696af01906ffbbf36d03b13b6c60ac3302bd0e81363220b83"
+   }
+  ],
+  "networks and tables": {
+   "calibration.json": {
+    "bytes": 284652,
+    "sha256": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51"
+   },
+   "ear.onnx": {
+    "bytes": 4590456,
+    "sha256": "13c96b90396d43215fb9312c593d4b1bfe96b5b4dbe56411c781c4c4f96cf6d3"
+   },
+   "grammar-vocab.tsv": {
+    "bytes": 679537,
+    "sha256": "40370f53747aeb13f649f045cd71ad6b66aa82ccf302150ee70dc2cd6188dbe8"
+   },
+   "groups.txt": {
+    "bytes": 92932,
+    "sha256": "2e9620ce724a07738d0b130c8ee6e939bcf1b99e2b73e945ee8f788435e757c8"
+   },
+   "habits.json": {
+    "bytes": 13406,
+    "sha256": "52e247aae7979a1ec1b16b64efb3938753bbf3bafa0239662723e00ce6ec6480"
+   },
+   "intent-words.txt": {
+    "bytes": 182537,
+    "sha256": "6b834a18cef95751aa09b8bb30f9a8c74db21d54b5eaf044ea22ded8bc81e30a"
+   },
+   "intent.json": {
+    "bytes": 71,
+    "sha256": "a643359ee8beacbcc04c9dd4c536934d51412f4996fbdf3a0b68ce9e4c89a37e"
+   },
+   "lexicon.bin": {
+    "bytes": 953885,
+    "sha256": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11"
+   },
+   "links.json": {
+    "bytes": 1104,
+    "sha256": "fec10a18f888975f6e1482501c454dbd329fefdfdaf411d64f0cb2f133f27a8d"
+   },
+   "links.onnx": {
+    "bytes": 2209363,
+    "sha256": "452e5e1b8aff083a4a9190d041d7b7674157e7a220870803eda15c2bd5221788"
+   },
+   "meaning.bin": {
+    "bytes": 2024064,
+    "sha256": "0c658ba32fe648fabbb153beb5970b0f520a76c04bc322043071bcaaa47fc190"
+   },
+   "minimal_pairs.tsv": {
+    "bytes": 4546,
+    "sha256": "511c64d2f6b931e844b83f1b793c0e3f8e021519cd201cca06e6337e65e8e2de"
+   },
+   "models.json": {
+    "bytes": 10784,
+    "sha256": "790adbcebafd21bb5cc4b73dd37b5fb3ae9bcc0edc7d77271e26cbecbd2f5276"
+   },
+   "scenarios.txt": {
+    "bytes": 329732,
+    "sha256": "acc685024b8a124e9413c3052e091cba33d4cb5dd0cdf49b2126de104f95a739"
+   },
+   "sentences.bin": {
+    "bytes": 547498,
+    "sha256": "da4d3368cdf0059f421690f8e2c5e602f8b5d6a55b4c8a9066863747ac7f0707"
+   },
+   "silero_vad.int8.onnx": {
+    "bytes": 212860,
+    "sha256": "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"
+   },
+   "tongue.json": {
+    "bytes": 415,
+    "sha256": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a"
+   },
+   "tongue.onnx": {
+    "bytes": 1200573,
+    "sha256": "07525f09b486581166c11b12e83f4d30311a1e05c3889a3258f72efe6c364f0a"
+   },
+   "turns.json": {
+    "bytes": 1479,
+    "sha256": "fc991e917a6b50a93222ce3699f8f1f5f3193a776793b156bf96ef737612c1a6"
+   }
+  },
+  "options": {
+   "theme": {
+    "of": "the phone",
+    "kind": "ThemeChoice",
+    "before anybody chooses": "ThemeChoice.SYSTEM"
+   },
+   "keepRecordings": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "mobileData": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "mind": {
+    "of": "the phone",
+    "kind": "String",
+    "before anybody chooses": "what is on the phone"
+   },
+   "noise": {
+    "of": "each profile",
+    "kind": "Noise?",
+    "before anybody chooses": "follows the learner"
+   },
+   "captions": {
+    "of": "each profile",
+    "kind": "CaptionMode?",
+    "before anybody chooses": "follows the learner"
+   },
+   "melted": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "numbers": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "speakingUp": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "still": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "patience": {
+    "of": "each profile",
+    "kind": "Double",
+    "before anybody chooses": "usual"
+   }
+  },
+  "routes": {
+   "screens": [
+    "About",
+    "CallRoute",
+    "Failures",
+    "Lesson",
+    "Models",
+    "NewProfile",
+    "Options",
+    "Practice",
+    "Progress",
+    "Report",
+    "Review",
+    "SkillRoute",
+    "TalkRoute",
+    "Today"
+   ],
+   "a line is said for": [],
+   "engines": [],
+   "sound leaves by": [
+    "loudspeaker",
+    "wire",
+    "Bluetooth"
+   ],
+   "talk": [
+    "written",
+    "language model"
+   ],
+   "people": [
+    "one",
+    "group"
+   ]
+  },
+  "people": {
+   "grace": {
+    "name": "Grace",
+    "age": 34,
+    "accent": "AMERICAN",
+    "city": "Chicago",
+    "usual voice": "pocket 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "372c28f8ee2af0e5"
+   },
+   "marcus": {
+    "name": "Marcus",
+    "age": 41,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "pocket 1",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_man\", 0",
+    "face": "1cb0ac4cb93b0039"
+   },
+   "olivia": {
+    "name": "Olivia",
+    "age": 29,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 85",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "dccc34d377d5063b"
+   },
+   "tom": {
+    "name": "Tom",
+    "age": 52,
+    "accent": "ENGLISH",
+    "city": "Manchester",
+    "usual voice": "piper north 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_man\", 2",
+    "face": "08ba8f3cccb3aee4"
+   },
+   "aoife": {
+    "name": "Aoife",
+    "age": 31,
+    "accent": "IRISH",
+    "city": "Dublin",
+    "usual voice": "piper ireland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "cd72310e507d11fb"
+   },
+   "isla": {
+    "name": "Isla",
+    "age": 37,
+    "accent": "SCOTTISH",
+    "city": "Edimburgo",
+    "usual voice": "piper scotland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": null,
+    "face": "5179c1674c9812fd"
+   },
+   "priya": {
+    "name": "Priya",
+    "age": 35,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 68",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "e9fce2be3517cb48"
+   },
+   "arjun": {
+    "name": "Arjun",
+    "age": 44,
+    "accent": "INDIAN",
+    "city": "Mumbai",
+    "usual voice": "piper world 3",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": null,
+    "face": "3386ff20b5e8b412"
+   },
+   "lindiwe": {
+    "name": "Lindiwe",
+    "age": 30,
+    "accent": "ENGLISH",
+    "city": "Chester",
+    "usual voice": "piper england 73",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "b2efa054dd337990"
+   },
+   "mei": {
+    "name": "Mei",
+    "age": 28,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 281",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 5",
+    "face": "4e3557f8e448831d"
+   },
+   "sofia": {
+    "name": "Sofia",
+    "age": 36,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 310",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "1b5bc32e075fc5b4"
+   },
+   "leila": {
+    "name": "Leila",
+    "age": 45,
+    "accent": "AMERICAN",
+    "city": "Seattle",
+    "usual voice": "piper america 711",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "e4d9b4d95ae102fb"
+   },
+   "elena": {
+    "name": "Elena",
+    "age": 54,
+    "accent": "AMERICAN",
+    "city": "Nova York",
+    "usual voice": "piper america 379",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "b430161018ecd4af"
+   },
+   "amina": {
+    "name": "Amina",
+    "age": 23,
+    "accent": "ENGLISH",
+    "city": "Birmingham",
+    "usual voice": "piper england 89",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "acefda3b36dbc915"
+   },
+   "dorothy": {
+    "name": "Dorothy",
+    "age": 78,
+    "accent": "ENGLISH",
+    "city": "Stockport",
+    "usual voice": "piper elder 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "86a799ca079f389c"
+   },
+   "zoe": {
+    "name": "Zoe",
+    "age": 10,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "piper america 179",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 0",
+    "face": "761809cce09a1ec6"
+   },
+   "noah": {
+    "name": "Noah",
+    "age": 11,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 639",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 2",
+    "face": "2bc39ba5a92916ba"
+   },
+   "lily": {
+    "name": "Lily",
+    "age": 9,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 43",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 4",
+    "face": "9e8a3f15f4faf295"
+   },
+   "rohan": {
+    "name": "Rohan",
+    "age": 12,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 100",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 1",
+    "face": "4395d0707aef0bb0"
+   },
+   "camila": {
+    "name": "Camila",
+    "age": 8,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 757",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 3",
+    "face": "84fe7ae195e096f7"
+   }
+  }
+ },
+ "0.5.0-beta": {
+  "commit": "4f060f04c31b4d75103c424e16b2ea0f932586eb",
+  "part": "candidate, the version that is published",
+  "apk": {
+   "file": "lingo-0.5.0-beta-arm64.apk",
+   "bytes": 156916638,
+   "sha256": "13f802623c2f320abe2eaaf95ca6575791c1f3ed693fe526f2c60f6329cddde7",
+   "release": "android-v0.5.0-beta"
+  },
+  "date": "2026-12-25T03:07:32-03:00",
+  "version": "0.5.0-beta",
+  "code": 7,
+  "android": [
+   28,
+   37
+  ],
+  "database": 2,
+  "libraries": {
+   "onnxruntime": "1.32.0",
+   "sherpa": "2.0.4",
+   "litertlm": "0.21.0",
+   "composeBom": "2026.12.00",
+   "navigation": "2.10.2",
+   "kotlin": "2.5.0"
+  },
+  "catalogue sha256": "0a0c33113bd0782225f1d3aca39e9c3ed7e953b9a4fd07140c2dbf4f7818b360",
+  "packs": [
+   {
+    "id": "ears",
+    "required": true,
+    "only when asked for": false,
+    "files": 5,
+    "bytes": 669967708,
+    "sha256 of its files": "af1764feffccde9a2b2e01065ebb8bdf0f73d412e07a3cc2d7ed71662197ffb4"
+   },
+   {
+    "id": "phones",
+    "required": true,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 355019830,
+    "sha256 of its files": "ca934715a424d2e3ac94c6ec24ae69550795b340e460371353c3f17dab26898d"
+   },
+   {
+    "id": "voices",
+    "required": true,
+    "only when asked for": false,
+    "files": 22,
+    "bytes": 275893621,
+    "sha256 of its files": "59220d9eae6d45a876a43ac8d08541b9b0c18ae7b08b1a9d65be88b3ca32a359"
+   },
+   {
+    "id": "grammar",
+    "required": true,
+    "only when asked for": false,
+    "files": 3,
+    "bytes": 125383584,
+    "sha256 of its files": "a8483f2384e5c0f06ecd26d4adaeb25de3b01ca7c7b61ab832c4688148182d15"
+   },
+   {
+    "id": "new-voices",
+    "required": false,
+    "only when asked for": false,
+    "files": 17,
+    "bytes": 165244581,
+    "sha256 of its files": "0cf3c7f5d394ad0780eecde63ce6f16aa5b22f9a447c4a679a784b1c4a489dc2"
+   },
+   {
+    "id": "qwen",
+    "required": false,
+    "only when asked for": true,
+    "files": 7,
+    "bytes": 812437155,
+    "sha256 of its files": "0afe036c286e6a410d249769e00b5095c251450a5c748815b06ecab05bd222bf"
+   },
+   {
+    "id": "mind",
+    "required": false,
+    "only when asked for": false,
+    "files": 1,
+    "bytes": 2481831936,
+    "sha256 of its files": "89c693ff9c30662696af01906ffbbf36d03b13b6c60ac3302bd0e81363220b83"
+   }
+  ],
+  "networks and tables": {
+   "calibration.json": {
+    "bytes": 284652,
+    "sha256": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51"
+   },
+   "ear.onnx": {
+    "bytes": 4590456,
+    "sha256": "13c96b90396d43215fb9312c593d4b1bfe96b5b4dbe56411c781c4c4f96cf6d3"
+   },
+   "grammar-vocab.tsv": {
+    "bytes": 679537,
+    "sha256": "40370f53747aeb13f649f045cd71ad6b66aa82ccf302150ee70dc2cd6188dbe8"
+   },
+   "groups.txt": {
+    "bytes": 92932,
+    "sha256": "2e9620ce724a07738d0b130c8ee6e939bcf1b99e2b73e945ee8f788435e757c8"
+   },
+   "habits.json": {
+    "bytes": 13406,
+    "sha256": "52e247aae7979a1ec1b16b64efb3938753bbf3bafa0239662723e00ce6ec6480"
+   },
+   "homographs.txt": {
+    "bytes": 16266,
+    "sha256": "3c63b8b1e81ae468a244a4ac1d70831ab6935b96d9b97e962a63ad7700bb50be"
+   },
+   "intent-words.txt": {
+    "bytes": 182537,
+    "sha256": "6b834a18cef95751aa09b8bb30f9a8c74db21d54b5eaf044ea22ded8bc81e30a"
+   },
+   "intent.json": {
+    "bytes": 71,
+    "sha256": "a643359ee8beacbcc04c9dd4c536934d51412f4996fbdf3a0b68ce9e4c89a37e"
+   },
+   "lexicon.bin": {
+    "bytes": 953885,
+    "sha256": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11"
+   },
+   "links.json": {
+    "bytes": 1104,
+    "sha256": "fec10a18f888975f6e1482501c454dbd329fefdfdaf411d64f0cb2f133f27a8d"
+   },
+   "links.onnx": {
+    "bytes": 2209363,
+    "sha256": "452e5e1b8aff083a4a9190d041d7b7674157e7a220870803eda15c2bd5221788"
+   },
+   "meaning.bin": {
+    "bytes": 2024064,
+    "sha256": "0c658ba32fe648fabbb153beb5970b0f520a76c04bc322043071bcaaa47fc190"
+   },
+   "minimal_pairs.tsv": {
+    "bytes": 4546,
+    "sha256": "511c64d2f6b931e844b83f1b793c0e3f8e021519cd201cca06e6337e65e8e2de"
+   },
+   "models.json": {
+    "bytes": 18838,
+    "sha256": "0a0c33113bd0782225f1d3aca39e9c3ed7e953b9a4fd07140c2dbf4f7818b360"
+   },
+   "names.tsv": {
+    "bytes": 1131,
+    "sha256": "6bc6d415e71af8dc870ac7e812ee4b7417fbdcc9617205187b483307ff20ff1c"
+   },
+   "scenarios.txt": {
+    "bytes": 329732,
+    "sha256": "acc685024b8a124e9413c3052e091cba33d4cb5dd0cdf49b2126de104f95a739"
+   },
+   "sentences.bin": {
+    "bytes": 547498,
+    "sha256": "da4d3368cdf0059f421690f8e2c5e602f8b5d6a55b4c8a9066863747ac7f0707"
+   },
+   "silero_vad.int8.onnx": {
+    "bytes": 212860,
+    "sha256": "c36d490aff5ab924ca6c7aeec4d8f6bd3d22db6fa17611b9c5b17eae58ac3a20"
+   },
+   "tongue.json": {
+    "bytes": 415,
+    "sha256": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a"
+   },
+   "tongue.onnx": {
+    "bytes": 1200573,
+    "sha256": "07525f09b486581166c11b12e83f4d30311a1e05c3889a3258f72efe6c364f0a"
+   },
+   "turns.json": {
+    "bytes": 1479,
+    "sha256": "fc991e917a6b50a93222ce3699f8f1f5f3193a776793b156bf96ef737612c1a6"
+   },
+   "voice-blocks.txt": {
+    "bytes": 57430,
+    "sha256": "069ce3816d3cd5a4b63cd71efa7d8ebdc703491780a506cd15478043616f0741"
+   }
+  },
+  "options": {
+   "theme": {
+    "of": "the phone",
+    "kind": "ThemeChoice",
+    "before anybody chooses": "ThemeChoice.SYSTEM"
+   },
+   "keepRecordings": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "mobileData": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "mind": {
+    "of": "the phone",
+    "kind": "String",
+    "before anybody chooses": "what is on the phone"
+   },
+   "noise": {
+    "of": "each profile",
+    "kind": "Noise?",
+    "before anybody chooses": "follows the learner"
+   },
+   "captions": {
+    "of": "each profile",
+    "kind": "CaptionMode?",
+    "before anybody chooses": "follows the learner"
+   },
+   "melted": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "numbers": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "on"
+   },
+   "speakingUp": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "newVoices": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "qwen": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "expressive": {
+    "of": "each profile",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "still": {
+    "of": "the phone",
+    "kind": "Boolean",
+    "before anybody chooses": "off"
+   },
+   "patience": {
+    "of": "each profile",
+    "kind": "Double",
+    "before anybody chooses": "usual"
+   }
+  },
+  "routes": {
+   "screens": [
+    "About",
+    "CallRoute",
+    "Failures",
+    "Lesson",
+    "Models",
+    "NewProfile",
+    "Options",
+    "Practice",
+    "Progress",
+    "Report",
+    "Review",
+    "SkillRoute",
+    "TalkRoute",
+    "Today"
+   ],
+   "a line is said for": [
+    "CALL",
+    "GROUP",
+    "LESSON",
+    "REVIEW",
+    "WORD",
+    "PREVIEW"
+   ],
+   "engines": [
+    "PIPER",
+    "POCKET",
+    "PHONON",
+    "QWEN"
+   ],
+   "sound leaves by": [
+    "loudspeaker",
+    "wire",
+    "Bluetooth"
+   ],
+   "talk": [
+    "written",
+    "language model"
+   ],
+   "people": [
+    "one",
+    "group"
+   ]
+  },
+  "people": {
+   "grace": {
+    "name": "Grace",
+    "age": 34,
+    "accent": "AMERICAN",
+    "city": "Chicago",
+    "usual voice": "pocket 0",
+    "new voice": "phonon 4SZHfMpw-p46Ywgs",
+    "readings it may not give as an example": {
+     "usual": 19,
+     "new": 30
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "210ed04cd4755d06"
+   },
+   "marcus": {
+    "name": "Marcus",
+    "age": 41,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "pocket 1",
+    "new voice": "phonon qIxlZ7Ei8KvWlyQH",
+    "readings it may not give as an example": {
+     "usual": 29,
+     "new": 31
+    },
+    "laugh": "\"laugh_man\", 0",
+    "face": "c17223f9e8d71c21"
+   },
+   "olivia": {
+    "name": "Olivia",
+    "age": 29,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 85",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 4,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "8e29dfd13515cd34"
+   },
+   "tom": {
+    "name": "Tom",
+    "age": 52,
+    "accent": "ENGLISH",
+    "city": "Manchester",
+    "usual voice": "piper north 0",
+    "new voice": "phonon YyKcxPG7iIgS3jsK",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 28
+    },
+    "laugh": "\"laugh_man\", 2",
+    "face": "2a11e57ea4bebe13"
+   },
+   "aoife": {
+    "name": "Aoife",
+    "age": 31,
+    "accent": "IRISH",
+    "city": "Dublin",
+    "usual voice": "piper ireland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 4,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "f8f9108755a841b3"
+   },
+   "isla": {
+    "name": "Isla",
+    "age": 37,
+    "accent": "SCOTTISH",
+    "city": "Edimburgo",
+    "usual voice": "piper scotland 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": null
+    },
+    "laugh": null,
+    "face": "7ec335373d3949e4"
+   },
+   "priya": {
+    "name": "Priya",
+    "age": 35,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 68",
+    "new voice": "phonon 4rdlkbxRv4m3UQTW",
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": 0
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "aab7e891dea42ce3"
+   },
+   "arjun": {
+    "name": "Arjun",
+    "age": 44,
+    "accent": "INDIAN",
+    "city": "Mumbai",
+    "usual voice": "piper world 3",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": null
+    },
+    "laugh": null,
+    "face": "44a76f5157fafbc1"
+   },
+   "lindiwe": {
+    "name": "Lindiwe",
+    "age": 30,
+    "accent": "ENGLISH",
+    "city": "Chester",
+    "usual voice": "piper england 73",
+    "new voice": "phonon gDT1nz7Ie36ZhL-C",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 23
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "e9c0b20ef134468e"
+   },
+   "mei": {
+    "name": "Mei",
+    "age": 28,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 281",
+    "new voice": "phonon NbpkqMVS3CJeq2j8",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 24
+    },
+    "laugh": "\"laugh_woman\", 5",
+    "face": "845c1eb5d1821f8f"
+   },
+   "sofia": {
+    "name": "Sofia",
+    "age": 36,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 310",
+    "new voice": "phonon nGzMHMPAWGaJFHOo",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 34
+    },
+    "laugh": "\"laugh_woman\", 0",
+    "face": "a90baee8fef74a43"
+   },
+   "leila": {
+    "name": "Leila",
+    "age": 45,
+    "accent": "AMERICAN",
+    "city": "Seattle",
+    "usual voice": "piper america 711",
+    "new voice": "phonon bXwrkHhURL1VFJdG",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 27
+    },
+    "laugh": "\"laugh_woman\", 2",
+    "face": "734c74b8ff2f0851"
+   },
+   "elena": {
+    "name": "Elena",
+    "age": 54,
+    "accent": "AMERICAN",
+    "city": "Nova York",
+    "usual voice": "piper america 379",
+    "new voice": "phonon vjFyp2BcCyTlUmYb",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 28
+    },
+    "laugh": "\"laugh_woman\", 4",
+    "face": "3123011aa7ce52bd"
+   },
+   "amina": {
+    "name": "Amina",
+    "age": 23,
+    "accent": "ENGLISH",
+    "city": "Birmingham",
+    "usual voice": "piper england 89",
+    "new voice": "phonon GgfEkEJtxZR7gnpy",
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": 21
+    },
+    "laugh": "\"laugh_woman\", 1",
+    "face": "ca41a8a53e9e5724"
+   },
+   "dorothy": {
+    "name": "Dorothy",
+    "age": 78,
+    "accent": "ENGLISH",
+    "city": "Stockport",
+    "usual voice": "piper elder 0",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": null
+    },
+    "laugh": "\"laugh_woman\", 3",
+    "face": "17159ec52cfd1a10"
+   },
+   "zoe": {
+    "name": "Zoe",
+    "age": 10,
+    "accent": "AMERICAN",
+    "city": "Atlanta",
+    "usual voice": "piper america 179",
+    "new voice": "phonon Bla6SbVMczYnOhfK",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 30
+    },
+    "laugh": "\"laugh_child\", 0",
+    "face": "ab49a69b0beb4479"
+   },
+   "noah": {
+    "name": "Noah",
+    "age": 11,
+    "accent": "AMERICAN",
+    "city": "São Francisco",
+    "usual voice": "piper america 639",
+    "new voice": "phonon NIWIOv5vTi5eRMj8",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 33
+    },
+    "laugh": "\"laugh_child\", 2",
+    "face": "3a6cd73afe3681f2"
+   },
+   "lily": {
+    "name": "Lily",
+    "age": 9,
+    "accent": "ENGLISH",
+    "city": "Londres",
+    "usual voice": "piper england 43",
+    "new voice": "phonon y9bQqIDnyxwqK01t",
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": 25
+    },
+    "laugh": "\"laugh_child\", 4",
+    "face": "6572aae94364ea49"
+   },
+   "rohan": {
+    "name": "Rohan",
+    "age": 12,
+    "accent": "ENGLISH",
+    "city": "Leicester",
+    "usual voice": "piper england 100",
+    "new voice": null,
+    "readings it may not give as an example": {
+     "usual": 1,
+     "new": null
+    },
+    "laugh": "\"laugh_child\", 1",
+    "face": "aa8c310b3347c108"
+   },
+   "camila": {
+    "name": "Camila",
+    "age": 8,
+    "accent": "AMERICAN",
+    "city": "San Diego",
+    "usual voice": "piper america 757",
+    "new voice": "phonon D6COLz20Hw7uh3UK",
+    "readings it may not give as an example": {
+     "usual": 0,
+     "new": 29
+    },
+    "laugh": "\"laugh_child\", 3",
+    "face": "4aa8106e8eaf7838"
+   }
+  }
+ }
+}
