@@ -28,7 +28,7 @@ de conversa com licença limpa, que não achamos ([V05-32](../evidence/V05-32.md
 
 ## Consequências
 
-- Irlanda, Escócia, norte da Inglaterra e Índia continuam no motor de hoje até aparecer voz pronta com esses
+- Irlanda, Escócia e Índia continuam no motor de hoje até aparecer voz pronta com esses
   sotaques.
 - Os ouvidos do app continuam podendo ser treinados: eles julgam sons, não imitam ninguém.
 

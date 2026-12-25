@@ -1,6 +1,6 @@
 # Lingo para Android
 
-[Arquitetura e engenharia](../docs/android-next/arquitetura-e-engenharia.md) · [Evidências da 0.3](../docs/android-next/evidence/2026-12-24-terceira-rodada.md) · [Planejamento da 0.5 beta](../docs/android-next/v0.5-beta/README.md)
+**Versão atual: 0.5.0-beta.** [Arquitetura e engenharia](../docs/android-next/arquitetura-e-engenharia.md) · [Parecer da 0.5](../docs/android-next/evidence/V05-41.md) · [Todas as provas](../docs/android-next/evidence/README.md) · [Plano da 0.5](../docs/android-next/v0.5-beta/README.md)
 
 Aplicativo nativo para aprender inglês **falando**: pessoas fictícias ligam por vídeo, sozinhas ou em
 grupo, de lugares com som de verdade; você conversa, e o app mostra o que melhorar e monta aulas com os seus próprios tropeços. Tudo roda dentro do
@@ -10,18 +10,19 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 
 ## Instalar
 
-1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo).
+1. Baixe o arquivo `lingo-…-arm64.apk` na página de [Releases](https://github.com/robertosljunior/lingo-app/releases) e abra no celular (Android 9 ou mais novo). Numa atualização, guarde antes uma cópia de cada perfil em **Opções → Cópia de segurança → Guardar**, e instale por cima.
 2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
-3. A parte **Conversa livre** (2,5 GB) é opcional. O catálogo da 0.3 indica um celular com 6 GB de memória ou mais. A ativação depende também da memória livre e das condições do aparelho. Sem ela as ligações seguem um roteiro que reage ao que você diz.
+3. A parte **Conversa livre** (2,5 GB) é opcional. O catálogo indica um celular com 6 GB de memória ou mais. A ativação depende também da memória livre e das condições do aparelho. Sem ela as ligações seguem um roteiro que reage ao que você diz.
 
 ## O que há de novo na 0.5 beta
 
 - As pessoas dizem o seu nome como em casa, e Grace e Marcus falam mais claro.
 - Toque numa palavra para ver onde cai a sílaba forte, em português, e ouvir na frase.
 - Os rostos olham com os dois olhos, a parede fica parada, e a boca segue o som que sai do alto-falante.
-- **Opções → Vozes**: um pacote opcional de 165 MB com outra voz para 14 das 20 pessoas. Quem ouviu às cegas preferiu as novas em 79% das vezes. Compare e escolha. Desligado por padrão.
-- **Opções → Voz Qwen (beta)**: um experimento de 812 MB para seis pessoas. O app mede se o seu celular dá conta e só então deixa ligar.
+- **Opções → Vozes**: um pacote opcional de 165 MB com outra voz para 14 das 20 pessoas. Três pessoas ouviram às cegas; quando escolheram uma das duas, foi a nova em 79% das vezes. Compare e escolha. Desligado por padrão.
+- **Opções → Voz Qwen (beta)**: um experimento de 812 MB para seis pessoas, **congelado**. Continua no app, desligado; na maioria dos celulares serve só para comparar.
 - **Opções → Rosto acompanha a cena (teste)**: desligado por padrão.
+- Da 0.4: depois de falar, o app mostra quais palavras saíram juntas (“not at all”) e quais saíram separadas.
 
 O que ainda não foi provado, e por quê, está no [parecer da beta](../docs/android-next/evidence/V05-41.md).
 
@@ -45,7 +46,7 @@ microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma o
 Antes de entrar no app, cada frase dos exercícios passa por filtros e por uma leitura
 (`tools/content/review_sentences.py`): quem pode ler, e se a tradução diz o mesmo.
 
-Numa ligação em grupo há um palco (`talk/Stage.kt`): cada pessoa tem rosto, voz e risada próprios, e elas se interrompem,
+Numa ligação em grupo há um palco (`talk/Stage.kt`): cada pessoa tem rosto e voz próprios, quase todas também uma risada, e elas se interrompem,
 riem juntas e falam umas das outras. O roteiro (`assets/groups.txt`) diz o que acontece; com a Conversa livre, o modelo
 improvisa em cima dele a partir do que você disse. Atrás das vozes há um lugar (`audio/Ambience.kt`) que silencia quando é
 a sua vez, a não ser que você use fones.
@@ -89,7 +90,8 @@ cd android
 ```
 
 No Windows, o Java que vem com o Android Studio traz uma biblioteca antiga da Microsoft, e os dois testes que usam o
-segundo ouvido são pulados. Com outro Java (Temurin 25, por exemplo) todos rodam. O GitHub roda todos.
+segundo ouvido são pulados. Com outro Java (Temurin 25, por exemplo) todos rodam. O GitHub
+roda todos, menos os dois que pedem as redes grandes das vozes (`PhononTest` e `QwenTest`).
 
 Para medir com o código do app: `./gradlew :core:bench` monta a pasta `core/build/bench`, que só precisa de Java. Ver
 `Bench.kt` (pronúncia) e `GrammarBench.kt` (gramática) em `core/src/test`.

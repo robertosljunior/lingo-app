@@ -1,6 +1,6 @@
 # ADR 0002 — Um só lugar decide quem fala uma frase
 
-**Data:** 24/12/2026 · **Situação:** proposto; o núcleo está pronto, o app ainda não usa · **Tarefas:** V05-05, V05-06, V05-13, V05-14
+**Data:** 24/12/2026 · **Situação:** aceito; em uso desde a 0.5.0-beta · **Tarefas:** V05-05, V05-06, V05-13, V05-14
 
 ## Contexto
 
@@ -31,8 +31,8 @@ esta pessoa tem essa voz? E, se falhar, quem repete?
 ## Consequências
 
 - As regras são testadas sem celular (`SpeakingTest`).
-- `Engines.speak`, `Stage`, `Booth` e as falas de espera de `CallSession` precisam passar por aqui. Enquanto
-  um deles escapar, a chave de Opções não vale para tudo.
+- `Engines.say`, `Stage`, `Booth` e as falas de espera de `CallSession` passam por aqui. Se um deles
+  escapasse, a chave de Opções não valeria para tudo.
 - O diário registra quem foi pedido, quem falou e por quê, sem o texto.
 
 ## Como voltar atrás

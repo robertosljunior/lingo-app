@@ -1,6 +1,6 @@
 # App Idiomas — Treino de Inglês
 
-> **Lingo para Android** oferece conversas com personagens fictícios, avaliação de fala e aulas no próprio celular. Consulte [instalação](android/README.md), [arquitetura e engenharia](docs/android-next/arquitetura-e-engenharia.md), [resultados da 0.3](docs/android-next/evidence/2026-12-24-terceira-rodada.md) e [plano da 0.5 beta](docs/android-next/v0.5-beta/README.md). O [plano original](docs/android-next/README.md) e a [issue #115](https://github.com/robertosljunior/lingo-app/issues/115) registram o histórico. A descrição abaixo é do PWA.
+> **Lingo para Android** oferece conversas com personagens fictícios, avaliação de fala e aulas no próprio celular. A versão atual é a **0.5.0-beta** ([baixar](https://github.com/robertosljunior/lingo-app/releases/tag/android-v0.5.0-beta)). Consulte [instalação](android/README.md), [arquitetura e engenharia](docs/android-next/arquitetura-e-engenharia.md) e o [parecer da 0.5, com o que falta provar](docs/android-next/evidence/V05-41.md). O [plano original](docs/android-next/README.md) e a [issue #115](https://github.com/robertosljunior/lingo-app/issues/115) registram o histórico. A descrição abaixo é do PWA.
 
 Aplicativo **mobile-first** para treino de inglês, construído em **React + Vite**.
 Sem backend, **funciona offline** (PWA), com toda a análise de linguagem rodando

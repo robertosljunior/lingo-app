@@ -2,6 +2,8 @@
 
 [Issue mestre #137](https://github.com/robertosljunior/lingo-app/issues/137) · [42 tarefas](tarefas.md) · [Arquitetura e engenharia atuais](../arquitetura-e-engenharia.md) · [Critérios de entrega](04-validacao-e-entrega.md)
 
+**Situação em 25/12/2026 — executado.** A 0.5.0-beta está na `main` e publicada. O que foi aprovado, o que ficou como experiência, o que foi reprovado e o que ainda espera um celular de verdade está no [parecer](../evidence/V05-41.md) e na [matriz das 42 tarefas](../evidence/V05-00.md). O texto abaixo é o plano, como foi escrito antes.
+
 **Situação em 24/12/2026 — planejamento para o Opus 5.6 em Max Effort.** A referência inspecionada é a [0.3.0, commit 38bfaef](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5). A 0.4 está reservada aos modelos em treinamento. As funcionalidades descritas nesta pasta são propostas para a 0.5 beta. Esta entrega não instalou modelos nem alterou o aplicativo.
 
 ## Instrução curta para o Opus 5.6 Max Effort

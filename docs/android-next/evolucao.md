@@ -335,7 +335,7 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 |---|---|---|
 | 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | provado em laboratório: com a sexta camada, acha 84,6% dos sons errados de adultos em vez de 77,3%, com os mesmos alarmes falsos ([V05-21](evidence/V05-21.md)) |
 | 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | falta gravar e marcar; sem isso o app não avalia a força da palavra |
-| 206 | As vozes que leem letras dizem quase todo verbo como o substantivo (“reCORD” sai “REcord”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
+| 206 | As vozes que leem letras dizem muitos verbos como o substantivo (“conTRACT” sai “CONtract”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
 
 ## Entregas
 
@@ -461,3 +461,12 @@ emulador nenhum, então a causa continua sem prova. A escuta das ligações entr
 
 **Como desfazer.** Instalar a 0.2.1 por cima não funciona, porque o banco mudou no lote 3: é preciso ter guardado
 uma cópia antes de atualizar (Opções), desinstalar e restaurar. No código, `git revert` da junção; a rede publicada pode ficar, porque nada antigo a usa.
+
+### Lotes 6 e 7 · A 0.4 e a 0.5 beta
+
+Juntados na `main` e publicados em 25/12/2026, por ordem do dono, como 0.5.0-beta. A 0.4 ouve se as palavras se juntaram
+([relatório](evidence/2026-12-24-versao-0.4.md)). A 0.5 trata de vozes, sílaba forte e rostos. A voz Qwen está congelada desde 25/12/2026, por decisão do dono. O que entrou, o que ficou como experiência e o que
+não passou está no [parecer](evidence/V05-41.md), e cada tarefa na [matriz](evidence/V05-00.md).
+
+**Provas.** Três pessoas escutaram às cegas; o resto é teste automático, laboratório e celular virtual. **Lacunas.** Celular de verdade, doze
+ouvintes, e brasileiros com a sílaba forte marcada por gente. **Como desfazer.** [V05-38](evidence/V05-38.md): o banco é o mesmo da 0.3.

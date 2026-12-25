@@ -2,7 +2,7 @@
 
 [Plano](README.md) · [Issue mestre #137](https://github.com/robertosljunior/lingo-app/issues/137) · [Aceite](04-validacao-e-entrega.md) · [Evidência](modelo-evidencia.md)
 
-As 42 tarefas abaixo foram abertas como planejamento. As listas nas oito issues são o quadro de execução. Use o identificador estável no commit, no PR e na evidência. As dependências formam um grafo, a ordem numérica serve para localização.
+As 42 tarefas abaixo foram abertas como planejamento. **O estado de cada uma está na [matriz](../evidence/V05-00.md).** As listas nas oito issues são o quadro de execução. Use o identificador estável no commit, no PR e na evidência. As dependências formam um grafo, a ordem numérica serve para localização.
 
 **Estados propostos** — fila, em andamento, bloqueada, verificada, concluída ou experimento descartado com evidência. Um item experimental pode produzir uma decisão negativa documentada. Um requisito funcional sem implementação real permanece pendente. Uma dependência de ensaio requer o resultado para decidir, inclusive quando negativo. Uma dependência de implementação requer o código funcionando.
 
@@ -413,3 +413,5 @@ Consolidar decisões para voz padrão, Qwen, emoções, prosódia avaliada, expr
 | Data | Alteração | Evidência |
 |---|---|---|
 | 24/12/2026 | Fila inicial V05-00 a V05-41 e oito issues de execução. Nenhuma funcionalidade marcada como entregue. | [#137](https://github.com/robertosljunior/lingo-app/issues/137) |
+| 25/12/2026 | As 42 tarefas têm estado e prova. Três pessoas escutaram às cegas. A 0.5.0-beta foi juntada na `main` e publicada por ordem do dono, com as pendências de aparelho e de ouvintes à vista. | [Matriz](../evidence/V05-00.md), [parecer](../evidence/V05-41.md) |
+| 25/12/2026 | Lote C (Qwen) congelado por decisão do dono. O que existe fica no app, desligado, sem novos testes. | [V05-15](../evidence/V05-15.md) |

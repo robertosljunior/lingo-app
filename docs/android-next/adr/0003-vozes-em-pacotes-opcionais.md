@@ -1,6 +1,6 @@
 # ADR 0003 — Voz nova vem em pacote opcional, e só quando alguém pede
 
-**Data:** 24/12/2026 · **Situação:** proposto, ainda não implementado · **Tarefas:** V05-08, V05-11, V05-12
+**Data:** 24/12/2026 · **Situação:** aceito; em uso desde a 0.5.0-beta · **Tarefas:** V05-08, V05-11, V05-12
 
 ## Contexto
 
@@ -18,7 +18,7 @@ vazio, e o app o baixa sem perguntar.
 - O download começa por um toque, depois de mostrar tamanho, licença e espaço. Terminar de baixar não liga
   nada.
 - Os endereços apontam para uma revisão fixa, com tamanho e SHA-256 de cada arquivo.
-- A vontade é de cada perfil; os arquivos são do aparelho. Apagar o pacote avisa os outros perfis e volta
+- As vozes novas valem para o celular inteiro; a do Qwen, para cada perfil. Os arquivos são do aparelho. Apagar o pacote avisa os outros perfis e volta
   todos à voz de sempre.
 - Este projeto não publica nada para isso: os arquivos vêm de quem os fez.
 
@@ -31,7 +31,7 @@ vazio, e o app o baixa sem perguntar.
 
 - O conserto automático de arquivos não pode baixar um pacote que o aluno não pediu. É preciso testar isso.
 - Se o endereço de fora sumir, quem já baixou continua; quem não baixou fica com a voz de hoje.
-- Uma pessoa sem voz no motor novo (hoje Aoife, Isla, Tom e Arjun) continua com a dela, também em grupo.
+- Uma pessoa sem voz no motor novo (hoje Olivia, Rohan, Aoife, Isla, Arjun e Dorothy) continua com a dela, também em grupo.
 
 ## Como voltar atrás
 

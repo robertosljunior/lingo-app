@@ -1,8 +1,8 @@
 # Lingo Android Next — plano de evolução
 
-> **Por onde começar hoje** · [Aplicativo nativo](../../android/README.md) · [Arquitetura e engenharia](arquitetura-e-engenharia.md) · [Resultados da 0.3](evidence/2026-12-24-terceira-rodada.md) · [v0.5 beta e suas 42 tarefas](v0.5-beta/README.md) · [Issue #137](https://github.com/robertosljunior/lingo-app/issues/137)
+> **Por onde começar hoje** · versão atual: **0.5.0-beta** · [Aplicativo nativo](../../android/README.md) · [Arquitetura e engenharia](arquitetura-e-engenharia.md) · [Parecer da 0.5](evidence/V05-41.md) · [As 42 tarefas e o estado de cada uma](evidence/V05-00.md) · [Plano da 0.5](v0.5-beta/README.md) · [Issue #137](https://github.com/robertosljunior/lingo-app/issues/137)
 >
-> A v0.4 tem um ciclo próprio com os modelos em treinamento. Abaixo permanece o planejamento original de 21/12/2026 para consulta histórica. O [ADR 0001](adr/0001-motor-novo.md) explica a mudança de motor.
+> Abaixo permanece o planejamento original de 21/12/2026 para consulta histórica. O [ADR 0001](adr/0001-motor-novo.md) explica a mudança de motor.
 
 **Status:** planejamento v1.0 (21/12/2026, America/Sao_Paulo). A primeira versão do app está em [`android/`](../../android/README.md); o que ela cumpre deste plano, com medidas, está em [evidence/2026-12-23-app-nativo.md](evidence/2026-12-23-app-nativo.md), e a troca do motor V2 por um novo no [ADR 0001](adr/0001-motor-novo.md).
 **Issue mestre:** [#115](https://github.com/robertosljunior/lingo-app/issues/115).
