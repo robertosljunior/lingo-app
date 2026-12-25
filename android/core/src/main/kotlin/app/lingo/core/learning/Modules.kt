@@ -4,6 +4,7 @@ import app.lingo.core.content.BankSentence
 import app.lingo.core.content.Decency
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
+import app.lingo.core.speech.Cognates
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
@@ -14,6 +15,7 @@ import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressPlace
 import app.lingo.core.speech.StressReading
 import app.lingo.core.speech.StressTip
+import app.lingo.core.speech.StressTraps
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -128,6 +130,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun reason(r: Request): String {
         val times = if (r.slips == 1) "uma vez" else "${r.slips} vezes"
         return when {
+            r.skill.id == STRESS -> "Sílaba forte fora do lugar é o que mais impede os outros de entender um brasileiro. O app não avalia a sua: aqui você ouve e repete."
             r.slips <= 0 -> "Uma base que ajuda em qualquer conversa."
             r.skill.area == SkillArea.SOUNDS -> {
                 val where = r.examples.map { it.said.lowercase() }.filter { ' ' !in it }.distinct().take(3).map { "“$it”" }
@@ -142,9 +145,13 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
 
     private fun steps(r: Request, shape: Shape): List<Step> {
         // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "guiTAR".
-        val place = if (r.skill.id == STRESS && stress != null) taught.keys.random(random) else null
+        val place = if (r.skill.id == STRESS && stress != null) places.random(random) else null
         fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else noticed(text, r.skill)
-        val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { s -> if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else fits(r.skill, s) })
+        fun suits(s: BankSentence) = if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else fits(r.skill, s)
+        // The words that Brazilians do say in another place come before those that only have the same rhythm.
+        fun trapped(s: BankSentence): String? = place?.let { alike(s.english, it).firstOrNull { w -> trap(w) && known(w, place) } }
+        val traps = if (place == null) emptyList() else bank.pick(24, r.level, r.isChild, r.seenSentences, random) { it.words in 4..10 && trapped(it) != null }.distinctBy(::trapped).take(6)
+        val pool = ArrayDeque((traps + bank.pick(12, r.level, r.isChild, r.seenSentences, random, ::suits)).distinct())
         val fixes = ArrayDeque(fixes(r).take(3))
         // The learner's own sentences, with the word that slipped: where a sound went wrong is where it is worth having.
         val mine = ArrayDeque(if (r.skill.area == SkillArea.SOUNDS) r.examples.filter { e -> e.sentence != null && e.sentence.count { it == ' ' } in 2..12 && Decency.fits(e.sentence, r.isChild) }.distinctBy { it.sentence!!.lowercase() }.take(2) else emptyList())
@@ -218,6 +225,9 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun known(w: String, place: StressPlace): Boolean = explained.getOrPut(w) { stress != null && (stress.of(w) as? StressReading.Known)?.let { it.stress.place == place && StressTip.of(it.stress) != null } == true }
     private val explained = ConcurrentHashMap<String, Boolean>()
 
+    /** Whether Brazilians were heard putting the force of this word elsewhere, or would by the word of their own language that looks like it. */
+    private fun trap(w: String): Boolean = w in StressTraps.heard || Cognates.of(w)?.let { c -> (stress?.of(w) as? StressReading.Known)?.stress?.strong != c.before } == true
+
     /** Which real sentences train a skill. */
     private fun fits(skill: Skill, s: BankSentence): Boolean {
         return when (skill.area) {
@@ -282,7 +292,15 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             StressPlace.LAST to "Nas palavras de hoje a força fica para o fim. A última sílaba sai mais alta e mais longa.",
             StressPlace.SECOND_LAST to "Nas palavras de hoje a força cai na penúltima sílaba. Ela sai mais alta e mais longa, e as outras passam depressa.",
             StressPlace.THIRD_LAST to "Nas palavras de hoje a força vem cedo, na antepenúltima sílaba. Depois dela tudo sai curto e fraco.",
+            StressPlace.EARLIER to "Nas palavras de hoje a força vem mais cedo do que em qualquer palavra do português, antes da antepenúltima sílaba. Comece forte e deixe o resto correr depressa.",
         )
+
+        /**
+         * How often each place gets a lesson, by how often Brazilians miss it. Before the third last, where Portuguese never goes, 73 of 100 words came out
+         * strong in another place; at the end 31 to 51; in the middle of longer words 12 (docs/android-next/pos-0.5/erros-de-brasileiros.md).
+         */
+        private val places = listOf(StressPlace.EARLIER, StressPlace.EARLIER, StressPlace.EARLIER, StressPlace.LAST, StressPlace.LAST, StressPlace.THIRD_LAST, StressPlace.THIRD_LAST, StressPlace.SECOND_LAST)
+
         /** In every other sentence, and hardly ever strong in it: no words to learn the strong syllable from. */
         private val linking = setOf("about", "above", "across", "after", "again", "against", "along", "already", "although", "among", "another", "around", "because", "before", "behind", "below", "between", "during", "however", "myself", "himself", "herself", "itself", "yourself", "ourselves", "themselves", "until", "without", "within", "together", "whatever", "everything", "everybody", "everyone", "whoever", "wherever", "whenever")
         private const val STRESS = "mel.stress"

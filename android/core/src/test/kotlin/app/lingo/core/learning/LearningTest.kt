@@ -217,6 +217,12 @@ class LearningTest {
         listOf("snd.th", "grm.sva", "grm.past", "snd.r").forEach { id -> repeat(4) { m.add(Evidence(id, 0.0, 0.9, Setting.CONVERSATION, t0)) } }
         val plan = DayPlanner.plan(20, call, m.needs(t0), emptyMap(), 6, firstTime = false)
         assertTrue(plan[0] is PlanItem.Review && plan[1] is PlanItem.Call && plan.count { it is PlanItem.Lesson } in 1..3)
-        assertNotNull(Skills["mel.stress"])
+        // Nobody hears where the learner puts the force of a word, so it never goes wrong, and is offered all the same: once, last, and where there is room.
+        val strong = Skills["mel.stress"]!!
+        fun lessons(m: LearnerModel) = DayPlanner.plan(20, call, m.needs(t0), mapOf("mel.stress" to "waiting"), 6, firstTime = false, unheard = strong).filterIsInstance<PlanItem.Lesson>()
+        assertEquals(listOf("mel.stress"), lessons(LearnerModel()).map { it.skill.id })
+        assertEquals("waiting", lessons(LearnerModel()).single().moduleId)
+        assertTrue(lessons(m).size <= 3 && lessons(m).count { it.skill === strong } <= 1)
+        assertEquals("the first call comes before any lesson", 1, DayPlanner.plan(10, call, emptyList(), emptyMap(), 0, firstTime = true, unheard = strong).size)
     }
 }

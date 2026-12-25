@@ -126,8 +126,10 @@ object DayPlanner {
     /**
      * Something to say today, something that went wrong lately and what is about to be forgotten,
      * within the time the learner chose.
+     *
+     * @param unheard something that is worth a lesson although the app cannot hear it go wrong: it comes last, and only where there is room
      */
-    fun plan(minutesGoal: Int, call: Scenario, needs: List<LearnerModel.Need>, openModules: Map<String, String>, due: Int, firstTime: Boolean): List<PlanItem> {
+    fun plan(minutesGoal: Int, call: Scenario, needs: List<LearnerModel.Need>, openModules: Map<String, String>, due: Int, firstTime: Boolean, unheard: Skill? = null): List<PlanItem> {
         val out = ArrayList<PlanItem>()
         if (due >= 3) out += PlanItem.Review(minOf(due, 12))
         out += PlanItem.Call(call)
@@ -139,6 +141,7 @@ object DayPlanner {
             out += PlanItem.Lesson(n.skill, openModules[n.skill.id], n.state.slips)
             left -= 5
         }
+        if (unheard != null && out.none { it is PlanItem.Lesson && it.skill.id == unheard.id } && out.count { it is PlanItem.Lesson } < 3) out += PlanItem.Lesson(unheard, openModules[unheard.id], 0)
         return out
     }
 }

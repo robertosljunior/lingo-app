@@ -186,7 +186,10 @@ class Study(
 
     suspend fun plan(p: Profile): List<PlanItem> = withContext(Dispatchers.Default) {
         val open = dao.openModulesNow(p.id).associate { it.skillId to it.id }
-        DayPlanner.plan(p.minutesPerDay, today(p, player(p)), needs(p), open, dao.due(p.id, clock(), 40).size, firstTime = dao.recentCalls(p.id, 1).isEmpty())
+        // The app cannot hear where somebody puts the force of a word, so no slip would ever ask for this lesson, and to whoever listens to a Brazilian nothing
+        // matters more. It comes by itself, until a week after it was done.
+        val strong = Skills["mel.stress"]!!.takeIf { restedFrom(p, it, days = 7) }
+        DayPlanner.plan(p.minutesPerDay, today(p, player(p)), needs(p), open, dao.due(p.id, clock(), 40).size, firstTime = dao.recentCalls(p.id, 1).isEmpty(), unheard = strong)
     }
 
     // -- calls -----------------------------------------------------------------------------------
@@ -461,7 +464,7 @@ class Study(
     }
 
     /** A habit does not change overnight: a lesson that was done gets some days to show. */
-    private suspend fun restedFrom(p: Profile, s: Skill): Boolean = dao.allModules(p.id).none { it.skillId == s.id && it.doneAt > clock() - 4 * 86_400_000L }
+    private suspend fun restedFrom(p: Profile, s: Skill, days: Int = 4): Boolean = dao.allModules(p.id).none { it.skillId == s.id && it.doneAt > clock() - days * 86_400_000L }
 
     /** Whether the learner has one "i" or two, asked of all the words of the last calls together. */
     suspend fun shipAndSheep(p: Profile): ShipAndSheep = withContext(Dispatchers.Default) {

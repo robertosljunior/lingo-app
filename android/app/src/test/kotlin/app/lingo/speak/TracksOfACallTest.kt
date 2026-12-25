@@ -11,10 +11,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.PlanItem
 import app.lingo.core.learning.Setting
+import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.Phone
+import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Touch
+import app.lingo.core.speech.WordResult
 import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study
@@ -150,6 +155,36 @@ class TracksOfACallTest {
         ui.onNodeWithText("Nesta palavra eu não avaliei o som.").assertExists()
         shown = word("zorb").copy(score = null, sounds = emptyList())
         ui.onNodeWithText("Não conheço essa palavra", substring = true).assertExists()
+    }
+
+    /** "Three" with a T is another word, and that is told first; "think" with one is an accent, and is called that (docs/android-next/pos-0.5/erros-de-brasileiros.md). */
+    @Test
+    fun whatIsHeardInsteadIsToldWithTheWord() {
+        fun with(w: String, sound: Phone, heard: Phone): WordResult = (assessed(kit, "We $w about it.", 60)).words.single { it.word == w }
+            .let { x -> x.copy(sounds = x.sounds.map { if (it.phone == sound) it.copy(verdict = SoundVerdict.WRONG, certain = true, heardAs = heard) else it }) }
+        var shown by mutableStateOf(with("three", Phone.TH, Phone.T))
+        ui.show { WordDetail(shown, another = { kit.knowledge.another.of(shown, it) }) }
+        ui.onNodeWithText("Quem ouve entende “tree”.").assertExists()
+        shown = with("think", Phone.TH, Phone.T)
+        ui.onNodeWithText("É sotaque: quem ouve entende.").assertExists()
+        ui.onNodeWithText("Quem ouve entende “", substring = true).assertDoesNotExist()
+        shown = with("red", Phone.R, Phone.HH)
+        ui.onNodeWithText("Quem ouve entende “head”.").assertExists()
+        shown = with("really", Phone.R, Phone.HH)
+        assertEquals("no other word, and no accent either", 0, ui.onAllNodes(hasText("Quem ouve", substring = true)).fetchSemanticsNodes().size + ui.onAllNodes(hasText("É sotaque", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    /** The strong syllable is never judged, so no slip asks for its lesson: it is in the plan of the day all the same, until a week after it was done. */
+    @Test
+    fun theStrongSyllableIsOfferedThoughNobodyHearsIt() = runBlocking {
+        fun planned() = runBlocking { kit.study.plan(ana) }.filterIsInstance<PlanItem.Lesson>().map { it.skill.id }
+        assertEquals("the first call comes first", emptyList<String>(), planned())
+        call(Said(four[0], 95), Said(four[1], 95))
+        assertEquals(listOf("mel.stress"), planned())
+        val m = kit.study.lesson(ana, Skills["mel.stress"]!!)
+        assertTrue(m.reason, "O app não avalia a sua" in m.reason)
+        kit.dao.upsert(kit.dao.module(m.id)!!.copy(doneAt = System.currentTimeMillis()))
+        assertEquals("it was done", emptyList<String>(), planned())
     }
 
     /** The same in a lesson, where somebody answers in their own words. */
