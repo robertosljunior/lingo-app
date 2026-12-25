@@ -9,7 +9,8 @@ refused as soon as it stands anywhere but in an exam. inner.py asks this file be
 
 Four things may never cross from the recordings that teach to those that judge: a person, a session, a sentence of the exam, and anything of the pilot
 with Brazilians (docs/android-next/piloto-pt-br.md), which is an exam from its first day to its last and may not even be in the same folder.
-A voice that was made from a reader is that reader: LibriTTS-R and LibriSpeech count them with the same numbers.
+A voice that was made from a reader is that reader: LibriTTS-R and LibriSpeech count them with the same numbers, and data/libritts_readers.txt says
+which reader each voice of Piper was made from (from the file that comes with it, en_US-libritts_r-medium.onnx.json).
 """
 from __future__ import annotations
 
@@ -25,6 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "data", "speech_sources.json"), encoding="utf8") as _f:
     SOURCES = json.load(_f)
 RESERVED = os.path.join(HERE, "data", "reserved.txt.gz")
+
+with open(os.path.join(HERE, "data", "libritts_readers.txt"), encoding="utf8") as _f:
+    READERS = _f.read().split()
 
 # What tools/pilot writes into every folder it owns, and how it calls people and recordings.
 PILOT = "PILOTO.json"
@@ -74,9 +78,10 @@ def source_of(row):
     if kind == "native":
         return "librispeech", f"librivox {who}", f"librivox {who} {row.get('session', '')}".strip()
     if kind == "swap":
-        british = row.get("voice") == "british"
         # A voice is always the same person, whatever it says; every sentence is a session of its own.
-        return ("piper-vctk", f"vctk {who}", None) if british else ("piper-libritts", f"librivox {who}", None)
+        if row.get("voice") == "british":
+            return "piper-vctk", f"vctk {who}", None
+        return "piper-libritts", f"librivox {READERS[int(who)] if who.isdigit() and int(who) < len(READERS) else '?'}", None
     if kind == "archive":
         return "speech-accent-archive", f"archive {who}", f"archive {who}"
     return row.get("source"), who, row.get("session")

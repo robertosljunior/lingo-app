@@ -62,10 +62,14 @@ class Rights(unittest.TestCase):
     def test_nobody_is_on_both_sides(self):
         f = self.folder("a", [learner(1, "0001", "The cat sat down."), learner(2, "0001", "Another one.", part="test")])
         self.assertIn("person “speechocean762 0001” is on both sides", self.reasons(f))
-        # A voice made from reader 84 and a recording of reader 84 are one person.
-        g = self.folder("b", [{"id": "made-up-3", "kind": "swap", "voice": "american", "who": "1089", "part": "fit", "text": "i think so"},
-                              {"id": "made-up-4", "kind": "native", "who": "1089", "session": "134686", "part": "test-clean", "text": "he hoped there would be stew"}])
-        self.assertIn("person “librivox 1089” is on both sides", self.reasons(g))
+        # The first voice was made from reader 3922: a recording of that reader is the same person. Voice 251 and reader 251 are two.
+        g = self.folder("b", [{"id": "made-up-3", "kind": "swap", "voice": "american", "who": "0", "part": "fit", "text": "i think so"},
+                              {"id": "made-up-4", "kind": "native", "who": "3922", "session": "134686", "part": "test-clean", "text": "he hoped there would be stew"}])
+        self.assertIn("person “librivox 3922” is on both sides", self.reasons(g))
+        h = self.folder("c", [{"id": "made-up-5", "kind": "swap", "voice": "american", "who": "251", "part": "fit", "text": "i think so"},
+                              {"id": "made-up-6", "kind": "native", "who": "251", "session": "118436", "part": "test-clean", "text": "he hoped there would be stew"}])
+        self.assertEqual("", self.reasons(h))
+        self.assertIn("nobody knows who speaks", self.reasons(self.folder("d", [{"id": "made-up-7", "kind": "swap", "voice": "american", "who": "904", "part": "fit", "text": "i think so"}])))
 
     def test_a_sentence_of_the_exam_is_kept_for_the_exam(self):
         exam = self.folder("exam", [learner(1, "0002", "She sells sea shells.", part="test")])
