@@ -85,7 +85,8 @@ def say(models, british, american, sounds, out):
     cast = V.Cast(models, british, american, out, whole=True)
 
     def spoken(who, text, how):
-        x, rate = cast.streamed(who, text) if how == "0.5-new" and who in cast.new else cast.listed(who, text, how != "0.4")
+        # The usual voices speak as in 0.4; only Grace and Marcus hear more of their recording since 0.5.
+        x, rate = cast.streamed(who, text) if how == "0.5-new" and who in cast.new else cast.listed(who, text, how != "0.4" and cast.old[who]["kind"] == "pocket")
         return V.level(at_rate(x, rate))
 
     def laughter(who, k):
