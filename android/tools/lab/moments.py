@@ -5,8 +5,8 @@ Nothing of this app, of its learners or of any child is in here, and it only eve
 somebody feels.
 
   python moments.py check   <ami_public_manual_1.6.2.zip>                       where it comes from, what is allowed, who is in which part
+  python moments.py sound   <ami_public_manual_1.6.2.zip> <out folder>           how everybody sounded, 10 ms at a time (edinburghcstr/ami, ihm)
   python moments.py pauses  <ami_public_manual_1.6.2.zip> <out folder>           every pause of whoever has the floor, and what the others did
-  python moments.py sound   <out folder> <folder with the parquet files>         how it sounded, 10 ms at a time (edinburghcstr/ami, ihm)
   python moments.py learn   <out folder> [seeds]                                 rules, line and network; thresholds are chosen on "dev"
   python moments.py exam    <out folder>                                         once, on people nobody has seen
   python moments.py export  <out folder> <model.onnx> <golden.json>              for the phone, with made-up inputs and their answers
@@ -32,6 +32,8 @@ KINDS = ["bck", "stl", "fra", "inf", "el.inf", "sug", "off", "el.sug", "ass", "e
 # What the app knows about the line it is playing itself.
 ACTS = {"inf": 0, "sug": 1, "off": 1, "ass": 2, "be.pos": 2, "be.neg": 2, "el.inf": 3, "el.sug": 3, "el.ass": 3, "el.und": 3, "und": 4, "oth": 4}
 MINOR = {"bck", "stl", "fra"}
+# "Mm-hmm", and "yeah" or "right" while the other goes on: the app has sounds for both. What it means is not what is learnt here.
+BRIEF = {"ass", "und", "be.pos"}
 
 DETECT = .15   # a silence is a pause after so long: this is when somebody has to decide
 SAFE = .30     # the shortest sound of a listener that the app has
@@ -141,19 +143,20 @@ def check(path):
 
 # ---------------------------------------------------------------------------------------------------- the pauses
 
-def pauses(path, out):
+def pauses(path, out, tracks=None):
     ms = corpus(path) if isinstance(path, str) else path
     of = parts(ms)
-    os.makedirs(out, exist_ok=True)
+    snd = tracks or {tuple(k.split(" ")): v for k, v in np.load(os.path.join(out, "sound.npz")).items()}
+    who(ms, out)
     rows = []
     for m, x in sorted(ms.items()):
-        rows += moments(m, x, of[m])
+        rows += moments(m, x, of[m], snd)
     with open(os.path.join(out, "pauses.jsonl"), "w", encoding="utf8", newline="\n") as f:
         f.writelines(json.dumps(r) + "\n" for r in rows)
     for p in ("train", "dev", "exam"):
         r = [q for q in rows if q["part"] == p]
         n = collections.Counter(label(q) for q in r)
-        print(f"{p:6} {len({q['meeting'] for q in r})} meetings, {len(r)} pauses: nobody {n[WAIT]}, a sign {n[SIGN]}, somebody else speaks {n[TAKE]}; long enough for a sign {np.mean([q['safe'] for q in r]):.0%}")
+        print(f"{p:6} {len({q['meeting'] for q in r})} meetings, {len(r)} pauses: nobody {n[WAIT]}, a sign {n[SIGN]}, somebody else speaks {n[TAKE]}; long enough for a sign {np.mean([q['safe'] for q in r] or [0]):.0%}")
 
 
 def label(q):
@@ -161,45 +164,75 @@ def label(q):
     return TAKE if TAKE in v else SIGN if SIGN in v else WAIT
 
 
-def moments(name, x, part):
+def quiet(db):
+    """(begin, end) in seconds of each silence of at least [DETECT] after somebody has spoken, as an ear beside them would find it."""
+    n = len(db)
+    top = np.full(n, -30., np.float32)
+    for k in range(0, n, 50):
+        h = db[max(0, k - 1000):k]
+        h = h[h > -90]
+        top[k:k + 50] = np.percentile(h, 95) if len(h) > 50 else top[max(0, k - 1)]
+    on = db > top - 25
+    out, i = [], 0
+    edges = np.flatnonzero(np.diff(np.concatenate([[1], on.astype(np.int8), [1]])))
+    for a, b in zip(edges[::2], edges[1::2]):
+        if b - a >= DETECT * 100 and a >= 30 and on[max(0, a - 50):a].sum() >= 20:
+            out.append((a / 100, b / 100 if b < n else STILL))
+    return out
+
+
+def moments(name, x, part, tracks):
     """Each pause of somebody who has been explaining something, as it can be known [DETECT] after it has begun."""
-    acts = {a: [d for d in v if d[2] not in MINOR] for a, v in x["acts"].items()}
-    signs = {a: [d for d in v if d[2] == "bck"] for a, v in x["acts"].items()}
-    tries = {a: [d for d in v if d[2] != "bck"] for a, v in x["acts"].items()}
-    spoken = {a: [w for w in v if w[4] != "bck"] for a, v in x["words"].items()}
+    signs, tries = {}, {}
+    for a, v in x["acts"].items():
+        signs[a] = [d for d in v if d[2] == "bck" or d[2] in BRIEF and d[3] <= 2 and goes_on(x, a, d)]
+        tries[a] = [d for d in v if d not in signs[a]]
+    acts = {a: [d for d in v if d[2] not in MINOR and d[3] >= 3] for a, v in tries.items()}
     rows = []
     for s, words in x["words"].items():
+        snd = tracks.get((name, x["people"][s]))
+        if snd is None or not words:
+            continue
         others = [a for a in x["words"] if a != s]
-        for i, w in enumerate(words):
-            e = w[1]
-            n = words[i + 1][0] if i + 1 < len(words) else STILL
-            if n - e < DETECT or w[4] in MINOR or not w[4]:
+        starts = np.array([w[0] for w in words])
+        for e, n in quiet(np.asarray(snd[0], np.float32)):
+            i = int(np.searchsorted(starts, e - .02)) - 1
+            # The word that has just been said: nobody pauses inside of one.
+            if i < 0 or e - words[i][0] > 1.2 or words[i][4] in MINOR or not words[i][4]:
                 continue
             lately = sum(max(0, min(b, e) - max(a, e - 3)) for a, b, *_ in words[max(0, i - 30):i + 1])
             # Whoever was last to say something of weight before them had the floor until then.
-            since = max((min(d[1], e) for a in others for d in acts[a] if d[3] >= 3 and d[0] < e - BEFORE), default=0.)
+            since = max((min(d[1], e) for a in others for d in acts[a] if d[0] < e - BEFORE), default=0.)
             began = next((v[0] for v in words[max(0, i - 400):i + 1] if v[0] >= since), e)
-            if lately < 1.2 or e - began < 2 or any(b[0] < e and b[1] > e - BEFORE for a in others for b in spoken[a]):
+            if lately < 1. or e - began < 1.5 or any(d[0] < e - BEFORE and d[1] > e - BEFORE for a in others for d in tries[a]):
                 continue
             t = e + DETECT
             taken = min((d[0] for a in others for d in tries[a] if d[0] >= e - BEFORE), default=STILL)
-            before = max((a for a in others if any(d[3] >= 3 and d[1] <= began + .5 for d in acts[a])), key=lambda a: max(d[1] for d in acts[a] if d[3] >= 3 and d[1] <= began + .5), default=None)
+            held = {a: max((d[1] for d in acts[a] if d[1] <= began + .5), default=-1.) for a in others}
+            before = max(held, key=held.get)
             listeners = {}
             for a in others:
                 sign = any(e - BEFORE <= d[0] <= t + AFTER for d in signs[a])
                 take = any(e - BEFORE <= d[0] <= t + AFTER for d in tries[a])
                 listeners[a] = {
-                    "did": TAKE if take else SIGN if sign else WAIT, "role": x["roles"].get(a, ""), "last": a == before,
+                    "did": TAKE if take else SIGN if sign else WAIT, "role": x["roles"].get(a, ""), "last": a == before and held[a] >= 0,
                     "sign": e - max((d[0] for d in signs[a] if d[0] < e - BEFORE), default=-60.), "spoke": e - max((d[1] for d in tries[a] if d[1] < e), default=-60.),
                 }
             rows.append({
-                "meeting": name, "part": part, "speaker": s, "at": round(t, 3), "end": round(e, 3), "next": round(min(n, STILL), 3), "hold": round(e - began, 3), "act": ACTS.get(w[4], 4), "mark": w[3],
-                "safe": bool(min(n, taken) - t >= SAFE), "taken": round(min(taken, STILL), 3), "listeners": {a: {k: round(v, 3) if isinstance(v, float) else v for k, v in l.items()} for a, l in listeners.items()},
+                "meeting": name, "part": part, "speaker": s, "at": round(t, 3), "end": round(e, 3), "next": round(n, 3), "hold": round(e - began, 3), "act": ACTS.get(words[i][4], 4), "mark": words[i][3],
+                "safe": bool(min(n, taken) - t >= SAFE), "taken": round(taken, 3), "listeners": {a: {k: round(v, 3) if isinstance(v, float) else v for k, v in l.items()} for a, l in listeners.items()},
                 # Clauses since they have the floor, for the rules: the app knows the marks of its own lines.
                 "clauses": sum(1 for v in words[max(0, i - 400):i + 1] if v[0] >= began and v[3]),
                 "busy": [[round(b[0], 2), round(b[1], 2)] for a in others for b in x["words"][a] if b[1] > e - 2.2 and b[0] < e - BEFORE],
             })
     return sorted(rows, key=lambda r: r["at"])
+
+
+def goes_on(x, a, d):
+    """Whoever was speaking has gone on: at least three more words of somebody else in the next two seconds, and none of [a]'s own."""
+    if any(d[1] < w[0] < d[1] + 1.5 for w in x["words"][a]):
+        return False
+    return any(sum(d[0] < w[0] < d[1] + 2 for w in x["words"][s]) >= 3 for s in x["words"] if s != a)
 
 
 # ---------------------------------------------------------------------------------------------------- the sound
@@ -243,26 +276,34 @@ LOW = [0.5 * (.54 + .46 * math.cos(math.pi * (n - 7) / 7.5)) * (1. if n == 7 els
 LOW = [v / sum(LOW) for v in LOW]
 
 
-def sound(out, folder):
-    import glob
+COPY = ("edinburghcstr/ami", "46f28f2503e2ec48f8867a84eef356c70476beab")
 
+
+def sound(path, out):
+    """One file at a time: what was read is thrown away at once, and only loudness and pitch stay."""
     import pyarrow.parquet as pq
     import soundfile as sf
     import torch
+    from huggingface_hub import HfApi, hf_hub_download
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    want = {json.loads(l)["meeting"] for l in open(os.path.join(out, "pauses.jsonl"), encoding="utf8")}
+    os.makedirs(out, exist_ok=True)
+    want = set(corpus(path))
+    files = [f for f in HfApi().list_repo_files(COPY[0], repo_type="dataset", revision=COPY[1]) if f.startswith("ihm/") and f.endswith(".parquet")]
     tracks, n = {}, 0
-    for p in sorted(glob.glob(os.path.join(folder, "**", "*.parquet"), recursive=True)):
-        f = pq.ParquetFile(p)
-        for g in range(f.num_row_groups):
-            for r in f.read_row_group(g).to_pylist():
+    for f in sorted(files):
+        p = hf_hub_download(COPY[0], f, repo_type="dataset", revision=COPY[1], local_dir=os.path.join(out, "copy"))
+        q = pq.ParquetFile(p)
+        for g in range(q.num_row_groups):
+            for r in q.read_row_group(g).to_pylist():
                 if r["meeting_id"] not in want:
                     continue
                 x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")
                 assert rate == RATE, rate
                 put(tracks, (r["meeting_id"], r["speaker_id"]), r["begin_time"], *track(x if x.ndim == 1 else x.mean(1), dev))
                 n += 1
-        print(os.path.basename(p), n, "pieces", flush=True)
+        q.close()
+        os.remove(p)
+        print(f, n, "pieces", flush=True)
     keep(tracks, out)
 
 
@@ -277,6 +318,7 @@ def put(tracks, key, begin, db, f0):
 
 
 def keep(tracks, out):
+    os.makedirs(out, exist_ok=True)
     np.savez_compressed(os.path.join(out, "sound.npz"), **{f"{m} {p}": np.stack([d, f]).astype(np.float16) for (m, p), (d, f) in tracks.items()})
     print(len(tracks), "voices,", round(sum(len(d) for d, _ in tracks.values()) / 360000, 1), "hours")
 
@@ -679,9 +721,8 @@ def invent(meetings=24, seed=1):
 
 def attempt(out):
     ms, tracks = invent()
-    pauses(ms, out)
-    who(ms, out)
     keep(tracks, out)
+    pauses(ms, out)
     learn(out, "1")
     exam(out)
     export(out, os.path.join(out, "moments.onnx"), os.path.join(out, "golden.json"))
@@ -699,8 +740,4 @@ def who(ms, out):
 
 if __name__ == "__main__":
     c, *a = sys.argv[1:] or [""]
-    if c == "pauses":
-        pauses(*a)
-        who(corpus(a[0]), a[1])
-    else:
-        {"check": check, "sound": sound, "learn": learn, "exam": exam, "export": export, "agree": agree, "try": attempt}.get(c, lambda *_: print(__doc__))(*a)
+    {"check": check, "pauses": pauses, "sound": sound, "learn": learn, "exam": exam, "export": export, "agree": agree, "try": attempt}.get(c, lambda *_: print(__doc__))(*a)
