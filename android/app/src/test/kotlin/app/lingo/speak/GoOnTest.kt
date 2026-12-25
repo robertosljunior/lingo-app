@@ -43,12 +43,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Going on where one stopped (P2-03): whatever happens to the phone, the profile or the copy of it, the right thing of the right person
  * waits on the first screen, and nothing is lost or counted twice.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows = [PretendVoice::class, PretendSpeaker::class, PretendEars::class, PretendAmbience::class, PretendMind::class, PretendTalk::class],
+    instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
+)
 class GoOnTest {
     /** Whatever waits for the database goes on where the screen lives, as on a phone: only there may another screen be opened. */
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
@@ -61,6 +66,7 @@ class GoOnTest {
     fun someone() {
         kit.clock = { millis() }
         allowMicrophone()
+        World.enter()
         everythingIsHere()
         ana = runBlocking { newProfile() }
     }

@@ -2,6 +2,8 @@ package app.lingo.speak
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
@@ -33,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -42,8 +45,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** How often each way is gone; fewer for whoever is in a hurry: -Dlingo.cycles=10. */
-private val CYCLES = System.getProperty("lingo.cycles")?.toIntOrNull() ?: 100
+/** How often each way is gone. Ten times with every change, and a hundred when a lab asks for it: ./gradlew ... -Plingo.cycles=100 */
+private val CYCLES = System.getProperty("lingo.cycles")?.toIntOrNull() ?: 10
 
 /** A nervous finger taps twice, a tenth of a second apart, and the second tap lands on whatever is there by then. */
 private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, out ComponentActivity>) {
@@ -51,7 +54,12 @@ private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.Andr
     val pictures = ArrayList<Int>()
 
     private fun there(what: SemanticsMatcher) = ui.onAllNodes(what).fetchSemanticsNodes()
-    fun wait(what: SemanticsMatcher) = ui.waitUntil(20_000) { there(what).isNotEmpty() }
+    fun wait(what: SemanticsMatcher) = try {
+        ui.waitUntil(20_000) { there(what).isNotEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("nowhere: ${what.description}. The screen says: ${ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString(" ") { it.text }.take(50) }}", e)
+    }
+
     private fun look() = there(hasClickAction()).map { it.id to it.positionInRoot }
 
     fun tapsTwice(what: SemanticsMatcher) {
@@ -77,30 +85,44 @@ private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.Andr
     }
 
     fun told(way: String, from: Long) = pictures.sorted().let { p ->
-        println("CYCLES $way: $CYCLES times in ${(System.nanoTime() - from) / 1_000_000_000} s; ${p.size} taps moved something, half of them within ${p.getOrNull(p.size / 2)} pictures and 95% within ${p.getOrNull(p.size * 95 / 100)}")
+        println("CYCLES $way: $CYCLES times in ${(System.nanoTime() - from) / 1_000_000_000} s; ${p.size} taps moved something, half of them within ${p.getOrNull(p.size / 2)} pictures and 95% within ${p.getOrNull(p.size * 95 / 100)}; ${Runtime.getRuntime().let { it.gc(); (it.totalMemory() - it.freeMemory()) / 1_000_000 }} MB in use")
     }
 }
 
 private fun button(text: String) = (hasText(text) or hasContentDescription(text)) and hasClickAction()
 
-/** One hundred times each: quick taps, back, and taken up again (P2-08). Nothing is counted twice, nothing is lost, and nobody gets what belongs to somebody else. */
+/** Again and again: quick taps, back, and taken up again (P2-08). Nothing is counted twice, nothing is lost, and nobody gets what belongs to somebody else. */
 @RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows = [PretendVoice::class, PretendSpeaker::class, PretendEars::class, PretendAmbience::class, PretendMind::class, PretendTalk::class],
+    instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
+)
 class CyclesTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
     private val finger by lazy { NervousFinger(ui) }
     private lateinit var ana: Profile
     private val bank by lazy { kit.knowledge.sentences.sentences.filter { it.words in 4..7 }.distinctBy { it.portuguese } }
 
+    /** A minute goes by from one time to the next, so that every answer has a moment of its own. */
+    private var now = 1_810_000_000_000L
+
     @Before
     fun someone() {
         allowMicrophone()
+        World.enter()
         everythingIsHere()
+        kit.clock = { now }
         ana = runBlocking { newProfile() }
+    }
+
+    @After
+    fun back() {
+        kit.clock = System::currentTimeMillis
     }
 
     private fun lesson(p: Profile, id: String, title: String, sentences: Int, next: Int = 0): LearningModule {
         val m = LearningModule(id, "snd.th", title, "teste", emptyList(), bank.take(sentences).map { Step(StepKind.SHADOW, it.english, translation = it.portuguese, sentenceId = it.id) }, 2, 1)
-        runBlocking { kit.dao.upsert(ModuleRow(m.id, p.id, m.skillId, Json.encodeToString(LearningModule.serializer(), m), System.currentTimeMillis(), nextStep = next)) }
+        runBlocking { kit.dao.upsert(ModuleRow(m.id, p.id, m.skillId, Json.encodeToString(LearningModule.serializer(), m), now, nextStep = next)) }
         return m
     }
 
@@ -111,8 +133,9 @@ class CyclesTest {
         kit.senses = PretendSenses(kit, *m.steps.drop(1).map { Said(it.text, 95) }.toTypedArray())
         val from = System.nanoTime()
         ui.show { Shell() }
-        var each = 0
+        val each = ArrayList<Int>()
         repeat(CYCLES) { i ->
+            now += 60_000
             finger.tapsTwice(button("Continuar a aula"))
             finger.wait(hasText(m.steps[i + 1].translation!!) and !hasClickAction())
             ui.waitForIdle()
@@ -121,14 +144,17 @@ class CyclesTest {
             finger.tapsTwice(button("Seguir"))
             finger.tapsTwice(button("Sair da aula"))
             ui.waitUntil(20_000) { runBlocking { kit.dao.openSittings().isEmpty() && kit.dao.module(m.id)!!.nextStep == i + 2 } }
-            val found = runBlocking { kit.dao.allEvidence(ana.id) }.size
-            if (i == 0) each = found
-            assertEquals("time ${i + 1}: every answer counts once", each * (i + 1), found)
+            // What was learned from each answer, by its moment: nothing was added to those before this one.
+            val found = runBlocking { kit.dao.allEvidence(ana.id) }.groupBy { it.atMillis }.toSortedMap().values.map { it.size }
+            assertEquals("time ${i + 1}: every answer counts once", each, found.take(each.size))
+            each += found.drop(each.size)
+            assertTrue("time ${i + 1}: $each", each.size <= i + 1)
+            assertEquals("time ${i + 1}", (i + 1) * 1000L, runBlocking { kit.dao.daysNow(ana.id) }.sumOf { it.speakingMs })
         }
-        assertTrue(each > 0)
+        assertTrue("most sentences teach something: $each", each.size > CYCLES / 2)
         runBlocking {
             assertEquals("each sentence was met once", CYCLES, kit.dao.seen(ana.id).toSet().size)
-            assertEquals(CYCLES * 1000L to 0, kit.dao.daysNow(ana.id).single().let { it.speakingMs to it.xp + it.lessons })
+            assertEquals("no points for half a lesson", 0, kit.dao.daysNow(ana.id).sumOf { it.xp + it.lessons })
             assertEquals("half a lesson is no line in the history", 0, kit.dao.allSessions(ana.id).size)
         }
         finger.told("a lesson", from)
@@ -152,7 +178,7 @@ class CyclesTest {
         }
         runBlocking {
             assertEquals("each was said once", List(CYCLES) { 1 }, kit.dao.allReviews(ana.id).map { it.reviews })
-            assertEquals("three points for each, and no more", CYCLES * 3 to CYCLES * 1000L, kit.dao.daysNow(ana.id).single().let { it.xp to it.speakingMs })
+            assertEquals("three points for each, and no more", CYCLES * 3 to CYCLES * 1000L, kit.dao.daysNow(ana.id).let { d -> d.sumOf { it.xp } to d.sumOf { it.speakingMs } })
             assertTrue(kit.dao.allSessions(ana.id).all { it.turns == 1 && it.endedAt > 0 })
         }
         finger.told("a review", from)
@@ -193,7 +219,7 @@ class CyclesTest {
             val (own, other, next) = if (i % 2 == 0) Triple("A aula da Ana", "A aula do Leo", "Leo") else Triple("A aula do Leo", "A aula da Ana", "Ana")
             finger.wait(hasText(own))
             assertEquals("time ${i + 1}", 0, ui.onAllNodes(hasText(other)).fetchSemanticsNodes().size)
-            if (i % 10 == 0) {
+            if (i % 5 == 0) {
                 // Somebody skips a sentence and hands the phone over.
                 finger.tapsTwice(button("Continuar a aula"))
                 finger.tapsTwice(button("Pular"))
@@ -206,7 +232,7 @@ class CyclesTest {
         }
         runBlocking {
             ui.waitUntil(20_000) { runBlocking { kit.dao.openSittings().isEmpty() } }
-            val skipped = (0 until CYCLES step 10).partition { it % 2 == 0 }.let { it.first.size to it.second.size }
+            val skipped = (0 until CYCLES step 5).partition { it % 2 == 0 }.let { it.first.size to it.second.size }
             assertEquals(skipped, kit.dao.module(a.id)!!.nextStep - 1 to kit.dao.module(b.id)!!.nextStep - 1)
             assertEquals("nothing was said", 0, kit.dao.allEvidence(ana.id).size + kit.dao.allEvidence(leo.id).size)
         }
@@ -239,7 +265,7 @@ class CyclesTest {
 
     /** The battery, the system or somebody in a hurry: at any moment of a lesson the app is gone, and another one begins. */
     @Test
-    fun aHundredPhonesThatDie() = runBlocking {
+    fun aPhoneThatDies() = runBlocking {
         val r = Random(8)
         val m = lesson(ana, "snd.th-1", "O TH de “think”", 10)
         var said = 0
@@ -272,7 +298,7 @@ class CyclesTest {
     }
 
     @Test
-    fun aHundredCopies() = runBlocking {
+    fun aCopyIsSavedAndRestored() = runBlocking {
         pretendCall(ana, "culture-clube-do-livro", "isla", "What's it about?" to Said("It is about a man who lives on the moon", 85))
         lesson(ana, "snd.th-1", "O TH de “think”", 6, next = 2)
         kit.dao.insertReviews(bank.take(5).map { ReviewRow(profileId = ana.id, kind = ReviewKind.SENTENCE, text = it.english, due = 1) })

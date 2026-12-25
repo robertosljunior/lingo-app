@@ -6,18 +6,15 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.lingo.core.people.People
-import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.Turn
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.GroupTalk
 import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.CallPhase
-import app.lingo.speak.talk.CallSession
 import app.lingo.speak.talk.GoingOn
 import app.lingo.speak.talk.GroupPartner
 import app.lingo.speak.talk.GuidedPartner
@@ -25,10 +22,6 @@ import app.lingo.speak.talk.Partner
 import app.lingo.speak.ui.Shell
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -121,39 +114,27 @@ class GoingOnTest {
         id
     }
 
-    private fun soon(seconds: Int = 30, ready: () -> Boolean): Boolean {
-        val until = System.nanoTime() + seconds * 1_000_000_000L
-        while (System.nanoTime() < until) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (ready()) return true
-            Thread.sleep(20)
-        }
-        return false
-    }
-
     /** The real session: the same row, the same goals, the next number, and one report at the end. */
     @Test
     fun theCallGoesOn() {
         World.enter()
         val id = cutOff()
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val session = CallSession(kit, ana, flight(), Noise.OFF, scope, id)
+        val c = RealCall(ana, flight(), id)
         fun turns() = runBlocking { kit.dao.turns(id) }
         try {
-            session.start()
-            assertTrue("it is the same call", soon { session.state.value.sessionId == id && session.state.value.turns == 1 })
-            assertTrue("${session.state.value.phase}", soon { session.state.value.phase == CallPhase.LISTENING })
+            c.session.start()
+            assertTrue("it is the same call", c.until(30) { it.sessionId == id && it.turns == 1 })
+            assertTrue("${c.view.phase}, ${World.notes()}", c.until(CallPhase.LISTENING, 60))
             val back = turns().last()
             assertTrue(back.text, back.text.startsWith("Zoe: ") && listOf("cut off", "line went dead", "lost the connection").any { it in back.text } && back.text.endsWith("Ana, what can we do until then?"))
             World.say("We can walk around and buy some coffee")
-            assertTrue(soon { turns().any { it.text.startsWith("We can walk around") } })
-            assertTrue("somebody answers", soon { session.state.value.phase == CallPhase.LISTENING && turns().size >= 6 })
-            session.end()
-            assertTrue(soon { session.state.value.phase == CallPhase.DONE })
-            assertTrue("the report", soon(60) { runBlocking { kit.dao.session(id)!!.endedAt > 0 } })
+            assertTrue(c.soon(60) { turns().any { it.text.startsWith("We can walk around") } })
+            assertTrue("somebody answers", c.soon(60) { c.view.phase == CallPhase.LISTENING && turns().size >= 6 })
+            c.session.end()
+            assertTrue(c.until(CallPhase.DONE, 60))
+            assertTrue("the report", c.soon(60) { runBlocking { kit.dao.session(id)!!.endedAt > 0 } })
         } finally {
-            session.end()
-            scope.cancel()
+            c.leave()
         }
         assertEquals("one after the other, and none twice", turns().indices.toList(), turns().map { it.position })
         assertEquals(1, runBlocking { kit.dao.allSessions(ana.id) }.size)
@@ -167,12 +148,11 @@ class GoingOnTest {
         World.enter()
         val id = cutOff()
         repeat(3) {
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-            val session = CallSession(kit, ana, flight(), Noise.OFF, scope, id)
-            session.start()
+            val c = RealCall(ana, flight(), id)
+            c.session.start()
             Thread.sleep(150L * it)
-            scope.cancel()
-            soon(3) { kit.calling.value == 0L }
+            c.leave()
+            assertTrue(c.soon(5) { kit.calling.value == 0L })
             assertEquals(3, runBlocking { kit.dao.turns(id) }.size)
             assertEquals(0L, runBlocking { kit.dao.session(id) }!!.endedAt)
         }
@@ -194,10 +174,14 @@ class GoingOnTest {
         assertTrue("and its report is there for whoever has had enough", seen("Ver o relatório"))
         ui.shot("hoje-ligacao-que-caiu")
         ui.onNodeWithText("Continuar a ligação").performClick()
-        ui.waitUntil(30_000) { ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(30_000) { seen("Marcus e Zoe") && ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() }
         ui.waitUntil(30_000) { kit.calling.value == id }
-        ui.onAllNodes(hasContentDescription("Desligar")).onFirst().performClick()
-        ui.waitUntil(60_000) { runBlocking { kit.dao.session(id)!!.endedAt > 0 } }
-        assertEquals("nothing was lost by hanging up", true, runBlocking { kit.dao.turns(id) }.count { it.byLearner } == 1)
+        // Back while it still rings: nothing is lost, and it waits as before.
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+        assertTrue("whoever leaves a call with something in it is asked first", seen("Encerrar a ligação?"))
+        ui.onNodeWithText("Continuar falando").performClick()
+        ui.waitForIdle()
+        assertEquals("nothing was lost", 3, runBlocking { kit.dao.turns(id) }.size)
     }
 }

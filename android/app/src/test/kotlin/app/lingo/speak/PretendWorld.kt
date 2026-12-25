@@ -161,11 +161,11 @@ object World : VoiceMeter {
 }
 
 /** A real call in [World]. What the screen does with taps, the test does here. */
-class RealCall(who: Profile, scenario: Scenario) {
+class RealCall(who: Profile, scenario: Scenario, before: Long = 0) {
     /** Everything the screen would do happens on one thread, as on a phone. */
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "screen").apply { isDaemon = true } }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
-    val session = CallSession(kit, who, scenario, Noise.OFF, scope)
+    val session = CallSession(kit, who, scenario, Noise.OFF, scope, before)
     val view: CallView get() = session.state.value
 
     /** @return whether [ready] came true before [seconds] had passed */
