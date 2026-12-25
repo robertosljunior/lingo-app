@@ -226,9 +226,9 @@ class MovingTest {
         ui.waitUntil(20_000) { ui.onAllNodes(touchable("Continuar a aula")).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
         ui.mainClock.autoAdvance = false
-        for (after in 1..3) {
+        // At 0 the phone was busy, and hands over the tap and the way back in one go.
+        for (after in 0..3) {
             ui.onNode(touchable("Continuar a aula")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!.let { tap -> ui.runOnUiThread { tap() } }
-            // From the next picture on somebody listens for the way back; the lesson itself is still being read.
             repeat(after) { ui.mainClock.advanceTimeByFrame() }
             ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
             assertEquals("the app is still there", false, ui.activity.isFinishing)
