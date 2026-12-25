@@ -31,12 +31,9 @@ def chatterbox(folder):
     import torch
     from chatterbox.tts_turbo import ChatterboxTurboTTS
     m = ChatterboxTurboTTS.from_pretrained(device="cuda")
-    # With a newer numpy than its makers had, a table of filters comes out in double precision and fits nothing else.
-    for part in (m.t3, m.s3gen, m.ve):
-        for q in part.modules():
-            for name, b in list(q._buffers.items()):
-                if b is not None and b.dtype == torch.float64:
-                    q._buffers[name] = b.float()
+    # With a newer numpy than its makers had, a recording arrives in double precision and fits nothing else.
+    words, listen = m.s3gen.tokenizer, m.s3gen.tokenizer.log_mel_spectrogram
+    words.log_mel_spectrogram = lambda x, *a, **k: listen(torch.as_tensor(x).float(), *a, **k)
 
     def one(name):
         ref = os.path.join(folder, "refs", name + ".wav")
@@ -56,6 +53,11 @@ def vibevoice(clone):
     from transformers.modeling_outputs import BaseModelOutputWithPast
     from vibevoice.modular.modeling_vibevoice_streaming_inference import VibeVoiceStreamingForConditionalGenerationInference as Net
     from vibevoice.processor.vibevoice_streaming_processor import VibeVoiceStreamingProcessor
+    from huggingface_hub import snapshot_download
+    from vibevoice.modular.modular_vibevoice_text_tokenizer import VibeVoiceTextTokenizerFast as Words
+    # Asked for by its name, the table of words is not found by this version of the library; the same files from a folder are.
+    folder, real = snapshot_download("Qwen/Qwen2.5-0.5B", allow_patterns=["*.json", "merges.txt"]), Words.from_pretrained.__func__
+    Words.from_pretrained = classmethod(lambda c, name, **k: real(c, folder, **k))
     name, rev = "microsoft/VibeVoice-Realtime-0.5B", "6bce5f06044837fe6d2c5d7a71a84f0416bd57e4"
     reader = VibeVoiceStreamingProcessor.from_pretrained(name, revision=rev)
     net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float16, device_map="cuda", attn_implementation="sdpa").eval()
