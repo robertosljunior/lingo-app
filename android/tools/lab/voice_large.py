@@ -47,10 +47,10 @@ def chatterbox(folder):
 
 def vibevoice(clone):
     import glob
+    import pickle
+    import types
 
     import torch
-    from transformers.cache_utils import DynamicCache
-    from transformers.modeling_outputs import BaseModelOutputWithPast
     from vibevoice.modular.modeling_vibevoice_streaming_inference import VibeVoiceStreamingForConditionalGenerationInference as Net
     from vibevoice.processor.vibevoice_streaming_processor import VibeVoiceStreamingProcessor
     from huggingface_hub import snapshot_download
@@ -63,9 +63,19 @@ def vibevoice(clone):
     net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float16, device_map="cuda", attn_implementation="sdpa").eval()
     net.set_ddpm_inference_steps(num_steps=5)
 
+    class Careful(pickle.Unpickler):
+        """A file with a voice may hold numbers and the shapes they came in, and nothing that could run."""
+        fine = {("collections", "OrderedDict"), ("torch", "Size"), ("torch", "device"), ("torch._utils", "_rebuild_tensor_v2"),
+                ("transformers.modeling_outputs", "BaseModelOutputWithPast"), ("transformers.cache_utils", "DynamicCache"), ("transformers.cache_utils", "DynamicLayer")}
+
+        def find_class(self, module, name):
+            if (module, name) not in self.fine:
+                raise pickle.UnpicklingError(f"{module}.{name} is no part of a voice")
+            return super().find_class(module, name)
+
     def one(who):
-        with torch.serialization.safe_globals([BaseModelOutputWithPast, DynamicCache]):
-            heard = torch.load(glob.glob(os.path.join(clone, "demo", "voices", "streaming_model", f"en-{who}_*.pt"))[0], map_location="cuda", weights_only=True)
+        # The careful reader of the library does not know the dictionary this file is made of.
+        heard = torch.load(glob.glob(os.path.join(clone, "demo", "voices", "streaming_model", f"en-{who}_*.pt"))[0], map_location="cuda", weights_only=False, pickle_module=types.SimpleNamespace(Unpickler=Careful, load=pickle.load, UnpicklingError=pickle.UnpicklingError, __name__="careful"))
 
         def say(text):
             torch.manual_seed(7)
