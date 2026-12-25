@@ -1,0 +1,153 @@
+package app.lingo.speak
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import app.lingo.core.grammar.GrammarResult
+import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.Setting
+import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.Touch
+import app.lingo.speak.data.EvidenceRow
+import app.lingo.speak.data.Profile
+import app.lingo.speak.data.Study
+import app.lingo.speak.talk.Booth
+import app.lingo.speak.ui.WordDetail
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** What stays of a whole call or a lesson (P1-05): an "um", a stop, and words that nobody was sure of leave no debt, nothing to review and no lesson. */
+@RunWith(RobolectricTestRunner::class)
+class TracksOfACallTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var ana: Profile
+    private val four = listOf("I bought a red cup at the market yesterday morning.", "My friend found a small cat in the old garden.", "She kept the gift at home for her little sister.", "We slept a lot last night because it was cold.")
+    private val cut = setOf("cup", "found", "kept", "gift", "slept", "last")
+
+    @Before
+    fun someone() {
+        ana = runBlocking { newProfile() }
+    }
+
+    private fun call(vararg said: Said): Long = runBlocking { pretendCall(ana, kit.knowledge.situations.situations.first().id, "olivia", *said.map { "And then?" to it }.toTypedArray()) }
+    private fun evidence(call: Long): List<EvidenceRow> = runBlocking { kit.dao.evidenceOf(call) }
+    private fun waiting() = runBlocking { kit.dao.openModulesNow(ana.id).map { it.skillId } }
+
+    /** Of the sounds that seem wrong in a sentence the ears were not sure of, two in three belong to words that nobody said (P1-01). */
+    @Test
+    fun wordsThatNobodyWasSureOfTeachNothing() {
+        fun said(sure: Float) = four.map { Said(it, 40, cut, sure = sure) }.toTypedArray()
+        val doubtful = call(*said(.55f))
+        assertEquals("nothing is learned about her", emptyList<EvidenceRow>(), evidence(doubtful))
+        assertEquals("nothing comes back tomorrow", 0, runBlocking { kit.dao.allReviews(ana.id).size })
+        assertEquals("no lesson was made of it", emptyList<String>(), waiting())
+        runBlocking { kit.dao.session(doubtful)!! }.let { assertNull("and no mark", it.pronunciation) }
+
+        // The very same sounds, when the words were clear.
+        val clear = call(*said(.93f))
+        assertTrue(evidence(clear).any { it.skillId == "snd.final_cons" && it.outcome < .5 })
+        assertNotNull(runBlocking { kit.dao.session(clear)!!.pronunciation })
+
+        // She says which words they were: now they are hers, and count.
+        runBlocking {
+            kit.study.putRight(doubtful, 1, four[0])
+            kit.study.saveJudgement(doubtful, 1, assessed(kit, four[0], 40, cut), GrammarResult(four[0], four[0], emptyList()))
+            kit.study.recount(ana, doubtful)
+        }
+        assertTrue(evidence(doubtful).any { it.outcome < .5 })
+    }
+
+    @Test
+    fun anOwnSentenceComesBackWithoutItsUm() {
+        val meant = "My friend found a small cat."
+        val id = call(Said("Um, my friend, my friend found a small cat.", 90, setOf("found"), grammar = GrammarResult(meant, meant, emptyList()), alone = emptySet()))
+        val sentences = evidence(id).mapNotNull { it.sentence }.toSet()
+        assertEquals(setOf(meant), sentences)
+    }
+
+    /** Eight calls in which somebody stops: to look for a word, or before a new idea. The joining is not what is missing there, nor is she slow. */
+    @Test
+    fun whoeverStopsToThinkOwesNothing() {
+        fun talk(stops: Map<Int, Int>) = runBlocking {
+            val s = kit.study.call(ana, kit.knowledge.situations.situations.first(), "olivia")
+            val id = kit.study.startCall(ana, s)
+            four.forEachIndexed { i, text ->
+                val a = assessed(kit, text)
+                val heard = a.copy(words = a.words.mapIndexed { k, w -> w.copy(pauseBeforeMs = stops[k] ?: 0, touch = if (k == 0) null else if (k in stops) Touch.APART else Touch.JOINED) })
+                kit.study.addTurn(id, 2 * i, false, "And then?")
+                kit.study.addTurn(id, 2 * i + 1, true, text, FloatArray(16_000), sure = .95)
+                kit.study.saveJudgement(id, 2 * i + 1, heard, GrammarResult(text, text, emptyList()))
+            }
+            kit.study.finishCall(ana, id, s.situation.goals.map { false })
+            id
+        }
+        repeat(8) { talk(mapOf(4 to 700)) }
+        val owed = runBlocking { kit.dao.allEvidence(ana.id) }.filter { it.outcome < 1 }
+        assertEquals(emptyList<String>(), owed.map { "${it.skillId}: ${it.sentence}" })
+        assertEquals(emptyList<String>(), waiting())
+        // Whoever stops after every word does not join them: that is still seen.
+        val id = talk((1..12).associateWith { 400 })
+        assertTrue(evidence(id).any { it.skillId == "mel.link" && it.outcome < .5 })
+    }
+
+    /** "Have" and "with" lose their last sound in the mouth of everybody who talks. Neither the report nor the evidence hears of it; read aloud in a lesson they do. */
+    @Test
+    fun littleWordsOfATalkAreJudgedOnlyWhereTheJudgeIsSure() = runBlocking {
+        val text = "We have a small dog with us."
+        val blurred = assessed(kit, text, 60, setOf("have", "with", "dog")).let { a -> a.copy(words = a.words.map { w -> w.copy(sounds = w.sounds.map { it.copy(certain = false) }) }) }
+        fun told(a: SpeechAssessment?) = (a as SpeechAssessment.Assessed).words.filter { SoundDiagnosis.issues(it).isNotEmpty() }.map { it.word.lowercase() }
+        assertEquals(listOf("have", "dog", "with"), told(blurred))
+        val s = kit.study.call(ana, kit.knowledge.situations.situations.first(), "olivia")
+        val id = kit.study.startCall(ana, s)
+        kit.study.addTurn(id, 0, false, "And then?")
+        kit.study.addTurn(id, 1, true, text, FloatArray(16_000), sure = .95)
+        kit.study.saveJudgement(id, 1, blurred, GrammarResult(text, text, emptyList()))
+        assertEquals(listOf("dog"), told(Study.run { kit.dao.turns(id).single { it.position == 1 }.speech() }))
+        kit.study.finishCall(ana, id, s.situation.goals.map { false })
+        assertEquals("only of the dog", 1, evidence(id).count { it.outcome < .5 && it.skillId.startsWith("snd.") })
+        assertEquals("an answer in their own words is talk", listOf("dog"), told(kit.knowledge.inTalk(blurred)))
+    }
+
+    /** Whoever taps on "have" in the report reads that it was not judged, and not that the app does not know the word. */
+    @Test
+    fun aWordThatWasNotJudgedIsNotUnknown() {
+        val a = kit.knowledge.inTalk(assessed(kit, "We have a zorb.", 60, setOf("have")).let { a -> a.copy(words = a.words.map { w -> w.copy(sounds = w.sounds.map { it.copy(certain = false) }) }) }) as SpeechAssessment.Assessed
+        fun word(w: String) = a.words.single { it.word.lowercase() == w }
+        assertNull(word("have").score)
+        var shown by mutableStateOf(word("have"))
+        ui.show { WordDetail(shown) }
+        ui.onNodeWithText("Nesta palavra eu não avaliei o som.").assertExists()
+        shown = word("zorb").copy(score = null, sounds = emptyList())
+        ui.onNodeWithText("Não conheço essa palavra", substring = true).assertExists()
+    }
+
+    /** The same in a lesson, where somebody answers in their own words. */
+    @Test
+    fun aFreeAnswerThatNobodyUnderstoodTeachesNothing() {
+        fun answer(sure: Float): List<Evidence> = runBlocking {
+            kit.senses = PretendSenses(kit, Said(four[0], 40, cut, sure = sure))
+            val booth = Booth(kit, ana)
+            try {
+                val t = booth.take(null)!!
+                assertTrue("it is still shown", t.assessed is SpeechAssessment.Assessed && t.heard == four[0])
+                booth.evidence(t, Setting.CONVERSATION)
+            } finally {
+                booth.close()
+            }
+        }
+        assertEquals(emptyList<Evidence>(), answer(.5f))
+        assertTrue(answer(.95f).any { it.outcome < .5 })
+    }
+}

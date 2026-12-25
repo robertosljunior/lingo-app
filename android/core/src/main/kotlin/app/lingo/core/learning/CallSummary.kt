@@ -8,8 +8,12 @@ import app.lingo.core.speech.SpokenText
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
-/** One thing the learner said or typed, with whatever could be measured about it. */
-class SpokenTurn(val text: String, val speech: SpeechAssessment?, val grammar: GrammarResult?, /** Said, not typed. */ val aloud: Boolean = speech != null) {
+/**
+ * One thing the learner said or typed, with whatever could be measured about it.
+ *
+ * @param clear the ears were sure of the words. When they were not, two sounds in three that seem wrong belong to words nobody said (tools/lab/judge.py)
+ */
+class SpokenTurn(val text: String, val speech: SpeechAssessment?, val grammar: GrammarResult?, /** Said, not typed. */ val aloud: Boolean = speech != null, val clear: Boolean = true) {
     val words: Int get() = SpokenText.words(text).size
 }
 
@@ -31,7 +35,8 @@ data class CallSummary(
     companion object {
         fun of(turns: List<SpokenTurn>, lexicon: Lexicon): CallSummary {
             val aloud = turns.filter { it.aloud }
-            val judged = aloud.mapNotNull { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> a to a.words.count { it.score != null } } }
+            // Marks for words that nobody said are marks for the ears of the app, and not for the learner.
+            val judged = aloud.filter { it.clear }.mapNotNull { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> a to a.words.count { it.score != null } } }
             val weight = judged.sumOf { it.second }
             fun mean(least: Int, of: (SpeechAssessment.Assessed) -> Int): Int? = if (weight < least) null else (judged.sumOf { (a, w) -> of(a) * w } / weight.toDouble()).roundToInt()
             val pronunciation = mean(Fairness.WORDS) { it.scores.pronunciation }

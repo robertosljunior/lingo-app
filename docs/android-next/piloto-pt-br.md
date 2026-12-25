@@ -96,7 +96,10 @@ O relatório mostra tudo, inclusive o que saiu pior do que o esperado.
 
 - o app grava, avalia e guarda por fala, só no celular;
 - `core/bench/Bench.kt` avalia uma pasta de gravações com o código do app e escreve cada decisão;
-- `tools/lab/habits.py` faz as contas por som, com intervalos.
+- `tools/lab/habits.py` faz as contas por som, com intervalos;
+- `tools/pilot/pilot.py` cuida do resto, só no disco local: número no lugar do nome, gravação sem etiquetas, uma página para as
+  duas anotações cegas e outra para o desempate, kappa, a tabela da AND-07 **uma única vez**, a saída de quem pedir no mesmo dia e o
+  fim do prazo. Foi ensaiado do começo ao fim com pessoas inventadas ([P1-02](pos-0.5/evidence/P1-02.md),
+  [P1-07](pos-0.5/evidence/P1-07.md)). Por “20 casos” ele entende 20 desvios de verdade, a leitura mais dura.
 
-Falta, se o piloto for aprovado: exportar do celular as gravações de um perfil com o número no lugar do nome, e uma tela
-simples para anotar.
+Falta, se o piloto for aprovado: exportar do celular as gravações de um perfil com o número no lugar do nome.

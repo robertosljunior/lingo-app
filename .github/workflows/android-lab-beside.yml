@@ -1,0 +1,70 @@
+# The judge that stands beside the one that decides (P1-06): does the app say what the laboratory said, sound by sound? The bench is the code of the app, with
+# the small files of its installer (assets/inner) and the network that people download. Only recordings that may teach; the exam is not touched.
+name: Android lab · beside
+
+on:
+  push:
+    branches: ["pos05/p1-pronunciation"]
+    paths: [".github/workflows/android-lab-beside.yml", "android/app/src/main/assets/inner/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  # A run that has fetched the recordings today: the volunteers who give them away are not asked twice.
+  FETCHED: "51751305584"
+
+jobs:
+  same:
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm, ubuntu-22.04] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - uses: actions/download-artifact@v4
+        with: { name: inner-speech, path: speech, run-id: "${{ env.FETCHED }}", github-token: "${{ github.token }}" }
+      - run: |
+          mkdir -p ~/.gradle net heard/clips
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          (cd android && ./gradlew :core:bench --console=plain)
+          pip install -q sherpa-onnx==2.0.4 onnx onnxruntime soundfile scipy numpy
+          curl -fsSL --retry 5 -o net/phone-en.int8.onnx "$REL/phone-en.int8.onnx"
+          gunzip -c $A/inner/phone-en.int8.slim > net/phone-en.int8.inner.slim.onnx
+      - name: Lists of recordings that may teach
+        run: |
+          python - <<'EOF'
+          import json, shutil
+          said = {"think_good": "I think there are three things on the table.", "think_bad": "I think there are three things on the table.", "school_good": "The school is next to a big park.",
+                  "school_bad": "The school is next to a big park.", "question": "Are you coming home tonight?"}
+          with open("heard/clips/list.jsonl", "w") as f:
+              for k, t in said.items():
+                  shutil.copy(f"android/core/src/test/resources/speech/{k}.wav", f"heard/clips/{k}.wav")
+                  f.write(json.dumps({"id": k, "wav": k + ".wav", "text": t, "kind": "swap"}) + "\n")
+          EOF
+          tar -xf speech/teachers.tar && mkdir libri && tar -xf speech/natives.tar -C libri
+          python $LAB/habits.py learners speechocean762 heard/teachers 0 20 train
+          python $LAB/habits.py natives libri $A/lexicon.bin heard/natives 2620 0 24
+          python $LAB/rights.py check heard/teachers heard/natives | head -20 || true
+      - name: The app, and the laboratory after it
+        run: |
+          for d in clips teachers natives; do
+            java -Xmx10g -Dlingo.assets=$A -cp "android/core/build/bench/*" app.lingo.core.bench.Bench net/phone-en.int8.inner.slim.onnx $A/habits.json heard/$d/list.jsonl heard/$d/heard.jsonl heard/$d $A/inner
+          done
+          python $LAB/beside.py same $A/inner heard/clips heard/teachers heard/natives | tee same.txt
+          python $LAB/beside.py fixture inner-head.json.gz $A/inner heard/clips
+          uname -m; python $LAB/inner.py cost net/phone-en.int8.onnx net/phone-en.int8.inner.slim.onnx $A/inner/head.onnx | tee cost.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "beside-${{ matrix.machine }}", path: "*.txt\ninner-head.json.gz" }

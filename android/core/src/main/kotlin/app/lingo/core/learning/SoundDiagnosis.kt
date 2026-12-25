@@ -21,6 +21,13 @@ object SoundDiagnosis {
         SoundIssue(skill, word.word, s, message(word, i, skill))
     }
 
+    /** The word as if nobody had listened to these of its sounds. A low mark with nothing to say about it would be a riddle: then the word is shown, and was not judged. */
+    internal fun quiet(word: WordResult, about: Collection<Int>): WordResult {
+        if (about.isEmpty()) return word
+        val left = word.copy(sounds = word.sounds.mapIndexed { i, s -> if (i in about) s.copy(verdict = SoundVerdict.GOOD, certain = false, heardAs = null, extraVowel = null, normal = null) else s })
+        return if (issues(left).isEmpty()) left.copy(score = null) else left
+    }
+
     /** Null when this sound was fine. */
     fun skillFor(word: WordResult, i: Int): Skill? {
         val s = word.sounds[i]
@@ -42,6 +49,13 @@ object SoundDiagnosis {
         }
         return id?.let { Skills["snd.$it"] } ?: Skills.forPhone.getValue(s.phone)
     }
+
+    /**
+     * The difficulty that sound [i] belongs to by what it is and where it stands, whatever became of it. What only shows once it went wrong, such as
+     * the vowel of "eschool" or the Z of "znow", has a name of its own then, see [skillFor].
+     */
+    fun difficulty(word: WordResult, i: Int): Skill =
+        skillFor(word.copy(sounds = word.sounds.mapIndexed { k, s -> if (k == i) s.copy(verdict = SoundVerdict.WRONG, heardAs = null, extraVowel = null) else s }), i)!!
 
     private val ownEnding = setOf(Phone.M, Phone.N, Phone.NG, Phone.L)
 
@@ -84,7 +98,7 @@ object SoundDiagnosis {
             read("fast", off = a.fluency.pace == Pace.VERY_FAST, right = a.fluency.pace <= Pace.NATURAL)
         }
         // Between two ideas anybody may stop; what counts are the pauses that break one.
-        if (n >= 6) Breaths.pauses(a).broken.let { b -> read("pauses", off = b.size >= 2 || b.any { it.ms >= 900 }, right = b.isEmpty()) }
+        if (n >= 6) Breaths.pauses(a).let { p -> read("pauses", off = p.broken.size >= 2 || p.broken.any { it.ms >= 900 }, right = p.broken.isEmpty() && p.doubtful == 0) }
         if (a.words.any { it.stressCorrect != null }) read("stress", off = a.words.any { it.stressCorrect == false }, right = true)
         val i = a.intonation ?: return out
         if (n >= 6) read("expressive", off = i.rangeSemitones < LIVELY, right = i.rangeSemitones >= LIVELY)

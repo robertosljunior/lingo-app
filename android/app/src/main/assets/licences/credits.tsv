@@ -6,6 +6,7 @@ Saber quando você terminou de falar	Smart Turn v3.2, da Daily, com uma regra aj
 O ouvido das ligações	Treinado para o Lingo com o LibriSpeech e com as marcas de tempo de L. Lugosch e colegas (Montreal Forced Aligner)	CC BY 4.0	https://zenodo.org/records/2619474
 Entender perguntas feitas do seu jeito	potion-base-8M, da MinishLab, que aprendeu com o bge-base-en-v1.5 (BAAI), reduzido para o celular	MIT	https://huggingface.co/minishlab/potion-base-8M
 As notas de pronúncia	Ajustadas com o speechocean762 (J. Zhang e colegas), em que especialistas avaliaram alunos de verdade	CC BY 4.0	https://www.openslr.org/101
+O segundo juiz dos sons, em teste	Treinado para o Lingo com o speechocean762, e resumido com o LibriSpeech e com vozes do Piper feitas do CSTR VCTK Corpus e do LibriTTS-R	CC BY 4.0	https://www.openslr.org/101
 A gramática	gec-t5_small, da Unbabel, convertido para o celular, com regras próprias para brasileiros	Apache 2.0	https://huggingface.co/Unbabel/gec-t5_small
 As vozes de Grace e Marcus	Pocket TTS, da Kyutai, a partir de gravações do CSTR VCTK Corpus (Universidade de Edimburgo)	CC BY 4.0	https://huggingface.co/kyutai/pocket-tts
 A voz do Tom	Piper, treinado com gravações britânicas do Google (OpenSLR 83)	CC BY-SA 4.0	https://www.openslr.org/83

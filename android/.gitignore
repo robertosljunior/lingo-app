@@ -12,5 +12,6 @@ __pycache__/
 *.onnx
 # Two tiny networks live inside the app; the large ones are downloaded.
 !app/src/main/assets/*.onnx
+!app/src/main/assets/inner/*.onnx
 *.npz
 *.litertlm

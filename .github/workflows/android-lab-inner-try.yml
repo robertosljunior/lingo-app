@@ -1,0 +1,99 @@
+# The trials with the inner layers once more, on recordings that another run has already heard: which layer, which families, the head and what it costs.
+# See android-lab-inner.yml, which does all of it from the beginning, and tools/lab/inner.py.
+name: Android lab · inner layers, trials
+
+on:
+  push:
+    branches: ["pos05/p1-pronunciation"]
+    paths: [".github/workflows/android-lab-inner-try.yml"]
+  workflow_dispatch:
+    inputs:
+      heard: { description: "The run whose recordings were heard (they are kept for three days)", required: false }
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-inner-try-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  HEARD: ${{ inputs.heard || '51751305584' }}
+
+jobs:
+  # Five trials for each machine.
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { groups: "${{ steps.plan.outputs.groups }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: plan
+        run: |
+          pip install -q numpy
+          python $LAB/inner.py plan | paste -sd ',,,,\n' | python -c "import json, sys; print('groups=' + json.dumps([l.strip(',\n') for l in sys.stdin if l.strip(',\n')]))" | tee -a "$GITHUB_OUTPUT"
+
+  try:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy: { fail-fast: false, matrix: { trials: "${{ fromJson(needs.plan.outputs.groups) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "inner-*-*", path: heard, merge-multiple: true, run-id: "${{ env.HEARD }}", github-token: "${{ github.token }}" }
+      - env: { TRIALS: "${{ matrix.trials }}", N: "${{ strategy.job-index }}" }
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy
+          mkdir tried && python $LAB/inner.py try "tried/$N.json" "$TRIALS" heard/*
+      - uses: actions/upload-artifact@v4
+        with: { name: "tried-${{ strategy.job-index }}", path: tried }
+
+  families:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "inner-*-*", path: heard, merge-multiple: true, run-id: "${{ env.HEARD }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "tried-*", path: tried, merge-multiple: true }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy onnx onnxruntime onnxscript
+          mkdir found
+          python $LAB/inner.py board found/board.json tried/*.json | tee found/board.txt
+          T=$(python $LAB/inner.py best found/board.json); echo "going on with: $T" | tee -a found/board.txt
+          python $LAB/inner.py families found/families.json "$T" heard/* | tee found/families.txt
+          python $LAB/inner.py teach found/head "$T" found/families.json heard/* | tee found/head.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: found, path: found }
+
+  cost:
+    needs: families
+    strategy: { matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: found, path: found }
+      - run: |
+          pip install -q onnx onnxruntime numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          L=$(python -c "import json; print(','.join(map(str, json.load(open('found/head/inner.json'))['layers'])) or 6)")
+          python $LAB/inner.py open phone.onnx inner.onnx "$L"
+          uname -m; python $LAB/inner.py cost phone.onnx inner.onnx found/head/inner.onnx

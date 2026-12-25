@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.lingo.core.scenario.Noise
+import app.lingo.core.speech.SideBySide
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -91,6 +92,16 @@ class Settings(private val context: Context) {
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
 
+    /** Whether another judge of the sounds is asked beside the one that decides (P1-06). It changes nothing that anybody sees, and is off until somebody turns it on. */
+    val secondJudge: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("second-judge")] == true }.distinctUntilChanged()
+    suspend fun setSecondJudge(on: Boolean) = write(booleanPreferencesKey("second-judge"), on)
+
+    /** How often both agreed so far: numbers for each difficulty, and nothing that anybody said. */
+    val sideBySide: Flow<SideBySide> = context.store.data.map { SideBySide.read(it[SIDE]) }.distinctUntilChanged()
+    suspend fun compared(some: List<SideBySide.Both>) {
+        if (some.isNotEmpty()) context.store.edit { it[SIDE] = (SideBySide.read(it[SIDE]) + some).write() }
+    }
+
     /** How much longer than usual people wait for this learner before they answer. */
     fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()
     suspend fun setMoreTime(profile: Long, on: Boolean) = write(stringPreferencesKey("time-$profile"), if (on) "more" else "usual")
@@ -117,6 +128,7 @@ class Settings(private val context: Context) {
         val KEEP_AUDIO = booleanPreferencesKey("keepRecordings")
         val MOBILE_DATA = booleanPreferencesKey("mobileData")
         val MIND = stringPreferencesKey("mind")
+        val SIDE = stringPreferencesKey("side-by-side")
         val WHOLE_SINCE = longPreferencesKey("wholeSince")
     }
 }

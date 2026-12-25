@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SentenceScores
 import app.lingo.core.speech.SoundResult
@@ -51,6 +52,8 @@ class Said(
     val grammar: GrammarResult? = null,
     /** Words that did not touch the one before them; null when the app cannot tell about any. */
     val alone: Set<String>? = null,
+    /** How sure the ears are of the words; null when they do not say. */
+    val sure: Float? = null,
 )
 
 /** Ears, voices and a microphone made of answers prepared by a test. */
@@ -71,6 +74,7 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
     }
 
     override suspend fun transcribe(pcm: FloatArray) = now!!.heard
+    override suspend fun hear(pcm: FloatArray) = now!!.let { n -> Heard(n.heard, n.sure?.let { s -> SpokenText.words(n.heard).map { s } }.orEmpty()) }
     override suspend fun check(sentence: String) = now!!.grammar ?: GrammarResult(sentence, sentence, emptyList())
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut, n.alone) }.also { judged++ }
     override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = preview(Engine.PIPER, line, onChunk)
@@ -125,7 +129,7 @@ suspend fun pretendCall(who: Profile, situation: String, person: String, vararg 
     val id = kit.study.startCall(who, s)
     turns.forEachIndexed { i, (question, said) ->
         kit.study.addTurn(id, 2 * i, false, question)
-        kit.study.addTurn(id, 2 * i + 1, true, said.heard, FloatArray(16_000))
+        kit.study.addTurn(id, 2 * i + 1, true, said.heard, FloatArray(16_000), sure = said.sure?.toDouble())
         kit.study.saveJudgement(id, 2 * i + 1, said.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, said.heard, said.marks, said.cut, said.alone), said.grammar ?: GrammarResult(said.heard, said.heard, emptyList()))
     }
     kit.study.finishCall(who, id, s.situation.goals.map { false })
