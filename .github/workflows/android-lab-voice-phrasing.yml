@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       # Others wait for these machines too.
-      max-parallel: 10
+      max-parallel: 6
       matrix:
         who:
           - usual olivia,priya
