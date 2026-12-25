@@ -49,13 +49,18 @@ class LinkingTest {
     @Test
     fun aSoundThatWasNotFoundSaysNothing() {
         val asked = ArrayList<Boundary>()
-        val linking = Linking({ _, at -> asked += at; FloatArray(at.size) { floatArrayOf(-3f, 0f, 3f)[it] } }, """{"version": 2, "joined": -1.0, "apart": 1.0, "report": {}}""")
+        val linking = Linking({ _, at -> asked += at; FloatArray(at.size) { floatArrayOf(-3f, 0f, 3f)[it] } }, """{"version": 3, "candidate": 1, "slow": 110, "joined": [-1.0, -4.0], "apart": [1.0, 4.0], "report": {}}""")
         val phones = "AY S IY Y UW T UW K AE N".split(' ').map(Phone::valueOf)
         val spans = listOf(FrameSpan(0, 3), FrameSpan(4, 6), FrameSpan(7, 9), FrameSpan(-1, -1), FrameSpan(12, 14), FrameSpan(15, 16), FrameSpan(17, 19), FrameSpan(20, 21), FrameSpan(22, 25), FrameSpan(26, 27))
         val got = linking.touches(FloatArray(16_000), phones, intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 4), spans)
         assertEquals(listOf(null, Touch.JOINED, null, Touch.UNSURE, Touch.APART), got)
         assertEquals("the middle of AY and of S, in steps of 5 ms", 8 to 22, asked[0].from to asked[0].to)
         assertEquals(Phone.AY to Phone.S, asked[0].last to asked[0].first)
+        // The same sounds, each three times as long: what was a clear answer is none for somebody who speaks slowly.
+        val slowly = spans.map { if (it.isEmpty) it else FrameSpan(it.start * 3, it.end * 3 + 2) }
+        assertEquals(56.0, Linking.pace(spans), 0.01)
+        assertEquals(168.0, Linking.pace(slowly), 0.01)
+        assertEquals(listOf(null, Touch.UNSURE, null, Touch.UNSURE, Touch.UNSURE), linking.touches(FloatArray(48_000), phones, intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 4), slowly))
     }
 
     /** Only an opportunity of the text with an answer of the sound says something about the learner. */

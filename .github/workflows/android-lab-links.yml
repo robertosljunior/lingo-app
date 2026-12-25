@@ -56,7 +56,7 @@ jobs:
   measure:
     needs: speech
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -71,8 +71,8 @@ jobs:
         with: { name: links-speech, path: speech }
       - env: { PART: "${{ matrix.part }}" }
         run: |
-          # With the network in the app it is the network that is judged; without it, the measures made by hand.
-          if [ -f $A/links.onnx ]; then export NET=$PWD/$A/links.onnx; fi
+          # With the network in the app it is the network that is judged, next to any other candidate; without one, the measures made by hand.
+          export NET=$(ls $A/links.onnx $LAB/candidates/*.onnx 2>/dev/null | paste -sd,)
           pip install -q onnxruntime sherpa-onnx==2.0.4 soundfile scipy numpy
           curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
           stage=${PART%%-*}; n=${PART##*-}
