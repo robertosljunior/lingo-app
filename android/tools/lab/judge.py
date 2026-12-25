@@ -1,6 +1,7 @@
 """The judge of the sounds, frozen as it is, and what it gets right and wrong, sound by sound (P1-01).
 
-usage: python judge.py frozen [write]                          is it still the judge of data/judge.json? Ends with 1 when a part of it is another one
+usage: python judge.py frozen                                  is it still the judge of data/judge.json? Ends with 1 when a part of it is another one
+       python judge.py frozen "<name>"                         writes the judge of today down, with a name
        python judge.py room <folder> <out>                     the recordings of a list once more, in an echoing and noisy room
        python judge.py quiet <librispeech dir> <folder> <out>  and those of natives that were already in a room, as they were recorded
        python judge.py heard <parakeet dir> <folder> <out>     the same recordings with the words that the app would have understood on a call
@@ -48,9 +49,9 @@ RECORD = os.path.join(HERE, "data", "judge.json")
 # Each file that has a say in a verdict, and what it is for.
 PARTS = {
     "networks": [A + n for n in ("ear.onnx", "links.onnx", "tongue.onnx", "slim/phones/phone-en.int8.slim")],
-    "limits": [A + n for n in ("calibration.json", "habits.json", "links.json", "tongue.json", "lexicon.bin")],
+    "limits": [A + n for n in ("calibration.json", "habits.json", "links.json", "tongue.json", "lexicon.bin", "homographs.txt")],
     "alignment and rules": [C + f"speech/{n}.kt" for n in (
-        "Breaths Calibration ConnectedSpeech CtcScorer Habits LetterToSound Lexicon Linking LinksHeard Phone PitchTracker Pronouncer PronunciationAssessor Reductions ScoringFeatures ShipAndSheep SpeechAssessment "
+        "Breaths Calibration ConnectedSpeech CtcScorer Habits Homographs LetterToSound Lexicon Linking LinksHeard Phone PitchTracker Pronouncer PronunciationAssessor Reductions ScoringFeatures ShipAndSheep SpeechAssessment "
         "SpokenText Tongue").split()] + [C + f"learning/{n}.kt" for n in ("SoundDiagnosis", "Skill")],
     "exam": [f"android/tools/lab/{n}.py" for n in ("brazilians", "ctc_gop", "habits")] + ["android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt"],
 }
@@ -78,12 +79,13 @@ def made_of():
     return {"phonetic network": {"url": f["url"], "bytes": f["bytes"], "sha256": f["sha256"]}, **{k: {p: sha(p) for p in v} for k, v in PARTS.items()}}
 
 
-def frozen(write=False):
+def frozen(name=None):
+    """@param name of the judge that is written down; without one it is compared with the one that was."""
     now = made_of()
-    if write:
+    if name:
         r = json.load(open(RECORD, encoding="utf8")) if os.path.exists(RECORD) else {}
         commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        json.dump({**r, "judge": "0.5.0-beta", "commit": commit, **now, "exams": SETS}, open(RECORD, "w", encoding="utf8", newline="\n"), indent=1, ensure_ascii=False)
+        json.dump({**r, "judge": name, "commit": commit, **now, "exams": SETS}, open(RECORD, "w", encoding="utf8", newline="\n"), indent=1, ensure_ascii=False)
         return print("written:", RECORD)
     kept = json.load(open(RECORD, encoding="utf8"))
     other = [f"{k}: {p}" for k, v in now.items() for p, h in v.items() if kept.get(k, {}).get(p) != h]
@@ -483,7 +485,7 @@ def kinds(out, folders):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "frozen":
-        frozen("write" in a[1:])
+        frozen(a[1] if len(a) > 1 else None)
     elif a[0] == "archive":
         archive(a[1], a[2], a[3], int(a[4]), int(a[5]))
     else:
