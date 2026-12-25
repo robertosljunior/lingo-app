@@ -76,31 +76,37 @@ class GroupTalk(
 
     /** Something from another call that somebody has asked about, and nobody has answered yet. */
     private var recalled: Agreement? = null
+
+    /** What was decided about these in another call is not asked for as if nobody had said it: "Still on Friday, Ana?" */
+    private val remembered = HashSet<String>()
+    private var confirming: Question? = null
     val recalling: Boolean get() = recalled != null
 
     /** They have decided something here before: is it still so? */
     fun again(a: Agreement): List<Cue> {
         ideas.recall(a)
         val i = a.ideas.first()
-        val sum = matters[i.id]?.sums?.takeIf { i.yes }?.random(random)?.let { fill(it, cast, cast.first()) } ?: if (i.yes) "We said yes to it: ${i.what}." else "We said no to it: ${i.what}."
+        val sum = if (!i.yes) "We decided not to ${i.what}." else matters[i.id]?.before?.randomOrNull(random)?.let { fill(it, cast, cast.first()) } ?: "We decided to ${i.what}."
         recalled = a
+        remembered += a.ideas.map { it.id }
         asker = cast.first()
         question = "Is that still right for you, $learner?"
         val hello = againLines.random(random).replace("{name}", learner)
-        return listOf(Cue(asker, "$hello $sum", asks = null), Cue(cast.last(), question, asks = LEARNER, question = Question(i.id, "again", question, listOf(changed to "-changed"))))
+        return listOf(Cue(asker, "$hello $sum", asks = null), Cue(cast.last(), question, asks = LEARNER, question = Question(i.id, "again", question, listOf(changed to "-changed"), plan = i.yes)))
     }
 
     private fun after(a: Agreement, heard: String): Answer {
         recalled = null
         val i = a.ideas.first()
-        val r = Question(i.id, "again", question, listOf(changed to "-changed")).read(heard)
-        // Whoever is not sure any more goes through it once more: that costs nothing, and an old yes is no yes.
-        if (r.firstOrNull() == Decides(i.id, true)) {
+        val r = Question(i.id, "again", question, listOf(changed to "-changed"), plan = i.yes).read(heard)
+        // Whoever is not sure any more goes through it once more: that costs nothing, and an old yes is no yes. An old no that still holds is a no.
+        if (r.firstOrNull() == Decides(i.id, i.yes)) {
             // The beginning is where it was proposed: they go on from there.
             at = if (scene.beats.size > 1 && scene.beats.first().lines.any { l -> l.marks.any { it.kind == Mark.Kind.PROPOSES && it.matter == i.id } }) 1 else 0
-            return Answer(say(accepted) + beat())
+            return Answer(say(holding) + beat())
         }
         a.ideas.forEach { ideas.forget(it.id) }
+        remembered.clear()
         at = 0
         return Answer(listOf(Cue(cast.last(), "Okay, then let's look at it again.")) + beat())
     }
@@ -135,6 +141,12 @@ class GroupTalk(
         hears(heard)
         if (words.isEmpty()) return Answer(say(notHeard) + repeated(), slow = true)
         recalled?.let { a -> if (!lost(heard) && !Talk.leaving(heard)) return after(a, heard) }
+        confirming?.takeIf { it.refused(heard) }?.let { q ->
+            confirming = null
+            ideas.reopen(q.matter, q.about)
+            question = q.text.replace("{name}", learner)
+            return Answer(listOf(Cue(asker, "Okay. $question", asks = LEARNER, question = q)))
+        }
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
         val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().filter { holds(it.line) }.let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
@@ -194,6 +206,7 @@ class GroupTalk(
     private fun finish(before: List<Cue>) = Answer(before + say(goodbyes), ends = true)
 
     private fun beat(): List<Cue> {
+        confirming = null
         // Some lines are only for whoever said yes to a plan, and some for whoever did not.
         val out = scene.beats[at++].lines.filter(::holds).flatMap(::perform)
         settles = out.lastOrNull { it.question != null }?.question
@@ -223,8 +236,9 @@ class GroupTalk(
         '!' -> listOf(Cue(null, "", Join.WITH, sound = l.text))
         '*' -> people.mapIndexed { i, p -> Cue(p, "", if (i == 0) l.join else Join.WITH, laugh = l.laugh) }
         else -> people.getOrNull(l.who - 'A')?.let { p ->
-            val text = fill(l.text, people, p)
             fun marked(k: Mark.Kind) = l.marks.firstOrNull { it.kind == k }
+            val known = marked(Mark.Kind.ASKS)?.takeIf { it.matter in remembered }?.let { ideas[it.matter]?.details?.get(it.about)?.value }
+            val text = if (known != null) "Still $known, $learner?" else fill(l.text, people, p)
             val claims = l.marks.mapNotNull { m ->
                 when (m.kind) {
                     Mark.Kind.PROPOSES -> Proposes(m.matter, matters.getValue(m.matter).what)
@@ -234,6 +248,7 @@ class GroupTalk(
                 }
             }
             val question = marked(Mark.Kind.ASKS)?.let { m -> matters.getValue(m.matter).asks.first { it.about == m.about } }
+            if (known != null) confirming = question
             listOf(Cue(p, text, l.join, l.laugh, claims = claims, asks = if (question != null) LEARNER else null, question = question, react = marked(Mark.Kind.REACTS)?.matter, tone = if (marked(Mark.Kind.JOKE) != null) Tone.FUNNY else if (marked(Mark.Kind.GOOD) != null) Tone.GLAD else if (marked(Mark.Kind.HARD) != null) Tone.HARD else Tone.PLAIN))
         }.orEmpty()
     }
@@ -278,6 +293,7 @@ class GroupTalk(
         // Android wants the closing brace escaped too, unlike Java.
         private val hole = Regex("\\{([^\\}]+)\\}")
         private val againLines = listOf("Good to see you again, {name}! Last time we decided something.", "Hey, {name}, we were here before, remember?", "Welcome back, {name}. Before we start, here's what we said last time.")
+        private val holding = listOf("A: Good. Then we go on from there.", "B: Perfect. Where were we?", "A: Great, nothing to change then.")
         private val changed = listOf("change", "changed", "different", "no longer", "not anymore", "not any more", "another", "instead")
         private val wantsMore = Regex("^(oh |ah |wow |okay |no )*((and |so )?(then|what then|what happened( then| next| after that)?|what did you do( then| next)?)|and|really|no way|seriously|wow|go on|tell (me|us) (more|everything)|i('m| am) listening)( please)?$")
         private val goingOn = listOf("Wait, there's more.", "Listen to this.", "I'm getting there!", "It gets better.")

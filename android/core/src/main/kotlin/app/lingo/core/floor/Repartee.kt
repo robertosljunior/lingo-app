@@ -32,10 +32,12 @@ class Matter(
     val sums: List<String> = emptyList(),
     /** The story cannot do without it: what whoever proposed it says when the learner says no. */
     val pleas: List<String> = emptyList(),
+    /** How the learner is reminded of it in another call. */
+    val before: List<String> = emptyList(),
 )
 
 /** A question for the learner that settles something, with what they may answer. */
-class Question(val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>) {
+class Question(val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>, /** False when it asks whether something is still off: "yes" keeps the no. */ private val plan: Boolean = true) {
     /** Some answers decide as well: "+the small one" says yes to the plan, "-not yet" says no. A date alone says neither. */
     private class Choice(words: List<String>, value: String) {
         private val trigger = Trigger(words)
@@ -50,7 +52,12 @@ class Question(val matter: String, /** "store" */ val about: String, val text: S
     private val yesOrNo = !open.containsMatchIn(text.substringBeforeLast('?').split(Regex("(?<=[.!?])\\s+")).last())
 
     /** What [heard] settles; empty when it is about something else, and the learner is not pressed to say it in these words. */
-    fun read(heard: String): List<Claim> {
+    fun read(heard: String): List<Claim> = said(heard).map { if (it is Decides && !plan) it.copy(yes = !it.yes) else it }
+
+    /** "No", and nothing that would stand in its place. */
+    fun refused(heard: String): Boolean = SpokenText.words(heard).firstOrNull()?.lowercase() in no && said(heard).none { it is Settles }
+
+    private fun said(heard: String): List<Claim> {
         val chosen = all.firstOrNull { it.fits(heard) }
         val words = SpokenText.words(heard).map { it.lowercase() }
         return when {

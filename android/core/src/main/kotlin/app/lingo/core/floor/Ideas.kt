@@ -89,6 +89,11 @@ class Ledger {
         ideas.remove(id)
     }
 
+    /** Another day, another store: this one thing about it is open again, and the rest still holds. */
+    fun reopen(id: String, about: String) {
+        ideas[id]?.let { ideas[id] = it.copy(details = it.details - about) }
+    }
+
     fun take(c: Claim, by: String, turn: Int) {
         val old = ideas[c.idea]
         ideas[c.idea] = when (c) {

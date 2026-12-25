@@ -15,7 +15,7 @@ data class Agreement(val scene: String, val title: String, val ideas: List<Settl
     fun written(): String = MARK + json.encodeToString(serializer(), this)
 
     /** For whoever wants to see or to forget it: "the small one, on Monday". */
-    val told: String get() = ideas.joinToString("; ") { i -> i.details.values.joinToString(", ").ifEmpty { if (i.yes) i.what else "not: ${i.what}" } }
+    val told: String get() = ideas.joinToString("; ") { i -> i.details.values.joinToString(", ").ifEmpty { if (i.yes) i.what else "not to ${i.what}" } }
 
     companion object {
         private const val MARK = "@scene "

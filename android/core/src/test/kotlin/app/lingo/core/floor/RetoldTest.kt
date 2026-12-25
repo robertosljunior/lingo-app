@@ -15,6 +15,49 @@ import org.junit.Test
 
 /** What is left of a written line when a language model has said it in its own words, and what a scene keeps from one call to the next. */
 class RetoldTest {
+    /** On a virtual phone: "We said no to it. Is that still right for you, Ana?" "Yes, that is still right." "All right, the lake!" */
+    @Test
+    fun anOldNoThatStillHoldsIsANo() {
+        val scene = TestData.groups.scenes.first { it.situation.title == "Quatro dias livres" }
+        for (directed in listOf(true, false)) for (seed in 1..8) {
+            val ideas = Ledger()
+            val people = listOf("tom", "dorothy").map { People[it] }
+            val g = GroupTalk(scene, people, "Ana", Random(seed), TestData.meaning, ideas, directed)
+            val opening = g.again(Agreement(scene.situation.id, scene.situation.title, listOf(Agreement.Settled("cabin", "take a cabin by the lake", "tom", yes = false))))
+            assertTrue(opening[0].text, "We decided not to take a cabin by the lake." in opening[0].text)
+            val heard = "Yes, that is still right for me."
+            // What the floor does with it, before the scene goes on.
+            if (directed) opening[1].question!!.read(heard).forEach { ideas.take(it, LEARNER, 1) }
+            val said = g.answer(heard).cues.joinToString("\n") { it.text }
+            assertFalse("the plan is still off: $said", ideas["cabin"]!!.yes)
+            assertTrue(said, "no trip then" in said && "All right, the lake" !in said)
+        }
+    }
+
+    /** What was decided is not asked for as if nobody had said it; and one thing may change while the rest holds. */
+    @Test
+    fun stillOnFriday() {
+        val scene = TestData.groups.scenes.first { it.situation.title == "Quatro dias livres" }
+        fun talk(): Pair<GroupTalk, Ledger> {
+            val l = Ledger()
+            val g = GroupTalk(scene, listOf("tom", "dorothy").map { People[it] }, "Ana", Random(4), TestData.meaning, l)
+            val opening = g.again(Agreement(scene.situation.id, scene.situation.title, listOf(Agreement.Settled("cabin", "take a cabin by the lake", "tom", true, mapOf("place" to "the lake", "day" to "on Friday")))))
+            assertTrue(opening[0].text, "We said we'd go to the lake, on Friday." in opening[0].text)
+            assertEquals("Still on Friday, Ana?", g.answer("Yes, it is.").cues.last().text)
+            return g to l
+        }
+        val (yes, held) = talk()
+        assertTrue(yes.answer("Yes, Friday is fine.").cues.any { "So we leave on Friday" in it.text })
+        assertEquals("on Friday", held["cabin"]!!.details["day"]!!.value)
+        val (other, moved) = talk()
+        assertTrue(other.answer("No, on Saturday.").cues.any { "So we leave on Saturday" in it.text })
+        assertEquals("on Saturday", moved["cabin"]!!.details["day"]!!.value)
+        val (no, open) = talk()
+        assertEquals("Okay. Which day can you leave, Ana?", no.answer("No, sorry.").cues.single().text)
+        assertTrue("only the day is open", open["cabin"]!!.yes && open["cabin"]!!.details.keys == setOf("place"))
+        assertTrue(no.answer("On Sunday.").cues.any { "So we leave on Sunday" in it.text })
+    }
+
     private val stores = TestData.groups.scenes.first { it.situation.title == "Uma loja primeiro" }
     private val marcus = People["marcus"]
     private val elena = People["elena"]

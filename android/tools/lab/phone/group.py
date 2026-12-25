@@ -227,9 +227,10 @@ def main():
     else:
         if "still right" not in "\n".join(said[2]):
             wrong.append("nobody remembered what was decided")
-        after = "\n".join(said[3]).split("at home", 1)[-1]
-        if re.search(r"(?<!no )\b(lake|cabin|train)\b", after, re.I):
-            wrong.append("they went on with what was refused")
+        # Refused in the fourth call, and still refused in the fifth.
+        for n, t in (("refused", "\n".join(said[3]).split("at home", 1)[-1]), ("remembered", "\n".join(said[4]).split("still right for me", 1)[-1])):
+            if re.search(r"(?<!no )\b(lake|cabin|train)\b", t, re.I):
+                wrong.append(f"they went on with what was {n}")
     if not all(r["back to normal"].values()):
         wrong.append("there was no way back to the plain talk")
     if r["falls"] or r["processes"] > 1 + len(names):
