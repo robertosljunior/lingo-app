@@ -124,12 +124,14 @@ class GroupTalk(
     private fun behind(id: String): Int? = (scene.beats.indexOfFirst { b -> b.lines.any { l -> l.marks.any { it.kind == Mark.Kind.PROPOSES && it.matter == id } } } + 1).takeIf { it in 1..scene.beats.size - 3 }
 
     /** [said] is the next written moment, or most of it: whoever kept a record of a call can tell from it how far the scene had come. */
-    fun isNext(said: String): Boolean {
-        val heard = plain(said)
-        val lines = scene.beats.getOrNull(recalled?.let { behind(it.id) } ?: at)?.lines.orEmpty().filter { l -> l.who in 'A'..'C' && l.marks.none { it.kind == Mark.Kind.REACTS } && holds(l) }
-        val pieces = lines.flatMap { it.text.split(between) }.map(::plain).filter { p -> p.count { it == ' ' } >= 3 }
-        return pieces.isNotEmpty() && pieces.count { it in heard } * 2 > pieces.size
-    }
+    fun isNext(said: String): Boolean = pieces(recalled?.let { behind(it.id) } ?: at).let { p -> p.isNotEmpty() && plain(said).let { t -> p.count { it in t } * 2 > p.size } }
+
+    /** [said] is still the moment before: somebody had cut in, and they said the rest of it. */
+    fun isStill(said: String): Boolean = !isNext(said) && plain(said).let { t -> if (recalled != null) plain(question) in t else pieces(at - 1).any { it in t } }
+
+    /** What of the [i]th moment is the same in every call, and long enough to be known by. */
+    private fun pieces(i: Int): List<String> = scene.beats.getOrNull(i)?.lines.orEmpty().filter { l -> l.who in 'A'..'C' && l.marks.none { it.kind == Mark.Kind.REACTS } && holds(l) }
+        .flatMap { it.text.split(between) }.map(::plain).filter { p -> p.count { it == ' ' } >= 3 }
 
     private fun plain(text: String) = SpokenText.words(text).joinToString(" ") { it.lowercase() }
 

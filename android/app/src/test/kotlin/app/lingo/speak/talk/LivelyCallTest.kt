@@ -171,6 +171,30 @@ class LivelyCallTest {
         }
     }
 
+    /** The learner cut in, they said the rest, and then the line was cut: the words that moved nothing on then move nothing on now. */
+    @Test
+    fun cutInAndThenCutOff() {
+        for (seed in 1..4) {
+            val ideas = Ledger()
+            val whole = written(ideas, seed)
+            val open = whole.open().filter { it.text.isNotEmpty() }
+            whole.begins(open[0])
+            whole.cut()
+            val before = arrayListOf(Turn(false, open.take(1).text()), Turn(true, "Yes, I can hear you."), Turn(false, whole.answer("Yes, I can hear you.", 1).all().text()))
+            before += Turn(true, "The big one downtown.")
+            before += Turn(false, whole.answer("The big one downtown.", 2).all().text())
+            before += Turn(true, "Can you repeat that, please?")
+            before += Turn(false, whole.answer("Can you repeat that, please?", 3).all().text())
+            fun asked(c: List<Cue>) = c.last { "?" in it.text }.let { it.who?.id to it.text }
+            val next = asked(whole.answer("More people go there every day.", 4).all())
+            val same = Ledger()
+            val again = written(same, seed)
+            assertNull(again.caughtUp(before))
+            assertEquals("$seed", next, asked(again.answer("More people go there every day.", 4).all()))
+            assertEquals("the big one downtown", same["pilot"]!!.details["store"]!!.value)
+        }
+    }
+
     /** What the director says by itself is said at the usual pace, and explains no word a second time. */
     @Test
     fun timeIsNotGivenSlowly() {

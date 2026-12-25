@@ -86,6 +86,9 @@ internal interface Partner {
     /** These words of the others are what comes next in the scene: nobody had answered, and they had gone on by themselves. */
     fun isNext(said: String): Boolean = false
 
+    /** They are what was left of the moment before, because the learner had cut in: see [DirectedPartner.cut]. */
+    fun isStill(said: String): Boolean = false
+
     /** Every word is written, and a whole turn is known before anybody says it: [step] is what they say. */
     val written: Boolean get() = false
 
@@ -158,9 +161,9 @@ internal class DirectedPartner(private val inner: Partner, private val director:
     override fun caughtUp(before: List<Turn>): Flow<Cue>? {
         through(inner.open())
         val open = before.lastOrNull()?.takeIf { it.byLearner }
-        for (t in before) if (!t.byLearner) {
+        for ((i, t) in before.withIndex()) if (!t.byLearner) {
             while (inner.isNext(t.text)) through(inner.step(null))
-        } else if (t !== open) {
+        } else if (t !== open && before.getOrNull(i + 1)?.let { inner.isStill(it.text) } != true) {
             val first = director.heard(read(t.text))
             if (first.goesOn) through(inner.step(t.text.takeIf { !first.skips }), begun = true)
         }
@@ -298,6 +301,7 @@ internal class GroupPartner(private val talk: GroupTalk, /** What was decided he
     override fun open() = past?.let(talk::again) ?: talk.open()
     override fun awaits(heard: String) = talk.awaits(heard)
     override fun isNext(said: String) = talk.isNext(said)
+    override fun isStill(said: String) = talk.isStill(said)
     override fun step(heard: String?): List<Cue> = said(if (heard == null) talk.goOn() else talk.answer(heard))
     override fun goOn(): Flow<Cue> = play(step(null))
     override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(said(talk.silence(times)))
