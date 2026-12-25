@@ -125,6 +125,20 @@ class Inner(unittest.TestCase):
         self.assertTrue(new[habit].all())
         self.assertGreater(I.tell(d, new)["teachers, adults"], 80)
 
+    def test_todays_recipe_with_a_layer_next_to_the_signs(self):
+        d = self.world(1.0)
+        turn = d.turns()
+        plain = I.told(d, I.by_recipe(d, [], 0, turn, [])[0], turn)
+        z, _ = I.by_recipe(d, [6], 0, turn)
+        new = I.told(d, z, turn)
+        self.assertGreater(I.tell(d, new)["teachers, adults"], I.tell(d, plain)["teachers, adults"] + 30, "the layer knows, and the signs do not")
+        out = os.path.join(self.dir.name, "head")
+        with open(os.path.join(self.dir.name, "chosen.json"), "w") as f:
+            json.dump({"goes on": ["snd.ih_iy"]}, f)
+        I.recipe_teach(out, "6 pressed", os.path.join(self.dir.name, "chosen.json"), d.folders)
+        with open(os.path.join(out, "inner.json")) as f:
+            self.assertEqual(([6], True, ["snd.ih_iy"]), (lambda r: (r["layers"], r["beside habits"], r["goes on"]))(json.load(f)))
+
     def test_the_price_is_never_more_than_today(self):
         z, w = np.array([.1, .2, .3, .4, .5]), np.ones(5)
         for most, under in ((0, 0), (.19, 0), (.2, 1), (.5, 2), (1, 5)):

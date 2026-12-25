@@ -8,6 +8,8 @@ usage: python inner.py open <phone-en.int8.onnx> <out.onnx> <layer,layer,...>   
        python inner.py best <board.json>                                          the name of the one to go on with
        python inner.py families <out.json> <trial> <folders...>                   family by family: the judge of today, its limits set anew, the head
        python inner.py teach <out folder> <trial> <families.json> <folders...>    the head for the app, taught with everybody who may teach
+       python inner.py recipe <out.json> <trial,trial,...> <folders...>           the third round: today's recipe, with what some layers hear next to the signs
+       python inner.py recipe-families, recipe-teach                              the same as families and teach, for that round
        python inner.py exam <out.json> <head folder> <folders...>                 the exam, once
        python inner.py cost <phone-en.int8.onnx> <network with inner answers> <head.onnx>    time and room, on this machine
 
@@ -603,6 +605,162 @@ def teach(out, trial, chosen, folders):
     print(json.dumps(rule))
 
 
+# ---------------------------------------------------------------------------------- the third round
+
+# Today's own recipe (calibrate.py): one small network, taught by the learners alone, one limit for adults and one for children, the habits beside it. All
+# that is new is what some layers hear, pressed into a few numbers and set next to the signs. "signs" is the control: nothing new at all.
+RECIPE = {"signs": [], **{f"{l} pressed": [l] for l in LAYERS}, **{"-".join(map(str, v)) + " pressed": v for v in ([4, 8], [6, 12], [6, 18], [8, 15], [6, 12, 18])}}
+NARROW = 64
+
+
+def pressed(d, layers):
+    """The main directions in which the states of each layer differ from sound to sound. Nobody has to say which sounds were right for that."""
+    out, maps = [], []
+    for l in layers:
+        X = d.inner([l], False)
+        mid = X.mean(0)
+        some = np.random.default_rng(2).choice(d.n, min(d.n, 40000), replace=False)
+        w, v = np.linalg.eigh(np.cov((X[some] - mid).T.astype(np.float64)))
+        v = (v[:, ::-1][:, :NARROW] / np.sqrt(w[::-1][:NARROW])).astype(np.float32)
+        out.append((X - mid) @ v)
+        maps.append((mid, v))
+    return out, maps
+
+
+def by_recipe(d, layers, seed, turn, given=None):
+    """The mark of every sound: learners by the four fifths of the learners that do not hold them, natives and voices by the mean of all five."""
+    from calibrate import fit
+    Q = np.concatenate([d.signs, *(given if given is not None else pressed(d, layers)[0])], 1)
+    t = np.flatnonzero(d.source == "teachers")
+    w = np.where(d.target[t] < J.WRONG, 3.0, np.where(d.target[t] < J.OFF, 2.0, 1.0))
+    unseen, predict, weights = fit(Q[t], d.target[t].astype(np.float32), w, (turn[t] + seed) % FOLDS, 32)  # the groups stay, and each begins somewhere else
+    z = np.clip(np.concatenate([predict(Q[a:a + 20000]) for a in range(0, d.n, 20000)]), 0, 2)
+    z[t] = np.clip(unseen, 0, 2)
+    return z, weights
+
+
+def two_limits(d, z, use):
+    """As today, one limit for adults and one for children, at the price of today: among all fine sounds of learners, of natives and of voices, each by itself."""
+    habit, out = d.over > 0, {}
+    for young, g in groups(d):
+        m = use & g & ~d.wrong
+        each = [(m & (d.source == s), least) for s, least in PRICES]
+        out[young] = min(limit_for(z[i], d.weight[i], max(least, share(d.today[i], d.weight[i])), habit[i]) for i, least in each if i.any())
+    return out
+
+
+def told(d, z, turn):
+    out = np.zeros(d.n, bool)
+    for k in range(FOLDS):
+        lim = two_limits(d, z, turn != k)
+        out[turn == k] = ((z < np.where(d.child, lim[True], lim[False])) | (d.over > 0))[turn == k]
+    return out
+
+
+def recipe(out, names, folders):
+    d = Data(folders)
+    turn, res = d.turns(), {"today": {"seeds": [tell(d, d.today)]}}
+    for name in names.split(","):
+        t0, seeds, layers = time.time(), [], RECIPE[name]
+        given, _ = pressed(d, layers)
+        for seed in range(SEEDS):
+            z, w = by_recipe(d, layers, seed, turn, given)
+            seeds.append({**tell(d, told(d, z, turn)), "agrees with teachers": round(float(np.corrcoef(z[d.source == "teachers"], d.target[d.source == "teachers"])[0, 1]), 4)})
+        res[name] = {"numbers": sum(np.size(v) for v in w.values()) + len(layers) * WIDTH * (NARROW + 1), "seeds": seeds}
+        print(f"{name:22s} {time.time() - t0:5.0f} s", seeds, flush=True)
+        json.dump(res, open(out, "w"), indent=1)
+
+
+def dearer(d, f, seeds, base):
+    """The truth in which a family costs clearly more false alarms than today; None when it does so in none."""
+    mean = np.mean(seeds, 0)
+    for s, _ in PRICES:
+        m = (d.family == f) & ~d.wrong & (d.source == s)
+        if m.any():
+            back, w = draw(d, d.who[m], np.random.default_rng(6))
+            g, n = np.bincount(back, (mean[m] - base[m]) * d.weight[m], w.shape[1]), np.bincount(back, d.weight[m], w.shape[1])
+            if np.quantile((w @ g) / np.maximum(w @ n, 1e-9), .025) > 0:
+                return s
+    return None
+
+
+def recipe_families(out, name, folders):
+    d = Data(folders)
+    turn, base, layers = d.turns(), d.today, RECIPE[name]
+    given, _ = pressed(d, layers)
+    marks = [by_recipe(d, layers, s, turn, given)[0] for s in range(SEEDS)]
+    plain = [by_recipe(d, [], s, turn, [])[0] for s in range(SEEDS)]
+    new, control = [told(d, z, turn) for z in marks], [told(d, z, turn) for z in plain]
+    res = {"trial": name, "today": tell(d, base), "control, each seed": [tell(d, a) for a in control], "with the layers, each seed": [tell(d, a) for a in new], "families": {}}
+    for k in ("today", "control, each seed", "with the layers, each seed"):
+        for r in res[k] if isinstance(res[k], list) else [res[k]]:
+            print(f"{k:28s}", r)
+    for f in d.families:
+        v = verdict(d, f, [a.astype(float) for a in new], base)
+        cost = dearer(d, f, [a.astype(float) for a in new], base)
+        if v["goes on"] and cost:
+            v["goes on"], v["why"] = False, f"clearly more false alarms among {cost}"
+        c = verdict(d, f, [a.astype(float) for a in control], base)
+        fine = lambda a, m: round(100 * share(a[(d.family == f) & ~d.wrong & m], d.weight[(d.family == f) & ~d.wrong & m]), 2)  # noqa: B023, E731
+        price = {n: {"today": fine(base, m), "control": round(float(np.mean([fine(a, m) for a in control])), 2), "head": round(float(np.mean([fine(a, m) for a in new])), 2)}
+                 for n, m in (("learners", d.source == "teachers"), ("natives", d.source == "natives"), ("voices", d.source == "voices"))}
+        res["families"][f] = {"head": v, "control": c, "false alarms %": price}
+        print(f"{f:16s} teachers {v['teachers']['wrong']:4d}: {v['teachers']['found today %']} -> control {c['teachers']['found %']}, layers {v['teachers']['found %']} | voices {v['voices']['wrong']:4d}: {v['voices']['found today %']} -> control "
+              f"{c['voices']['found %']}, layers {v['voices']['found %']} | together {v.get('together, points')} seeds {v.get('each seed')} | false {price} | {'GOES ON' if v['goes on'] else 'stays: ' + v['why']}", flush=True)
+    ens, lead_ = np.mean(marks, 0), lambda z, lim: -np.maximum((np.where(d.child, lim[True], lim[False]) - z) / .3, d.over)
+    everybody = np.ones(d.n, bool)
+    for who, m in (("adults", (d.source == "teachers") & ~d.child), ("children", (d.source == "teachers") & d.child), ("voices", d.source == "voices")):
+        curves = {"today": silence(d, -np.maximum((d.normal - d.mark) / .3, d.over), np.zeros(d.n), m), "head": silence(d, lead_(ens, two_limits(d, ens, everybody)), np.zeros(d.n), m)}
+        res.setdefault("precision against coverage", {})[who] = curves
+        for k, v in curves.items():
+            print(f"{who:9s} {k:6s}", " | ".join(f"{r['coverage %']}%: precision {r['precision %']}, found {r['found %']}, false {r['false alarms %']}" for r in v))
+    res["goes on"] = [f for f, r in res["families"].items() if r["head"]["goes on"]]
+    json.dump(res, open(out, "w"), indent=1)
+    print("go on to the exam:", res["goes on"])
+
+
+def recipe_teach(out, name, chosen, folders):
+    """The network for the app: three seeds of five in one graph, with the limits of all who may teach."""
+    import onnx
+    import onnxruntime as ort
+    import torch
+    d = Data(folders)
+    turn, layers = d.turns(), RECIPE[name]
+    given, maps = pressed(d, layers)
+    made_ = [by_recipe(d, layers, s, turn, given) for s in range(SEEDS)]
+    lim = two_limits(d, np.mean([z for z, _ in made_], 0), np.ones(d.n, bool))
+
+    class Marks(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            for j, (mid, v) in enumerate(maps):
+                self.register_buffer(f"mid{j}", torch.from_numpy(mid))
+                self.register_buffer(f"way{j}", torch.from_numpy(v))
+            for j, (_, w) in enumerate(made_):
+                for k in ("mean", "scale", "w1", "b1", "w2"):
+                    self.register_buffer(f"{k}{j}", torch.from_numpy(np.asarray(w[k], np.float32)))
+            self.b2 = [float(w["b2"]) for _, w in made_]
+
+        def forward(self, inner, signs, phone):
+            q = torch.cat([signs] + [(inner[:, j * WIDTH:(j + 1) * WIDTH] - getattr(self, f"mid{j}")) @ getattr(self, f"way{j}") for j in range(len(maps))], 1)
+            z = [torch.relu(((q - getattr(self, f"mean{j}")) * getattr(self, f"scale{j}")) @ getattr(self, f"w1{j}").T + getattr(self, f"b1{j}")) @ getattr(self, f"w2{j}") + self.b2[j] for j in range(len(made_))]
+            return torch.stack([v.clamp(0, 2) for v in z]).mean(0) + 0 * phone.to(torch.float32)
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, "inner.onnx")
+    X = d.inner(layers, False)
+    k = np.arange(5)
+    f = (torch.from_numpy(X[k]), torch.from_numpy(d.signs[k]), torch.from_numpy(d.phone[k].astype(np.int64)))
+    torch.onnx.export(Marks().eval(), f, path, input_names=["inner", "signs", "phone"], output_names=["mark"], dynamic_axes={n: {0: "n"} for n in ("inner", "signs", "phone", "mark")}, opset_version=17, dynamo=False)
+    assert not any(t.data_location == onnx.TensorProto.EXTERNAL for t in onnx.load(path).graph.initializer)
+    rule = {"version": 1, "trial": name, "layers": layers, "reach": 0, "beside habits": True, "families": {f: {"adult": round(lim[False], 4), "child": round(lim[True], 4)} for f in d.families}, "goes on": json.load(open(chosen))["goes on"]}
+    json.dump(rule, open(os.path.join(out, "inner.json"), "w"), indent=1)
+    i = np.random.default_rng(1).choice(d.n, 3000)
+    z = ort.InferenceSession(path, providers=["CPUExecutionProvider"]).run(None, {"inner": X[i], "signs": d.signs[i], "phone": d.phone[i].astype(np.int64)})[0]
+    m = d.source[i] != "teachers"  # the others were marked by the same mean of five
+    print("exported", os.path.getsize(path), "bytes, largest difference", float(np.abs(z - np.mean([z_[i] for z_, _ in made_], 0))[m].max()))
+    print(json.dumps(rule))
+
+
 def exam(out, folder, folders):
     """Everything is fixed. One look, at people and sentences that taught nothing; the archive only here."""
     import onnxruntime as ort
@@ -664,9 +822,10 @@ def cost(whole, opened, small):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "plan":
-        print("\n".join(AGAIN if "again" in a else trials()))
+        print("\n".join(AGAIN if "again" in a else RECIPE if "recipe" in a else trials()))
     elif a[0] == "best":
         print(best(a[1]))
     else:
         {"open": open_, "thin": thin, "try": lambda o, n, *f: try_(o, n, list(f)), "board": lambda o, *f: board(o, f), "families": lambda o, t, *f: families(o, t, list(f)),
-         "teach": lambda o, t, c, *f: teach(o, t, c, list(f)), "exam": lambda o, h, *f: exam(o, h, list(f)), "cost": cost}[a[0]](*a[1:])
+         "teach": lambda o, t, c, *f: teach(o, t, c, list(f)), "exam": lambda o, h, *f: exam(o, h, list(f)), "cost": cost,
+         "recipe": lambda o, n, *f: recipe(o, n, list(f)), "recipe-families": lambda o, t, *f: recipe_families(o, t, list(f)), "recipe-teach": lambda o, t, c, *f: recipe_teach(o, t, c, list(f))}[a[0]](*a[1:])
