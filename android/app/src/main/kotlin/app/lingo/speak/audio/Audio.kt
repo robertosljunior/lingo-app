@@ -3,15 +3,21 @@ package app.lingo.speak.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioRouting
 import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.PlaybackParams
 import app.lingo.core.talk.LipSync
 import app.lingo.core.talk.LipTrack
+import app.lingo.core.talk.Loudspeaker
 import app.lingo.core.talk.Mouth
-import app.lingo.core.talk.PlayClock
+import app.lingo.core.talk.OutputClock
+import app.lingo.core.talk.Player
 import app.lingo.core.talk.SpeakingUp
+import app.lingo.core.talk.Spread
+import app.lingo.core.talk.Stamp
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.talk.Ways
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Sound
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
@@ -27,8 +33,10 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** What the microphone hears right now, for the drawing on the screen. */
 data class Hearing(val level: Float, val speaking: Boolean, val quietMs: Int)
@@ -168,57 +176,69 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
  * may interrupt at any instant, from another thread than the one that writes: a track that was just
  * closed plays nothing and says so, instead of taking the app down.
  */
-class Speaker {
+class Speaker : Loudspeaker {
     @Volatile private var track: AudioTrack? = null
-    private var lips = LipSync(24_000)
+    private var reader = LipSync(24_000)
     private var written = 0L
-    @Volatile private var queued = 0L
-    @Volatile private var rate = 24_000
-    @Volatile private var pace = 1f
 
-    /** The mouths of the sound that is open now, and which of its samples is heard. Read by the thread that draws. */
-    private class Playing(val lips: LipTrack, val clock: PlayClock, val rate: Int, val pace: Float) {
-        val stamp = AudioTimestamp()
-        var asked = 0L
-        var stamped = false
-        var head = -1L
+    /** The sound that was opened last: its mouths, and which of its samples is heard. Read by whoever draws and by whoever keeps the time. */
+    private class Playing(val track: AudioTrack, val lips: LipTrack, val clock: OutputClock, val rate: Int, val pace: Float, /** Milliseconds of sound before it. */ val before: Double) : Player, AudioRouting.OnRoutingChangedListener {
+        private val stamp = AudioTimestamp()
+        @Volatile var queued = 0L
+
+        /** When somebody cut it off: from then on nothing more of it is heard. */
+        @Volatile var cut = 0L
+
+        /** Samples the player has taken; none once the track is closed. */
+        override val taken: Long
+            get() = try {
+                track.playbackHeadPosition.toLong() and 0xffffffffL
+            } catch (_: IllegalStateException) {
+                0
+            }
+
+        override fun stamp(): Stamp? = if (runCatching { track.getTimestamp(stamp) }.getOrDefault(false)) Stamp(stamp.framePosition, stamp.nanoTime) else null
+
+        /** Headphones were put on or taken off. The first answer only says where the sound goes. */
+        override fun onRoutingChanged(router: AudioRouting) {
+            val to = runCatching { router.routedDevice?.type }.getOrNull() ?: return
+            output = to
+            clock.moved(to, System.nanoTime())
+        }
+
+        fun ms(samples: Double) = samples * 1000 / (rate * pace)
     }
 
     @Volatile private var playing: Playing? = null
 
     fun open(sampleRate: Int, speed: Float = 1f) {
         close()
-        lips = LipSync(sampleRate)
+        reader = LipSync(sampleRate)
         written = 0
-        queued = 0
-        rate = sampleRate
-        pace = speed
-        playing = Playing(LipTrack(lips.hopSamples), PlayClock(sampleRate, speed), sampleRate, speed)
         val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
-        track = AudioTrack.Builder()
+        val t = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).build())
-            .setBufferSizeInBytes(bytes).setTransferMode(AudioTrack.MODE_STREAM).build().apply {
-                if (speed != 1f) playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
-                play()
-            }
+            .setBufferSizeInBytes(bytes).setTransferMode(AudioTrack.MODE_STREAM).build()
+        moved = moves
+        val p = Playing(t, LipTrack(reader.hopSamples), OutputClock(sampleRate, speed, ways, output) { lips.add(abs(it).roundToInt()) }, sampleRate, speed, given)
+        playing = p
+        if (speed != 1f) t.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
+        runCatching { t.addOnRoutingChangedListener(p, null) }
+        t.play()
+        track = t
     }
 
-    /** Samples already heard; none once the track is closed. */
-    private fun AudioTrack.heard(): Long = try {
-        playbackHeadPosition.toLong() and 0xffffffffL
-    } catch (_: IllegalStateException) {
-        0
-    }
-
-    /** Seconds already queued and not heard yet. */
-    fun left(): Float = track?.let { (queued - it.heard()).coerceAtLeast(0) / (rate * pace) } ?: 0f
+    /** Seconds already queued and not taken by the player yet. */
+    fun left(): Float = playing?.takeIf { it.track === track }?.let { (it.queued - it.taken).coerceAtLeast(0) / (it.rate * it.pace) } ?: 0f
 
     /** Queues audio; waits while the buffer is full. Returns false when playback was closed. */
     fun write(pcm: FloatArray): Boolean {
         val t = track ?: return false
-        queued += pcm.size
-        playing?.lips?.add(lips.feed(pcm))
+        playing?.let {
+            it.queued += pcm.size
+            it.lips.add(reader.feed(pcm))
+        }
         var o = 0
         while (o < pcm.size) {
             val n = try {
@@ -233,16 +253,17 @@ class Speaker {
         return true
     }
 
-    /** Waits until the last sound has been heard. */
+    /** Waits until the player has taken the last sound. */
     suspend fun finish() {
         val t = track ?: return
-        playing?.lips?.add(lips.finish())
+        val p = playing ?: return
+        p.lips.add(reader.finish())
         val end = written
         var last = -1L
         var still = 0
         if (runCatching { t.stop() }.isSuccess) {
             while (currentCoroutineContext().isActive && track === t) {
-                val at = t.heard()
+                val at = p.taken
                 if (at >= end) break
                 // Some phones stop counting a little before the end.
                 if (at == last && ++still > 12) break
@@ -252,39 +273,32 @@ class Speaker {
             }
         }
         // Somebody may have opened the next sentence in the meantime.
-        if (track === t) close()
+        if (track === t) release()
     }
 
-    /**
-     * How the mouth looks at this moment, by the sound that has left the loudspeaker. What the player took is not heard yet:
-     * between the two lie some hundredths of a second, and more with wireless headphones. The system says so, though not at once
-     * and not on every phone; until then the way of the last sound counts.
-     */
-    fun mouth(): Mouth {
-        val t = track ?: return Mouth.CLOSED
-        val p = playing ?: return Mouth.CLOSED
-        val now = System.nanoTime()
-        // Asked rarely: the answer costs a trip through the system, and in between the clock goes on by itself.
-        if (now - p.asked > if (p.stamped) 500_000_000L else 40_000_000L) {
-            p.asked = now
-            if (runCatching { t.getTimestamp(p.stamp) }.getOrDefault(false) && p.stamp.framePosition > 0 && now - p.stamp.nanoTime < 1_000_000_000L) {
-                p.clock.told(p.stamp.framePosition.toDouble(), p.stamp.nanoTime)
-                p.stamped = true
-                val ahead = (t.heard() - p.stamp.framePosition) / (p.rate * p.pace) - (now - p.stamp.nanoTime) / 1e9f
-                if (ahead in 0f..0.6f) way = ahead
-            }
-        }
-        if (!p.stamped) {
-            val h = t.heard()
-            if (h > 0 && h != p.head) {
-                p.head = h
-                p.clock.told(h.toDouble() - way * p.rate * p.pace, now)
-            }
-        }
-        return p.lips.at(p.clock.at(now, queued))
-    }
+    /** Which sample leaves the loudspeaker now, see [OutputClock]. After [finish] the last ones are still on their way. */
+    private fun Playing.now(): Double = clock.at(if (cut != 0L) cut else System.nanoTime(), queued, takeIf { track === this@Speaker.track })
 
+    /** How the mouth looks at this moment, by the sound that has left the loudspeaker. */
+    fun mouth(): Mouth = playing?.takeIf { it.track === track }?.let { it.lips.at(it.now()) } ?: Mouth.CLOSED
+
+    override val given: Double get() = playing?.let { it.before + it.ms(it.queued.toDouble()) } ?: 0.0
+    override val heard: Double get() = playing?.let { it.before + it.ms(it.now()) } ?: 0.0
+    override val delay: Double get() = ways[output] * 1000.0
+    override val sure: Boolean get() = playing?.clock?.sure == true
+    override val lips = Spread()
+
+    /** Changes of the output in the middle of the sounds before this one. */
+    private var moved = 0
+    override val moves: Int get() = moved + (playing?.clock?.moves ?: 0)
+
+    /** Cuts off whatever is playing. */
     fun close() {
+        if (track != null) playing?.cut = System.nanoTime()
+        release()
+    }
+
+    private fun release() {
         val t = synchronized(this) { track.also { track = null } }
         if (t != null) {
             runCatching { t.pause() }
@@ -293,10 +307,10 @@ class Speaker {
         }
     }
 
-    companion object {
-        /** Seconds between what the player has taken and what is heard, as it was last measured on the present route. */
-        @Volatile var way = 0.05f
-            private set
+    private companion object {
+        /** How long the sound is on its way on each kind of output, and the kind it took last: the same for everybody on this phone. */
+        val ways = Ways()
+        @Volatile var output = 0
     }
 }
 

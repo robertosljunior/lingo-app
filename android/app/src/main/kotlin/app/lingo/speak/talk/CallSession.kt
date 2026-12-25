@@ -240,6 +240,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                 withContext(NonCancellable) {
                     deaf()
                     stage.hush()
+                    stage.clock.summary().forEach(BlackBox::note)
                     partner?.close()
                     kit.calling.compareAndSet(view.value.sessionId, 0L)
                     // Another call may have begun while this one was ending: the place, the sound and the models are its own now.

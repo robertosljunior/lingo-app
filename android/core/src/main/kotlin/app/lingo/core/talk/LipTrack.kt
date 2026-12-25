@@ -83,19 +83,43 @@ class Beat(private val every: Long = 1_000_000_000L / 30) {
     }
 }
 
-/** How evenly the pictures came: a count for every millisecond between two of them, without keeping each. */
-class Evenness {
-    private val counts = IntArray(301)
-    private var last = Long.MIN_VALUE
-    var pictures = 0
+/** How often each number of milliseconds came, without keeping every one of them. What is longer than [most] counts as that. */
+class Spread(private val most: Int = 300) {
+    private val counts = IntArray(most + 1)
+    var size = 0
         private set
 
     @Synchronized
-    fun shown(nanos: Long) {
-        if (last != Long.MIN_VALUE) {
-            counts[((nanos - last) / 1_000_000).coerceIn(0, 300).toInt()]++
-            pictures++
+    fun add(ms: Int) {
+        counts[ms.coerceIn(0, most)]++
+        size++
+    }
+
+    /** So many milliseconds or fewer, in the share [q] of all of them. */
+    @Synchronized
+    fun within(q: Float): Int {
+        var left = (size * q).toInt().coerceAtLeast(1)
+        for (ms in counts.indices) {
+            left -= counts[ms]
+            if (left <= 0) return ms
         }
+        return 0
+    }
+
+    /** Share of those that took longer than [ms]. */
+    @Synchronized
+    fun later(ms: Int): Float = if (size == 0) 0f else counts.drop(ms + 1).sum() / size.toFloat()
+}
+
+/** How evenly the pictures came: the time between two of them. */
+class Evenness {
+    private val between = Spread()
+    private var last = Long.MIN_VALUE
+    val pictures: Int get() = between.size
+
+    @Synchronized
+    fun shown(nanos: Long) {
+        if (last != Long.MIN_VALUE) between.add(((nanos - last) / 1_000_000).coerceIn(0, 300).toInt())
         last = nanos
     }
 
@@ -106,17 +130,8 @@ class Evenness {
     }
 
     /** So many milliseconds or fewer, in the share [q] of all pictures. */
-    @Synchronized
-    fun within(q: Float): Int {
-        var left = (pictures * q).toInt().coerceAtLeast(1)
-        for (ms in counts.indices) {
-            left -= counts[ms]
-            if (left <= 0) return ms
-        }
-        return 0
-    }
+    fun within(q: Float): Int = between.within(q)
 
     /** Share of the pictures that came later than [ms] after the one before. */
-    @Synchronized
-    fun later(ms: Int): Float = if (pictures == 0) 0f else counts.drop(ms + 1).sum() / pictures.toFloat()
+    fun later(ms: Int): Float = between.later(ms)
 }

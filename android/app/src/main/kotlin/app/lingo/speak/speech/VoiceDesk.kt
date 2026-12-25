@@ -127,7 +127,15 @@ class VoiceDesk(
             }
             BlackBox.note(said.toString())
         },
+        cold = ::sleeps,
     )
+
+    /** Whether this kind of voice has to be opened before it can say anything. */
+    private fun sleeps(e: Engine): Boolean = when (e) {
+        Engine.PIPER, Engine.POCKET -> !voices.loaded
+        Engine.PHONON -> !phonons.loaded
+        else -> others[e]?.awake == false
+    }
 
     /** How the learner's own name is written for the voices that read letters; those that read a list learn it by themselves. */
     @Volatile private var written: Map<String, String> = emptyMap()
@@ -137,7 +145,7 @@ class VoiceDesk(
     /** On a phone that makes sound more slowly than it is heard, the first pieces wait for the next ones, see [HeadStart]. */
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said {
         val who = choose(line).ability
-        cold = who.engine.takeIf { if (it == Engine.PHONON) !phonons.loaded else others[it]?.awake == false }
+        cold = who.engine.takeIf(::sleeps)
         val start = HeadStart((if (who.streams) usually(who.engine) else null) ?: 0f, HeadStart.seconds(line.text, line.pace), onChunk)
         val said = speaking.say(line, start::take)
         start.rest()
