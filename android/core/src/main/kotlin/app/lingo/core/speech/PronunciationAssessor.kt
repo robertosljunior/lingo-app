@@ -37,6 +37,9 @@ class PronunciationAssessor(
     private class Unit(val token: SpokenToken, val word: String, val variants: List<Variant>, val known: Boolean) {
         var pick = 0
         val sounds: List<Sound> get() = variants[pick].pronunciation.sounds
+
+        /** What stands at place [k] in the other good ways of saying the word that differ from this one nowhere else: "been" with the vowel of "seen", "often" with its T. */
+        fun others(k: Int): Set<Phone> = variants.map { it.pronunciation.sounds }.filter { v -> v.size == sounds.size && v[k].phone != sounds[k].phone && v.indices.all { it == k || v[it].phone == sounds[it].phone } }.map { it[k].phone }.toSet()
     }
 
     fun assess(
@@ -92,7 +95,7 @@ class PronunciationAssessor(
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
         // Where two sounds of English meet, the one is as right as the other. Over a pause nothing meets.
         fun then(i: Int): Phone? = if (i + 1 < seq.size && !spans[i].isEmpty && !spans[i + 1].isEmpty && (spans[i + 1].start - spans[i].end) * post.frameMs < PAUSE_MS) sounds[i + 1].phone else null
-        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> Meeting.twins(u.word, u.sounds, i - starts[wordOf[i]], then(i)) } }
+        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> (i - starts[wordOf[i]]).let { k -> Meeting.twins(u.word, u.sounds, k, then(i)) + u.others(k) } } }
         fun doubled(i: Int) = i + 1 < seq.size && wordOf[i + 1] != wordOf[i] && Meeting.doubled(sounds[i].phone, sounds[i + 1].phone)
         val other = seq.indices.map { i -> Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) } }
         // Either ear will do: the one that knows the text writes "have to" with a V, whatever was said.

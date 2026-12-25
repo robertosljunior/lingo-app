@@ -318,6 +318,17 @@ class TracksTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** What the app takes for right when both ears hear it is right when only one does: "been" as in "seen", "again" as in "rain", "bath" with the vowel of "father". */
+    @Test
+    fun anotherGoodWayIsGoodForEitherEar() {
+        val wrong = listOf(
+            "I have been there." to "AY | HH AE V | B IY N | DH EH R", "Say it again now." to "S EY | IH T | AH G EY N | N AW", "I need a bath now." to "AY | N IY D | AH | B AA TH | N AW",
+            "Get a better job now." to "G EH T | AH | B EH D ER | JH AA B | N AW", "They were not here." to "DH EY | W AH | N AA T | HH IY R",
+        ).map { (t, s) -> blamed(t, s, first = Spoken.plainly(t)) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("; "), wrong.isEmpty())
+        assertTrue("nobody says “ship” like that", blamed("The ship is here.", "DH AH | SH IY P | IH Z | HH IY R", first = Spoken.plainly("The ship is here.")).isNotEmpty())
+    }
+
     /** The same change where nothing calls for it is a slip still, and "thin" was never a way of saying "thing". */
     @Test
     fun whatGivesWayDoesSoForAReason() {
