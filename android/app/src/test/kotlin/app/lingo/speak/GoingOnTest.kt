@@ -61,7 +61,6 @@ class GoingOnTest {
     fun someone() {
         allowMicrophone()
         World.enter()
-        everythingIsHere()
         ana = runBlocking { newProfile() }
     }
 

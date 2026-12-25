@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
@@ -38,6 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * How far it is from the first screen to the first sentence, whatever is waiting there, and what a finished exercise offers next
@@ -45,6 +47,10 @@ import org.robolectric.RuntimeEnvironment
  * the finger and counted: a tap, and a scroll when what has to be touched is not in sight. What waits is one tap away (P2-03).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(
+    shadows = [PretendVoice::class, PretendSpeaker::class, PretendEars::class, PretendAmbience::class, PretendMind::class, PretendTalk::class],
+    instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
+)
 class WayInTest(private val name: String, private val letters: Float) {
     /** Whatever waits for the database goes on where the screen lives, as on a phone: only there may another screen be opened. */
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
@@ -62,6 +68,7 @@ class WayInTest(private val name: String, private val letters: Float) {
     fun someone() {
         RuntimeEnvironment.setFontScale(letters)
         allowMicrophone()
+        World.enter()
         everythingIsHere()
         who = runBlocking { newProfile(name) }
         kit.senses = PretendSenses(kit)
@@ -69,7 +76,11 @@ class WayInTest(private val name: String, private val letters: Float) {
 
     private fun about(text: String): SemanticsMatcher = hasText(text, substring = true) or hasContentDescription(text, substring = true)
     private fun seen(text: String) = ui.onAllNodes(about(text)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = try {
+        ui.waitUntil(20_000) { seen(text) }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("“$text” does not come. The screen says ${ui.texts()}", e)
+    }
 
     /** All of it, and not under the bar at the bottom, unless it belongs there. */
     private fun SemanticsNodeInteraction.inSight(): Boolean = fetchSemanticsNode().let { n -> n.config.contains(SemanticsProperties.Selected) || n.boundsInRoot.height >= n.size.height - 1 && n.boundsInRoot.bottom <= floor() }

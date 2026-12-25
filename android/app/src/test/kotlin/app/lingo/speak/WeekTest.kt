@@ -81,7 +81,7 @@ class WeekTest {
     }
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
     private fun due(i: Int, at: Long = 1, last: Long = 0) = ReviewRow(profileId = ana.id, kind = ReviewKind.SENTENCE, text = bank[i].english, due = at, last = last, reviews = if (last > 0) 2 else 0, stability = if (last > 0) 6.0 else 0.0, difficulty = if (last > 0) 5.0 else 0.0)
     private fun past(ago: Int, outcome: Double, said: String, better: String? = null, sentence: String? = null, skill: String = "grm.past") =
         EvidenceRow(profileId = ana.id, sessionId = null, skillId = skill, outcome = outcome, weight = 0.9, setting = Setting.CONVERSATION, atMillis = now - ago * day, said = said, better = better, sentence = sentence)

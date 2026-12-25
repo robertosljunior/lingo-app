@@ -151,6 +151,8 @@ object World : VoiceMeter {
         clear()
         Kit::class.java.getDeclaredField("listener\$delegate").apply { isAccessible = true }.set(kit, lazyOf(Listener(World) { Mic() }))
         File(kit.app.filesDir, "mic").apply { deleteRecursively() }.apply { if (headphones) { mkdirs(); File(this, "headphones").writeText("") } }
+        // Voices made from a recording unpack a part of themselves next to the rest, which is not here.
+        File(kit.app.filesDir, "models/voices/pocket").mkdirs()
         for (l in listOf("british", "american")) File(kit.app.filesDir, "models/voices/$l/lexicon.txt").apply { parentFile!!.mkdirs(); writeText("") }
         memory(low = false)
         kit.senses = PretendSenses(kit)

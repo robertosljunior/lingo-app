@@ -85,6 +85,8 @@ private fun Pages() {
     KeepAwake(nav)
     val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
     val still = LocalStill.current
+    // Whoever hangs up with two quick taps finds the tabs under the second one: it opens none of them.
+    val ready = settled(onTab)
     Scaffold(
         containerColor = L.c.bg,
         bottomBar = {
@@ -94,7 +96,7 @@ private fun Pages() {
                     tabs.forEach { t ->
                         val on = here?.hasRoute(t.route::class) == true
                         NavigationBarItem(
-                            selected = on, onClick = { nav.tab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label, style = T.small) },
+                            selected = on, onClick = { if (ready()) nav.tab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label, style = T.small) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = L.c.accent, selectedTextColor = L.c.ink, indicatorColor = L.c.accentSoft, unselectedIconColor = L.c.soft, unselectedTextColor = L.c.soft),
                         )
                     }
@@ -174,13 +176,10 @@ fun settled(what: Any?): () -> Boolean {
     return done::get
 }
 
-/** Whoever hangs up with two quick taps finds the tabs under the second one: it opens none of them. */
-fun NavHostController.tab(route: Any) {
-    if (settled) navigate(route) {
-        popUpTo(graph.startDestinationId) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+fun NavHostController.tab(route: Any) = navigate(route) {
+    popUpTo(graph.startDestinationId) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
 }
 
 /** A page of a tab. What the [bar] at the bottom has taken, the keyboard does not take again. */

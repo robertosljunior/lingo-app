@@ -98,7 +98,8 @@ fun NavHostController.call(s: Scenario) = go(ringing(s))
 fun HomeScreen(p: Profile, nav: NavHostController) {
     val kit = LocalKit.current
     val scope = rememberCoroutineScope()
-    val days by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(emptyList())
+    val read by remember(p.id) { kit.dao.days(p.id) }.collectAsStateWithLifecycle(null)
+    val days = read.orEmpty()
     var turn by remember { mutableIntStateOf(0) }
     // What was promised for tomorrow is there when tomorrow comes, also if the app has been open all night.
     var now by remember { mutableLongStateOf(kit.clock()) }
@@ -151,8 +152,14 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 BigButton("Baixar agora", Modifier.fillMaxWidth(), Icons.Download) { nav.go(Models) }
             }
         }
-        val goesOn = waiting?.filterIsInstance<NextUp.GoOn>()?.firstOrNull { it.what.kind == Begun.Kind.CALL }?.what?.id
-        val lost = if (waiting == null) emptyList() else interrupted.filter { it.id.toString() != goesOn }
+        // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
+        val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(null)
+        // Everything comes at once: what is still being read may not push away what a finger is about to touch.
+        val told = news ?: return@Column
+        val all = waiting ?: return@Column
+        if (plan.isEmpty() || read == null) return@Column
+        val goesOn = all.filterIsInstance<NextUp.GoOn>().firstOrNull { it.what.kind == Begun.Kind.CALL }?.what?.id
+        val lost = interrupted.filter { it.id.toString() != goesOn }
         lost.firstOrNull()?.let { s ->
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
                 Text(if (lost.size == 1) "A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório" else "${lost.size} ligações ficaram sem relatório", style = T.strong, color = L.c.ink)
@@ -165,24 +172,21 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             }
         }
         // One thing in front, always for the same reason, see [NextUp]. The others wait below it, and are smaller.
-        val front = waiting?.first()
+        val front = all.first()
         val call = plan.filterIsInstance<PlanItem.Call>().firstOrNull()?.scenario
         when (front) {
-            null -> Unit
             is NextUp.GoOn -> interrupted.firstOrNull { front.what.kind == Begun.Kind.CALL && it.id.toString() == front.what.id }?.let { s ->
                 CutCard(front.what, s, Modifier.padding(top = 20.dp), onReport = { kit.desk.take(p, s.id); nav.go(Report(s.id, true)) }) { nav.go(CallRoute(s.scenarioJson!!, s.id)) }
             } ?: GoOnCard(front.what, Modifier.padding(top = 20.dp)) { nav.go(Lesson(front.what.id)) }
             is NextUp.Review -> ReviewCard(p, front.due, now, Modifier.padding(top = 20.dp)) { nav.go(Review) }
             NextUp.New -> if (call != null) CallCard(call, Modifier.padding(top = 20.dp), onCall = { nav.call(call) }, onOther = { turn++ })
         }
-        // Whoever talked here before an update may never find out what is new; whoever is new finds everything new.
-        val news by remember(p.id) { kit.settings.news(p.id) }.collectAsStateWithLifecycle(NEWS)
-        if (news < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, news, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
-        val later = waiting.orEmpty().drop(1)
+        if (told < NEWS && days.any { it.calls > 0 && it.epochDay < today }) News(p.isChild, told, Modifier.padding(top = 20.dp)) { scope.launch { kit.settings.setNews(p.id, NEWS) } }
+        val later = all.drop(1)
         val open = (front as? NextUp.GoOn)?.what?.id
         val lessons = plan.filterIsInstance<PlanItem.Lesson>().filter { it.moduleId == null || it.moduleId != open }
-        if (front != null && plan.isNotEmpty() && (later.isNotEmpty() || lessons.isNotEmpty())) Section(if (front == NextUp.New) "Para você, hoje" else "Depois")
-        if (front != null && plan.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (later.isNotEmpty() || lessons.isNotEmpty()) Section(if (front == NextUp.New) "Para você, hoje" else "Depois")
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             later.forEach { x ->
                 when (x) {
                     is NextUp.GoOn -> interrupted.firstOrNull { x.what.kind == Begun.Kind.CALL && it.id.toString() == x.what.id }?.let { s ->
@@ -198,7 +202,7 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
                 Row1(Icons.School, item.skill.title, item.skill.problem, "${item.minutes} min") { scope.launch { nav.go(Lesson(item.moduleId ?: kit.study.lessonFor(p, item.skill, item.slips))) } }
             }
         }
-        if (front == NextUp.New && plan.isNotEmpty() && lessons.isEmpty()) {
+        if (front == NextUp.New && lessons.isEmpty()) {
             Text("Depois da primeira conversa eu já sei o que te ensinar.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp))
         }
         Spacer(Modifier.height(28.dp))
@@ -241,7 +245,8 @@ private fun ReviewCard(p: Profile, due: Int, now: Long, modifier: Modifier = Mod
     Panel(modifier, color = L.c.accentSoft) {
         Text("Voltou hoje, como combinado", style = T.label, color = if (L.c.dark) L.c.ink else L.c.accent)
         Text(if (due == 1) "Uma frase para dizer de novo" else "$due frases para dizer de novo", style = T.title, modifier = Modifier.padding(top = 4.dp))
-        first?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp)) }
+        // Two lines from the beginning: the button below stays where it is when the sentence comes.
+        Text(first.orEmpty(), style = T.body, color = L.c.soft, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         BigButton("Dizer de novo", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Again, onClick = onClick)
     }
 }

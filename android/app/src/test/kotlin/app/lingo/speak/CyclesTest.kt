@@ -80,6 +80,18 @@ private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.Andr
         wait(what)
         ui.waitForIdle()
         bring(what)
+        // What the database still brings may push it away: the finger waits until it stands still, as an eye does.
+        var stands = 0
+        var was = ui.onAllNodes(what).onFirst().fetchSemanticsNode().positionInRoot
+        while (stands < 3) {
+            Thread.sleep(15)
+            ui.mainClock.advanceTimeByFrame()
+            ui.waitForIdle()
+            bring(what)
+            val now = ui.onAllNodes(what).onFirst().fetchSemanticsNode().positionInRoot
+            if (now == was) stands++ else stands = 0
+            was = now
+        }
         val at = ui.onAllNodes(what).onFirst().fetchSemanticsNode().boundsInRoot.center
         val before = look()
         ui.mainClock.autoAdvance = false
@@ -267,6 +279,8 @@ class CyclesTest {
             finger.wait(hasText("seu inglês", substring = true))
             finger.tapsTwice(button("Continuar"))
             finger.wait(hasText("gosta de falar", substring = true))
+            // The options have looked at the files again, and there are none here.
+            everythingIsHere()
             finger.tapsTwice(button("Pronto"))
             finger.wait(hasText("Bia$i"))
             finger.tapsTwice(button("Perfil e opções"))
@@ -279,7 +293,8 @@ class CyclesTest {
     @Test
     fun aPhoneThatDies() = runBlocking {
         val r = Random(8)
-        val m = lesson(ana, "snd.th-1", "O TH de “think”", 10)
+        // One after the other: what is finished makes room for the next.
+        var m = lesson(ana, "snd.th-0", "O TH de “think”", 10)
         var said = 0
         var points = 0
         var lessons = 0
@@ -301,8 +316,9 @@ class CyclesTest {
                 }
             }
             said += written
-            assertEquals("time ${i + 1}", said, kit.dao.allEvidence(ana.id).size)
-            assertEquals("time ${i + 1}", (at + written) % m.steps.size, kit.dao.module(m.id)!!.nextStep)
+            assertEquals("time ${i + 1}: every answer counts, and once", said, kit.dao.allEvidence(ana.id).size)
+            assertEquals("time ${i + 1}: it goes on from there", (at + written) % m.steps.size, kit.dao.module(m.id)!!.nextStep)
+            if (at + written == m.steps.size) m = lesson(ana, "snd.th-${i + 1}", "O TH de “think”", 10)
         }
         assertEquals(Triple(points, said * 1000L, lessons), kit.dao.daysNow(ana.id).let { d -> Triple(d.sumOf { it.xp }, d.sumOf { it.speakingMs }, d.sumOf { it.lessons }) })
         assertEquals(lessons, kit.dao.allSessions(ana.id).size)
@@ -347,11 +363,15 @@ class CallCyclesTest {
         val finger = NervousFinger(ui)
         val from = System.nanoTime()
         ui.show { Shell() }
-        repeat(CYCLES) {
-            finger.tapsTwice(button("Atender"))
-            finger.wait(hasText("Chamando", substring = true))
-            finger.tapsTwice(button("Desligar"))
-            finger.wait(hasText("falando hoje", substring = true))
+        repeat(CYCLES) { i ->
+            try {
+                finger.tapsTwice(button("Atender"))
+                finger.wait(hasText("Chamando", substring = true))
+                finger.tapsTwice(button("Desligar"))
+                finger.wait(hasText("falando hoje", substring = true))
+            } catch (e: AssertionError) {
+                throw AssertionError("time ${i + 1}: ${e.message} ${World.notes()}", e)
+            }
         }
         ui.waitUntil(30_000) { kit.calling.value == 0L }
         runBlocking {

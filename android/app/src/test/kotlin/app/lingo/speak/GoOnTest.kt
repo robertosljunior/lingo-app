@@ -129,6 +129,20 @@ class GoOnTest {
         assertEquals(0, kit.dao.openSittings().size)
     }
 
+    /** Somebody opens it once more after it was done, says two sentences and leaves: they count, and nothing waits on the first screen. */
+    @Test
+    fun aLessonThatIsDoneOnceMore() = runBlocking {
+        val m = lesson(ana)
+        kit.study.finishLesson(ana, m, evidence(4), List(4) { 80 }, 16_000, emptySet(), 500)
+        assertEquals("from its beginning", 0, kit.study.lessonAt(ana, m.id)!!.second)
+        kit.study.keepLesson(ana, m, 900, draft(2, 2))
+        kit.study.leaveLesson(ana, m, 900)
+        assertEquals(6, kit.dao.allEvidence(ana.id).size)
+        assertEquals(24_000L, kit.dao.daysNow(ana.id).single().speakingMs)
+        assertEquals(0, kit.study.lessonAt(ana, m.id)!!.second)
+        assertTrue(waiting(ana).none { it is NextUp.GoOn })
+    }
+
     @Test
     fun aFinishedLessonIsNotBegunAgain() = runBlocking {
         val m = lesson(ana)
@@ -214,7 +228,7 @@ class GoOnTest {
     // -- with the fingers -------------------------------------------------------------------------
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
     private fun tap(text: String) {
         ui.waitUntil(20_000) { ui.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()

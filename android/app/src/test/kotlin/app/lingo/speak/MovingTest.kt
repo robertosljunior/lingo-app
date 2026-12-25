@@ -65,7 +65,7 @@ class MovingTest {
     }
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
     private fun touchable(text: String) = hasText(text) and hasClickAction()
 
     /** Where a sentence stands, from left to right; null when it is not on the screen at all. The words are asked for in Portuguese: only the step itself has them. */

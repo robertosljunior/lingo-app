@@ -7,8 +7,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
@@ -126,6 +130,16 @@ fun allowMicrophone() = shadowOf(ApplicationProvider.getApplicationContext<Lingo
 /** Shows a screen of the app as the phone would. */
 fun AndroidComposeTestRule<*, out ComponentActivity>.show(theme: ThemeChoice = ThemeChoice.LIGHT, content: @Composable () -> Unit) = setContent {
     CompositionLocalProvider(LocalKit provides kit) { LingoTheme(theme, content) }
+}
+
+/** Every text on the screen, for whoever waits in vain. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.texts(): List<String> = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString(" ") { it.text }.take(60) }
+
+/** Until [text] is somewhere on the screen. In vain it says what is there instead. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.waitFor(text: String, seconds: Int = 20) = try {
+    waitUntil(seconds * 1000L) { onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+} catch (e: ComposeTimeoutException) {
+    throw AssertionError("“$text” does not come. The screen says ${texts()}", e)
 }
 
 /** Keeps a picture of the screen for people to look at; tests never compare them. */
