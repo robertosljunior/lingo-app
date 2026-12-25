@@ -28,6 +28,7 @@ import app.lingo.speak.ui.Shell
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -40,7 +41,7 @@ import org.robolectric.RuntimeEnvironment
 /**
  * How far it is from the first screen to the first sentence, whatever is waiting there, and what a finished exercise offers next
  * (P2-01). The people are those of tools/lab/data/profiles.json: Ana reads ordinary letters, Bia large ones. Every way is walked with
- * the finger and counted: a tap, and a scroll when what has to be touched is not in sight.
+ * the finger and counted: a tap, and a scroll when what has to be touched is not in sight. What waits is one tap away (P2-03).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class WayInTest(private val name: String, private val letters: Float) {
@@ -86,6 +87,7 @@ class WayInTest(private val name: String, private val letters: Float) {
         ui.waitForIdle()
     }
 
+    private fun oneTap() = assertEquals("one tap, and nothing to look for", 1 to 0, taps to scrolls)
     private fun told(way: String, next: String = "") = println("WAY $name, letters $letters: $way: $taps taps, $scrolls scrolls${if (next.isEmpty()) "" else "; then: $next"}").also { taps = 0; scrolls = 0 }
 
     /** Everything that can be touched now, as it is read. */
@@ -137,6 +139,7 @@ class WayInTest(private val name: String, private val letters: Float) {
         wait("Atender")
         ui.shot("caminho-hoje-novo-$name")
         tap("Atender", hasText("Atender") and hasClickAction())
+        oneTap()
         told("something new, from the first screen to the ring", buttons().take(6).joinToString(" | "))
     }
 
@@ -147,11 +150,10 @@ class WayInTest(private val name: String, private val letters: Float) {
         ui.show { Shell() }
         wait("Atender")
         ui.shot("caminho-hoje-aula-$name")
-        val here = seen("Continua de onde você parou") || seen("O TH de “think”")
-        if (!here) tap("Praticar")
-        tap("O TH de “think”")
+        tap("Continuar a aula")
         wait("Falar")
-        told("going on with a lesson that was left in the middle; the first screen ${if (here) "shows" else "does not show"} it", buttons().joinToString(" | "))
+        oneTap()
+        told("going on with a lesson that was left in the middle", buttons().joinToString(" | "))
         ui.shot("caminho-aula-$name")
     }
 
@@ -163,11 +165,10 @@ class WayInTest(private val name: String, private val letters: Float) {
         ui.show { Shell() }
         wait("Atender")
         ui.shot("caminho-hoje-revisao-$name")
-        val here = seen("Dizer de novo")
-        if (!here) tap("Praticar")
         tap("Dizer de novo")
         wait("Falar")
-        told("the review of one sentence; the first screen ${if (here) "shows" else "does not show"} it", buttons().joinToString(" | "))
+        oneTap()
+        told("the review of one sentence", buttons().joinToString(" | "))
         ui.shot("caminho-revisao-$name")
         kit.senses = PretendSenses(kit, Said(kit.knowledge.sentences.sentences.filter { it.words in 4..6 }[20].english, 90))
         tap("Falar")
@@ -199,9 +200,7 @@ class WayInTest(private val name: String, private val letters: Float) {
         val m = lesson(next = 3)
         kit.senses = PretendSenses(kit, Said(m.steps[3].text, 92))
         ui.show { Shell() }
-        wait("Atender")
-        if (!seen("O TH de “think”")) tap("Praticar")
-        tap("O TH de “think”")
+        tap("Continuar a aula")
         wait("Falar")
         tap("Falar")
         wait("Seguir")
