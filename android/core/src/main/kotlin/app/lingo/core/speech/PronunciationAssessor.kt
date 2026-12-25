@@ -290,9 +290,10 @@ class PronunciationAssessor(
     }
 
     /**
-     * Whether the vowel that was added stands right at sound [i] and is as short as Portuguese makes it: "eschool", "plastic-uh … cup". Somebody who
-     * thinks puts one between two words as well: the "uh" that comes a moment later, or that a consonant runs into and that is held until the next
-     * word comes, "kept-uhhh the". That is no support vowel, and no mistake.
+     * Whether the vowel that was added belongs to sound [i], as in "eschool", "bigui" and "plastic-uh … cup". Somebody who thinks puts one between two words as
+     * well: the "uh" that comes a moment later, or that a consonant runs into and that is held until the next word comes, "kept-uhhh the". That is no
+     * support vowel, and no mistake. Only "uh" and "eh" are said like that, and only after a word does their length tell the one from the other: before an S
+     * it does not (tools/lab/thinking.py).
      */
     private fun attached(i: Int, where: SoundResult.ExtraVowel, seq: IntArray, ratios: CtcRatios, post: PhonePosteriors, pitch: PitchTrack, witness: Witness?): Boolean {
         val after = where == SoundResult.ExtraVowel.AFTER
@@ -307,7 +308,7 @@ class PronunciationAssessor(
         val near = ((if (after) own.start - mine.end else mine.start - own.end) * post.frameMs).toInt()
         val held = held(own, from, until, pitch, post.frameMs)
         witness?.lasts(i, vowel, near, held, ((if (after) until - own.end else own.start - from) * post.frameMs).toInt())
-        return near < PAUSE_MS && held < THINKING_MS
+        return near < PAUSE_MS && !(after && vowel in thinking && held >= THINKING_MS)
     }
 
     /**
@@ -351,9 +352,12 @@ class PronunciationAssessor(
         /** What a support vowel leaves of the sound it leans on, when the word is marked. */
         private const val EXTRA_VOWEL = 0.8
         internal const val HARDER = 1.5
+        /** What "uh" and "eh" are made of. A long "big-ee" is nobody thinking. */
+        private val thinking = setOf(Phone.AH, Phone.EH)
+
         /**
-         * The vowel that Portuguese puts in is short. From here on it is somebody thinking: one "uh" in five was taken for such a vowel, and with this
-         * limit it is one in sixteen (tools/lab/thinking.py, 1,221 of them in the AMI meetings).
+         * The vowel that Portuguese puts after a word is short. From here on it is somebody thinking: one "uh" in five was taken for such a vowel, and with
+         * this limit it is one in fourteen (1,221 of them in the AMI meetings).
          */
         private const val THINKING_MS = 200
 

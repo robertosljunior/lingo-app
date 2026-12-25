@@ -65,7 +65,14 @@ class Thinking(unittest.TestCase):
         with open(out) as f:
             r = json.load(f)["uh, silence, natives"]
         self.assertEqual((1, 0.0, 100.0), (r["places"], r["told %"]["200"], r["told %"]["300"]), "the uh was held for 260 ms")
-        self.assertEqual([260] * 5, r["held"], "what follows another word, or the cut, is another matter")
+        self.assertEqual({"after a word": [260] * 5}, r["held"], "what follows another word, or the cut, is another matter")
+
+    def test_the_length_is_asked_only_where_it_tells_something(self):
+        long = lambda place, vowel: T.suspects({"sounds": ["S 90 GOOD -", "K 90 GOOD -"], "lasts": [f"{place} {vowel} 60 400 60"]})[0]  # noqa: E731
+        self.assertFalse(T.told(long(1, "AH"), 200), "somebody thinks")
+        self.assertTrue(T.told(long(1, "IY"), 200), "nobody thinks with an ee")
+        self.assertTrue(T.told(long(0, "EH"), 200), "eschool")
+        self.assertFalse(T.told(T.suspects({"sounds": ["S 90 GOOD -", "K 90 GOOD -"], "lasts": ["0 AH 260 60 60"]})[0], 200), "too far away to be a part of the word")
 
 
 if __name__ == "__main__":

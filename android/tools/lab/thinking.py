@@ -157,13 +157,17 @@ def wanted(folder):
             yield items[r["id"]], r
 
 
+Vowel = collections.namedtuple("Vowel", "place vowel near held quiet before")
+
+
 def suspects(word):
-    """(place, vowel, how near, how long held, how far the next sound) of each vowel that nobody asked for."""
-    return [(int(k), v, int(n), int(h), int(q)) for k, v, n, h, q in (s.split() for s in word.get("lasts") or [])]
+    """Each vowel that nobody asked for: how near it stood, for how long it was held, how far the next sound was, in milliseconds; and whether it stood before the word."""
+    return [Vowel(int(k), v, int(n), int(h), int(q), k == "0" and len(word["sounds"]) > 1) for k, v, n, h, q in (s.split() for s in word.get("lasts") or [])]
 
 
 def told(s, limit):
-    return s[2] < 1000 * PAUSE and s[3] < limit
+    """As PronunciationAssessor.attached has it: the length is only asked of an "uh" or "eh" after a word."""
+    return s.near < 1000 * PAUSE and (s.before or s.vowel not in ("AH", "EH") or s.held < limit)
 
 
 def read(out, folders):
@@ -176,11 +180,11 @@ def read(out, folders):
                 continue
             # A piece was cut out of a longer sentence: what is heard before its first word and after its last one belongs to the neighbours.
             last = len(row["words"]) - 1
-            edge = lambda w, word, s: item["kind"] == "talk" and (w == 0 and s[0] == 0 and len(word["sounds"]) > 1 or w == last and s[0] == len(word["sounds"]) - 1)  # noqa: B023, E731
-            here = [s for w, word in enumerate(row["words"]) for s in suspects(word) if not edge(w, word, s) and (item["kind"] != "talk" or item["what"] == "plain" or w - item["at"] in (0, 1))]
+            edge = lambda w, s: item["kind"] == "talk" and (w == 0 and s.before or w == last and not s.before)  # noqa: B023, E731
+            here = [s for w, word in enumerate(row["words"]) for s in suspects(word) if not edge(w, s) and (item["kind"] != "talk" or item["what"] == "plain" or w - item["at"] in (0, 1))]
             groups[kind].append((item, last if item["kind"] == "talk" else last + 1, here))
             vowels[kind] += here
-    print("of each hundred places, at how many a vowel would be told of, if everything held for less than so many milliseconds counted:")
+    print("of each hundred places, at how many a vowel would be told of, if an uh after a word counted when it was held for less than so many milliseconds:")
     print(f"{'':28s} {'places':>7s} {'refused':>7s} | " + " ".join(f"{l if l < 9999 else 'any':>6}" for l in LIMITS))
     for kind, rows in sorted(groups.items()):
         judged = [r for r in rows if r[1]]
@@ -191,13 +195,13 @@ def read(out, folders):
         print(f"{kind:28s} {n:7d} {len(rows) - len(judged):7d} | " + " ".join(f"{s:6.2f}" for s in share))
     print("\nfor how long those vowels were held, 10/25/50/75/90%, and which ones they were:")
     for kind, v in sorted(vowels.items()):
-        near = [s for s in v if s[2] < 1000 * PAUSE]
-        if near:
-            res[kind]["held"] = [int(x) for x in np.percentile([s[3] for s in near], (10, 25, 50, 75, 90))]
-            before = [s for s in near if s[4] >= 1000 * PAUSE]
-            print(f"{kind:28s} {len(near):5d} near a word: {res[kind]['held']}; {len(before)} of them before a pause: {[int(x) for x in np.percentile([s[3] for s in before], (10, 25, 50, 75, 90))] if before else '-'}; {dict(collections.Counter(s[1] for s in near).most_common())}")
+        for where, before in (("after a word", False), ("before one", True)):
+            near = [s for s in v if s.near < 1000 * PAUSE and s.before == before]
+            if near:
+                res[kind].setdefault("held", {})[where] = held = [int(x) for x in np.percentile([s.held for s in near], (10, 25, 50, 75, 90))]
+                print(f"{kind:28s} {len(near):5d} {where:12s}: {held}; {dict(collections.Counter(s.vowel for s in near).most_common())}")
     print("\nthe length by the notes and as it was measured here:")
-    pairs = [(item["length"], s[3]) for kind, rows in groups.items() if kind.startswith("uh") for item, _, here in rows for s in here if told(s, 9999)]
+    pairs = [(item["length"], s.held) for kind, rows in groups.items() if kind.startswith("uh") for item, _, here in rows for s in here if told(s, 9999)]
     if len(pairs) > 2:
         a = np.array(pairs, float)
         print(f"{len(a)} of them; median {np.median(a[:, 0]):.0f} and {np.median(a[:, 1]):.0f} ms, correlation {np.corrcoef(a.T)[0, 1]:.2f}")
