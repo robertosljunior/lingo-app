@@ -1,0 +1,211 @@
+package app.lingo.core.floor
+
+import app.lingo.core.TestData
+import app.lingo.core.people.People
+import app.lingo.core.scenario.GroupScene
+import app.lingo.core.scenario.Join
+import app.lingo.core.speech.SpokenText
+import app.lingo.core.talk.Cue
+import app.lingo.core.talk.GroupTalk
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The scenes of the app, played by people who listen to each other. */
+class DirectorTest {
+    private val stores = TestData.groups.scenes.first { it.situation.title == "Uma loja primeiro" }
+    private val answers = listOf(
+        "Yes, I think so.", "No, I don't like it.", "I'd pick the small one, because it's cheaper.", "The big one downtown.", "What do you think?", "Let's start next Monday.", "It's a good idea.", "I don't understand.", "Can you repeat, please?",
+        "Give me a second.", "Can we skip this one?", "My brother is very funny and we always play together after school.", "I am sad today.", "I love it!", "We should wait.", "Twelve thousand is too much.",
+    )
+
+    private class Call(val scene: GroupScene, cast: List<String>, seed: Int, can: Can = Can(), sounds: Boolean = true, temper: Temper? = null, mode: Mode = scene.mode, child: Boolean = false) {
+        val people = cast.map { People[it] }
+        val ideas = Ledger()
+        val talk = GroupTalk(scene, people, "Caio", Random(seed), TestData.meaning, ideas, directed = true)
+        val floor = Floor(cast, mode, child, agreed = true, can = can, ideas = ideas)
+        private val some = if (sounds) cast.flatMap { p -> listOf(Sound(p, Act.LISTEN, "$p-mm", 320), Sound(p, Act.LISTEN, "$p-yeah", 280), Sound(p, Act.LAUGH, "$p-ha", 400)) } else emptyList()
+        val director = Director(people, "Caio", floor, Repartee(people, "Caio", scene.matters, some, Random(seed + 1)) { temper ?: Temper.of(it) }, can, scene.situation.words)
+        var over = false
+
+        fun open(): List<Cue> = director.begin().let { talk.open().flatMap(director::add) + director.end() }
+
+        fun hears(text: String): List<Cue> {
+            val lost = talk.lost(text)
+            val r = Understood.of(text, 0.95, director.question ?: talk.settles, lost = lost, people = people)
+            val first = director.heard(r)
+            if (lost || r.wants == Reply.Wants.HELP) return directed(talk.answer(text))
+            if (!first.goesOn) return first.cues
+            return first.cues + directed(if (first.skips) talk.goOn() else talk.answer(text), begun = true)
+        }
+
+        private fun directed(a: GroupTalk.Answer, begun: Boolean = false): List<Cue> {
+            over = a.ends
+            if (!begun) director.begin()
+            return a.cues.flatMap(director::add) + if (a.ends) director.rest() else director.end()
+        }
+    }
+
+    private fun List<Cue>.words() = filter { it.who != null && it.text.isNotEmpty() }.joinToString("\n") { "${it.who!!.name}: ${it.text}" }
+
+    /** "Good idea, Beto. If we start with one store…" comes from what Beto has said, and is gone when Beto takes it back. */
+    @Test
+    fun theSceneOfThePlan() {
+        val kind = Temper(eager = 0f, doubting = 0f, merry = 0.5f, detail = 0.5f, warm = 1f)
+        val doubter = kind.copy(doubting = 1f)
+        val said = (1..20).map { Call(stores, listOf("marcus", "elena"), it, temper = kind).open().words() }
+        assertTrue(said[0], said.all { "Let's start with one store" in it && it.trimEnd().endsWith("Which store would you pick, Caio?") })
+        assertTrue(said.joinToString("\n\n"), said.all { Regex("Elena: (Good idea, Marcus\\. If we start with one store, we can compare costs|Good call, Marcus\\. We could try the smallest|I like that\\. One store means one team)").containsMatchIn(it) })
+        val against = (1..20).map { Call(stores, listOf("marcus", "elena"), it, temper = doubter, mode = Mode.CASUAL).open().words() }
+        assertTrue(against.joinToString("\n\n"), against.count { Regex("Elena: (I see your point, Marcus|Maybe, Marcus|I'm not so sure)").containsMatchIn(it) } >= 12)
+        assertTrue("the same talk every time", said.toSet().size >= 3)
+
+        // Beto withdraws it: nobody praises a plan that is off, and somebody asks what else there is.
+        val c = Call(stores, listOf("marcus", "elena"), 3, temper = kind)
+        c.director.begin()
+        val marcus = People["marcus"]
+        val lines = listOf(Cue(marcus, "Let's start with one store.", claims = listOf(Proposes("pilot", "start with one store"))), Cue(marcus, "No, forget it. Let's not do that this year.", claims = listOf(Proposes("pilot", "start with one store", yes = false))))
+        val off = (lines.flatMap(c.director::add) + c.director.end()).words()
+        assertFalse(off, Regex("Good idea|Good call|I like that").containsMatchIn(off))
+        assertTrue(off, "instead" in off || "What else" in off)
+    }
+
+    /** What the learner decides is remembered to the end of the call. */
+    @Test
+    fun whatWasDecidedStays() {
+        for (seed in 1..12) {
+            val c = Call(stores, listOf("tom", "priya"), seed)
+            c.open()
+            val all = StringBuilder()
+            for (a in listOf("I'd pick the small one on the corner.", "Because it's cheaper if something goes wrong.", "No, that's okay for a test.", "My friend could help on Saturdays, she is free.", "Let's start on Monday.", "No, that was everything."))
+                all.append(c.hears(a).words()).append('\n')
+            val end = all.toString()
+            assertTrue(end, "So, the small one. Tell us why, Caio." in end)
+            assertTrue(end, "So it's the small one first, and we start on Monday." in end)
+            assertFalse(end, "the big one downtown first" in end || "No test for now" in end)
+        }
+        val c = Call(stores, listOf("tom", "priya"), 4)
+        c.open()
+        val no = listOf("No, I think we should wait.", "I'm worried about the price.", "Yes, that is too much.", "Nobody can help on Saturday.", "Next month.", "No, thank you.").joinToString("\n") { c.hears(it).words() }
+        assertTrue(no, "Okay, no test for now. What worries you about it, Caio?" in no && "No test for now, and we talk about it again next month." in no)
+        assertFalse(no, "So it's" in no)
+    }
+
+    /** The same with nobody directing: the scene remembers by itself, and plays as it is written. */
+    @Test
+    fun aSceneRemembersByItself() {
+        val people = listOf("tom", "priya").map { People[it] }
+        val t = GroupTalk(stores, people, "Caio", Random(2), TestData.meaning)
+        val open = t.open()
+        assertTrue("the written line", open.any { it.text == "Good idea, Tom. If we start with one store, we can compare costs before we expand." })
+        assertTrue(open.none { it.murmur != null || it.act != null })
+        assertTrue(t.answer("The big one downtown, I think.").cues.any { it.text == "So, the big one downtown. Tell us why, Caio." })
+    }
+
+    @Test
+    fun whoComesInTooEarlyGetsTheFloorBack() {
+        var seen = 0
+        for (g in TestData.groups.scenes) for (cast in g.casts) for (seed in 1..4) {
+            val c = Call(g, cast, seed, temper = Temper(eager = 1f, warm = 1f))
+            val r = Random(seed)
+            var cues = c.open()
+            repeat(12) {
+                val i = cues.indexOfFirst { it.act == Act.HOLD }
+                if (i > 0) {
+                    seen++
+                    val cut = cues[i - 1]
+                    val hold = cues[i]
+                    val w = "${g.situation.title}:\n${cues.words()}"
+                    assertTrue(w, cut.act == Act.YIELD && cut.join == Join.OVER && cut.text.endsWith("—") && cut.who != hold.who)
+                    assertTrue(w, SpokenText.words(cut.text).size <= 4)
+                    val over = cues.drop(i).indexOfFirst { it.act == Act.HAND_OVER } + i
+                    assertTrue("nobody was given the floor: $w", over > i && cues[over].who == hold.who)
+                    assertTrue("what the other finished: $w", cues.subList(i + 1, over).any { it.who == hold.who && it.act == null })
+                    val then = cues.drop(over + 1).first { it.text.isNotEmpty() }
+                    assertTrue("they say what they wanted to say, once: $w", then.who == cut.who && then.text.startsWith(cut.text.removeSuffix("—").trim()))
+                    assertEquals("one dispute at a time: $w", 1, cues.count { it.act == Act.HOLD })
+                }
+                if (c.over) return@repeat
+                cues = c.hears(answers.random(r))
+            }
+        }
+        assertTrue("$seen times somebody came in too early", seen > 60)
+    }
+
+    /** Every scene, everybody who plays it, and a learner who says anything at all. */
+    @Test
+    fun everyCallHoldsTogether() {
+        var murmurs = 0
+        var calls = 0
+        for (g in TestData.groups.scenes) for (cast in g.casts) for (seed in 1..3) {
+            val c = Call(g, cast, seed)
+            val r = Random(seed * 31 + cast.hashCode())
+            calls++
+            var cues = c.open()
+            var turns = 0
+            while (true) {
+                val w = "${g.situation.title}, $cast, $seed, turn $turns:\n${cues.words()}"
+                val said = cues.filter { it.text.isNotEmpty() && it.who != null }
+                assertTrue("nothing was said, $w", said.isNotEmpty())
+                assertTrue("a hole, $w", said.none { '{' in it.text || '[' in it.text || "  " in it.text })
+                if (!c.over) assertTrue("nobody asks the learner anything, $w", said.takeLast(4).any { '?' in it.text || "Caio" in it.text || "Go on" in it.text || "Tell us" in it.text })
+                assertTrue("two murmurs in a turn, $w", cues.count { it.murmur != null } <= 1 + cues.map { it.who }.distinct().size)
+                for (q in cues) q.murmur?.let { m ->
+                    murmurs++
+                    val pieces = Clauses.of(q.text)
+                    assertTrue(w, m.who != q.who && m.after in 1 until pieces.size)
+                    assertFalse("a murmur over ${pieces[m.after - 1].next}, $w", Clauses.danger(pieces[m.after - 1].next, setOf("caio") + cast.map { People[it].name.lowercase() }))
+                }
+                assertTrue("nobody presses in ${g.mode}, $w", cues.none { it.act == Act.PRESS } || g.mode == Mode.PRESSURE)
+                if (c.over || turns++ > 40) break
+                cues = c.hears(answers.random(r))
+            }
+            assertTrue("a call that never ends: ${g.situation.title}", c.over)
+        }
+        assertTrue("$murmurs murmurs in $calls calls", murmurs > calls)
+    }
+
+    @Test
+    fun askingForTimeOrToGoOn() {
+        val c = Call(stores, listOf("marcus", "elena"), 5)
+        c.open()
+        val time = c.hears("Give me a second, please.")
+        assertTrue(time.words(), time.single().act == Act.GIVE_TIME)
+        assertNotNull("the question still stands", c.talk.settles)
+        val on = c.hears("The small one.").words()
+        assertTrue(on, "So, the small one." in on)
+        val skipped = c.hears("Can we skip this one?").words()
+        assertTrue(skipped, Regex("(come back to|for later)").containsMatchIn(skipped.lines().first()) && "Who pays for it" in skipped)
+    }
+
+    @Test
+    fun pressureOnlyWhereItWasAskedFor() {
+        val five = TestData.groups.scenes.first { it.situation.title == "Cinco minutos para decidir" }
+        assertEquals(Mode.PRESSURE, five.mode)
+        val c = Call(five, listOf("leila", "elena"), 2)
+        c.open()
+        val beside = "Well, there are many things to think about in this company."
+        c.floor.on(Topic(0, "go"))
+        val first = c.hears(beside)
+        assertTrue(first.words(), first.none { it.act == Act.PRESS })
+        val all = (1..3).flatMap { c.hears(beside) }
+        assertTrue(all.words(), all.count { it.act == Act.PRESS } <= 1)
+        val meeting = Call(five, listOf("leila", "elena"), 2, mode = Mode.MEETING)
+        meeting.open()
+        assertTrue((1..5).flatMap { meeting.hears(beside) }.none { it.act == Act.PRESS })
+    }
+
+    @Test
+    fun withoutSoundsPeopleNod() {
+        val g = TestData.groups.scenes.first { it.situation.title == "O projeto atrasado" }
+        val cues = (1..20).flatMap { Call(g, g.casts.first(), it, sounds = false).open() }
+        assertTrue(cues.mapNotNull { it.murmur }.let { m -> m.isNotEmpty() && m.all { it.clip == null } })
+        val alone = (1..20).flatMap { Call(g, g.casts.first(), it, can = Can(signs = false, sounds = false, overlap = false)).open() }
+        assertTrue("switched off, nobody adds anything", alone.none { it.murmur != null || it.act != null })
+        assertNull(alone.firstOrNull { it.clip != null })
+    }
+}
