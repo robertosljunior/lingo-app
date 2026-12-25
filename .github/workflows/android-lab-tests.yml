@@ -12,6 +12,7 @@ on:
       - "android/tools/lab/rights.py"
       - "android/tools/lab/inner.py"
       - "android/tools/lab/judge.py"
+      - "android/tools/lab/thinking.py"
       - "android/tools/lab/data/speech_sources.json"
       - "android/tools/lab/data/reserved.txt.gz"
   workflow_dispatch:
@@ -38,7 +39,9 @@ jobs:
         run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_rights.py'
       - run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q numpy
+          pip install -q numpy onnx onnxruntime onnxscript
+      - name: Where somebody thinks
+        run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_thinking.py'
       - name: The experiment finds what is there, and nothing else
         env: { STEPS: "200" }
         run: python -W ignore::ResourceWarning -m unittest discover -v -s android/tools/lab/tests -p 'test_inner.py'
