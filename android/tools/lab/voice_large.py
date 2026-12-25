@@ -60,7 +60,7 @@ def vibevoice(clone):
     Words.from_pretrained = classmethod(lambda c, name, **k: real(c, folder, **k))
     name, rev = "microsoft/VibeVoice-Realtime-0.5B", "6bce5f06044837fe6d2c5d7a71a84f0416bd57e4"
     reader = VibeVoiceStreamingProcessor.from_pretrained(name, revision=rev)
-    net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float16, device_map="cuda", attn_implementation="sdpa").eval()
+    net = Net.from_pretrained(name, revision=rev, torch_dtype=torch.float32, device_map="cuda", attn_implementation="sdpa").eval()
     net.set_ddpm_inference_steps(num_steps=5)
 
     class Careful(pickle.Unpickler):
@@ -73,9 +73,24 @@ def vibevoice(clone):
                 raise pickle.UnpicklingError(f"{module}.{name} is no part of a voice")
             return super().find_class(module, name)
 
+    def single(o):
+        """Everything in the precision of the network, wherever it hides."""
+        if torch.is_tensor(o):
+            return o.float() if o.is_floating_point() else o
+        if isinstance(o, dict):
+            for k in list(o):
+                o[k] = single(o[k])
+        elif isinstance(o, (list, tuple)):
+            return type(o)(map(single, o))
+        elif hasattr(o, "__dict__"):
+            for k, v in list(vars(o).items()):
+                setattr(o, k, single(v))
+        return o
+
     def one(who):
         # The careful reader of the library does not know the dictionary this file is made of.
         heard = torch.load(glob.glob(os.path.join(clone, "demo", "voices", "streaming_model", f"en-{who}_*.pt"))[0], map_location="cuda", weights_only=False, pickle_module=types.SimpleNamespace(Unpickler=Careful, load=lambda f, **k: Careful(f, **k).load(), UnpicklingError=pickle.UnpicklingError, __name__="careful"))
+        heard = single(heard)
 
         def say(text):
             torch.manual_seed(7)
