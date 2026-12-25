@@ -8,6 +8,7 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Boundary
+import app.lingo.core.speech.HeadNet
 import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkEar
@@ -69,6 +70,17 @@ object TestData {
                     Array(windows.size) { FloatArray(n).also(b::get) }
                 }
             }
+        }
+    }
+
+    /** The second judge of the sounds, see [app.lingo.core.speech.InnerHead]; null when this computer cannot run it. */
+    fun head(model: File): HeadNet? {
+        if (oldMicrosoftLibrary()) return null
+        val env = OrtEnvironment.getEnvironment()
+        val session = env.createSession(model.path)
+        return HeadNet { inner, signs, phone ->
+            val given = mapOf("inner" to OnnxTensor.createTensor(env, inner), "signs" to OnnxTensor.createTensor(env, signs), "phone" to OnnxTensor.createTensor(env, phone))
+            session.run(given).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
         }
     }
 

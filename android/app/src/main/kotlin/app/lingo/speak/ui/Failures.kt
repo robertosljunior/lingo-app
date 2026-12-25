@@ -49,6 +49,7 @@ fun FailuresScreen(onBack: () -> Unit) {
     var done by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var falls by remember { mutableStateOf(kit.engines.guard.falls) }
+    val second by remember { kit.settings.secondJudge }.collectAsStateWithLifecycle(false)
     LaunchedEffect(Unit) { BlackBox.seen() }
 
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
@@ -118,6 +119,12 @@ fun FailuresScreen(onBack: () -> Unit) {
             }
         }
         done?.let { Text(it, style = T.label, color = L.c.ink) }
+        // An experiment for whoever reads the record. It is here, and not among the options, because nobody who learns has anything of it.
+        Panel {
+            Toggle("Comparar dois juízes dos sons", "Depois que as notas saem, um segundo juiz ouve a mesma frase, e o app conta em quantos sons os dois concordam. Não muda nota, aula nem revisão. A conta vai no registro, sem nada do que foi dito.", second) { on ->
+                scope.launch { kit.settings.setSecondJudge(on) }
+            }
+        }
     }
 }
 

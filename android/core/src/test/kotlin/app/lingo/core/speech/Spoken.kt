@@ -75,10 +75,12 @@ class Spoken(script: String, /** Milliseconds of a sound together with what foll
         }
     }
 
-    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null): SpeechAssessment {
+    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null): SpeechAssessment = assessed(text, links, child, accent, witness).result
+
+    fun assessed(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null): AssessedSpeech {
         val linking = links?.let { Linking(it, TestData.asset("links.json").readText()) }
         val judge = PronunciationAssessor(TestData.lexicon, calibration, habits, "test", linking, TestData.homographs)
-        return judge.assess(text, pcm, posteriors, ear = ear, isChild = child, accent = accent, witness = witness).result
+        return judge.assess(text, pcm, posteriors, ear = ear, isChild = child, accent = accent, witness = witness)
     }
 
     companion object {

@@ -13,8 +13,10 @@ class AlignedSentence(val sounds: List<Sound>, val wordOf: IntArray, val spans: 
  *
  * @param signs what each sound was marked by, one row for each sound of the alignment, see [ScoringFeatures]: whoever judges the same speech in
  *   another way begins with the same numbers
+ * @param slipped at which of these sounds a habit of Portuguese was found, see [Habits]
+ * @param excused which of them were heard as another sound that is as right there, see [Meeting]
  */
-class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?, val signs: Array<FloatArray>? = null)
+class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?, val signs: Array<FloatArray>? = null, val slipped: BooleanArray? = null, val excused: BooleanArray? = null)
 
 /**
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
@@ -95,10 +97,14 @@ class PronunciationAssessor(
             val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
             slip?.takeIf { (it.certain || !careful) && it.habit.becomes !in twins[i] && !(it.habit.becomes == null && doubled(i)) }
         }
+        val excused = BooleanArray(seq.size) { i ->
+            if (slips[i] != null || twins[i].isEmpty() && !doubled(i)) return@BooleanArray false
+            val other = Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
+            other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal)
+        }
         val phoneScores = rows.mapIndexed { i, x ->
             val mark = min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0)
-            val other = if (twins[i].isEmpty() && !doubled(i)) null else Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
-            if (other != null && slips[i] == null && (other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal))) max(mark, FINE) else mark
+            if (excused[i]) max(mark, FINE) else mark
         }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
         val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
@@ -147,7 +153,7 @@ class PronunciationAssessor(
             modelVersion = version,
             normal = if (strictness == Strictness.ADVANCED) marks(Strictness.NORMAL) else null,
         )
-        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows)
+        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows, BooleanArray(seq.size) { slips[it] != null }, excused)
     }
 
     /** Keeps, for every word, the accepted pronunciation that fits the audio best. */

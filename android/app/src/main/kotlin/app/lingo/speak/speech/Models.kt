@@ -11,7 +11,9 @@ import app.lingo.core.grammar.SentenceCorrector
 import app.lingo.core.speech.LinkEar
 import app.lingo.core.speech.Boundary
 import app.lingo.core.speech.PhonePosteriors
+import app.lingo.core.speech.HeadNet
 import app.lingo.core.speech.Heard
+import app.lingo.core.speech.Inside
 import app.lingo.core.speech.SecondEar
 import app.lingo.core.talk.Intention
 import app.lingo.core.talk.TurnPicture
@@ -35,6 +37,7 @@ const val MIC_RATE = 16_000
 /** A network that is ready to work. */
 class Network(private val session: OrtSession, private val weights: Weights? = null, private val givesBack: Boolean = false) : Closeable {
     val inputs: List<String> = session.inputNames.toList()
+    val answers: List<String> = session.outputNames.toList()
 
     fun run(given: Map<String, OnnxTensor>): OrtSession.Result {
         weights?.fetch()
@@ -62,18 +65,19 @@ class Networks(private val assets: AssetManager, private val file: (String) -> F
     /**
      * @param path as in models.json
      * @param hurry somebody is waiting: working memory is taken in large pieces, which is faster but takes twice as much for a moment
+     * @param inner with a small file that also tells what some of the layers hear, see [app.lingo.core.speech.InnerHead]. The weights are the very same
      */
-    fun open(path: String, threads: Int, hurry: Boolean = true): Network {
+    fun open(path: String, threads: Int, hurry: Boolean = true, inner: Boolean = false): Network {
         val large = file(path)
         if (path !in LIGHT) return Network(session(large, threads, light = false, hurry))
-        return runCatching { Network(session(small(path), threads, light = true, hurry), Weights(large).also { it.fetch() }, hurry) }
+        return runCatching { Network(session(small(path, inner), threads, light = true, hurry), Weights(large).also { it.fetch() }, hurry) }
             .onFailure { BlackBox.note("$path sem leitura direta", it) }.getOrElse { Network(session(large, threads, light = false, hurry), givesBack = hurry) }
     }
 
     /** The small file of [path], unpacked next to where the large one is. */
-    fun small(path: String): File {
-        val bytes = assets.open("slim/" + path.replace(".onnx", ".slim")).use { GZIPInputStream(it).readBytes() }
-        val f = file(path.replace(".onnx", SLIM))
+    fun small(path: String, inner: Boolean = false): File {
+        val bytes = assets.open(if (inner) "inner/" + path.substringAfterLast('/').replace(".onnx", ".slim") else "slim/" + path.replace(".onnx", ".slim")).use { GZIPInputStream(it).readBytes() }
+        val f = file(path.replace(".onnx", if (inner) ".inner$SLIM" else SLIM))
         if (f.length() != bytes.size.toLong() || !f.readBytes().contentEquals(bytes)) f.writeBytes(bytes)
         return f
     }
@@ -95,12 +99,17 @@ class Networks(private val assets: AssetManager, private val file: (String) -> F
 }
 
 /** Listens for sounds instead of words: how likely each English phone is in every 20 ms. */
-class PhoneModel(net: Networks, threads: Int) : Closeable {
+class PhoneModel(net: Networks, threads: Int, inner: Boolean = false) : Closeable {
     private val env = OrtEnvironment.getEnvironment()
-    private val network = net.open("phones/phone-en.int8.onnx", threads, hurry = false)
+    private val network = net.open("phones/phone-en.int8.onnx", threads, hurry = false, inner)
+
+    /** What the network wrote down, and what some of its layers heard when it was opened with those; otherwise nothing. */
+    class Sounds(val written: PhonePosteriors, val inside: List<Inside>)
+
+    fun posteriors(pcm: FloatArray): PhonePosteriors = hear(pcm).written
 
     /** @param pcm mono 16 kHz, -1..1. Long speech is cut: nobody can be judged fairly on half a minute at once. */
-    fun posteriors(pcm: FloatArray): PhonePosteriors {
+    fun hear(pcm: FloatArray): Sounds {
         val x = if (pcm.size > MAX_SAMPLES) pcm.copyOf(MAX_SAMPLES) else pcm
         var mean = 0.0
         for (v in x) mean += v
@@ -115,7 +124,8 @@ class PhoneModel(net: Networks, threads: Int) : Closeable {
                 val vocab = out.info.shape[2].toInt()
                 val raw = FloatArray(out.info.shape[1].toInt() * vocab)
                 out.floatBuffer.get(raw)
-                return PhonePosteriors.fold(raw, vocab, LAYOUT, 20.0)
+                val inside = network.answers.filter { it.startsWith("inner") }.map { name -> (r[name].get() as OnnxTensor).let { t -> Inside(FloatArray(t.floatBuffer.remaining()).also(t.floatBuffer::get), t.info.shape[2].toInt()) } }
+                return Sounds(PhonePosteriors.fold(raw, vocab, LAYOUT, 20.0), inside)
             }
         }
     }
@@ -196,6 +206,33 @@ class LinkNet(model: ByteArray) : LinkEar, Closeable {
             session.run(inputs).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
         } finally {
             inputs.values.forEach { it.close() }
+        }
+    }
+
+    override fun close() = session.close()
+}
+
+/** The second judge of the sounds, see [app.lingo.core.speech.InnerHead]. Taught by tools/lab/inner.py. */
+class HeadModel(model: ByteArray) : HeadNet, Closeable {
+    private val env = OrtEnvironment.getEnvironment()
+    private val session = OrtSession.SessionOptions().use { o ->
+        // Nobody waits for it, and whoever is speaking needs the rest.
+        o.setIntraOpNumThreads(1)
+        env.createSession(model, o)
+    }
+
+    override fun marks(inner: Array<FloatArray>, signs: Array<FloatArray>, phone: LongArray): FloatArray {
+        fun rows(r: Array<FloatArray>): OnnxTensor {
+            val all = FloatBuffer.allocate(r.size * r[0].size)
+            r.forEach(all::put)
+            all.rewind()
+            return OnnxTensor.createTensor(env, all, longArrayOf(r.size.toLong(), r[0].size.toLong()))
+        }
+        val given = mapOf("inner" to rows(inner), "signs" to rows(signs), "phone" to OnnxTensor.createTensor(env, LongBuffer.wrap(phone), longArrayOf(phone.size.toLong())))
+        return try {
+            session.run(given).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+        } finally {
+            given.values.forEach { it.close() }
         }
     }
 

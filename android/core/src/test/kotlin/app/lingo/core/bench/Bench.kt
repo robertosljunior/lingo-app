@@ -12,6 +12,7 @@ import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Habit
 import app.lingo.core.speech.Habits
+import app.lingo.core.speech.InnerHead
 import app.lingo.core.speech.Inside
 import app.lingo.core.speech.Linking
 import app.lingo.core.speech.LinksHeard
@@ -40,10 +41,11 @@ import kotlin.random.Random
  * Judges a list of recordings with the very code and files of the app and writes down everything
  * it said, so that tools/lab/habits.py can set the limits and count mistakes. Not part of the app.
  *
- * usage: java -Dlingo.assets=<assets> -cp "bench/&#42;" app.lingo.core.bench.Bench <phone model> <habits.json> <list.jsonl> <out.jsonl> [<folder>]
+ * usage: java -Dlingo.assets=<assets> -cp "bench/&#42;" app.lingo.core.bench.Bench <phone model> <habits.json> <list.jsonl> <out.jsonl> [<folder> [<head>]]
  *
  * With a folder, and a phonetic network that also tells what some of its layers hear (tools/lab/inner.py open), the numbers of each sound are
- * kept there: signs.f32, what the judge marks it by, and inner.f16, what each of those layers heard over it and around it.
+ * kept there: signs.f32, what the judge marks it by, and inner.f16, what each of those layers heard over it and around it. With a head as well
+ * (head.onnx and head.json, for a network opened at the layers of that head), head.f32 has what the second judge of the app marks each of them.
  */
 object Bench {
     /** Frames on each side that still belong to a sound, when what is around it counts too: 80 ms. */
@@ -91,12 +93,14 @@ object Bench {
     )
 
     /** The numbers of the sounds, one row after the other, in the order of the machine. */
-    private class Numbers(folder: File) : AutoCloseable {
+    private class Numbers(folder: File, second: Boolean) : AutoCloseable {
+        private val head = if (second) File(folder, "head.f32").outputStream().buffered(1 shl 16) else null
         private val signs = File(folder, "signs.f32").outputStream().buffered(1 shl 20)
         private val inner = File(folder, "inner.f16").outputStream().buffered(1 shl 20)
         private var rows = 0
 
-        @Synchronized fun add(sign: FloatArray, heard: List<FloatArray>): Int {
+        @Synchronized fun add(sign: FloatArray, heard: List<FloatArray>, mark: Float?): Int {
+            head?.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putFloat(mark ?: Float.NaN).array())
             signs.write(ByteBuffer.allocate(4 * sign.size).order(ByteOrder.LITTLE_ENDIAN).also { b -> sign.forEach(b::putFloat) }.array())
             for (h in heard) inner.write(ByteBuffer.allocate(2 * h.size).order(ByteOrder.LITTLE_ENDIAN).also { b -> h.forEach { b.putShort(half(it)) } }.array())
             return rows++
@@ -105,6 +109,7 @@ object Bench {
         override fun close() {
             signs.close()
             inner.close()
+            head?.close()
         }
 
         /** The nearest number of 16 bits. */
@@ -145,7 +150,7 @@ object Bench {
         }
     }
 
-    private fun judge(item: Item, pcm: FloatArray, post: PhonePosteriors, assessor: PronunciationAssessor, inside: List<Inside> = emptyList(), numbers: Numbers? = null, others: Map<String, PronunciationAssessor> = emptyMap()): Row {
+    private fun judge(item: Item, pcm: FloatArray, post: PhonePosteriors, assessor: PronunciationAssessor, inside: List<Inside> = emptyList(), numbers: Numbers? = null, others: Map<String, PronunciationAssessor> = emptyMap(), head: InnerHead? = null): Row {
         val slips = HashMap<Int, ArrayList<Triple<Habit, Double, FloatArray?>>>()
         val vowels = HashMap<Pair<Int, Boolean>, Double>()
         val lasting = HashMap<Int, String>()
@@ -190,12 +195,13 @@ object Bench {
                 word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
             )
         }
+        val second = head?.marks(a, inside)
         val kept = numbers?.let { n ->
             val luck = Random(item.id.hashCode())
             line.wordOf.indices.mapNotNull { i ->
                 val (w, k) = line.wordOf[i].let { it to i - line.wordOf.indexOf(it) }
                 if (luck.nextDouble() >= item.keep && (w != item.word || k != item.place)) return@mapNotNull null
-                listOf(w, k, n.add(a.signs!![i], inside.flatMap { listOf(it.of(line.spans, i), it.of(line.spans, i, REACH)) }.map { it ?: return@mapNotNull null }))
+                listOf(w, k, n.add(a.signs!![i], inside.flatMap { listOf(it.of(line.spans, i), it.of(line.spans, i, REACH)) }.map { it ?: return@mapNotNull null }, second?.get(i)))
             }
         }
         val forgiven = others.mapValues { (_, o) -> (o.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed).scores.pronunciation }.ifEmpty { null }
@@ -205,7 +211,8 @@ object Bench {
     @JvmStatic
     fun main(args: Array<String>) {
         val (model, habits, list, out) = args
-        val numbers = args.getOrNull(4)?.let { Numbers(File(it).apply { mkdirs() }) }
+        val head = args.getOrNull(5)?.let { f -> InnerHead(checkNotNull(TestData.head(File(f, "head.onnx"))), File(f, "head.json").readText()) }
+        val numbers = args.getOrNull(4)?.let { Numbers(File(it).apply { mkdirs() }, head != null) }
         val json = Json { ignoreUnknownKeys = true }
         val env = OrtEnvironment.getEnvironment()
         val workers = Runtime.getRuntime().availableProcessors()
@@ -226,7 +233,7 @@ object Bench {
                 pool.submit {
                     val pcm = wav(File(folder, item.wav))
                     val inside = if (numbers == null) null else ArrayList<Inside>()
-                    val row = json.encodeToString(judge(item, pcm, posteriors(env, session, pcm, inside), assessor, inside.orEmpty(), numbers, others))
+                    val row = json.encodeToString(judge(item, pcm, posteriors(env, session, pcm, inside), assessor, inside.orEmpty(), numbers, others, head))
                     synchronized(w) { w.append(row).append('\n') }
                     done.incrementAndGet().let { if (it % 100 == 0) println("$it of ${items.size}") }
                 }
