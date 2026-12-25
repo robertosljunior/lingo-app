@@ -3,6 +3,7 @@ package app.lingo.speak
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Looper
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.scenario.Scenario
@@ -160,6 +161,22 @@ object World : VoiceMeter {
 
     /** The package "conversa livre" is on this phone. */
     fun withMind() = File(kit.app.filesDir, "models/mind/dev.litertlm").apply { parentFile!!.mkdirs(); writeText("pretended") }
+}
+
+/**
+ * Until a call whose screen is gone has let go of the line. It says goodbye on the thread of the screen, which only gets a turn when
+ * somebody gives it one: a test that ends before that has the call say goodbye in the middle of the next test, on a phone that is no
+ * longer its own.
+ */
+fun untilTheLineIsFree(seconds: Int = 20) {
+    val end = System.nanoTime() + seconds * 1_000_000_000L
+    while (true) {
+        shadowOf(Looper.getMainLooper()).idle()
+        // Set when the call began, before it had a number, and given back with the last thing that it does.
+        if (!kit.engines.busy) return
+        check(System.nanoTime() < end) { "after $seconds s call ${kit.calling.value} is still on the line. ${World.notes()}" }
+        Thread.sleep(10)
+    }
 }
 
 /** A real call in [World]. What the screen does with taps, the test does here. */

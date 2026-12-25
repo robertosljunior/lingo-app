@@ -159,8 +159,7 @@ class WayInTest(private val name: String, private val letters: Float) {
         told("something new, from the first screen to the ring", buttons().take(6).joinToString(" | "))
         // Nobody stays on the line behind the back of the next test.
         tap("Desligar")
-        // The call says goodbye on the thread of the screen, which only gets its turn when somebody asks for it.
-        ui.waitUntil(20_000) { ui.waitForIdle(); kit.calling.value == 0L }
+        untilTheLineIsFree()
     }
 
     @Test

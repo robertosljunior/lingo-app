@@ -400,7 +400,7 @@ class CallCyclesTest {
                 throw AssertionError("time ${i + 1}: ${e.message} ${World.notes()}", e)
             }
         }
-        ui.waitUntil(30_000) { ui.waitForIdle(); kit.calling.value == 0L }
+        untilTheLineIsFree()
         runBlocking {
             assertEquals("a call that nobody took part in is nowhere", 0, kit.study.interrupted(ana).size)
             assertEquals(0, kit.dao.allSessions(ana.id).size)

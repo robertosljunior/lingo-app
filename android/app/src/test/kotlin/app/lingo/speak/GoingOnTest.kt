@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.Turn
@@ -200,6 +201,9 @@ class GoingOnFromTheFirstScreenTest {
         assertTrue("whoever leaves a call with something in it is asked first", seen("Encerrar a ligação?"))
         ui.onNodeWithText("Continuar falando").performClick()
         ui.waitForIdle()
-        assertEquals("nothing was lost", 3, runBlocking { kit.dao.turns(id) }.size)
+        // And then the system takes the screen away. The call lets go of the line, and is there to go on with, as before.
+        ui.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
+        untilTheLineIsFree()
+        assertEquals("nothing was lost", 3 to 0L, runBlocking { kit.dao.turns(id).size to kit.dao.session(id)!!.endedAt })
     }
 }
