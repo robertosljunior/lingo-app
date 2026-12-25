@@ -27,6 +27,17 @@ import org.junit.Test
 import kotlin.random.Random
 
 class GroupTest {
+    /** Read in the lab, from the real model: a name written twice, the same goodbye twice, and the learner's own words in another mouth. */
+    @Test
+    fun whatTheModelWritesTwiceIsSaidOnce() {
+        fun read(heard: String, raw: String) = GroupLines(listOf(People["marcus"], People["elena"]), "Caio", heard).let { l -> l.add(raw) + l.rest() }.map { it.who!!.name to it.text }
+        assertEquals(listOf("Marcus" to "Okay, Caio.", "Elena" to "Good talk today.", "Marcus" to "Take care."), read("No, thank you.", "Marcus: Okay, Caio.\nElena: Elena: Good talk today.\n**Marcus:** Marcus: Take care."))
+        assertEquals(listOf("Marcus" to "Bye, Caio.", "Elena" to "Talk soon.", "Elena" to "Bye, Caio."), read("Bye!", "Marcus: Bye, Caio.\nElena: Talk soon.\nMarcus: Bye, Caio.\nElena: Bye, Caio."))
+        assertEquals(listOf("Elena" to "Good work, Caio."), read("No, that was everything.", "Marcus: No, that was everything.\nElena: Good work, Caio."))
+        assertEquals("this one goes both ways", listOf("Marcus" to "See you next Monday!"), read("See you next Monday!", "Marcus: See you next Monday!"))
+        assertEquals("a name inside a line is somebody who is spoken to", listOf("Marcus" to "Be nice, Elena: it's a good plan."), read("Yes.", "Marcus: Be nice, Elena: it's a good plan."))
+    }
+
     /** What people do is not read aloud by their voice; a laugh is a laugh. */
     @Test
     fun nobodySaysWhatSomebodyDoes() {

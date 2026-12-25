@@ -134,6 +134,9 @@ class CallClock(private val players: List<Loudspeaker>, private val now: () -> L
     /** Every line so far. */
     val lines: List<Entry> @Synchronized get() = entries.toList()
 
+    /** So many milliseconds of the last line are still on their way to the ear, though every player is closed. */
+    val tail: Int @Synchronized get() = now().let { t -> ((max(t, entries.maxOfOrNull { it.over } ?: t) - t) / 1_000_000).toInt() }
+
     /** A line of [seat] is wanted from this moment on. */
     @Synchronized
     fun ask(seat: Int): Entry = Entry(seat, entries.size, now()).also { entries += it }

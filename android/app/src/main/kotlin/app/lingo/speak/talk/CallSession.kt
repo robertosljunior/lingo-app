@@ -563,7 +563,7 @@ class CallSession(
             kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { p ->
                 val words = ahead.begin(p.answer)
                 kit.scope.launch { engines.wait(p.pcm, { words?.await()?.getOrNull()?.text }) { turn.opinion(p.number, it) } }
-            }, early) { h ->
+            }, early, { stage.clock.tail }) { h ->
                 heardNow.value = h
                 if (h.level > 0f) mute = false
             }.also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }

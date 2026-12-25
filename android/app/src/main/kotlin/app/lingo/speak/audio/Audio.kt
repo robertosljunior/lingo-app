@@ -122,8 +122,9 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
      * take long: the microphone does not wait.
      *
      * @param ear what was heard already while the others talked, and its open microphone
+     * @param tail milliseconds in which the loudspeaker still says the last syllable of the others, asked when the microphone is open: that is no answer
      */
-    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit = {}, ear: Ear? = null, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
+    suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit = {}, ear: Ear? = null, tail: () -> Int = { 0 }, onHear: (Hearing) -> Unit): FloatArray? = withContext(Dispatchers.IO) {
         val mic = ear?.mic ?: microphone()
         val early = ear?.frames
         if (ear == null) voice.reset()
@@ -136,6 +137,7 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
         try {
             if (ear == null) mic.open()
             val room = FloatArray(WINDOW)
+            if (ear == null) repeat((tail().coerceIn(0, LONGEST_TAIL) * MIC_RATE / 1000 + WINDOW - 1) / WINDOW) { mic.read(room) }
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val before = early?.removeFirstOrNull()
@@ -168,6 +170,9 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
         const val WINDOW = 512
         private const val PRE_ROLL = 14
         private const val POST_ROLL = 8
+
+        /** No way from the player to the ear is longer than that, whatever a phone may say. */
+        private const val LONGEST_TAIL = 400
     }
 }
 

@@ -1998,7 +1998,7 @@ A: Thanks for coming so quickly. We have five minutes, and one decision.
 B~ Four minutes, now.
 A: Everything is ready. I want to launch in May. [+launch]
 B: I hear you, {A}. But in May half of my team is on holiday. [react launch]
-A: {name}, it's your decision. Do we go ahead or not, {name}? [?launch.go]
+A: This one is your decision. Do we go ahead or not, {name}? [?launch.go]
 ? yes|go ahead|go for it => A: Good. A clear answer. I like that.
 ? no|not|wait => B: Thank you. Somebody had to say it.
 ? depends|maybe|perhaps => A: Depends on what?

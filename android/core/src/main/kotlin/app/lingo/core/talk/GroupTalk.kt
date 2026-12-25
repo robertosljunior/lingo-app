@@ -307,14 +307,18 @@ class GroupTalk(
 class GroupLines(private val cast: List<Person>, learner: String, heard: String = "", private val random: Random = Random.Default) {
     private val sentences = SentenceSplitter()
     private val stop = Regex("(?i)^${Regex.escape(learner)}$")
-    private val said = SpokenText.words(heard).map { it.lowercase() }.toSet()
+    private val answer = SpokenText.words(heard).map { it.lowercase() }
+    private val said = answer.toSet()
     private var echo = false
+
+    /** What each of them has said in this answer already: small models say goodbye twice with the same words. */
+    private val before = HashSet<Pair<String, List<String>>>()
 
     /** Somebody on the call has the learner's name: those lines are theirs, not words put in the learner's mouth. */
     private val namesake = cast.any { it.name.equals(learner, true) || it.fullName.equals(learner, true) }
 
-    /** A name and a colon count only where a line begins: "Be nice, Noah: it's her turn" is one person talking. */
-    private val tag = Regex("(?:^|\n)\\s*[*_]*(${(cast.map { it.name } + cast.map { it.fullName } + learner).distinct().sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})[*_]*\\s*:[*_]*\\s*", RegexOption.IGNORE_CASE)
+    /** A name and a colon count only where a line begins: "Be nice, Noah: it's her turn" is one person talking. "Noah: Noah: Hi" is one name too many. */
+    private val tag = Regex("(?:^|\n)\\s*[*_]*(${(cast.map { it.name } + cast.map { it.fullName } + learner).distinct().sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})[*_]*\\s*:[*_]*\\s*(?:\\1[*_]*\\s*:[*_]*\\s*)*", RegexOption.IGNORE_CASE)
     private var who: Person = cast.first()
     private var last: Person? = null
     private var laughs = false
@@ -357,12 +361,16 @@ class GroupLines(private val cast: List<Person>, learner: String, heard: String 
             if (laugh) laughs = true
             return null
         }
+        val words = SpokenText.words(text).map { it.lowercase() }
+        // "No, that was everything", says the learner, and the model lets somebody else say it too. "See you next week" goes both ways.
+        if (words == answer && words.size >= 4 && words.first() !in mutual || !before.add(who.id to words)) return null
         val another = last != null && last != who
         last = who
         return Cue(who, text, if (another && text.count { it == ' ' } < 5 && random.nextFloat() < 0.5f) Join.OVER else Join.AFTER, laugh || laughs).also { laughs = false }
     }
 
     private companion object {
+        val mutual = setOf("see", "bye", "goodbye", "good", "have", "take", "thank", "thanks", "nice", "happy", "same", "talk")
         val laughter = Regex("""[\[(*]+\s*(?:\w+\s+)?(?:laugh|chuckl|giggl|snort)\w*[^\])*]{0,24}[\])*]+""", RegexOption.IGNORE_CASE)
     }
 }

@@ -108,6 +108,7 @@ class CallClockTest {
         val c = CallClock(listOf(p), ::nanos)
         val e = c.ask(0)
         assertNull("nothing is said yet", c.progress(0))
+        assertEquals(0, c.tail)
         ms = 40
         e.begin()
         ms = 200
@@ -139,6 +140,9 @@ class CallClockTest {
         assertFalse(e.cut)
         assertEquals(Engine.PHONON, e.by?.engine)
         assertNull(c.progress(0))
+        assertEquals("the player is closed, and the last syllable is still in the air", 50.0, c.tail.toDouble(), 15.0)
+        ms = 2200
+        assertEquals("and now it is not", 0, c.tail)
     }
 
     /** Lines of one person that follow each other are one sound for the player, and two for whoever counts. */
