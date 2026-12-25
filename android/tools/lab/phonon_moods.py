@@ -73,16 +73,18 @@ def spoken(proc, net, texts, prompts, dev, seed=0):
     return [(np.asarray(a.detach().float().cpu() if torch.is_tensor(a) else a, np.float32).reshape(-1), lat[i, :n[i]].float().cpu()) for i, a in enumerate(audio)]
 
 
-def pairs(texts, out, count):
+def pairs(texts, out, count, first="0"):
     import torch
     os.makedirs(out, exist_ok=True)
     proc, net, dev = load()
     vs = list(voices().values())
     lines = [l.strip() for l in open(texts, encoding="utf8") if 4 <= len(l.split()) <= 26]
-    r = random.Random(1)
-    done, t = 0, time.time()
+    r = random.Random(1 + int(first))
+    done, t = int(first), time.time()
     while done < int(count):
-        some = [r.choice(lines) for _ in range(48)]
+        some = [r.choice(lines) for _ in range(32)]
+        if done % 480 == 0:
+            torch.cuda.empty_cache()
         got = spoken(proc, net, some, [r.choice(vs) for _ in some], dev, seed=done)
         torch.save([(torch.from_numpy((np.clip(x, -1, 1) * 32767).astype(np.int16)), z.half()) for x, z in got if len(z) > 8], os.path.join(out, f"{done:06d}.pt"))
         done += len(got)
