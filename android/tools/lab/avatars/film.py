@@ -103,7 +103,7 @@ class Rig:
             turn(plus if q > 0 else minus, abs(q))
         press, shape = p.get("press", 0.0), p.get("shape", 0.0)
         free = 1 - press
-        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - .7 * min(max(shape * free * li["wide"], 0), 1))
+        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - min(max(shape * free * li["wide"], 0), 1))
         s = 1 + min(max(shape * free * (li["round"] * (1 - eased((o - 1.7) / .5)) if shape < 0 else li["wide"]), -1), 1) * min(1, o / .5)
         i, j = min(3, int(o)), min(1, int(s))
         u, w = o - i, s - j
