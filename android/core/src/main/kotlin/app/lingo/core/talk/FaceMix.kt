@@ -24,9 +24,9 @@ class Limits(
  * Which motions and which pictures of a face make a pose. Every state of a face has a motion, which may be taken in part, and
  * some have a picture of what the portrait does not show: teeth, or closed lids.
  *
- * Motions are added in proportion. Pictures are hardly ever faded over each other, for half of one mouth over half of another has two
- * rows of teeth: each is shown where the lips are at that moment, see the shader in Avatar.kt, and gives way to the next in a narrow
- * place. A mouth that is squeezed a little looks better than one that is stretched, so the wider one comes in early.
+ * Motions are added in proportion. Pictures of an open mouth are never laid over each other, for half of one mouth over half of another
+ * has two rows of teeth: one is shown, where the lips are at that moment, see the shader in Avatar.kt, and it stays until another is
+ * clearly better. A mouth that is squeezed a little looks better than one that is stretched, so the wider one comes in early.
  * tools/lab/avatars/film.py does the same on a computer, to look at it.
  *
  * @param states the names of the states, in the order of the layers of the rig
@@ -58,7 +58,8 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
     /** Pictures on top; each of them is also in [moves]. */
     val pictures = Share(PICTURES)
 
-    /** How broad the mouth is that is seen. Whoever hesitates between two shapes does not get other teeth with every picture. */
+    /** The mouth that is seen: how open, and how broad. Whoever hesitates between two of them does not get other teeth with every picture. */
+    private var row = 1
     private var column = 1
 
     fun set(p: Pose) {
@@ -92,13 +93,10 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
         val shut = eased((m.press - 0.35f) / 0.4f)
         add("press", m.press, shut)
         if (abs(s - column) >= STAYS) column = s.roundToInt()
+        while (row < 4 && o > NEXT[row - 1][column] + STAYS_OPEN) row++
+        while (row > 1 && o < NEXT[row - 2][column] - STAYS_OPEN) row--
         // Lips that part show it at once: the closed ones of the portrait, pulled apart, would look swollen.
-        var left = (1 - shut) * eased((o - 0.04f) / 0.3f)
-        for (r in 1..4) {
-            val next = if (r == 4) 0f else eased((o - NEXT[r - 1][column]) / FADE + 0.5f)
-            see("mouth_${r}_$column", left * (1 - next))
-            left *= next
-        }
+        see("mouth_${row}_$column", (1 - shut) * eased((o - 0.04f) / 0.3f))
         if (p.smile >= 0) add("smile", p.smile * limits.smile) else add("serious", min(1f, -p.smile / 0.3f))
         if (p.brow >= 0) add("brow_up", p.brow) else add("brow_down", -p.brow)
         val lids = p.blink.coerceIn(0f, 1f)
@@ -141,18 +139,18 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
         private const val FARTHEST = 0.75f
 
         /**
-         * So far open, in steps of the rig, a mouth gets the picture of the next step, for a round, a neutral and a broad one; and the way
-         * from one to the other. Chosen by looking at both pictures of all twenty people at every opening (P0-06).
+         * So far open, in steps of the rig, a mouth gets the picture of the next step, for a round, a neutral and a broad one. Chosen by
+         * looking at both pictures of all twenty people at every opening (P0-06).
          */
         private val NEXT = arrayOf(floatArrayOf(1.45f, 1.2f, 1.55f), floatArrayOf(2.5f, 2.5f, 2.6f), floatArrayOf(3.5f, 3.5f, 3.5f))
-        private const val FADE = 0.2f
 
-        /** So far from its own shape a picture still does. */
+        /** So far beyond that, and so far from its own shape, a picture still does. */
+        private const val STAYS_OPEN = 0.12f
         private const val STAYS = 0.68f
 
         private fun eased(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
         /** From one picture to the next in the middle fifth of the way: an eye that is open and closed at once looks dead. */
-        private fun between(t: Float): Float = eased((t - 0.5f) / FADE + 0.5f)
+        private fun between(t: Float): Float = eased((t - 0.4f) * 5)
     }
 }

@@ -16,6 +16,11 @@ The numbers only tell where to look first:
   flicker  how much the mouth of a picture differs from the middle of the one before and the one after, in the worst twentieth (0 to 255)
   bent     how far what is stiff, such as glasses and the forehead with its hair line, is stretched to one side, in the worst twentieth (%)
   halo     how much of the outline of the head changes its brightness against the wall while the head moves (0 to 255)
+Counted, in all pictures of the scene, by which pictures of the mouth are laid on the face and how much of each:
+  two      two mouths are seen at once, each of them at least a fifth
+  shine    together they are more than one
+  bare     the lips are apart and less than half of what lies between them is there: that looks swollen
+  eyes     an eye is open and closed at once: a picture of a lid that is neither there nor gone
 """
 from __future__ import annotations
 
@@ -83,7 +88,8 @@ def say(models, british, american, sounds, out):
         does += [(t, "mood", "LAUGHING"), (t, "say", "laugh.wav"), (t + len(x) / RATE, "mood", "LISTENING")]
         t += len(x) / RATE + 1.2
         with open(os.path.join(here, who + ".tsv"), "w", encoding="utf8") as o:
-            o.writelines(f"{max(0, a):.3f}\t{b}\t{c}\n" for a, b, c in sorted(does, key=lambda d: d[0]) + [(t, "end", "")])
+            # With their text, for lips that know what is said.
+            o.writelines(f"{max(0, a):.3f}\t{b}\t{c}" + (f"\t{LINES[int(c[0])]}" if c[:1].isdigit() else "") + "\n" for a, b, c in sorted(does, key=lambda d: d[0]) + [(t, "end", "")])
         # Everything that is heard, for a film.
         heard = np.zeros(int(t * RATE) + 1)
         for a, b, c in does:
@@ -213,6 +219,19 @@ def numbers(r, ps, mixes):
     return out
 
 
+def counted(ps, mixes):
+    """See the head of this file."""
+    out = dict(two=0, shine=0, bare=0, eyes=0)
+    for p, (_, _, layers) in zip(ps, mixes):
+        mouths = [w for _, group, w, _ in layers if group == "mouth"]
+        lids = sum(w for _, group, w, _ in layers if group != "mouth")
+        out["two"] += sum(w > .2 for w in mouths) > 1
+        out["shine"] += sum(mouths) > 1.02
+        out["bare"] += p["open"] * (1 - p["press"]) * 2.88 > .35 and sum(mouths) < .5
+        out["eyes"] += .15 < lids < .85
+    return out
+
+
 def job(a):
     people, scene, who, sheets, also = a
     import torch
@@ -242,7 +261,7 @@ def job(a):
     heads = [np.hstack([title(crop(v, ps[k], "head", mixes[v][k]), f"{tag}{name} q{k}") for name, k in list(ends.items())[q:q + 4]]) for q in (0, 4) for tag, v in versions]
     save("4-cabeca", heads)
     def tell(v):
-        return {k: (round(q, 2) if isinstance(q, float) else q) for k, q in numbers(v, ps, mixes[v]).items()}
+        return {k: (round(q, 2) if isinstance(q, float) else q) for k, q in {**numbers(v, ps, mixes[v]), **counted(ps, mixes[v])}.items()}
     row = {"who": who, "pictures": n, **tell(mine), **({"before": tell(versions[0][1])} if also else {}), "moments": {k: v[0] for k, v in where.items()}}
     json.dump(row, open(os.path.join(sheets, who + ".json"), "w"), indent=0)
     # The whole scene with its sound, for people.
@@ -265,11 +284,17 @@ def look(people, scene, sheets, some, also=None):
 
 def table(sheets):
     rows = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(sheets, "*.json")))]
-    print(f"{'':9s}{'edge':>7s} {'of':12s}{'flicker':>8s} {'picture':>8s}{'bent %':>8s} {'picture':>8s}{'halo':>7s}")
+    print(f"{'':9s}{'edge':>7s} {'of':12s}{'flicker':>8s} {'picture':>8s}{'bent %':>8s} {'picture':>8s}{'halo':>7s}{'two':>6s}{'shine':>6s}{'bare':>6s}{'eyes':>6s}{'of':>7s}")
+    whole = {}
     for row in rows:
         for tag, q in (("antes", row.get("before")), ("depois" if "before" in row else "", row)):
             if q:
-                print(f"{row['who']:9s}{q['edge']:7.1f} {q['edge of']:12s}{q['flicker']:8.2f} {q['flicker at']:8d}{q['bent']:8.1f} {q['bent at']:8d}{q['halo']:7.1f}  {tag}")
+                print(f"{row['who']:9s}{q['edge']:7.1f} {q['edge of']:12s}{q['flicker']:8.2f} {q['flicker at']:8d}{q['bent']:8.1f} {q['bent at']:8d}{q['halo']:7.1f}{q['two']:6d}{q['shine']:6d}{q['bare']:6d}{q['eyes']:6d}{row['pictures']:7d}  {tag}")
+                a = whole.setdefault(tag, dict(two=0, shine=0, bare=0, eyes=0, pictures=0))
+                for k in a:
+                    a[k] += row["pictures"] if k == "pictures" else q[k]
+    for tag, a in whole.items():
+        print(f"{'todos':69s}{a['two']:6d}{a['shine']:6d}{a['bare']:6d}{a['eyes']:6d}{a['pictures']:7d}  {tag}")
 
 
 if __name__ == "__main__":

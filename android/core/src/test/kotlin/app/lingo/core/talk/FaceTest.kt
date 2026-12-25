@@ -26,20 +26,15 @@ class FaceTest {
 
     /** Two rows of teeth over each other are the worst a mouth can do. */
     @Test
-    fun nowhereOnTheWayAreTwoMouthsSeenForLong() {
-        var double = 0
-        var all = 0
+    fun nowhereOnTheWayAreTwoMouthsSeen() {
         for (o in 0..40) for (s in -20..20) {
             mix.set(Pose(mouth = Mouth(o / 40f, s / 20f, 0f)))
             val seen = mix.pictures.all()
             assertTrue("never more than the whole", seen.values.sum() < 1.001f)
             for (name in seen.keys) assertTrue("a picture goes with its motion", name in mix.moves.all())
-            all++
-            if (seen.values.count { it > 0.2f } > 1) double++
+            // With version 0.5 there were two in more than a third of all positions.
+            assertTrue("$seen", seen.keys.count { it.startsWith("mouth") } <= 1)
         }
-        println("two mouths at once in ${double * 100 / all}% of all positions")
-        // With version 0.5 it was more than a third of them.
-        assertTrue("$double of $all", double < all * 0.08)
         mix.set(Pose(mouth = Mouth(0.5f, 0f, 1f)))
         assertEquals("lips together hide the teeth", setOf("press"), mix.pictures.all().keys)
         mix.set(Pose(mouth = Mouth(0.02f, 1f, 0f)))
@@ -57,6 +52,11 @@ class FaceTest {
         val seen = listOf(0.42f to 0.69f, 0.51f to 0.38f, 0.67f to 0.67f).map { (o, s) -> mouths(mix, o, s).keys.map { it.last() }.distinct() }
         assertEquals(List(3) { listOf('2') }, seen)
         assertEquals("a mouth that gets round is another one", setOf("mouth_2_0"), mouths(mix, 0.6f, -0.9f).keys)
+        // Around the place where the next picture takes over.
+        mouths(mix, 0.7f)
+        assertEquals(List(6) { setOf("mouth_2_1") }, List(6) { mouths(mix, if (it % 2 == 0) 0.9f else 0.84f).keys })
+        assertEquals("clearly farther", setOf("mouth_3_1"), mouths(mix, 1f).keys)
+        assertEquals("and it stays on the way back too", setOf("mouth_3_1"), mouths(mix, 0.85f).keys)
     }
 
     /** P0-06. Lips that part have something between them from the beginning, or they look swollen; and lips that meet do not shine (Mei, picture 390; Lily, 660). */

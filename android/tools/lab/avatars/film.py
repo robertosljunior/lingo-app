@@ -39,12 +39,12 @@ def eased(t):
 
 def between(t):
     """The same in the middle fifth of the way, since P0-06."""
-    return eased((t - .5) / FADE + .5)
+    return eased((t - .4) * 5)
 
 
 # How far a face may go where a movement does not hold on it, as Limits in FaceMix.kt; 1 is as far as anybody's.
 LIMITS = {"turn": 1., "open": 1., "round": 1., "wide": 1., "smile": 1., "gaze": 1., "half": True, "still": False}
-STAYS, NEXT, FADE = .68, ((1.45, 1.2, 1.55), (2.5, 2.5, 2.6), (3.5, 3.5, 3.5)), .2
+STAYS, STAYS_OPEN, NEXT = .68, .12, ((1.45, 1.2, 1.55), (2.5, 2.5, 2.6), (3.5, 3.5, 3.5))
 
 HEAD = {"yaw": ("yaw_minus", "yaw_plus", .62), "pitch": ("pitch_minus", "pitch_plus", .85), "roll": ("roll_minus", "roll_plus", .7)}
 
@@ -53,7 +53,7 @@ class Rig:
     """[before]: as version 0.5 mixed its pictures, to compare with."""
 
     def __init__(self, folder, before=False):
-        self.before, self.column = before, 1
+        self.before, self.row, self.column = before, 1, 1
         self.info = json.load(open(os.path.join(folder, "rig.json")))
         raw = open(os.path.join(folder, "rig.bin"), "rb").read()
         magic, n, grid = struct.unpack("<4sII", raw[:12])
@@ -114,11 +114,11 @@ class Rig:
         add("press", press, shut)
         if abs(s - self.column) >= STAYS:
             self.column = int(s + .5)
-        left = (1 - shut) * eased((o - .04) / .3)
-        for r in (1, 2, 3, 4):
-            then = 0. if r == 4 else eased((o - NEXT[r - 1][self.column]) / FADE + .5)
-            see(f"mouth_{r}_{self.column}", left * (1 - then))
-            left *= then
+        while self.row < 4 and o > NEXT[self.row - 1][self.column] + STAYS_OPEN:
+            self.row += 1
+        while self.row > 1 and o < NEXT[self.row - 2][self.column] - STAYS_OPEN:
+            self.row -= 1
+        see(f"mouth_{self.row}_{self.column}", (1 - shut) * eased((o - .04) / .3))
         smile, brow, b = p.get("smile", 0.0), p.get("brow", 0.0), min(max(p.get("blink", 0.0), 0), 1)
         add("smile", smile * li["smile"]) if smile >= 0 else add("serious", min(1, -smile / .3))
         add("brow_up", brow) if brow >= 0 else add("brow_down", -brow)
