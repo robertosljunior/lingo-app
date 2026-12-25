@@ -12,6 +12,7 @@ import os
 import random
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -359,6 +360,53 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(16, len(P.reading()))
         self.assertEqual({}, {k: v for k, v in n.items() if v < 4})
         self.assertTrue({"snd.ih_iy", "snd.ae", "snd.eh", "snd.th", "snd.dh", "snd.extra_vowel", "snd.final_cons", "snd.ed", "snd.ti", "snd.di", "snd.r", "snd.h", "snd.nasal_end", "mel.link"} <= set(n))
+
+
+@unittest.skipUnless(os.environ.get("BENCH"), "needs the bench of the app, in BENCH, and its phonetic network, in PHONES")
+class WithTheApp(unittest.TestCase):
+    """The same way with the app itself at its end: six sentences said by a synthetic voice, two of them wrong on purpose (tools/lab/make_fixtures.py)."""
+    SAID = {
+        "B01": ("think_good", "I think there are three things on the table."), "B02": ("think_bad", "I think there are three things on the table."), "B03": ("school_good", "The school is next to a big park."),
+        "B04": ("school_bad", "The school is next to a big park."), "B05": ("question", "Are you coming home tonight?"), "B06": ("other_text", "My brother bought a yellow bicycle yesterday."),
+    }
+
+    def test_the_app_answers_what_the_pilot_asks(self):
+        android = os.path.join(HERE, "..", "..")
+        with tempfile.TemporaryDirectory() as top:
+            P.TOP = os.path.abspath(top)
+            try:
+                p, _ = quietly(P.new, os.path.join(top, "piloto"), JUDGE)
+                quietly(P.person, p, "exam", "NE", "30-39", "f", "B1", 2, "2020-01-10")
+                for item, (clip, text) in self.SAID.items():
+                    P.bring(p, "P01", item, os.path.join(android, "core", "src", "test", "resources", "speech", clip + ".wav"), text)
+                out, _ = quietly(P.export, p, "exam")
+                heard = os.path.join(out, "heard.jsonl")
+                assets = os.path.join(android, "app", "src", "main", "assets")
+                subprocess.run(["java", "-Dlingo.assets=" + assets, "-cp", os.path.join(os.environ["BENCH"], "*"), "app.lingo.core.bench.Bench", os.environ["PHONES"], os.path.join(assets, "habits.json"), os.path.join(out, "list.jsonl"), heard], check=True)
+                told = P.told(p, heard, "exam")
+                by = {t["id"]: (told[t["code"]], P.questions(t["text"])[1]) for t in p.pieces}
+
+                def marks(item, family, what="marked"):
+                    said, asked = by[item]
+                    return [said["sounds"][q["id"]][what] for q in asked if q["family"] == family]
+                self.assertEqual([False] * 3, marks("B01", "snd.th"))
+                self.assertTrue(all(marks("B02", "snd.th")), "“sink” for “think” is marked")
+                self.assertFalse(any(marks("B03", "snd.extra_vowel", "grew") + [x["grew"] for x in by["B03"][0]["sounds"].values()]))
+                self.assertTrue(any(x["grew"] for x in by["B04"][0]["sounds"].values()), "“eschool” is marked")
+                self.assertFalse(any(x["judged"] for x in by["B06"][0]["sounds"].values()), "another sentence was said: nothing is judged")
+                links = [x for said, _ in by.values() for x in said["links"].values() if x["asked"]]
+                self.assertTrue(links and any(x["judged"] for x in links))
+                # Everybody who listens hears a good sentence: whatever the app marks is a false alarm, and the table says so.
+                for t in p.pieces:
+                    words, asked, borders = P.questions(t["text"])
+                    for who in (1, 2):
+                        self.assertIsNone(P.keep(p, who, {"code": t["code"], "sounds": {q["id"]: {"a": "certo"} for q in asked}, "links": {str(k): "ligadas" for k in borders}, "clear": "sim"}))
+                table = P.table(p, heard, "exam")
+                print(P.show(table))
+                self.assertGreater(table["snd.th B"]["tp fp fn tn"][1], 0)
+                self.assertEqual(0, table["snd.th B"]["tp fp fn tn"][0])
+            finally:
+                P.TOP = None
 
 
 def open_lines(path):

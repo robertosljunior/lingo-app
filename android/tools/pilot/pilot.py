@@ -559,7 +559,7 @@ def told(p, file, part):
         for k in links:
             v = said[k].get("link") if said else None
             # Where two words cannot touch, as in "big house", the app has nothing to say, and nothing is held against it.
-            l[str(k)] = {"asked": k in r["links"], "judged": v is not None, "apart": v == "APART"}
+            l[str(k)] = {"asked": k in r.get("links", []), "judged": v is not None, "apart": v == "APART"}
         out[t["code"]] = {"sounds": s, "links": l}
     return out
 
