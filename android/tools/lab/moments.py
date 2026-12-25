@@ -8,6 +8,7 @@ somebody feels.
   python moments.py sound   <ami_public_manual_1.6.2.zip> <out folder>           how everybody sounded, 10 ms at a time (edinburghcstr/ami, ihm)
   python moments.py pauses  <ami_public_manual_1.6.2.zip> <out folder>           every pause of whoever has the floor, and what the others did
   python moments.py learn   <out folder> [seeds]                                 rules, line and network; thresholds are chosen on "dev"
+  python moments.py learn_text <out folder> [seeds]                              the same with the line in hand, as the app has it
   python moments.py exam    <out folder>                                         once, on people nobody has seen
   python moments.py export  <out folder> <model.onnx> <golden.json>              for the phone, with made-up inputs and their answers
   python moments.py agree   <first.tsv> <second.tsv>                             do two people who listened mean the same?
@@ -332,6 +333,8 @@ def keep(tracks, out):
 
 SEEN = ["spoke", "loud", "voiced", "pitch", "others"]
 KNOWN = ["hold", "sign", "their sign", "their words", "had it before", "inform", "suggest", "assess", "ask", "other act", "no sound"]
+# What the app knows besides, because the line is its own: how the clause ends, how many there were, and how long the pause will be.
+WRITTEN = ["comma", "stop", "clauses", "long enough"]
 
 
 def numbers(q, listener, db, f0):
@@ -373,19 +376,25 @@ def known(q, listener, silent):
     return np.array([long(q["hold"]), long(last), long(l["sign"]), long(l["spoke"]), float(l["last"]), *[float(q["act"] == i) for i in range(5)], float(silent)], np.float32)
 
 
+def written(q):
+    return np.array([float(q["mark"] in (",", ";", ":")), float(q["mark"] in (".", "!", "?")), min(1., q["clauses"] / 10), float(q["safe"])], np.float32)
+
+
 def long(seconds):
     """Seconds, up to a minute, on a scale where the first ones count most: 0 to 1."""
     return math.log1p(min(60., max(0., seconds))) / math.log(61)
 
 
-def table(out, part, without=()):
-    """Everything of one part: one row for each listener of each pause."""
+def table(out, part, without=(), text=False):
+    """Everything of one part: one row for each listener of each pause. [text]: with what the app knows of its own lines."""
     kept = os.path.join(out, f"{part}.npz")
     rows = [q for l in open(os.path.join(out, "pauses.jsonl"), encoding="utf8") for q in [json.loads(l)] if q["part"] == part]
     if not os.path.exists(kept):
         gather(out, rows, kept)
     X, Y, C, S, G = [np.load(kept)[k] for k in "XYCSG"]
     X, Y = X.copy(), Y.copy()
+    if text:
+        Y = np.concatenate([Y, np.stack([written(q) for q in rows])[G]], 1)
     if "sound" in without:
         X[:, :, 1:4] = 0
     if "talk" in without:
@@ -433,15 +442,17 @@ def flat(X, Y):
     return np.concatenate([X[:, -6:].reshape(len(X), -1), X.mean(1), X[:, -12:-2].mean(1) - X[:, :8].mean(1), Y], 1)
 
 
-def network(kind):
+def network(kind, text=False):
     import torch
     from torch import nn
+
+    facts = len(KNOWN) + (len(WRITTEN) if text else 0)
 
     class Gru(nn.Module):
         def __init__(self):
             super().__init__()
             self.g = nn.GRU(len(SEEN), 32, batch_first=True)
-            self.h = nn.Sequential(nn.Linear(32 + len(KNOWN), 32), nn.ReLU())
+            self.h = nn.Sequential(nn.Linear(32 + facts, 32), nn.ReLU())
             self.did, self.safe = nn.Linear(32, 3), nn.Linear(32, 1)
 
         def forward(self, x, y):
@@ -451,7 +462,7 @@ def network(kind):
     class Line(nn.Module):
         def __init__(self):
             super().__init__()
-            n = 6 * len(SEEN) + 2 * len(SEEN) + len(KNOWN)
+            n = 6 * len(SEEN) + 2 * len(SEEN) + facts
             self.did, self.safe = nn.Linear(n, 3), nn.Linear(n, 1)
 
         def forward(self, x, y):
@@ -460,11 +471,11 @@ def network(kind):
     return Gru() if kind == "network" else Line()
 
 
-def fit(kind, train, dev, seed, weights=(1., 1.5, 1.)):
+def fit(kind, train, dev, seed, weights=(1., 1.5, 1.), text=False):
     import torch
     torch.manual_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    net = network(kind).to(device)
+    net = network(kind, text).to(device)
     opt = torch.optim.AdamW(net.parameters(), 3e-3 if kind == "line" else 2e-3, weight_decay=1e-3)
     X, Y, C, S = [torch.as_tensor(np.asarray(v)).to(device) for v in train[:4]]
     A, B, D, E = [torch.as_tensor(np.asarray(v)).to(device) for v in dev[:4]]
@@ -520,6 +531,25 @@ def choose(did, safe, t, sign, quiet, apart=8.):
     return out
 
 
+def pick(did, t, sign, apart=8.):
+    """With the whole line in hand: the pauses that are long enough, the best ones first, eight seconds apart, each taken by who wants it most."""
+    G, qs = t[4], t[5]
+    first = np.searchsorted(G, np.arange(len(qs)))
+    best = []
+    for i, q in enumerate(qs):
+        names = sorted(q["listeners"])
+        p = did[first[i]:first[i] + len(names), SIGN]
+        if q["safe"] and p.max() >= sign:
+            best.append((float(p.max()), i, names[int(p.argmax())]))
+    out, taken = [None] * len(qs), collections.defaultdict(list)
+    for _, i, who in sorted(best, reverse=True):
+        q = qs[i]
+        if all(abs(q["at"] - a) >= apart for a in taken[q["meeting"]]):
+            taken[q["meeting"]].append(q["at"])
+            out[i] = who
+    return out
+
+
 def measure(chosen, qs, picks=None):
     """[picks]: counts of each meeting, to draw meetings again and again."""
     use = np.ones(len(qs)) if picks is None else np.array([picks.get(q["meeting"], 0) for q in qs], float)
@@ -562,6 +592,36 @@ def tune(did, safe, t, signs):
             if ok and (best is None or score > best[0]):
                 best = score, float(s), quiet, m
     return best
+
+
+def tune_text(did, t, signs):
+    """As many signs as the rules that see the pause make, or a few more."""
+    best = None
+    for s in np.unique(np.round(np.quantile(did[:, SIGN], np.linspace(.2, .995, 80)), 4)):
+        m = measure(pick(did, t, s), t[5])
+        if m["signs"] >= signs and (best is None or m["signs"] <= best[3]["signs"]):
+            best = m["right"], float(s), 0, m
+    return best
+
+
+def learn_text(out, seeds="3"):
+    """The same with the line in hand, against rules that have it as well."""
+    import torch
+    path = os.path.join(out, "learned.json")
+    log = json.load(open(path)) if os.path.exists(path) else {}
+    train, dev = table(out, "train", text=True), table(out, "dev", text=True)
+    a = rules(dev[5], known=True)
+    log["rules that see the pause"] = measure(a, dev[5])
+    want = log["rules that see the pause"]["signs"]
+    print("rules that see the pause", json.dumps(log["rules that see the pause"]), flush=True)
+    for kind in ("line", "network"):
+        for seed in range(int(seeds)):
+            net, loss, epochs = fit(kind, train, dev, seed, text=True)
+            same = tune_text(says(net, dev)[0], dev, want)
+            log[f"{kind} with the text {seed}"] = {"loss": loss, "epochs": epochs, "as many as the rules": same and {"sign": same[1], **same[3]}}
+            torch.save(net.state_dict(), os.path.join(out, f"{kind}-text-{seed}.pt"))
+            print(kind, "with the text", seed, json.dumps(log[f"{kind} with the text {seed}"]), flush=True)
+    json.dump(log, open(path, "w"), indent=1)
 
 
 def learn(out, seeds="3"):
@@ -622,6 +682,18 @@ def exam(out):
             r["safe pause"] = auc(safe, t[3])
             r["a sign, or not"] = auc(did[:, SIGN], want == SIGN)
             res[f"{kind} {seed}"] = r
+    t = table(out, "exam", text=True)
+    for kind in ("line", "network"):
+        for seed in range(9):
+            x = log.get(f"{kind} with the text {seed}")
+            if not x:
+                continue
+            net = network(kind, True)
+            net.load_state_dict(torch.load(os.path.join(out, f"{kind}-text-{seed}.pt")))
+            net.eval()
+            did, safe = says(net, t)
+            c = pick(did, t, x["as many as the rules"]["sign"])
+            res[f"{kind} with the text {seed}"] = {**measure(c, qs), "right, more than the rules that see the pause": between(c, k, qs, "right"), "a sign, or not": auc(did[:, SIGN], np.array(t[2]) == SIGN)}
     json.dump(res, open(done, "w"), indent=1)
     print(json.dumps(res, indent=1))
 
@@ -743,6 +815,7 @@ def attempt(out):
     keep(tracks, out)
     pauses(ms, out)
     learn(out, "1")
+    learn_text(out, "1")
     exam(out)
     export(out, os.path.join(out, "moments.onnx"), os.path.join(out, "golden.json"))
     r = json.load(open(os.path.join(out, "exam.json")))
@@ -759,4 +832,4 @@ def who(ms, out):
 
 if __name__ == "__main__":
     c, *a = sys.argv[1:] or [""]
-    {"check": check, "pauses": pauses, "sound": sound, "learn": learn, "exam": exam, "export": export, "agree": agree, "try": attempt}.get(c, lambda *_: print(__doc__))(*a)
+    {"check": check, "pauses": pauses, "sound": sound, "learn": learn, "learn_text": learn_text, "exam": exam, "export": export, "agree": agree, "try": attempt}.get(c, lambda *_: print(__doc__))(*a)
