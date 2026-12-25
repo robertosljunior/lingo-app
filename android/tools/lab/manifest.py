@@ -136,7 +136,7 @@ def routes(v):
 def people(v):
     voices, stage = v.text(K + "speech/Voices.kt"), v.text(K + "talk/Stage.kt")
     timbre = v.text(C + "voice/Timbre.kt")
-    blocks = [l.split(" | ")[:2] for l in v.text(A + "assets/voice-blocks.txt").split("\n") if " | " in l and not l.startswith("#")]
+    blocks = [l.split(" | ")[:2] for l in v.text(A + "assets/voice-blocks.txt").split("\n") if " | " in l and " | = " not in l and not l.startswith("#")]
     faces = {}
     for path in v.files:
         m = re.match(re.escape(A) + r"assets/people/(\w+)/(.+)", path)

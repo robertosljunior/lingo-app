@@ -56,6 +56,10 @@ class Ability(
     val streams: Boolean = false,
     /** What it can show besides [Intent.PLAIN], confirmed by people who listened. */
     val intents: Set<Intent> = emptySet(),
+    /** At this pace and slower the pauses in it are as long as the voice makes them, which is another sound. Zero: never. */
+    val rests: Float = 0f,
+    /** At this pace and slower it pauses between two ideas, see Phrasing. Zero: never, because it loses a word or itself by that. */
+    val breathes: Float = 0f,
 ) {
     /** How much of [pace] is left for the player, which stretches what is ready: 1 is nothing. */
     fun left(pace: Float): Float = pace / pace.coerceIn(paces)

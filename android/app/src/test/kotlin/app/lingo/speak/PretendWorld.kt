@@ -75,6 +75,9 @@ object World : VoiceMeter {
     val making = CopyOnWriteArrayList<String>()
     val made = CopyOnWriteArrayList<String>()
 
+    /** How much of its own pauses the voice was to leave in each sentence. */
+    val pauses = ConcurrentHashMap<String, Float>()
+
     /** When the last sound that a voice was given ends, as System.nanoTime(). */
     @Volatile var quietFrom = 0L
 
@@ -213,7 +216,10 @@ class PretendVoice {
     fun generateWithCallback(text: String, sid: Int, speed: Float, callback: (FloatArray) -> Int): GeneratedAudio = make(text, callback)
 
     @Implementation
-    fun generateWithConfigAndCallback(text: String, config: GenerationConfig, callback: (FloatArray) -> Int): GeneratedAudio = make(text, callback)
+    fun generateWithConfigAndCallback(text: String, config: GenerationConfig, callback: (FloatArray) -> Int): GeneratedAudio {
+        World.pauses[text] = config.silenceScale
+        return make(text, callback)
+    }
 
     @Implementation
     fun generateWithConfig(text: String, config: GenerationConfig): GeneratedAudio = make(text) { 1 }

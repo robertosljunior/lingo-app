@@ -9,8 +9,9 @@ package app.lingo.core.voice
  * @param speeds words a minute when it is asked for no more time, and for 0.3, 0.6, 1 and 1.6 more
  * @param talk words a minute at the pace of a conversation, of this person
  * @param pitch a smaller throat than the one of the voice, for the children: said slower, played faster by as much
+ * @param breathes at this pace and slower it pauses between two ideas: won in the exam of tools/lab/voice_phrasing.py, voice by voice (P0-04)
  */
-class Timbre(val voice: String, val gain: Float, private val speeds: List<Int>, private val talk: Int = 185, val pitch: Float = 1f) {
+class Timbre(val voice: String, val gain: Float, private val speeds: List<Int>, private val talk: Int = 185, val pitch: Float = 1f, val breathes: Float = 0f) {
     // Two readings differ a little by chance: nobody becomes quicker by asking for more time.
     private val pace = speeds.runningFold(Float.MAX_VALUE) { a, b -> minOf(a, b * pitch / talk) }.drop(1)
 
@@ -41,14 +42,14 @@ class Timbre(val voice: String, val gain: Float, private val speeds: List<Int>, 
          */
         val CAST: Map<String, Timbre> = mapOf(
             "grace" to Timbre("4SZHfMpw-p46Ywgs", 1.07f, listOf(232, 191, 184, 176, 173)), "marcus" to Timbre("qIxlZ7Ei8KvWlyQH", 1.02f, listOf(228, 193, 189, 184, 171)),
-            "mei" to Timbre("NbpkqMVS3CJeq2j8", 1.04f, listOf(237, 196, 193, 183, 179)), "sofia" to Timbre("nGzMHMPAWGaJFHOo", 0.99f, listOf(230, 193, 181, 181, 173)),
+            "mei" to Timbre("NbpkqMVS3CJeq2j8", 1.04f, listOf(237, 196, 193, 183, 179)), "sofia" to Timbre("nGzMHMPAWGaJFHOo", 0.99f, listOf(230, 193, 181, 181, 173), breathes = 0.72f),
             "leila" to Timbre("bXwrkHhURL1VFJdG", 1.17f, listOf(217, 182, 178, 172, 165)), "elena" to Timbre("vjFyp2BcCyTlUmYb", 1.14f, listOf(220, 182, 172, 167, 159), talk = 175),
             "priya" to Timbre("4rdlkbxRv4m3UQTW", 1.05f, listOf(228, 196, 191, 187, 182)),
-            "lindiwe" to Timbre("gDT1nz7Ie36ZhL-C", 0.91f, listOf(230, 197, 180, 184, 175)), "amina" to Timbre("GgfEkEJtxZR7gnpy", 1.06f, listOf(225, 189, 180, 176, 171), talk = 190),
+            "lindiwe" to Timbre("gDT1nz7Ie36ZhL-C", 0.91f, listOf(230, 197, 180, 184, 175)), "amina" to Timbre("GgfEkEJtxZR7gnpy", 1.06f, listOf(225, 189, 180, 176, 171), talk = 190, breathes = 0.72f),
             "tom" to Timbre("YyKcxPG7iIgS3jsK", 0.86f, listOf(223, 186, 179, 174, 170), talk = 180),
             // The children talk a little faster, as children do. Noah is a woman's voice with a smaller throat.
-            "zoe" to Timbre("Bla6SbVMczYnOhfK", 1.2f, listOf(228, 190, 176, 175, 169), talk = 200, pitch = 1.22f), "camila" to Timbre("D6COLz20Hw7uh3UK", 1.15f, listOf(230, 192, 185, 175, 167), talk = 200, pitch = 1.22f),
-            "noah" to Timbre("NIWIOv5vTi5eRMj8", 1.18f, listOf(230, 195, 190, 186, 177), talk = 200, pitch = 1.12f), "lily" to Timbre("y9bQqIDnyxwqK01t", 1.1f, listOf(222, 192, 187, 182, 175), talk = 200, pitch = 1.22f),
+            "zoe" to Timbre("Bla6SbVMczYnOhfK", 1.2f, listOf(228, 190, 176, 175, 169), talk = 200, pitch = 1.22f, breathes = 0.72f), "camila" to Timbre("D6COLz20Hw7uh3UK", 1.15f, listOf(230, 192, 185, 175, 167), talk = 200, pitch = 1.22f),
+            "noah" to Timbre("NIWIOv5vTi5eRMj8", 1.18f, listOf(230, 195, 190, 186, 177), talk = 200, pitch = 1.12f, breathes = 0.72f), "lily" to Timbre("y9bQqIDnyxwqK01t", 1.1f, listOf(222, 192, 187, 182, 175), talk = 200, pitch = 1.22f),
         )
     }
 }

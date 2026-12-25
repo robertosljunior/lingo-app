@@ -41,11 +41,21 @@ enum class Pack(val file: String, val british: Boolean) {
 sealed interface Throat {
     val gain: Float
 
+    /** At this pace and slower its pauses are as long as it makes them: won in the exam of tools/lab/voice_phrasing.py, voice by voice (P0-04). */
+    val rests: Float
+
+    /** And at this one it makes a pause between two ideas as well, where nothing is written. */
+    val breathes: Float
+
     /** An expressive American voice that started from a short public recording; [number] is its place in tools/lab/slim_pocket.py. */
+<<<<<<< HEAD
     data class Recording(val number: Int, override val gain: Float, /** The same person in another mood, for whoever asked for that. */ val moods: Map<Intent, Mood> = emptyMap()) : Throat
 
     /** Another recording to begin from. @param number its place in that table; @param gain so that nobody is quieter because they are glad */
     data class Mood(val number: Int, val gain: Float = 1f)
+=======
+    data class Recording(val number: Int, override val gain: Float, override val rests: Float = 0f, override val breathes: Float = 0f) : Throat
+>>>>>>> pos05/p0-voice-faces
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
@@ -53,7 +63,7 @@ sealed interface Throat {
      * voice and [gain] evens out the volume. All of it was chosen by measurements, see
      * tools/lab/audition.py and tools/lab/cast_people.py.
      */
-    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, override val gain: Float = 1f, val shake: Float = 0f) : Throat
+    data class Speaker(val pack: Pack, val id: Int, val pitch: Float = 1f, val pace: Float = 1f, override val gain: Float = 1f, val shake: Float = 0f, override val rests: Float = 0f, override val breathes: Float = 0f) : Throat
 }
 
 /** An old voice sways a little, about five times a second and never quite regularly, in pitch and in loudness. */
@@ -173,17 +183,26 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         val rate = (tts.sampleRate() * t.pitch).toInt()
         val shake = t.shake.takeIf { it > 0 }?.let { Tremble(rate, it) }
         val own = pace.coerceIn(PACES)
-        make(tts, text, GenerationConfig(silenceScale = SHORT, speed = t.pace * own / t.pitch, sid = t.id), wanted) { onChunk(Chunk((shake?.apply(it) ?: it).louder(t.gain), rate, pace / own)) }
+        make(tts, text, GenerationConfig(silenceScale = silence(t, pace), speed = t.pace * own / t.pitch, sid = t.id), wanted) { onChunk(Chunk((shake?.apply(it) ?: it).louder(t.gain), rate, pace / own)) }
     }
 
     /** The two that read letters. Their pace is their own: the player has to do what is left. */
     private fun act(t: Throat.Recording, said: String, pace: Float, intent: Intent, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val tts = pocket()
+<<<<<<< HEAD
         val mood = t.moods[intent]
         // The table that took the place of the encoder only wants to know who speaks, and in which mood.
         val who = GenerationConfig(referenceAudio = floatArrayOf((mood?.number ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
         make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain * (mood?.gain ?: 1f)), tts.sampleRate(), pace)) }
+=======
+        // The table that took the place of the encoder only wants to know who speaks.
+        val who = GenerationConfig(silenceScale = silence(t, pace), referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
+        make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain), tts.sampleRate(), pace)) }
+>>>>>>> pos05/p0-voice-faces
     }
+
+    /** How much is left of a silence inside a text. */
+    private fun silence(t: Throat, pace: Float): Float = if (pace <= t.rests) 1f else SHORT
 
     private fun make(tts: OfflineTts, text: String, how: GenerationConfig, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean) {
         var problem: Throwable? = null
@@ -273,15 +292,20 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         /** What the voices of a list do by themselves without sounding drunk or breathless; the player does the rest. */
         private val PACES = 0.55f..1.5f
 
-        /** How much is left of a silence inside a text. */
+        /** The library leaves a fifth of every silence, unless it is asked for more. */
         private const val SHORT = 0.2f
 
         fun throatOf(id: String): Throat = CAST[id] ?: Throat.Speaker(Pack.ENGLAND, 58)
 
         /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
         fun ability(id: String): Ability = when (val t = throatOf(id)) {
+<<<<<<< HEAD
             is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true, intents = t.moods.keys)
             is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES)
+=======
+            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true, rests = t.rests, breathes = t.breathes)
+            is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES, rests = t.rests, breathes = t.breathes)
+>>>>>>> pos05/p0-voice-faces
         }
 
         /**
@@ -290,9 +314,13 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
+<<<<<<< HEAD
             // Their moods are heard only by whoever turned on "Voz com emoção": nobody has listened to them yet (P3-08).
             "grace" to Throat.Recording(0, 0.84f, mapOf(Intent.WELCOME to Throat.Mood(2, 1.35f), Intent.PLEASED to Throat.Mood(3), Intent.GLAD to Throat.Mood(4), Intent.SURPRISED to Throat.Mood(5))),
             "marcus" to Throat.Recording(1, 0.75f, mapOf(Intent.WELCOME to Throat.Mood(6), Intent.PLEASED to Throat.Mood(7), Intent.GLAD to Throat.Mood(8), Intent.SURPRISED to Throat.Mood(9))),
+=======
+            "grace" to Throat.Recording(0, 0.84f, rests = 0.72f), "marcus" to Throat.Recording(1, 0.75f),
+>>>>>>> pos05/p0-voice-faces
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),
@@ -300,7 +328,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
             "lily" to Throat.Speaker(Pack.ENGLAND, 43, pitch = 1.27f, gain = 1.16f),
             "rohan" to Throat.Speaker(Pack.ENGLAND, 100, pitch = 1.12f, pace = 1.05f, gain = 1.15f),
             "tom" to Throat.Speaker(Pack.NORTH, 0, pitch = 0.96f, gain = 0.69f),
-            "dorothy" to Throat.Speaker(Pack.ELDER, 0, pitch = 0.9f, pace = 0.88f, gain = 1.8f, shake = 0.008f),
+            "dorothy" to Throat.Speaker(Pack.ELDER, 0, pitch = 0.9f, pace = 0.88f, gain = 1.8f, shake = 0.008f, rests = 0.72f, breathes = 0.72f),
             "aoife" to Throat.Speaker(Pack.IRELAND, 0, gain = 1.41f),
             "isla" to Throat.Speaker(Pack.SCOTLAND, 0, gain = 1.6f),
             "arjun" to Throat.Speaker(Pack.WORLD, 3, gain = 0.63f),
