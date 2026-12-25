@@ -1,0 +1,107 @@
+# The people of the app in other moods, and their short sounds, made once here by a voice that is too large for a phone: see
+# tools/lab/acted.py (P3-08). Nobody real is recorded or imitated, and nothing of any learner comes near it.
+name: Android lab · acted
+
+on:
+  push:
+    branches: ["pos05/p3-conversation", "lab/acted"]
+    paths: ["android/tools/lab/acted.py", ".github/workflows/android-lab-acted.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-acted-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  SO: https://github.com/k2-fsa/sherpa-onnx/releases/download
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+jobs:
+  # Everybody in the voice they have in the app: what the large voice has to sound like.
+  refs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q ffmpeg sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
+          mkdir -p models/refs
+          take() { curl -fsSL --retry 5 "$SO/tts-models/$1.tar.bz2" | tar -xj -C models; }
+          for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-alba en_GB-jenny_dioco en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done
+          take sherpa-onnx-pocket-tts-int8-2026-01-26
+          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python -c "import sys; sys.path.insert(0, 'android/tools/lab'); import phonon; phonon.fetch('models/phonon')"
+          python android/tools/lab/acted.py refs models british.txt american.txt refs
+          mkdir -p refs/today && cp models/refs/*.wav refs/today/ && ls -la refs refs/today
+      - uses: actions/upload-artifact@v4
+        with: { name: refs, path: refs, retention-days: 60 }
+
+  signs:
+    needs: refs
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { who: ["grace marcus", "olivia tom", "aoife isla", "priya arjun", "lindiwe mei", "sofia leila", "elena amina", "dorothy zoe", "noah lily", "rohan camila"] }
+    steps: &acting
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v4
+        with: { name: refs, path: refs }
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/huggingface", key: acted-networks-1 }
+      - name: The large voice, and the networks that measure
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "chatterbox-tts==0.1.7" --no-deps
+          pip install -q "numpy<2" s3tokenizer conformer==0.3.2 "resemble-perth @ git+https://github.com/resemble-ai/Perth.git@master" "transformers==5.2.0" "diffusers==0.29.0" librosa==0.11.0 einops omegaconf pyloudnorm pykakasi safetensors onnx onnxruntime soundfile scipy sherpa-onnx==2.0.4
+          mkdir -p nets && cd nets
+          for f in asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26; do curl -fsSL --retry 5 "$SO/$f.tar.bz2" | tar -xj; done
+          curl -fsSL --retry 5 -o wespeaker_en_voxceleb_resnet34_LM.onnx "$SO/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx"
+      - env: { WHO: "${{ matrix.who }}", MOOD: "${{ matrix.mood }}" }
+        run: |
+          mkdir -p out
+          for w in $WHO; do
+            if [ -n "$MOOD" ]; then python -u android/tools/lab/acted.py search $w $MOOD nets refs/today out/$w-$MOOD 2>&1 | grep -v "Sampling\|Warning\|it/s" | tee out/$w-$MOOD.txt
+            else python -u android/tools/lab/acted.py signs $w nets refs out/$w 2>&1 | grep -v "Sampling\|Warning\|it/s" | tail -30; fi
+          done
+          [ -n "$MOOD" ] && for w in $WHO; do mv out/$w-$MOOD/final out/final-$w-$MOOD && rm -rf out/$w-$MOOD && tail -4 out/$w-$MOOD.txt >> "$GITHUB_STEP_SUMMARY"; done || true
+          echo "NAME=$(echo "acted-$MOOD-$WHO" | tr ' ' '-')" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ env.NAME }}", path: out, retention-days: 60 }
+
+  moods:
+    needs: refs
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: { who: [grace, marcus], mood: [welcome, pleased, joy, surprised, doubt, support, objects, firm] }
+    steps: *acting
+
+  bank:
+    needs: signs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { path: all, pattern: "acted--*" }
+      - run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q ffmpeg > /dev/null
+          pip install -q soundfile numpy
+          python android/tools/lab/acted.py bank all murmurs && column -t -s "$(printf '\t')" murmurs/all.tsv | head -200
+      - uses: actions/upload-artifact@v4
+        with: { name: murmurs, path: murmurs, retention-days: 60 }

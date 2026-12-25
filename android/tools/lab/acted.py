@@ -6,6 +6,12 @@ usage: python acted.py make <refs> <out>                      a large voice acts
        python acted.py speak <chosen> <nets> <refs> <out>     the voice that is on the phone begins from each of them, and says lines it has never said (processor only)
        python acted.py table <folder>                         what became of it
 
+       Without a graphics card, one person at a time (workflow android-lab-acted.yml):
+       python acted.py refs <packs> <british.txt> <american.txt> <out>            ten seconds of everybody, in the voice they have in the app
+       python acted.py search <person> <mood> <nets> <refs> <out>                 many recordings of one mood, chosen by what the voice of the phone makes of them
+       python acted.py signs <person> <nets> <refs> <out>                         "mm-hmm", a chuckle, "oh no": short sounds of one person, the best of many
+       python acted.py bank <folder with all signs> <assets/murmurs>              the ones that hold, as the app takes them
+
 Pocket TTS, which Grace and Marcus speak with on the phone, copies the way of speaking of the recording it begins from. The public recording
 of each of them has one mood only. Chatterbox (Resemble AI, MIT) is far too large for a phone, but it can act in a voice it has heard: here it
 makes the recordings that are missing, once, in the laboratory. Nobody real is recorded or imitated: Grace and Marcus of the app come from two
@@ -60,6 +66,29 @@ WANTED = {"welcome": (.3, 0, 1), "pleased": (.2, 0, 1), "joy": (1, .3, 1), "surp
 # Said by the voice of the phone. None of them brings a mood of its own.
 LINES = ["The shop on the corner opens at nine.", "We can take the train and walk from there.", "Let's start with one store and see what happens.", "You told me about it last week.", "I think the small one is enough for now.",
          "There are two people waiting outside.", "He didn't bring the keys.", "What about the weekend?", "That's what she said on the phone.", "They want to know before Friday.", "Can't we just ask them?", "It costs thirteen dollars, not thirty."]
+
+
+# What the search may use, and what only the table sees.
+DEV, TEST = LINES[:6], LINES[6:] + ["My sister lives near the river.", "We need three chairs and a small table.", "I left it on the kitchen table.", "The meeting is on the second floor."]
+
+# More ways into a mood than the two texts above: a sigh, a whisper or a slow beginning bring the quiet ones.
+MORE = {
+    "support": ["[sigh] It's all right. It's all right. You did what you could. Come, sit with me for a while. We don't have to talk.", "Shh. It's okay. Slowly, now. One thing after the other. I'm not going anywhere, I promise.",
+                "I know. I know it's hard. Take a breath. There's nothing we have to do right now, nothing at all."],
+    "doubt": ["[sigh] I don't know. I really don't. Maybe we wait a day or two. Hmm. Let me sleep on it, all right?", "Hmm. Well. I'm not saying no. I'm just not sure that it's the right time, that's all."],
+    "objects": ["[sigh] No, I'm sorry. I can't say yes to that. It isn't fair to the others, and you know it.", "Honestly? I don't like it. We said one thing, and now we're doing another. That's not how I want to work."],
+    "firm": ["Stop. That's enough. I want one answer, and I want it before we leave this room.", "I'll say it once more. This is not finished, and nobody goes home until it is. Is that clear?"],
+    "surprised": ["[gasp] No! You're joking! That's not possible! Say it again, I want to hear it again!"],
+    "joy": ["[laugh] Oh, this is wonderful! I could dance! Everybody, listen, listen! We got it! We really got it!"],
+    "welcome": ["Good morning! Look who's here! You look great today. Sit, sit, the coffee is still hot. Tell me, how was the trip?"],
+    "pleased": ["[chuckle] Okay, okay, you were right. It works, and it works well. I like it. I like it a lot."],
+}
+
+# Short sounds: what they are for, the words, and what an ear may make of them.
+SIGNS = {
+    "LISTEN": ["Mm-hmm.", "Right.", "Yeah.", "Okay.", "I see.", "Uh-huh."], "LAUGH": ["[chuckle]", "[laugh]", "Ha ha!"], "CHEER": ["Yay!", "Nice!", "Yes!", "Wow!"],
+    "SUPPORT": ["Oh no.", "Aww.", "Oh, I'm sorry."], "DOUBT": ["Hmm.", "[sigh]"], "SURPRISE": ["Oh!", "What?", "[gasp]"],
+}
 
 
 def save(folder, name, x, rate):
@@ -162,7 +191,7 @@ def judge(folder, nets, refs):
     g = lambda p: sorted(glob.glob(os.path.join(nets, p), recursive=True))[0]  # noqa: E731
     ear = os.path.dirname(g("**/joiner*"))
     e = lambda p: glob.glob(os.path.join(ear, p))[0]  # noqa: E731
-    asr = so.OfflineRecognizer.from_transducer(encoder=e("encoder*"), decoder=e("decoder*"), joiner=e("joiner*"), tokens=e("tokens.txt"), num_threads=2, model_type="nemo_transducer")
+    asr = so.OfflineRecognizer.from_transducer(encoder=e("encoder*"), decoder=e("decoder*"), joiner=e("joiner*"), tokens=e("tokens.txt"), num_threads=os.cpu_count() or 2, model_type="nemo_transducer")
     voice = so.SpeakerEmbeddingExtractor(so.SpeakerEmbeddingExtractorConfig(model=g("**/wespeaker*.onnx"), num_threads=2))
     mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True, skip_validation=True)
     feeling = Feeling()
@@ -179,12 +208,12 @@ def judge(folder, nets, refs):
         s.input_finished()
         v = np.array(voice.compute(s))
         return v / np.linalg.norm(v)
-    who = {w: print_of(read(os.path.join(refs, w + ".wav"))) for w in PEOPLE}
-    print("Grace and Marcus against each other", round(float(who["grace"] @ who["marcus"]), 3), flush=True)
+    clips = json.load(open(os.path.join(folder, "clips.json")))
+    who = {w: print_of(read(os.path.join(refs, w + ".wav"))) for w in {c["who"] for c in clips}}
     path = os.path.join(folder, "judged.json")
     done = {c["file"]: c for c in json.load(open(path))} if os.path.exists(path) else {}
     out = []
-    for i, c in enumerate(json.load(open(os.path.join(folder, "clips.json")))):
+    for i, c in enumerate(clips):
         if c["file"] in done:
             out.append(done[c["file"]])
             continue
@@ -296,5 +325,173 @@ def table(folder):
               f"{(d @ way / max(1e-9, np.linalg.norm(way))):+.3f} | {d[0]:+.2f} {d[1]:+.2f} {d[2]:+.2f} | {np.mean([c['melody'] or 0 for c in r]):.1f} | {np.mean([c['hz'] or 0 for c in r]):.0f} | {np.mean([c['seconds'] for c in r]):.1f} |")
 
 
+def everybody():
+    from voice_listen import timbres
+    from voice_audit import cast
+    new = timbres()
+    return {w: (w in new) for w in cast()}
+
+
+def refs(packs, british, american, out):
+    """Ten seconds of each person in the voice that they have in the app: the new one where there is one."""
+    import soundfile as sf
+
+    from voice_listen import Cast
+    os.makedirs(out, exist_ok=True)
+    c = Cast(packs, british, american, out)
+    for who, new in everybody().items():
+        x, rate = (c.streamed(who, MOODS["plain"][0]) if new else c.listed(who, MOODS["plain"][0], False))
+        x = np.asarray(x, np.float32)
+        sf.write(os.path.join(out, who + ".wav"), x / max(1e-3, np.abs(x).max()) * .7, rate, subtype="PCM_16")
+        print(who, "new" if new else "usual", round(len(x) / rate, 1), "s", flush=True)
+
+
+def turbo():
+    import torch
+    for name in ("from_numpy", "as_tensor", "tensor"):
+        setattr(torch, name, lambda a, *r, _as=getattr(torch, name), **k: _as(a.astype(np.float32) if isinstance(a, np.ndarray) and a.dtype == np.float64 else a, *r, **k))
+    from chatterbox.tts_turbo import ChatterboxTurboTTS
+    return ChatterboxTurboTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
+
+
+class Phone:
+    """The voice that Grace and Marcus have on the phone, beginning from any recording."""
+
+    def __init__(self, nets):
+        import sherpa_onnx as so
+
+        import voice_rivals as V
+        d = sorted(glob.glob(os.path.join(nets, "sherpa-onnx-pocket-tts-int8*")))[0]
+        j = lambda n: glob.glob(os.path.join(d, n))[0]  # noqa: E731
+        ear = os.path.join(nets, "encoder-whole.onnx")
+        if not os.path.exists(ear):
+            V.repair(j("encoder.onnx"), ear)
+        self.so = so
+        self.tts = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(num_threads=os.cpu_count() or 2, pocket=so.OfflineTtsPocketModelConfig(
+            lm_flow=j("lm_flow*"), lm_main=j("lm_main*"), encoder=ear, decoder=j("decoder*"), text_conditioner=j("text_conditioner*"), vocab_json=j("vocab.json"), token_scores_json=j("token_scores.json")))))
+
+    def __call__(self, path, text):
+        import soundfile as sf
+        g = self.so.GenerationConfig()
+        g.reference_audio, g.reference_sample_rate = sf.read(path, dtype="float32")
+        g.speed = 1.0
+        a = self.tts.generate(text, g)
+        return np.asarray(a.samples, np.float32), a.sample_rate
+
+
+def search(who, mood, nets, refs, out, tries="12"):
+    """Many recordings of one mood; each is worth what the voice of the phone makes of it in lines that bring no mood of their own."""
+    import torch
+    os.makedirs(out, exist_ok=True)
+    m, phone = turbo(), Phone(nets)
+    ref = os.path.join(refs, who + ".wav")
+    texts = MOODS[mood] + MORE.get(mood, [])
+    clips = []
+    for k in range(int(tries)):
+        text = texts[k % len(texts)]
+        mark = MARKS.get(mood, "") + " " if mood in MARKS and k % 3 == 2 and not text.startswith("[") else ""
+        torch.manual_seed(1000 + k)
+        x = m.generate(mark + text, audio_prompt_path=ref, temperature=(.8, .7, .95)[k // len(texts) % 3])
+        name = f"{who}-{mood}-{k:02d}.flac"
+        save(out, name, x.squeeze().float().cpu().numpy(), m.sr)
+        clips.append({"who": who, "mood": mood, "arm": "acted", "text": text.split("] ")[-1], "file": name})
+        for i, line in enumerate(DEV):
+            f = f"{who}-{mood}-{k:02d}--{i:02d}.flac"
+            save(out, f, *phone(os.path.join(out, name), line))
+            clips.append({"who": who, "mood": mood, "arm": name, "text": line, "file": f})
+        print(k, flush=True)
+    for i, line in enumerate(DEV + TEST):
+        f = f"{who}-today--{i:02d}.flac"
+        save(out, f, *phone(ref, line))
+        clips.append({"who": who, "mood": "plain", "arm": "recording", "text": line, "file": f})
+    json.dump(clips, open(os.path.join(out, "clips.json"), "w"), indent=0)
+    judge(out, nets, refs)
+    rows = json.load(open(os.path.join(out, "judged.json")))
+    today = {c["text"]: c for c in rows if c["arm"] == "recording"}
+    way = np.array(WANTED[mood], float)
+    best = []
+    for c in [c for c in rows if c["arm"] == "acted"]:
+        own = [x for x in rows if x["arm"] == c["file"]]
+        far = np.mean([(np.array(x["conveys"]) - today[x["text"]]["conveys"]) @ way / max(1e-9, np.linalg.norm(way)) for x in own])
+        wrong, same = sum(x["wrong"] for x in own), np.mean([x["same"] - today[x["text"]]["same"] for x in own])
+        natural = np.mean([x["natural"] - today[x["text"]]["natural"] for x in own])
+        holds = wrong <= 1 and same > -.12 and natural > -.4 and c["wrong"] / max(1, c["words"]) <= .08
+        best.append({"file": c["file"], "goes": round(float(far), 4), "wrong": wrong, "same": round(float(same), 3), "natural": round(float(natural), 2), "holds": bool(holds), "text": c["text"]})
+    best.sort(key=lambda b: (-b["holds"], -b["goes"]))
+    print("\n".join(map(str, best)))
+    # The best two say the lines that the search has not seen.
+    said = []
+    for b in best[:2]:
+        for i, line in enumerate(TEST):
+            f = b["file"].replace(".flac", f"--t{i:02d}.flac")
+            save(out, f, *phone(os.path.join(out, b["file"]), line))
+            said.append({"who": who, "mood": mood, "arm": b["file"], "text": line, "file": f})
+    final = os.path.join(out, "final")
+    os.makedirs(final, exist_ok=True)
+    said += [{k: c[k] for k in ("who", "mood", "arm", "text", "file")} for c in clips if c["arm"] == "recording" and c["text"] in TEST]
+    for c in said:
+        os.replace(os.path.join(out, c["file"]), os.path.join(final, c["file"]))
+    json.dump(said, open(os.path.join(final, "clips.json"), "w"), indent=0)
+    judge(final, nets, refs)
+    json.dump(best, open(os.path.join(final, "search.json"), "w"), indent=0)
+    import shutil
+    for b in best[:2]:
+        shutil.copy(os.path.join(out, b["file"]), final)
+    table(final)
+
+
+def signs(who, nets, refs, out, seeds="6"):
+    """Short sounds of one person. Whoever sounds like somebody else, says something else or goes on talking is left out."""
+    import soundfile as sf
+    import torch
+    os.makedirs(out, exist_ok=True)
+    m = turbo()
+    ref = os.path.join(refs, who + ".wav")
+    clips = []
+    for act, texts in SIGNS.items():
+        for k, text in enumerate(texts):
+            for seed in range(int(seeds)):
+                torch.manual_seed(50 * k + seed + 1)
+                x = m.generate(text, audio_prompt_path=ref, temperature=(.8, .65, .95)[seed % 3]).squeeze().float().cpu().numpy()
+                name = f"{who}-{act.lower()}-{k}-{seed}.flac"
+                long = save(out, name, x, m.sr)
+                clips.append({"who": who, "mood": "plain", "act": act, "arm": text, "text": text if text[0] != "[" else "", "file": name, "seconds": round(long, 3)})
+        json.dump(clips, open(os.path.join(out, "clips.json"), "w"), indent=0)
+        print(act, flush=True)
+    judge(out, nets, refs)
+
+
+def bank(folder, assets):
+    """The sounds that hold, two of each kind at most, small, and a list of them. What people have not listened to is marked and stays off."""
+    import subprocess
+
+    import soundfile as sf
+    longest = {"LISTEN": .75, "LAUGH": 1.6, "CHEER": 1.0, "SUPPORT": 1.3, "DOUBT": 1.3, "SURPRISE": .9}
+    os.makedirs(assets, exist_ok=True)
+    rows = [c for f in sorted(glob.glob(os.path.join(folder, "**", "judged.json"), recursive=True)) for c in json.load(open(f)) if "act" in c for c in [{**c, "from": os.path.dirname(f)}]]
+    out = []
+    by = collections.defaultdict(list)
+    for c in rows:
+        x, rate = sf.read(os.path.join(c["from"], c["file"]))
+        c["lasts"] = len(x) / rate
+        said = "".join(ch for ch in c["heard"].lower() if ch.isalpha())
+        want = "".join(ch for ch in c["text"].lower() if ch.isalpha())
+        near = {"mmhmm": ("mm", "hm", "mhm", "um", "uh", "yeah", ""), "uhhuh": ("uh", "ah", "aha", ""), "aww": ("a", "o", ""), "hmm": ("hm", "mm", ""), "yay": ("y", ""), "oh": ("o", ""), "haha": ("ha", "")}
+        fits = said == want or any(said.startswith(n) if n else not said for n in near.get(want, ("",) if not want else ()))
+        if fits and .12 <= c["lasts"] <= longest[c["act"]] and c["same"] >= .22:
+            by[(c["who"], c["act"])].append(c)
+    for (who, act), r in sorted(by.items()):
+        seen = set()
+        for c in sorted(r, key=lambda c: -(c["same"] + .1 * c["natural"])):
+            if c["arm"] in seen or len(seen) >= (3 if act == "LISTEN" else 2):
+                continue
+            seen.add(c["arm"])
+            name = f"{who}-{act.lower()}-{len(seen)}"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", os.path.join(c["from"], c["file"]), "-ac", "1", "-ar", "24000", "-c:a", "libvorbis", "-q:a", "3", os.path.join(assets, name + ".ogg")], check=True)
+            out.append((who, act, name, str(int(c["lasts"] * 1000)), c["arm"], f"{c['same']:.2f}", f"{c['natural']:.2f}"))
+    open(os.path.join(assets, "all.tsv"), "w", encoding="utf8", newline="\n").write("\n".join("\t".join(o) for o in out) + "\n")
+    print(len(out), "sounds of", len({o[0] for o in out}), "people,", round(sum(os.path.getsize(f) for f in glob.glob(os.path.join(assets, "*.ogg"))) / 1e3), "kB")
+
+
 if __name__ == "__main__":
-    {"make": make, "judge": judge, "choose": choose, "speak": speak, "table": table}[sys.argv[1]](*sys.argv[2:])
+    {"make": make, "judge": judge, "choose": choose, "speak": speak, "table": table, "refs": refs, "search": search, "signs": signs, "bank": bank}[sys.argv[1]](*sys.argv[2:])
