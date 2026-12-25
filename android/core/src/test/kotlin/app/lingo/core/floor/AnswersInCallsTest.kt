@@ -190,6 +190,8 @@ class AnswersInCallsTest {
             Triple("Praia ou montanha?" to emptyList(), "The mountains are cheaper than the beach.", "Thank you! Fresh air" to "what I'm talking about"),
             Triple("Praia ou montanha?" to emptyList(), "I hate the beach, so the mountains.", "Thank you! Fresh air" to "what I'm talking about"),
             Triple("Uma loja primeiro" to emptyList(), "The small one is too small, so the big one.", "Downtown? Brave." to "Nobody gets angry there"), Triple("Uma loja primeiro" to emptyList(), "I don't like the big one.", "one store. Tell us why" to "Downtown? Brave."),
+            Triple("Uma pizza para todos" to listOf("I like cheese."), "I don't eat meat.", "Me neither." to "Wonderful"), Triple("Uma pizza para todos" to listOf("I like cheese."), "No milk for me, it makes me sick.", "Me neither." to "Wonderful"),
+            Triple("Uma pizza para todos" to listOf("I like cheese."), "No, I eat everything.", "Wonderful. The easy one." to "Me neither"),
             Triple("Cinco minutos para decidir" to emptyList(), "Let's launch in May.", "Good. A clear answer." to "Somebody had to say it"), Triple("Cinco minutos para decidir" to emptyList(), "It's not a good moment for this.", "Somebody had to say it" to "A clear answer"),
             Triple("O projeto atrasado" to listOf("It is late.", "The design is a problem.", "I need two people.", "The first page."), "I need more time.", "Thank you for being honest" to "Excellent"),
         )

@@ -344,6 +344,9 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 212 | “I don't know yet.” ouvia “Hmm, interesting.”, e “A book from my sister” ouvia “I was thinking the same” (antigo) | “Me neither, Caio.” e “I didn't know that about you” ([P3-03](pos-0.5/evidence/P3-03.md)) |
 | 213 | Em nativos lendo, 463 de 1.598 frases perdiam 3 pontos ou mais só por causa de pausas (antigo) | 5 de 1.598 ([P1-05](pos-0.5/evidence/P1-05.md)) |
 | 214 | Numa aula, “pick it, open it” pedia para juntar as palavras por cima da vírgula (antigo) | a vírgula é uma pausa ([P1-08](pos-0.5/evidence/P1-08.md)) |
+| 215 | Um toque no instante em que o som de alguém abria não calava ninguém (antigo) | cala ([P3-11](pos-0.5/evidence/P3-11.md)) |
+| 216 | No grupo, a reação pronta ouvia a primeira palavra: “The mountains are cheaper than the beach” ganhava um viva à praia (antigo) | ouve o que foi escolhido ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 217 | “Can you repeat that?” podia repetir o que os outros perguntaram entre si: “Of course. Is it a dog?” (antigo) | repete o que disseram ao aluno ([P3-03](pos-0.5/evidence/P3-03.md)) |
 
 ## Entregas
 

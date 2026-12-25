@@ -1024,8 +1024,8 @@ B: You're no fun. {name}, what do you like on your pizza?
 A: Is there anything you don't eat, {name}? {B} doesn't eat anything green.
 B= That's not true! I ate a pea once.
 A: [laugh] One pea! In your whole life!
+? fish|meat|onion|milk|nuts|mushrooms|don't eat => B: Me neither. We can sit together.
 ? no|nothing|everything => A: Wonderful. The easy one.
-? fish|meat|onion|milk|nuts|mushrooms => B: Me neither. We can sit together.
 --
 B: Can we get two pizzas? One for me, and one for you.
 A: How hungry are you?
