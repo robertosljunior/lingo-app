@@ -52,5 +52,8 @@ class Reduction private constructor(
         private val all = list.associateBy { it.long }
 
         val shorts: Map<String, String> = list.associate { it.short to it.long }
+
+        /** How "gonna" and "kinda" sound when they are written like that: the two halves together. The dictionary has one way for each, and for some not the usual one. */
+        val spoken: Map<String, List<Pronunciation>> by lazy { list.associate { r -> r.short to r.first.flatMap { a -> r.second.map { b -> Pronunciation(a.sounds + b.sounds) } } } }
     }
 }

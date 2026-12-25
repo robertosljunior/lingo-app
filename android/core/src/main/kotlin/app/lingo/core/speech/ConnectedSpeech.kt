@@ -88,6 +88,7 @@ class ConnectedSpeech(private val lexicon: Lexicon) {
     private fun link(i: Int, w: List<String>): Link? {
         val a = w[i]
         val b = w[i + 1]
+        if (Hesitation.isOne(a) || Hesitation.isOne(b)) return null
         Reduction.at(w, i)?.let { return Link(i, LinkKind.REDUCTION, "Na fala vira “${it.short}”.", it.short) }
         val x = lexicon.find(a)?.pronunciations?.first()?.sounds ?: return null
         val y = lexicon.find(b)?.pronunciations?.first()?.sounds ?: return null

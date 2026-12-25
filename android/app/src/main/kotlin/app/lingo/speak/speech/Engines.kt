@@ -82,7 +82,7 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
     val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs) }
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }

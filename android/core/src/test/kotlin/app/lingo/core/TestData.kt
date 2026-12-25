@@ -8,6 +8,7 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.speech.Boundary
+import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkEar
 import app.lingo.core.speech.SecondEar
@@ -31,6 +32,7 @@ object TestData {
 
     val lexicon: Lexicon by lazy { asset("lexicon.bin").inputStream().use(Lexicon::load) }
     val bank: SentenceBank by lazy { asset("sentences.bin").inputStream().use(SentenceBank::load) }
+    val homographs: Homographs by lazy { Homographs.parse(asset("homographs.txt").readText()) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(asset("minimal_pairs.tsv").readText()) }
     val book: ScenarioBook by lazy { ScenarioBook.parse(asset("scenarios.txt").readText()) }
     val meaning: Meaning by lazy { asset("meaning.bin").inputStream().use(Meaning::load) }

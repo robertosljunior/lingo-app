@@ -1,0 +1,271 @@
+package app.lingo.core.learning
+
+import app.lingo.core.TestData
+import app.lingo.core.speech.AccentTarget
+import app.lingo.core.speech.Breaths
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Hesitation
+import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.Pronouncer
+import app.lingo.core.speech.SentencePlanner
+import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.Spoken
+import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Strictness
+import app.lingo.core.speech.Stress
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Sounds, rhythm, joining, melody and the strong syllable each have a track of their own (P1-05). A word that somebody looked for, a pause where the
+ * sense allows one, "gonna", or the way they say it in Leeds may show in one of them and is held against nobody in the others: no debt, nothing
+ * to review, no lower mark.
+ */
+class TracksTest {
+    private val speech = ConnectedSpeech(TestData.lexicon)
+
+    private fun judged(text: String, s: Spoken) = s.judged(text, Spoken.gaps()) as SpeechAssessment.Assessed
+
+    /** Everything that a sentence of a talk leaves behind as something to work on. */
+    private fun debts(a: SpeechAssessment.Assessed, setting: Setting = Setting.CONVERSATION): Set<String> =
+        (EvidenceMaker.fromSpeech(a, setting, 0) + EvidenceMaker.fromLinks(LinksHeard.of(speech, a), a.text, setting, 0)).filter { it.outcome < 1.0 }.map { it.skillId }.toSet()
+
+    private fun apart(a: SpeechAssessment.Assessed) = LinksHeard.of(speech, a).apart.map { it.first + " " + it.second }
+    private fun close(what: String, a: Int, b: Int, by: Int) = assertTrue("$what: $a and $b", abs(a - b) <= by)
+    private fun noLower(what: String, before: Int, now: Int, by: Int = 2) = assertTrue("$what: $now instead of $before", now >= before - by)
+
+    // -- pauses ----------------------------------------------------------------------------------
+
+    /** The sense allows a stop before the word with this number: a new idea, a comma, or somebody who begins to do something. */
+    private val fine = listOf(
+        "I took my old coat and I went out for a walk." to 5,
+        "I stayed at home all day because it was raining." to 6,
+        "After lunch, we can call Ana." to 2,
+        "If you want I can help you with the bags." to 3,
+        "In the morning I like to drink a big coffee." to 3,
+        "We had a nice dinner and then we went to bed." to 5,
+        "Come in and sit down please." to 2,
+        "She said that he was very tired after work." to 2,
+        "The bus was late so they walked to the station." to 4,
+    )
+
+    @Test
+    fun aPauseBetweenTwoIdeasCostsNothing() {
+        for ((text, at) in fine) {
+            val whole = judged(text, Spoken.plainly(text))
+            for (ms in listOf(400, 900, 2500)) {
+                val a = judged(text, Spoken.plainly(text, mapOf(at to ms)))
+                val what = "$text, $ms ms before “${a.words[at].word}”"
+                assertEquals(what, Breaths.Stop.IDEA, Breaths.stops(a)[at])
+                assertEquals(what, debts(whole), debts(a))
+                assertTrue("$what: ${apart(a)}", apart(a).isEmpty())
+                noLower("$what, sounds", whole.scores.pronunciation, a.scores.pronunciation)
+                noLower("$what, how fluent", whole.scores.fluency, a.scores.fluency)
+                noLower("$what, melody", whole.scores.rhythmAndMelody, a.scores.rhythmAndMelody)
+                noLower("$what, all of it", whole.scores.overall, a.scores.overall)
+                assertTrue("$what: ${a.fluency.pace}", a.fluency.pace >= FluencyResult.Pace.NATURAL || a.fluency.pace == whole.fluency.pace)
+                assertEquals("the pause itself is still measured", 1, a.fluency.pauses)
+            }
+        }
+        for ((what, some) in listOf("between two ideas" to fine[0], "in the middle of one" to search[0])) println("a pause $what costs, by its length: " + listOf(0, 300, 600, 1000, 2000, 3000).joinToString("; ") { ms ->
+            judged(some.first, Spoken.plainly(some.first, if (ms == 0) emptyMap() else mapOf(some.second to ms))).let { a -> "$ms ms: sounds ${a.scores.pronunciation}, fluency ${a.scores.fluency}, melody ${a.scores.rhythmAndMelody}, all ${a.scores.overall}, ${a.fluency.pace}" }
+        })
+    }
+
+    /** Here somebody looks for a word, in the middle of an idea. */
+    private val search = listOf(
+        "I took my old coat and I went out for a walk." to 3, "She is in the kitchen with my brother now." to 4, "We can open an old window if you want." to 4, "They live in a small house near the beach." to 4, "I usually eat at home on Sunday evening." to 4,
+    )
+
+    @Test
+    fun lookingForAWordStaysInTheRhythm() {
+        for ((text, at) in search) {
+            val whole = judged(text, Spoken.plainly(text))
+            for (ms in listOf(500, 1200, 2500)) {
+                val a = judged(text, Spoken.plainly(text, mapOf(at to ms)))
+                val what = "$text, $ms ms before “${a.words[at].word}”"
+                assertEquals(what, Breaths.Stop.SEARCH, Breaths.stops(a)[at])
+                noLower("$what, sounds", whole.scores.pronunciation, a.scores.pronunciation)
+                assertTrue("$what: ${apart(a)}", apart(a).isEmpty())
+                // The pauses have a name of their own. Nothing else is owed because of one.
+                assertEquals(what, emptySet<String>(), debts(a) - "mel.pauses")
+                assertTrue("half a second is nobody's problem", ms > 900 || "mel.pauses" !in debts(a))
+                assertTrue("$what: whoever thinks is not slow (${a.fluency.pace})", a.fluency.pace > FluencyResult.Pace.VERY_SLOW)
+            }
+        }
+    }
+
+    /** One stop is a word that did not come; a stop after every word is a way of talking, and then the joining is what is missing. */
+    @Test
+    fun wordByWordIsNoHesitation() {
+        val text = "I live in an old apartment."
+        val a = judged(text, Spoken.plainly(text, (1..5).associateWith { 340 }))
+        assertTrue(Breaths.stops(a).values.all { it == Breaths.Stop.PIECES })
+        assertTrue("${apart(a)}", apart(a).size >= 3)
+        assertTrue("mel.link" in debts(a) && "mel.pauses" in debts(a))
+        // Even so the sounds were as good as ever.
+        noLower("sounds", judged(text, Spoken.plainly(text)).scores.pronunciation, a.scores.pronunciation)
+        // A short silence that is no pause belongs to the joining, as before.
+        val b = judged(text, Spoken.plainly(text, mapOf(4 to 140)))
+        assertTrue("${apart(b)}", "an old" in apart(b))
+    }
+
+    @Test
+    fun whatASilenceIs() {
+        fun stop(text: String, before: String): Breaths.Pauses {
+            val w = SpokenText.words(text)
+            val at = w.indexOf(before)
+            return Breaths.pauses(judged(text, Spoken.plainly(text, mapOf(at to 500))))
+        }
+        for ((text, before) in listOf(
+            "I live in a small town near the sea." to "small", "She is waiting at home with the kids." to "home", "Can you call me after lunch today?" to "me", "We have to turn it off right now." to "off", "He was very happy with the new job." to "happy", "I want to buy a new phone." to "buy", "They walked in the park for an hour." to "the",
+        )) assertEquals("$text, before “$before”", 1, stop(text, before).broken.size)
+        for ((text, before) in listOf("If you want I can help you tomorrow." to "i", "We went to the beach but it was cold." to "but", "I was at home when you called me." to "when", "I think he knows my older sister." to "he"))
+            stop(text, before).let { assertEquals("$text, before “$before”", listOf(0, 1, 0), listOf(it.broken.size, it.natural, it.doubtful)) }
+        // Nobody can say whether these break something, so nobody is blamed, and nobody is praised either.
+        for ((text, before) in listOf("I went to the market with my sister." to "with", "My favourite kind of food is pizza." to "of", "We had dinner at a small place." to "dinner")) {
+            stop(text, before).let { assertEquals("$text, before “$before”", listOf(0, 1, 1), listOf(it.broken.size, it.natural, it.doubtful)) }
+            val a = judged(text, Spoken.plainly(text, mapOf(SpokenText.words(text).indexOf(before) to 1500)))
+            assertEquals(SoundDiagnosis.Reading.UNKNOWN, SoundDiagnosis.melody(a)["mel.pauses"])
+        }
+    }
+
+    // -- the sounds of somebody who thinks ----------------------------------------------------------
+
+    @Test
+    fun umIsNoWord() {
+        for (w in "um umm uhm uh uhh er err erm hm hmm mm mhm ah eh huh oh Um Hmm".split(' ')) assertTrue(w, Hesitation.isOne(w))
+        for (w in "hum mum her am uncle ham the a he ohm mute whom room".split(' ')) assertFalse(w, Hesitation.isOne(w))
+        // Said as Portuguese says it, and as English does.
+        for ((text, arpa) in listOf(
+            "Um, I think so." to "AH M | (300) AY | TH IH NG K | S OW", "Um, I think so." to "AA N | (300) AY | TH IH NG K | S OW", "Uh, I think so." to "EH | (300) AY | TH IH NG K | S OW", "I, um, eat a lot." to "AY | (300) EH M | (300) IY T | AH | L AA T",
+            "Hmm, I think so." to "HH M | (300) AY | TH IH NG K | S OW", "Oh, I think so." to "AA | (300) AY | TH IH NG K | S OW",
+        )) {
+            val a = judged(text, Spoken(arpa))
+            val um = a.words.single { Hesitation.isOne(it.word) }
+            assertNull("$text as $arpa: no mark", um.score)
+            assertTrue("and nothing to look at", um.sounds.isEmpty() && SoundDiagnosis.issues(um).isEmpty())
+            assertEquals("$text as $arpa", emptySet<String>(), debts(a))
+            assertEquals("not counted among the words", a.words.size - 1, CallSummary.of(listOf(SpokenTurn(text, a, null)), TestData.lexicon).judgedWords)
+            assertTrue("joined to nothing", speech.of(text).links.none { Hesitation.isOne(speech.of(text).words[it.after]) || Hesitation.isOne(speech.of(text).words[it.after + 1]) })
+        }
+        assertEquals("only thinking is nothing to judge", true, Spoken("AH M").judged("Um.") is SpeechAssessment.NotAssessed)
+    }
+
+    /** An "um" and a second start are no other sentence: the attempt is worth the same, and nobody has to say it all again. */
+    @Test
+    fun aSecondStartTakesNothingFromAnAttempt() {
+        fun matched(target: String, heard: String) = SpokenAnswer.compare(target, heard).matched
+        assertEquals(1.0, matched("I think so.", "Um, I think so."), 0.0)
+        assertEquals(1.0, matched("I want to go home.", "I, I want to go go home"), 0.0)
+        assertEquals(1.0, matched("I want to go home.", "I want, uh, I want to go home"), 0.0)
+        assertEquals(1.0, matched("I want to go home.", "I wanna go home"), 0.0)
+        assertEquals("what the sentence has twice is said twice", 1.0, matched("Knock knock, who is there?", "Knock knock who is there"), 0.0)
+        assertTrue("and once is not twice", matched("Knock knock, who is there?", "Knock who is there") < 1.0)
+        assertTrue("another word is still another word", matched("I want to go home.", "I want to stay home") < 1.0)
+        assertEquals(true, SpokenAnswer.arrived("I want to go home.", "I want to go home, um"))
+        val c = SpokenAnswer.compare("She works here every single day.", "Um, she she works here every single day", "works")
+        assertTrue(c.hasKey && c.keyAt == 1 && c.extra.isEmpty())
+    }
+
+    // -- reductions, and other people's English -------------------------------------------------------
+
+    private fun blamed(text: String, arpa: String, accent: AccentTarget = AccentTarget.ANY): String {
+        val a = Spoken(arpa).judged(text, accent = accent) as? SpeechAssessment.Assessed ?: return "$text as $arpa was not judged"
+        val low = a.words.filter { it.score != null && it.score!! < 75 }.map { "${it.word} ${it.score}" }
+        return (a.words.flatMap { w -> SoundDiagnosis.issues(w).map { it.message } } + low).joinToString("; ").let { if (it.isEmpty()) "" else "$text as $arpa: $it" }
+    }
+
+    /** What the recogniser writes as one word is judged as people say it, not as the one line of the dictionary has it. */
+    @Test
+    fun reducedFormsAreGoodEnglish() {
+        val wrong = listOf(
+            "I'm gonna call him." to "AY M | G AH N AH | K AA L | HH IH M", "I'm gonna call him." to "AY M | G AA N AH | K AA L | IH M", "I'm gonna call him." to "AY M | G OW N AH | K AA L | HH IH M", "I wanna go home." to "AY | W AA N AH | G OW | HH OW M", "I wanna go home." to "AY | W AH N AH | G OW | HH OW M",
+            "I gotta go home." to "AY | G AA D AH | G OW | HH OW M", "It's kinda cold here." to "IH T S | K AY N D AH | K OW L D | HH IY R", "It's kinda cold here." to "IH T S | K AY N AH | K OW L D | HH IY R", "Lemme see it now." to "L EH M IY | S IY | IH T | N AW", "Gimme a minute please." to "G IH M IY | AH | M IH N AH T | P L IY Z",
+            "I used to live here." to "AY | Y UW S | T AH | L IH V | HH IY R", "I used to live here." to "AY | Y UW S T | T AH | L IH V | HH IY R", "You are supposed to wait." to "Y UW | ER | S AH P OW S | T AH | W EY T", "I used your phone." to "AY | Y UW Z D | Y AO R | F OW N",
+            "I dunno what to do." to "AY | D AH N OW | W AH T | T AH | D UW", "Get outta the car." to "G EH T | AW D AH | DH AH | K AA R", "Yeah, I think so." to "Y EH | AY | TH IH NG K | S OW", "Yeah, I think so." to "Y EH AH | AY | TH IH NG K | S OW", "I went home cause I was tired." to "AY | W EH N T | HH OW M | K AH Z | AY | W AH Z | T AY ER D",
+        ).map { (t, s) -> blamed(t, s) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun otherPeoplesEnglishIsGoodEnglish() {
+        val wrong = listOf(
+            "Her car is near the water." to "HH AH | K AA | IH Z | N IY R | DH AH | W AA T AH", "Her car is near the water." to "HH ER | K AA R | IH Z | N IY R | DH AH | W AA D ER", "I can't have a bath now." to "AY | K AA N T | HH AE V | AH | B AA TH | N AW", "What is on your schedule?" to "W AH T | IH Z | AA N | Y ER | SH EH JH UW L",
+            "I like either of them." to "AY | L AY K | AY DH ER | AH V | DH EH M", "The new one comes on Tuesday." to "DH AH | N Y UW | W AH N | K AH M Z | AA N | CH UW Z D EY", "We were going to bed." to "W IY | W ER | G OW IH N | T AH | B EH D", "I often see them there." to "AY | AA F AH N | S IY | AH M | DH EH R",
+            "I can tell him the answer." to "AY | K AH N | T EH L | IH M | DH IY | AA N S AH", "She ate a tomato for lunch." to "SH IY | EH T | AH | T AH M AA T OW | F ER | L AH N CH", "Get a better bottle of water." to "G EH D | AH | B EH D ER | B AA D AH L | AH V | W AA D ER", "I saw him last week." to "AY | S AA | IH M | L AA S | W IY K",
+            "Are you sure about it?" to "AA | Y UW | SH AO | AH B AW T | IH T", "Are you sure about it?" to "AA R | Y UW | SH ER | AH B AW D | IH T", "He married her there." to "HH IY | M AE R IY D | HH ER | DH EH R", "He married her there." to "HH IY | M EH R IY D | HH AH | DH EH",
+            "It was a clear night." to "IH T | W AH Z | AH | K L IY R | N AY T", "Stay here this year." to "S T EY | HH IH R | DH IH S | Y IY R", "You and I have to go." to "Y AH | AH N | AY | HH AE F | T AH | G OW",
+        ).map { (t, s) -> blamed(t, s) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+        // They are accepted because somebody grew up with them, and not because everything is.
+        assertTrue(blamed("I think so.", "AY | S IH NG K | S OW").isNotEmpty())
+    }
+
+    /** "I kept a REcord" and "please reCORD it", "where do you live" and "live music": whatever it means there, it may be said like that. */
+    @Test
+    fun aWordWithTwoReadingsMayBeSaidAsItIsMeant() {
+        val book = TestData.homographs
+        val pronouncer = Pronouncer(TestData.lexicon, book)
+        val refused = ArrayList<String>()
+        for (w in book.all) for (r in book.readings(w)) {
+            val words = SpokenText.words(r.example)
+            val at = words.indexOfFirst { it.equals(w, true) }
+            fun ways(p: Pronouncer) = p.variants(words, at, AccentTarget.ANY).map { v -> v.pronunciation.sounds.joinToString(" ") { it.phone.name } }.toSet()
+            val taken = ways(pronouncer)
+            if (r.said.sounds.joinToString(" ") { it.phone.name } !in taken) refused += "$w as ${r.said} in “${r.example}”: only $taken"
+            (ways(Pronouncer(TestData.lexicon)) - taken).let { if (it.isNotEmpty()) refused += "$w was accepted as $it, and is no longer" }
+        }
+        for (w in listOf("adult", "address", "detail", "finance", "research", "garage")) for (p in book.settled(w).orEmpty())
+            if (pronouncer.variants(w, null, AccentTarget.ANY).none { it.pronunciation == p }) refused += "$w as $p"
+        assertTrue("${refused.size}:\n${refused.joinToString("\n")}", refused.isEmpty())
+    }
+
+    // -- the strong syllable and the focus are taught, and nobody is marked by them ---------------------
+
+    @Test
+    fun theStrongSyllableOfALearnerIsNobodysBusiness() {
+        for (text in listOf("I kept a record of the call.", "Please record the call.", "The hotel is comfortable.", "My photograph is in the kitchen.")) for (ms in listOf(80, 220)) {
+            val strong = TestData.lexicon.find(SpokenText.words(text).maxBy { it.length })!!.pronunciations.first().sounds
+            // Another syllable is the long one, as in "HOtel" and "comforTAble".
+            val s = Spoken(SpokenText.words(text).joinToString(" | ") { w -> TestData.lexicon.find(w)!!.pronunciations.first().sounds.joinToString(" ") { it.phone.name + if (it.phone.isVowel && it.stress <= 0) ":$ms" else "" } })
+            val a = judged(text, s)
+            assertTrue(a.words.all { it.stressCorrect == null && it.stressedSyllable == null })
+            for (setting in Setting.entries) assertTrue("$text, ${strong.size}", EvidenceMaker.fromSpeech(a, setting, 0).none { it.skillId == "mel.stress" })
+        }
+    }
+
+    /** "I asked for TWO tickets" and "I asked for two TICKETS" are both right, each somewhere. The plan of a sentence proposes one, and holds the other against nobody. */
+    @Test
+    fun anotherFocusIsNoMistake() {
+        val text = "I asked for two tickets for the show."
+        val planner = SentencePlanner(Stress(TestData.lexicon, TestData.homographs), speech)
+        assertEquals("show", planner.of(text).let { it.words[it.focus!!].text })
+        val all = listOf(0, 3, 4, 7).map { at -> judged(text, Spoken.plainly(text, peak = at)) }
+        for (a in all) for (setting in listOf(Setting.READING, Setting.CONVERSATION)) assertEquals(emptySet<String>(), debts(a, setting))
+        for (a in all) close("sounds", all.first().scores.pronunciation, a.scores.pronunciation, 3)
+        // The last word is strong and short: its last consonant cuts the way down. Somebody who really goes up is still heard.
+        val cut = "I would like a piece of cake."
+        assertEquals(emptySet<String>(), debts(judged(cut, Spoken.plainly(cut, peak = 6)), Setting.READING))
+    }
+
+    /** Every track a sentence can say something about, so that a new one is not added without somebody asking what it takes from the others. */
+    @Test
+    fun whichTracksASentenceTouches() {
+        val touched = HashSet<String>()
+        for (text in TestData.bank.sentences.filter { it.words in 6..9 }.shuffled(kotlin.random.Random(3)).take(60).map { it.english }) {
+            if (SpokenText.words(text).any { TestData.lexicon.find(it) == null }) continue
+            for (pauses in listOf(emptyMap(), mapOf(2 to 300, 3 to 300), (1..8).associateWith { 300 })) for (pace in listOf(60, 90, 240)) {
+                val a = Spoken.plainly(text, pauses.filterKeys { it < SpokenText.words(text).size }, pace).judged(text, Spoken.gaps()) as? SpeechAssessment.Assessed ?: continue
+                touched += EvidenceMaker.fromSpeech(a, Setting.READING, 0).map { it.skillId } + EvidenceMaker.fromLinks(LinksHeard.of(speech, a), text, Setting.READING, 0).map { it.skillId }
+                assertEquals(Strictness.NORMAL, a.strictness)
+            }
+        }
+        assertEquals(setOf("mel.link", "mel.slow", "mel.fast", "mel.pauses", "mel.expressive", "mel.question", "mel.statement"), touched.filter { it.startsWith("mel.") }.toSet())
+    }
+}

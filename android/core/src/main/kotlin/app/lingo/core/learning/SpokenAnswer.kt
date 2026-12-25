@@ -2,6 +2,7 @@ package app.lingo.core.learning
 
 import app.lingo.core.grammar.SpokenGrammar
 import app.lingo.core.grammar.Verbs
+import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.SoundVerdict
@@ -30,7 +31,7 @@ object SpokenAnswer {
      */
     fun arrived(target: String, heard: String): Boolean? {
         val t = pieces(SpokenText.words(target)).map { it.text }
-        val h = pieces(SpokenText.words(heard)).map { it.text }
+        val h = pieces(meant(SpokenText.words(heard), SpokenText.words(target))).map { it.text }
         return when {
             h.isEmpty() || t.isEmpty() -> null
             h.takeLast(2) == t.takeLast(2) && h.size >= t.size * 0.6 -> true
@@ -39,10 +40,28 @@ object SpokenAnswer {
         }
     }
 
+    /**
+     * What was said without the sounds of somebody who looks for a word, and without a beginning said twice, "I want, I want to go": they make
+     * no other sentence of it. What the sentence itself has twice stays.
+     */
+    private fun meant(heard: List<String>, said: List<String>): List<String> {
+        val low = said.map { it.lowercase() }
+        fun twice(w: List<String>) = (0..low.size - 2 * w.size).any { low.subList(it, it + w.size) == w && low.subList(it + w.size, it + 2 * w.size) == w }
+        val out = heard.filterTo(ArrayList()) { !Hesitation.isOne(it) || it.lowercase() in low }
+        for (n in 3 downTo 1) {
+            var i = 0
+            while (i + 2 * n <= out.size) {
+                val w = out.subList(i, i + n).map { it.lowercase() }
+                if (w == out.subList(i + n, i + 2 * n).map { it.lowercase() } && !twice(w)) repeat(n) { out.removeAt(i) } else i++
+            }
+        }
+        return out
+    }
+
     /** @param place how many spoken words come before the [key], for a sentence that says the same word twice */
     fun compare(target: String, heard: String, key: String? = null, place: Int? = null): Check {
         val said = SpokenText.words(target)
-        val understood = SpokenText.words(heard)
+        val understood = meant(SpokenText.words(heard), said)
         val t = pieces(said)
         val h = pieces(understood)
         val n = t.size

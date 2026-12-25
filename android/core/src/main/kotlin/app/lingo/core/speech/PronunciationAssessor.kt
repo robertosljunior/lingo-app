@@ -20,11 +20,11 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
  * its posteriors, so this class is fully covered by JVM tests.
  */
-class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null) {
-    private val pronouncer = Pronouncer(lexicon)
+class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null, homographs: Homographs? = null) {
+    private val pronouncer = Pronouncer(lexicon, homographs)
 
     /** Written into every result, so that marks of different versions are never compared by accident. */
-    val version = "$modelVersion+cal${calibration.version}"
+    val version = "$modelVersion+cal${calibration.version}+rules$RULES"
 
     private class Unit(val token: SpokenToken, val word: String, val variants: List<Variant>, val known: Boolean) {
         var pick = 0
@@ -49,7 +49,8 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         val units = flat.mapIndexedNotNull { i, (token, w) ->
             val v = pronouncer.variants(sentence, i, accent)
             when {
-                v.isNotEmpty() -> Unit(token, w, v, true)
+                // "Um" and "hmm" are no English that could go wrong: they only keep their neighbours in place, like a word nobody knows.
+                v.isNotEmpty() -> Unit(token, w, v, !Hesitation.isOne(w))
                 else -> LetterToSound.guess(w)?.let { Unit(token, w, listOf(Variant(it, Variant.Origin.DICTIONARY)), false) }
             }
         }
@@ -97,24 +98,36 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             calibration.word.run(ScoringFeatures.word(idx.map { weighed[it] }, idx.map { ScoringFeatures.doubtOf(rows[it]) }, mean)).coerceIn(0.0, 10.0)
         }
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
-        val x = ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.canonicalPerFrame, timing)
+        // Pauses have a track of their own. One between two ideas is good English and costs nothing; one that breaks an idea shows in how fluent it
+        // was, and not in how well the sounds were made.
+        val silence = units.indices.map { silenceBefore(byWord[it], spans, post.frameMs) }
+        val stops = Breaths.stops(text, units.map { it.token.start }, units.indices.filter { silence[it] >= PAUSE_MS })
+        fun without(closed: Set<Int>): Pair<ScoringFeatures.Timing, FloatArray> {
+            if (closed.isEmpty()) return timing to ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.perFrame(), timing)
+            val (joined, quiet) = ScoringFeatures.closed(spans, wordOf, closed.map { w -> byWord[w].first { !spans[it].isEmpty } })
+            val t = ScoringFeatures.timing(joined, seq, wordOf, post.frames, pitch, quiet.size)
+            return t to ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.perFrame(quiet), t)
+        }
+        val (_, sounding) = without(stops.keys)
+        val (_, flowing) = without(stops.filterValues { it == Breaths.Stop.IDEA }.keys)
 
         val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
         val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
-            overall = percent(calibration.spread.overall.at(h.overall.run(x)), s),
-            pronunciation = percent(calibration.spread.pronunciation.at(h.accuracy.run(x)), s),
-            fluency = percent(calibration.spread.fluency.at(h.fluency.run(x)), s),
-            rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(x)), s),
+            overall = percent(calibration.spread.overall.at(h.overall.run(flowing)), s),
+            pronunciation = percent(calibration.spread.pronunciation.at(h.accuracy.run(sounding)), s),
+            fluency = percent(calibration.spread.fluency.at(h.fluency.run(flowing)), s),
+            rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(flowing)), s),
         )
         val result = SpeechAssessment.Assessed(
             text = text,
             strictness = strictness,
             words = words,
             scores = marks(strictness),
-            fluency = fluency(timing, units.size, strictness),
+            // Whoever thinks for two seconds between two words is not somebody who talks slowly.
+            fluency = fluency(timing, without(stops.filterValues { it != Breaths.Stop.PIECES }.keys).first, units.count { !Hesitation.isOne(it.word) }, strictness),
             intonation = Intonation.describe(pitch, strictness),
             coverage = units.count { it.known } / units.size.toDouble(),
             modelVersion = version,
@@ -152,10 +165,12 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
     private class Path(post: PhonePosteriors, seq: IntArray, spans: List<FrameSpan>, counted: BooleanArray, canonical: Double) {
         /** How much better unconstrained listening explains the audio: large when another text was said. */
         val freeGapPerSound: Double
-        val canonicalPerFrame: Double
+        private val frames: Int
+        private val forced: Double
+        private val blank = post.blank
+        private val skip = BooleanArray(post.frames)
 
         init {
-            val skip = BooleanArray(post.frames)
             val on = IntArray(post.frames) { -1 }
             spans.forEachIndexed { i, s ->
                 if (s.isEmpty) return@forEachIndexed
@@ -165,20 +180,27 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             // Between two sounds of the same unknown word there is nothing to judge either.
             for (i in 1 until spans.size) if (!counted[i] && !counted[i - 1] && !spans[i].isEmpty && !spans[i - 1].isEmpty) for (f in spans[i - 1].end..spans[i].start) skip[f] = true
             var free = 0.0
-            var forced = canonical
-            var frames = 0
+            var rest = canonical
+            var n = 0
             for (f in 0 until post.frames) {
                 if (skip[f]) {
-                    forced -= if (on[f] < 0) post.blank[f].toDouble() else post[f, seq[on[f]]]
+                    rest -= if (on[f] < 0) post.blank[f].toDouble() else post[f, seq[on[f]]]
                     continue
                 }
-                frames++
+                n++
                 var m = post.blank[f].toDouble()
                 for (q in 0 until Phone.COUNT) m = max(m, post[f, q])
                 free += m
             }
-            freeGapPerSound = (free - forced) / counted.count { it }
-            canonicalPerFrame = forced / max(frames, 1)
+            freeGapPerSound = (free - rest) / counted.count { it }
+            forced = rest
+            frames = n
+        }
+
+        /** The same for each frame. @param quiet frames of pauses that are left out: silence is explained well by everything */
+        fun perFrame(quiet: List<Int> = emptyList()): Double {
+            val out = quiet.filter { !skip[it] }
+            return (forced - out.sumOf { blank[it].toDouble() }) / max(frames - out.size, 1)
         }
     }
 
@@ -220,14 +242,20 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         }
         val first = idx.map { spans[it] }.firstOrNull { !it.isEmpty }
         val last = idx.map { spans[it] }.lastOrNull { !it.isEmpty }
-        val previousEnd = if (idx.first() > 0) spans[idx.first() - 1].end else -1
-        val pause = if (first != null && previousEnd >= 0) ((first.start - previousEnd - 1) * frameMs).toInt() else 0
+        val pause = silenceBefore(idx, spans, frameMs)
         return WordResult(
             written = u.token.written, word = u.word, score = if (u.known) percent(wordScore, strictness) else null,
             sounds = if (u.known) sounds else emptyList(), ipa = u.variants[u.pick].pronunciation.ipa,
             startMs = ((first?.start ?: 0) * frameMs).toInt(), endMs = (((last?.end ?: 0) + 1) * frameMs).toInt(),
-            pauseBeforeMs = if (pause >= 250) pause else 0, at = u.token.start, touch = touch, form = u.variants[u.pick].origin.takeIf { it != Variant.Origin.DICTIONARY },
+            pauseBeforeMs = if (pause >= PAUSE_MS) pause else 0, at = u.token.start, touch = touch, form = u.variants[u.pick].origin.takeIf { it != Variant.Origin.DICTIONARY },
         )
+    }
+
+    /** Milliseconds from the last sound of the word before to the first of this one; 0 for the first word and where a sound was not found. */
+    private fun silenceBefore(idx: List<Int>, spans: List<FrameSpan>, frameMs: Double): Int {
+        val first = idx.map { spans[it] }.firstOrNull { !it.isEmpty } ?: return 0
+        val before = if (idx.first() > 0) spans[idx.first() - 1].end else -1
+        return if (before < 0) 0 else ((first.start - before - 1) * frameMs).toInt()
     }
 
     /** Support vowels are only reported where Portuguese speakers add them: s+consonant starts and final consonants. */
@@ -241,11 +269,13 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         return null
     }
 
-    private fun fluency(t: ScoringFeatures.Timing, words: Int, strictness: Strictness): FluencyResult {
+    /** @param going the same speech without the pauses in which somebody had only stopped */
+    private fun fluency(t: ScoringFeatures.Timing, going: ScoringFeatures.Timing, words: Int, strictness: Strictness): FluencyResult {
         val rate = t.vowels / t.spanS
+        val steady = going.vowels / going.spanS
         val pace = when {
-            rate < 2.2 -> FluencyResult.Pace.VERY_SLOW
-            rate < (if (strictness == Strictness.ADVANCED) 3.4 else 3.0) -> FluencyResult.Pace.SLOW
+            steady < 2.2 -> FluencyResult.Pace.VERY_SLOW
+            steady < (if (strictness == Strictness.ADVANCED) 3.4 else 3.0) -> FluencyResult.Pace.SLOW
             rate <= 5.6 -> FluencyResult.Pace.NATURAL
             rate <= 6.8 -> FluencyResult.Pace.FAST
             else -> FluencyResult.Pace.VERY_FAST
@@ -268,6 +298,12 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         /** Sounds that end where a support vowel would begin. */
         private val gliding = setOf(Phone.IY, Phone.IH, Phone.EY, Phone.AY, Phone.OY, Phone.EH)
         private const val VARIANT_COST = 0.4
+
+        /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). */
+        private const val RULES = 2
+
+        /** From here on a silence between two words is a pause; what is shorter belongs to how they were joined. */
+        private const val PAUSE_MS = 250
 
         /** Experts' 0..10 to percent; the advanced scale is deliberately harsher for the same evidence. */
         fun percent(score: Double, strictness: Strictness): Int {
@@ -300,9 +336,12 @@ object Intonation {
         if (voiced.size < 25) return null
         val range = ScoringFeatures.percentile(voiced, 90.0) - ScoringFeatures.percentile(voiced, 10.0)
         val tail = voiced.takeLast(32)
-        val move = tail.takeLast(8).average() - tail.take(max(1, tail.size - 12)).average()
+        val last = tail.takeLast(8)
+        val move = last.average() - tail.take(max(1, tail.size - 12)).average()
+        // "I'd like a piece of CAKE": the strong word goes up, and its last consonant cuts the way down short. That is no question.
+        val onTheWayDown = last.takeLast(4).average() < last.take(4).average() - 0.5
         val ending = when {
-            move > 1.5 -> IntonationResult.Ending.RISING
+            move > 1.5 -> if (onTheWayDown) IntonationResult.Ending.LEVEL else IntonationResult.Ending.RISING
             move < -1.5 -> IntonationResult.Ending.FALLING
             else -> IntonationResult.Ending.LEVEL
         }

@@ -91,7 +91,7 @@ object SoundDiagnosis {
             read("fast", off = a.fluency.pace == Pace.VERY_FAST, right = a.fluency.pace <= Pace.NATURAL)
         }
         // Between two ideas anybody may stop; what counts are the pauses that break one.
-        if (n >= 6) Breaths.pauses(a).broken.let { b -> read("pauses", off = b.size >= 2 || b.any { it.ms >= 900 }, right = b.isEmpty()) }
+        if (n >= 6) Breaths.pauses(a).let { p -> read("pauses", off = p.broken.size >= 2 || p.broken.any { it.ms >= 900 }, right = p.broken.isEmpty() && p.doubtful == 0) }
         if (a.words.any { it.stressCorrect != null }) read("stress", off = a.words.any { it.stressCorrect == false }, right = true)
         val i = a.intonation ?: return out
         if (n >= 6) read("expressive", off = i.rangeSemitones < LIVELY, right = i.rangeSemitones >= LIVELY)

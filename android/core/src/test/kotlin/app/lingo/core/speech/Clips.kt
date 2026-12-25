@@ -25,5 +25,5 @@ object Clips {
         return (if (h and 0x8000 != 0) -1f else 1f) * if (e == 0) m / 1024f * 6.1035156E-5f else (1 + m / 1024f) * Math.scalb(1f, e - 15)
     }
 
-    fun judge(): PronunciationAssessor = PronunciationAssessor(TestData.lexicon, Calibration.parse(TestData.asset("calibration.json").readText()), Habits.parse(TestData.asset("habits.json").readText()), "test")
+    fun judge(): PronunciationAssessor = PronunciationAssessor(TestData.lexicon, Calibration.parse(TestData.asset("calibration.json").readText()), Habits.parse(TestData.asset("habits.json").readText()), "test", homographs = TestData.homographs)
 }

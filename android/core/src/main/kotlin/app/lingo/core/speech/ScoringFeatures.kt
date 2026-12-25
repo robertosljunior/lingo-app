@@ -139,7 +139,34 @@ internal object ScoringFeatures {
         val spanS: Double, val speechS: Double, val vowels: Int, val pauses: List<Double>, val longestGapS: Double, val features: DoubleArray,
     )
 
-    fun timing(spans: List<FrameSpan>, seq: IntArray, wordOf: IntArray, frames: Int, pitch: PitchTrack): Timing {
+    /** Nobody who does not stop leaves more frames than this between two words. */
+    private const val USUAL_GAP = 3
+
+    /**
+     * [spans] as if nobody had stopped before the sounds in [at]: what comes after moves up, and between the two words stays what this voice leaves
+     * between the others. With them the frames that were taken out.
+     */
+    fun closed(spans: List<FrameSpan>, wordOf: IntArray, at: List<Int>): Pair<List<FrameSpan>, List<Int>> {
+        val others = (1 until spans.size).filter { wordOf[it] != wordOf[it - 1] && it !in at && !spans[it].isEmpty && !spans[it - 1].isEmpty }.map { spans[it].start - spans[it - 1].end - 1 }.sorted()
+        val usual = (others.getOrNull(others.size / 2) ?: USUAL_GAP).coerceIn(0, USUAL_GAP)
+        val out = ArrayList<Int>()
+        var gone = 0
+        var before = -1
+        val moved = spans.mapIndexed { i, s ->
+            if (s.isEmpty) return@mapIndexed s
+            if (i in at && before >= 0 && s.start - before - 1 > usual) {
+                val quiet = before + 1 + usual until s.start
+                out += quiet
+                gone += quiet.count()
+            }
+            before = s.end
+            FrameSpan(s.start - gone, s.end - gone)
+        }
+        return moved to out
+    }
+
+    /** @param quiet frames of silence that were taken out of [spans]: the voice is not held against them either */
+    fun timing(spans: List<FrameSpan>, seq: IntArray, wordOf: IntArray, frames: Int, pitch: PitchTrack, quiet: Int = 0): Timing {
         val valid = spans.filter { !it.isEmpty }
         val first = valid.minOfOrNull { it.start } ?: 0
         val last = valid.maxOfOrNull { it.end + 1 } ?: frames
@@ -175,7 +202,7 @@ internal object ScoringFeatures {
         val f = doubleArrayOf(
             nv / span, nv / speech, seq.size / speech, pauses.size / max(words, 1).toDouble(), pauses.sum() / span,
             gaps.max(), gaps.average(), std(ioi) / max(ioi.average(), 1e-3), percentile(ioi, 90.0),
-            range, std, move, slope, if (act.isEmpty()) 0.0 else std(act), pitch.voicedShare, ln(span), words.toDouble(),
+            range, std, move, slope, if (act.isEmpty()) 0.0 else std(act), if (quiet == 0) pitch.voicedShare else pitch.voicedShare * pitch.size / max(1, pitch.size - 2 * quiet), ln(span), words.toDouble(),
         )
         return Timing(span, speech, nv, pauses, gaps.max(), f)
     }

@@ -14,8 +14,10 @@ data class Variant(val pronunciation: Pronunciation, val origin: Origin) {
 /**
  * Lists every pronunciation that counts as correct for a word in its context, so that a British
  * "car" without R or a natural "gonna"-style reduction is never reported as a mistake.
+ *
+ * @param homographs words that are said in two ways, "I used a pen" and "I used to live here": the dictionary knows one of them, and both are right somewhere
  */
-class Pronouncer(private val lexicon: Lexicon) {
+class Pronouncer(private val lexicon: Lexicon, private val homographs: Homographs? = null) {
 
     /** One word with only its neighbours known. */
     fun variants(word: String, next: String?, accent: AccentTarget, previous: String? = null): List<Variant> = listOfNotNull(previous, word, next).let { variants(it, if (previous == null) 0 else 1, accent) }
@@ -25,14 +27,20 @@ class Pronouncer(private val lexicon: Lexicon) {
         val words = sentence.map(ConnectedSpeech::plain)
         val key = words[i]
         val next = words.getOrNull(i + 1)
-        val base = lexicon.find(key)?.pronunciations ?: possessive(key) ?: return emptyList()
+        val melted = Reduction.spoken[key].orEmpty()
+        val known = lexicon.find(key)?.pronunciations ?: possessive(key) ?: melted.ifEmpty { return emptyList() }
+        val other = homographs?.let { h -> h.readings(key).map { it.said } + h.settled(key).orEmpty() }.orEmpty() + everyday[key].orEmpty()
+        fun phones(p: Pronunciation) = p.sounds.map { it.phone }
+        val base = known + other.filter { o -> known.none { phones(it) == phones(o) } }
         val out = LinkedHashMap<Pronunciation, Variant>()
         fun add(p: Pronunciation, o: Variant.Origin) {
             if (p.sounds.isNotEmpty()) out.getOrPut(p) { Variant(p, o) }
         }
         base.forEach { add(it, Variant.Origin.DICTIONARY) }
         weak[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
+        melted.forEach { add(it, Variant.Origin.REDUCED) }
         linked(words, i, base).forEach { add(it, Variant.Origin.LINKED) }
+        out.keys.toList().forEach { p -> met(key, p).forEach { add(it, Variant.Origin.DICTIONARY) } }
 
         if (accent != AccentTarget.AMERICAN) {
             if (key in bath) out.keys.toList().forEach { p -> add(replaceStressed(p, Phone.AE, "AA"), Variant.Origin.BRITISH_VOWEL) }
@@ -79,6 +87,8 @@ class Pronouncer(private val lexicon: Lexicon) {
             if (starts == Phone.Y) blends[last]?.let { out += Pronunciation(s.dropLast(1) + Lexicon.sound(it)) }
             if (ends in blends && s.first().phone == Phone.Y && s.size > 1) out += Pronunciation(s.drop(1))
             if (starts == last && !last.isVowel && s.size > 2) out += Pronunciation(s.dropLast(1))
+            // "Supposed to" is "suposta": the T takes the voice away from what stands before it.
+            if (words.getOrNull(i + 1) == "to" && last == Phone.D && s.size > 3 && s[s.size - 2].phone == Phone.Z) (s.dropLast(2) + Lexicon.sound("S")).let { out += Pronunciation(it); out += Pronunciation(it + Lexicon.sound("T")) }
         }
         if (words[i] == "you" && ends in blends) out += p("AH0")
         return out
@@ -94,6 +104,25 @@ class Pronouncer(private val lexicon: Lexicon) {
                 else -> listOf(Lexicon.sound("Z"))
             }
             Pronunciation(p.sounds + end)
+        }
+    }
+
+    /**
+     * Where two vowels of English meet. Before an R or an NG nobody has to tell those of "sit" and "see" apart: "near" has one and "here" the other in
+     * the dictionary, and they rhyme (see also [ShipAndSheep]). "Sure" may rhyme with "shore" or with "her", and "marry" with "merry" or not.
+     */
+    private fun met(key: String, p: Pronunciation): List<Pronunciation> {
+        val s = p.sounds
+        if ((0 until s.size - 1).any { s[it].phone == Phone.IH && s[it + 1].phone == Phone.NG }) return listOf(Pronunciation(s.mapIndexed { i, x -> if (x.phone == Phone.IH && s.getOrNull(i + 1)?.phone == Phone.NG) Lexicon.sound("IY", x.stress) else x }))
+        val i = (0 until s.size - 1).firstOrNull { s[it + 1].phone == Phone.R && s[it].phone.isVowel } ?: return emptyList()
+        fun with(vararg vowel: String, drop: Int = 0) = Pronunciation(s.take(i) + vowel.map { Lexicon.sound(it, s[i].stress) } + s.drop(i + 1 + drop))
+        return when (s[i].phone) {
+            Phone.IH -> listOf(with("IY"))
+            Phone.IY -> listOf(with("IH"))
+            Phone.UH -> listOf(with("AO"), with("ER", drop = 1))
+            Phone.EH -> if ("arr" in key || "chara" in key) listOf(with("AE")) else emptyList()
+            Phone.AE -> listOf(with("EH"))
+            else -> emptyList()
         }
     }
 
@@ -178,6 +207,9 @@ class Pronouncer(private val lexicon: Lexicon) {
                 "laugh laughed laughing mask master nasty pass passed past pastor path photograph plant plants plaster rather sample shan't slant " +
                 "staff task vast advance advantage disaster giraffe raft"
             ).split(' ').toSet()
+
+        /** What everybody says and the dictionary has not. */
+        private val everyday = mapOf("yeah" to p("Y EH1", "Y EH1 AH0", "Y AE1 AH0"), "yep" to p("Y EH1 P", "Y AH1 P"), "nope" to p("N OW1 P"))
 
         private val britishOnly = mapOf(
             "tomato" to p("T AH0 M AA1 T OW0"), "vase" to p("V AA1 Z"), "schedule" to p("SH EH1 JH UW0 L"), "either" to p("AY1 DH ER0"),
