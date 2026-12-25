@@ -26,6 +26,10 @@ the 24 sentences with a place to breathe, every one of them said twice:
   focus    the word that should stand out does so in no less than 5 points fewer of the sentences;
   touch    words that touch inside an idea are pulled apart in no more than 2 points more of the places.
 A voice that fails one of them keeps the reading of today. Nothing here says that it sounds better: that is for people (P0-03).
+
+The first run (51749937352) put more than half of the pauses of the new voices one word too late: the recogniser of words says that a
+word begins up to a third of a second before it is heard, when a long silence lies before it. Since then a silence is placed by the sounds
+of the text around it, for all voices and in both ways of reading. What was asked did not change.
 """
 from __future__ import annotations
 
@@ -109,6 +113,28 @@ def say(who, models, british, american, texts, out):
         print(w, "done", flush=True)
 
 
+class Place:
+    """After which word a silence lies, by where the sounds of the text are heard."""
+
+    def __init__(self, spans, starts):
+        found = [(a, b) if a >= 0 else None for a, b in spans]
+        edges = list(starts) + [len(spans)]
+        self.words = [([q for q in found[a:b] if q] or [None]) for a, b in zip(edges, edges[1:])]
+
+    def __call__(self, begin, end):
+        """The number of the word before it; None when it lies inside a word, or before or after all of them."""
+        middle, last = (begin + end) / 2 / .02, None
+        for n, sounds in enumerate(self.words):
+            if sounds[0] is None:
+                continue
+            if sounds[0][0] + .5 > middle:
+                return last
+            if sounds[-1][1] + .5 >= middle:
+                return None
+            last = n
+        return None
+
+
 class Ears:
     def __init__(self, folder, model, lexpath, parakeet, links, speaker, texts):
         import onnxruntime as ort
@@ -166,7 +192,25 @@ class Ears:
         for tag, i, j, k, m in difflib.SequenceMatcher(None, mine, plainly, autojunk=False).get_opcodes():
             if tag == "equal" or tag == "replace" and j - i == m - k:
                 at.update({k + n: i + n for n in range(j - i)})
-        # Silences, and after which word of the text they lie.
+        # The sounds of the text, each where it is heard.
+        place, spans = None, None
+        if all(w in self.lex for w in mine):
+            lp = self.ear.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
+            ph, bl = G.fold(lp)
+            best = None
+            for brit in (False, True):
+                ws = [H.british([tuple(p) for p in self.lex[w][0]]) if brit else [tuple(p) for p in self.lex[w][0]] for w in mine]
+                seq, starts = H.flat(ws)
+                if len(bl) >= len(seq):
+                    s = C.likely(ph, bl, [G.PIDX[p] for p in seq])
+                    if best is None or s > best[0]:
+                        best = s, seq, starts
+            if best:
+                _, seq, starts = best
+                spans = G.viterbi(ph, bl, [G.PIDX[p] for p in seq])
+                place = Place(spans, starts)
+        # Silences, and after which word of the text they lie. The recogniser of words is asked only when the sounds cannot tell: it gives a
+        # word that follows a long silence up to a third of a second too early.
         hop = SR // 100
         e = 10 * np.log10(np.square(x[:len(x) // hop * hop].astype(np.float64)).reshape(-1, hop).mean(1) + 1e-10)
         limit = max(np.percentile(e, 90) - 30, np.percentile(e, 3) + 5)
@@ -182,31 +226,18 @@ class Ears:
                 end = k / 100
                 near = [n for n in range(1, len(begins)) if abs(begins[n] - end) < .28]
                 n = min(near, key=lambda n: abs(begins[n] - end), default=None)
-                before = at.get(n - 1) if n is not None else None
-                place = "?" if n is not None and before is None else "inside" if before is None else "written" if before in written else "breath" if before in breaths else "inside"
-                r["silences"].append([place, round(run / 100, 2), before if before is not None else -1])
+                before = place(end - run / 100, end) if place else at.get(n - 1) if n is not None else None
+                where = "?" if not place and n is not None and before is None else "inside" if before is None else "written" if before in written else "breath" if before in breaths else "inside"
+                r["silences"].append([where, round(run / 100, 2), before if before is not None else -1])
             run = 0
         r["places"] = {"written": len(written), "breath": len(breaths)}
         # The sounds, where the words meet.
-        if all(w in self.lex for w in mine):
-            lp = self.ear.run(None, {"audio": ((x - x.mean()) / np.sqrt(x.var() + 1e-7)).astype(np.float32)[None]})[0][0]
-            ph, bl = G.fold(lp)
-            best = None
-            for brit in (False, True):
-                ws = [H.british([tuple(p) for p in self.lex[w][0]]) if brit else [tuple(p) for p in self.lex[w][0]] for w in mine]
-                seq, starts = H.flat(ws)
-                if len(bl) >= len(seq):
-                    s = C.likely(ph, bl, [G.PIDX[p] for p in seq])
-                    if best is None or s > best[0]:
-                        best = s, seq, starts
-            if best:
-                _, seq, starts = best
-                spans = G.viterbi(ph, bl, [G.PIDX[p] for p in seq])
-                found = [s for s in spans if s[0] >= 0]
-                slow = (found[-1][1] + 1 - found[0][0]) * 20 / len(seq) >= self.limits["slow"] if found else 0
-                said = self.links(x, seq, starts, spans)
-                inside = [int(v) for v in plan["links"].split() if int(v) not in written | breaths]
-                r["touch"] = [int(said[i + 1] > self.limits["apart"][int(slow)]) for i in inside if i + 1 in said]
+        if spans:
+            found = [s for s in spans if s[0] >= 0]
+            slow = (found[-1][1] + 1 - found[0][0]) * 20 / len(seq) >= self.limits["slow"] if found else 0
+            said = self.links(x, seq, starts, spans)
+            inside = [int(v) for v in plan["links"].split() if int(v) not in written | breaths]
+            r["touch"] = [int(said[i + 1] > self.limits["apart"][int(slow)]) for i in inside if i + 1 in said]
         # What stands out: loudness, height and length together, as in voice_check.focus.
         env, (f0, _) = envelope(x), track(x)
         ends = begins[1:] + [len(x) / SR]

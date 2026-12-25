@@ -48,6 +48,8 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      # Others wait for these machines too.
+      max-parallel: 10
       matrix:
         who:
           - usual olivia,priya
