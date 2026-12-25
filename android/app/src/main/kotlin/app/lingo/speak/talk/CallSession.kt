@@ -13,6 +13,8 @@ import app.lingo.core.scenario.Turn
 import app.lingo.core.scenario.WordNote
 import app.lingo.core.scenario.names
 import app.lingo.core.talk.Alike
+import app.lingo.core.talk.Aside
+import app.lingo.core.talk.Caption
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Following
 import app.lingo.core.talk.Gist
@@ -69,7 +71,7 @@ enum class CallPhase { RINGING, SPEAKING, LISTENING, WRITING, THINKING, PAUSED, 
 
 data class CallView(
     val phase: CallPhase = CallPhase.RINGING,
-    /** What is being said, growing sentence by sentence; in a group, the last two who spoke. */
+    /** What is being said, growing sentence by sentence; in a group, everything of this turn, see [app.lingo.core.talk.CaptionLines]. */
     val captions: List<Caption> = emptyList(),
     /** The learner's last words, as understood. */
     val heard: String = "",
@@ -92,8 +94,6 @@ data class CallView(
 )
 
 enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), FAILED("guiada: a livre não abriu"), RESTING("guiada: a livre está em repouso") }
-
-data class Caption(val who: String, val text: String)
 
 /**
  * One video call, with one person or several, from the first ring to the report. The learner's sounds
@@ -179,6 +179,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
 
     /** From B1 on people talk as people do; asked to say it again they say every word. */
     @Volatile private var everyday = false
+
+    /** More time was asked for in this very silence. */
+    @Volatile private var granted = false
 
     /** How often in a row the phone was out of memory when it was the learner's turn. */
     private var starved = 0
@@ -446,6 +449,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
             val pcm = hear()
             if (hangUp) break
             if (away || writing) continue
+            // Whoever has just asked for more time gets it, before anybody helps.
+            val more = granted.also { granted = false }
+            if (pcm == null && more && !tapped) continue
             if (pcm == null) {
                 // Silence is not a mistake: first a hint, then an invitation, then the call waits.
                 if (++silences == 1) askForHints()
@@ -666,9 +672,10 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
                     if (i > at) {
                         at = i
                         // One person's sentences grow into one text; another voice starts a new line.
-                        if (said.lastOrNull()?.who == name) said[said.lastIndex] = Caption(name, said.last().text + " " + c.text) else said += Caption(name, c.text)
+                        val aside = scenario.isGroup && Aside.of(c.text, c.join)
+                        if (said.lastOrNull()?.who == name) said[said.lastIndex] = said.last().let { Caption(name, it.text + " " + c.text, it.aside && aside) } else said += Caption(name, c.text, aside)
                     }
-                    view.update { it.copy(captions = said.takeLast(if (scenario.isGroup) 2 else 1), note = partner?.note) }
+                    view.update { it.copy(captions = if (scenario.isGroup) said.toList() else said.takeLast(1), note = partner?.note) }
                 }
                 if (answers) watch()
             }
@@ -688,8 +695,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         return Listening(captions, noise, who.voiceSpeed, lines, again, solved)
     }
 
-    /** The learner asked for it: from the next sentence on everybody waits longer, today and in the calls to come. */
+    /** The learner asked for it: from now on everybody waits longer, today and in the calls to come. */
     fun moreTime() {
+        granted = true
         kit.scope.launch { kit.settings.setMoreTime(who.id, true) }
         view.update { it.copy(patient = true) }
     }
