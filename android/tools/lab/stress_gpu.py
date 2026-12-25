@@ -387,7 +387,7 @@ def learners(root, out, half):
     scores = json.load(open(os.path.join(root, "resource", "scores.json"), encoding="utf8"))
     spk = dict(l.split() for l in open(os.path.join(root, half, "utt2spk")))
     age = dict(l.split() for l in open(os.path.join(root, half, "spk2age")))
-    where, words, vowels, right, young, at, lost = [], [], [], [], [], 0, 0
+    where, words, vowels, right, young, who, at, lost = [], [], [], [], [], [], 0, 0
     sound = open(out.replace(".npz", ".i16"), "wb")
     for l in open(os.path.join(root, half, "wav.scp")):
         u, f = l.split()
@@ -420,6 +420,7 @@ def learners(root, out, half):
             vowels += [(spans[k][0] + spans[k][1] + 1) * 2 for k, _ in v]
             right.append(ok)
             young.append(int(age[spk[u]]) < 16)
+            who.append(int(spk[u]))
             here = True
         if here:
             x = np.clip(np.round(x / (np.sqrt((x ** 2).mean()) + 1e-6) * .06 * 32767), -32768, 32767).astype(np.int16)
@@ -427,7 +428,7 @@ def learners(root, out, half):
             where.append((at, len(x)))
             at += len(x)
     sound.close()
-    np.savez(out, where=np.array(where), words=np.array(words), vowels=np.array(vowels, np.float32), right=np.array(right), young=np.array(young))
+    np.savez(out, where=np.array(where), words=np.array(words), vowels=np.array(vowels, np.float32), right=np.array(right), young=np.array(young), who=np.array(who))
     print(out, len(where), "sentences", len(words), "words,", int((~np.array(right)).sum()), "with the stress wrong for the teachers;", lost, "words whose vowels were not all found", flush=True)
 
 
