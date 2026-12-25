@@ -287,7 +287,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
         val heard = all.text
         if (target == null) {
             val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
-            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.senses.judge(heard, pcm, who), grammar, null, clear = all.sure.isEmpty() || all.certainty >= Heard.CLEAR)
+            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.knowledge.approved.told(kit.senses.judge(heard, pcm, who), Setting.CONVERSATION), grammar, null, clear = all.sure.isEmpty() || all.certainty >= Heard.CLEAR)
         }
         val c = SpokenAnswer.compare(target, heard, key, place)
         if (c.matched < 0.34 && target.contains(' ')) {
@@ -295,7 +295,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
             val why = if (heard.isNotBlank()) NotAssessedReason.DIFFERENT_TEXT else (kit.senses.judge(target, pcm, who) as? SpeechAssessment.NotAssessed)?.reason ?: NotAssessedReason.NOISY
             return@alone Take(pcm, heard, SpeechAssessment.NotAssessed(why), null, c.matched, c.missing)
         }
-        val speech = kit.senses.judge(target, pcm, who)
+        val speech = kit.knowledge.approved.told(kit.senses.judge(target, pcm, who), Setting.READING)
         Take(pcm, heard, speech, null, c.matched, c.missing, key?.let { KeyWord(kit.knowledge.lexicon).judge(it, c, speech) }, c.instead)
     }
 

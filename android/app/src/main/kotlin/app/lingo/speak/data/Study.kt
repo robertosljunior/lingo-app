@@ -1,5 +1,6 @@
 package app.lingo.speak.data
 
+import app.lingo.core.content.BankSentence
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Badge
@@ -7,6 +8,7 @@ import app.lingo.core.learning.Badges
 import app.lingo.core.learning.CallSummary
 import app.lingo.core.learning.DayPlanner
 import app.lingo.core.learning.EarTraining
+import app.lingo.core.learning.Elsewhere
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.LearnerModel
@@ -23,6 +25,7 @@ import app.lingo.core.learning.Skill
 import app.lingo.core.learning.SkillArea
 import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
+import app.lingo.core.learning.SoundIssue
 import app.lingo.core.learning.SpokenTurn
 import app.lingo.core.learning.Streak
 import app.lingo.core.learning.WeekReview
@@ -98,7 +101,8 @@ class Study(
 
     private suspend fun model(p: Profile) = LearnerModel(dao.skills(p.id).map { SkillState(it.skillId, it.good, it.bad, it.lastMillis, it.seen, it.slips) })
 
-    suspend fun needs(p: Profile): List<LearnerModel.Need> = model(p).needs(clock(), p.isChild, p.level)
+    /** What this learner needs most. Slips from before a difficulty was taken off the list of what may be told are history: they make no new lesson. */
+    suspend fun needs(p: Profile): List<LearnerModel.Need> = model(p).needs(clock(), p.isChild, p.level).filter { !knowledge.approved.retired(it.skill.id) }
 
     suspend fun player(p: Profile): PlayerContext {
         val calls = dao.recentCalls(p.id, 40)
@@ -173,11 +177,12 @@ class Study(
         dao.insert(TurnRow(sessionId = session, position = position, byLearner = byLearner, text = text, audio = name, audioMs = (pcm?.size ?: 0) * 1000L / rate, sure = sure))
     }
 
+    /** What is kept of the judgement is what may be told: neither the report nor the lessons see anything else. */
     suspend fun saveJudgement(session: Long, position: Int, speech: SpeechAssessment?, grammar: GrammarResult?) {
         val t = dao.turns(session).firstOrNull { it.position == position } ?: return
         dao.update(
             t.copy(
-                assessmentJson = speech?.let { json.encodeToString(SpeechAssessment.serializer(), it) } ?: t.assessmentJson,
+                assessmentJson = speech?.let { knowledge.approved.told(it, Setting.CONVERSATION) }?.let { json.encodeToString(SpeechAssessment.serializer(), it) } ?: t.assessmentJson,
                 grammarJson = grammar?.let { json.encodeToString(GrammarResult.serializer(), it) } ?: t.grammarJson,
             ),
         )
@@ -329,7 +334,7 @@ class Study(
             ),
         )
         dao.deleteEvidenceOf(sessionId)
-        dao.insertEvidence(evidence(turns.map(::spoken), row.endedAt).map { it.row(p, sessionId) })
+        dao.insertEvidence(knowledge.approved.kept(evidence(turns.map(::spoken), row.endedAt)).map { it.row(p, sessionId) })
         // What is believed about a learner is only a sum of the evidence: it is added up again.
         dao.deleteSkills(p.id)
         val m = LearnerModel().apply { addAll(dao.allEvidence(p.id).sortedBy { it.atMillis }.map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }) }
@@ -338,7 +343,9 @@ class Study(
 
     private fun Evidence.row(p: Profile, session: Long?) = EvidenceRow(profileId = p.id, sessionId = session, skillId = skillId, outcome = outcome, weight = weight, setting = setting, atMillis = atMillis, said = said, better = better, sentence = sentence)
 
-    private suspend fun learn(p: Profile, session: Long?, evidence: List<Evidence>) {
+    /** Everything that is ever remembered about somebody goes through here, and only what may be told is remembered, see [app.lingo.core.learning.Approved]. */
+    private suspend fun learn(p: Profile, session: Long?, all: List<Evidence>) {
+        val evidence = knowledge.approved.kept(all)
         if (evidence.isEmpty()) return
         dao.insertEvidence(evidence.map { it.row(p, session) })
         val m = model(p).apply { addAll(evidence) }
@@ -368,6 +375,12 @@ class Study(
         return true
     }
 
+    /**
+     * The sound that something was [told] about, in a sentence that this learner has not met yet (P1-08): what only comes out where it was trained was
+     * not learned. Null when there is none left, and then nothing is offered.
+     */
+    suspend fun elsewhere(p: Profile, told: SoundIssue): BankSentence? = withContext(Dispatchers.Default) { Elsewhere.sentence(told, knowledge.sentences, knowledge.lexicon, p.level, p.isChild, dao.seen(p.id).toSet()) }
+
     /** Somebody was told that it comes back tomorrow: so it does, also when it was in the queue already, for some day next month. */
     private suspend fun promise(p: Profile, rows: List<ReviewRow>) {
         dao.insertReviews(rows)
@@ -395,6 +408,8 @@ class Study(
 
     /** Whether the learner has one "i" or two, asked of all the words of the last calls together. */
     suspend fun shipAndSheep(p: Profile): ShipAndSheep = withContext(Dispatchers.Default) {
+        // Asked of all the words together it is the same judgement as of one.
+        if (!knowledge.approved.has("snd.ih_iy", Setting.CONVERSATION)) return@withContext ShipAndSheep.of(emptyList(), p.isChild)
         ShipAndSheep.of(dao.lastJudged(p.id, 200).filter { (it.sure ?: 1.0) >= Heard.CLEAR }.mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
     }
 
