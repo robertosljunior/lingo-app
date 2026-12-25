@@ -4,7 +4,8 @@ import android.content.Context
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.speech.ConnectedSpeech
-import app.lingo.core.speech.Role
+import app.lingo.core.speech.Pronunciation
+import app.lingo.core.speech.Reading
 import app.lingo.core.speech.SentencePlanner
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressReading
@@ -26,13 +27,34 @@ class Saying(private val context: Context, private val knowledge: Knowledge, pri
     val planner: SentencePlanner by lazy { SentencePlanner(stress, knowledge.connected) }
 
     /** What each voice was caught saying wrongly, see tools/lab/voice_check.py. */
-    private val blocks: VoiceBlocks by lazy { given ?: VoiceBlocks.parse(context.assets.open("voice-blocks.txt").bufferedReader().use { it.readText() }) }
+    val blocks: VoiceBlocks by lazy { given ?: VoiceBlocks.parse(context.assets.open("voice-blocks.txt").bufferedReader().use { it.readText() }) }
 
     /** The word [word] as it is said in [sentence]; by itself without one, or when it stands there twice and is said in two ways. */
     fun reading(word: String, sentence: String? = null): StressReading {
         val there = sentence?.let { s -> ConnectedSpeech.word.findAll(s).map { it.value }.zip(stress.inSentence(s).asSequence()).filter { (w, _) -> w.equals(word, true) }.map { it.second }.toList() }.orEmpty()
         val strong = there.map { (it as? StressReading.Known)?.stress?.strong }.distinct()
         return there.firstOrNull()?.takeIf { strong.size == 1 } ?: stress.of(word)
+    }
+
+    /** The words of [text], each with the reading that its neighbours tell, or that the sentence is known to be an example of. */
+    private fun told(text: String): List<Pair<String, Reading?>> {
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val words = at.map { it.value }
+        fun pause(i: Int) = i == at.lastIndex || text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }
+        return words.mapIndexed { i, w -> w to (knowledge.homographs.inSentence(words, i, ::pause) ?: knowledge.homographs.inExample(words, i)) }
+    }
+
+    /** Whether [word] is always said in one way. "Record", "used" and "live" are not: by themselves they are no example of anything. */
+    fun oneWay(word: String): Boolean = knowledge.homographs.readings(word).map { it.said }.distinct().size <= 1
+
+    /** The sounds of [word] in [sentence]; null when it can be said in two ways and nothing there tells which one. */
+    fun sounds(word: String, sentence: String?): Pronunciation? = when {
+        !oneWay(word) -> sentence?.let(::told)?.filter { it.first.equals(word, true) }?.map { it.second?.said }?.distinct()?.singleOrNull()
+        else -> when (val r = reading(word, sentence)) {
+            is StressReading.Known -> r.stress.said
+            is StressReading.OneSyllable -> r.said
+            else -> knowledge.lexicon.find(word)?.pronunciations?.first()
+        }
     }
 
     /**
@@ -49,13 +71,11 @@ class Saying(private val context: Context, private val knowledge: Knowledge, pri
      * Null when no voice of the app says it right: then it is better read than heard.
      */
     fun example(asked: Person, text: String, child: Boolean): Person? {
-        val at = ConnectedSpeech.word.findAll(text).toList()
-        val words = at.map { it.value }
-        fun pause(i: Int) = i == at.lastIndex || text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }
-        val role: (Int) -> Role? = { i -> (knowledge.homographs.inSentence(words, i, ::pause) ?: knowledge.homographs.inExample(words, i))?.roles?.firstOrNull() }
+        val words = told(text)
         // A voice that nobody has examined may say what can only be said in one way.
-        val oneWay by lazy { words.none { w -> knowledge.homographs.readings(w).map { it.said }.distinct().size > 1 } }
-        fun right(p: Person) = heardWith(p.id).all { e -> names(p, e)?.all { blocks.says(it, text, role) } ?: oneWay }
+        val plain by lazy { words.all { (w, _) -> oneWay(w) } }
+        // Every voice that was examined has some fault on the list, or its list of words has: one without any was not examined.
+        fun right(p: Person) = heardWith(p.id).all { e -> names(p, e)?.takeIf { some -> some.any { it in blocks.voices } }?.all { v -> blocks.says(v, text) { words[it].second?.roles?.firstOrNull() } } ?: plain }
         if (right(asked)) return asked
         return People.cast.filter { it.id != asked.id && (child || !it.child) && right(it) }.sortedBy { (if (it.accent == asked.accent) 0 else 2) + if (it.female == asked.female) 0 else 1 }.firstOrNull()
     }

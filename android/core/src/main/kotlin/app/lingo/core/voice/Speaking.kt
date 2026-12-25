@@ -83,6 +83,12 @@ class Speaking(
         for (l in lines) router.choose(l).passed.let { if (it.isNotEmpty()) tired[l.person] = tired[l.person].orEmpty() + it }
     }
 
+    /** For the rest of this call nobody of [people] speaks with [engine], because of [why]. */
+    @Synchronized
+    fun tire(people: List<String>, engine: Engine, why: Reason) {
+        for (p in people) tired[p] = tired[p].orEmpty() + (engine to why)
+    }
+
     /** Within one call a person keeps the voice they have: after a failure they stay with the one that helped out. */
     fun choose(line: Line): Choice = router.choose(line, synchronized(this) { tired[line.person].orEmpty() })
 

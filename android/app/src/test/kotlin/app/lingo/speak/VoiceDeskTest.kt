@@ -20,7 +20,9 @@ import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.Senses
 import java.io.File
 import java.util.Collections
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -280,7 +282,7 @@ class VoiceDeskTest {
     @Config(sdk = [35], shadows = [PretendVoice::class, SlowTrack::class])
     fun listeningIsNoWork() = runBlocking {
         var inHere = 0L
-        SlowTrack.threads.clear()
+        SlowTrack.begin()
         kit.senses = object : Senses by kit.senses {
             override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): app.lingo.core.voice.Said {
                 val t = System.nanoTime()
@@ -299,19 +301,109 @@ class VoiceDeskTest {
         booth.close()
     }
 
+    /** Opening a player takes a moment. Whoever stops the sentence in that moment does not hear it afterwards, and the next one is heard. */
+    @Test
+    @Config(sdk = [35], shadows = [PretendVoice::class, SlowTrack::class])
+    fun aStopWhileThePlayerOpensIsNotLost() = runBlocking {
+        SlowTrack.begin(opening = 400)
+        kit.senses = object : Senses by kit.senses {
+            override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = onChunk(sound).let { app.lingo.core.voice.Said(Engine.PIPER, Engine.PIPER, null, "", false, Ending.Whole, 1, 1, 1f) }
+        }
+        val booth = Booth(kit, newProfile())
+        val olivia = app.lingo.core.people.People["olivia"]
+        val saying = launch(Dispatchers.Default) { booth.say(olivia, "Hello there.") }
+        while (SlowTrack.opened == 0) delay(5)
+        booth.hush()
+        saying.join()
+        assertTrue("written after the stop by ${SlowTrack.threads}", SlowTrack.threads.isEmpty())
+        SlowTrack.begin()
+        booth.say(olivia, "Hello there.")
+        assertTrue("the next one is heard", SlowTrack.threads.isNotEmpty())
+        booth.close()
+    }
+
+    /** The end of the example would be taken for the learner. */
+    @Test
+    @Config(sdk = [35], shadows = [PretendVoice::class, SlowTrack::class])
+    fun whoeverRecordsDoesItInSilence() = runBlocking {
+        SlowTrack.begin()
+        val before = kit.senses
+        var late = -1
+        kit.senses = object : Senses by before {
+            override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = onChunk(Chunk(FloatArray(4096 * 40) { 0.1f }, 24_000)).let { app.lingo.core.voice.Said(Engine.PIPER, Engine.PIPER, null, "", false, Ending.Whole, 1, 1, 7f) }
+            override suspend fun listen(turn: app.lingo.core.talk.TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (app.lingo.speak.audio.Pause) -> Unit, onHear: (app.lingo.speak.audio.Hearing) -> Unit): FloatArray? {
+                val heard = SlowTrack.written
+                delay(500)
+                late = SlowTrack.written - heard
+                return null
+            }
+        }
+        val booth = Booth(kit, newProfile())
+        val saying = launch(Dispatchers.Default) { booth.say(app.lingo.core.people.People["olivia"], "A long sentence that goes on.") }
+        while (SlowTrack.written < 2) delay(5)
+        booth.take("Hello there.")
+        assertTrue("$late pieces of the example went into the microphone", late in 0..1)
+        saying.join()
+        booth.close()
+    }
+
     /** A loudspeaker that takes a tenth of a second for whatever it is given, as a full one does. */
     @Implements(AudioTrack::class)
     class SlowTrack : ShadowAudioTrack() {
+        @Volatile private var gone = false
+
+        @Implementation
+        override fun play() {
+            super.play()
+            opened++
+            Thread.sleep(toOpen)
+        }
+
         @Implementation
         fun write(pcm: FloatArray, offset: Int, size: Int, mode: Int): Int {
+            if (gone) return AudioTrack.ERROR_INVALID_OPERATION
             threads += Thread.currentThread().name
+            written++
             Thread.sleep(100)
             return size
         }
 
+        @Implementation
+        fun release() {
+            gone = true
+        }
+
         companion object {
             val threads: MutableSet<String> = Collections.synchronizedSet(HashSet())
+            @Volatile var opened = 0
+            @Volatile var written = 0
+            private var toOpen = 0L
+
+            fun begin(opening: Long = 0) {
+                threads.clear()
+                opened = 0
+                written = 0
+                toOpen = opening
+            }
         }
+    }
+
+    /** With the language model in memory there is no room left for the large voice: it goes, and the talk goes on. */
+    @Test
+    fun theLargeVoiceGoesBeforeTheTalkDoes() {
+        wish = listOf(Engine.QWEN)
+        val q = Pretending { _, _, _, _, onChunk -> onChunk(sound) }
+        val d = desk(mapOf(Engine.QWEN to q))
+        val two = listOf(line, line.copy(person = "marcus"))
+        runBlocking { d.prepare(two, "Ana") }
+        assertEquals(Engine.QWEN, d.said(line).first.spoke)
+        runBlocking { d.without(Engine.QWEN) }
+        assertFalse(q.awake)
+        for (l in two) d.choose(l).let { assertEquals(Engine.POCKET, it.engine); assertEquals(Reason.NO_ROOM, it.because) }
+        d.said(line.copy(text = "And you?", said = "And you?"))
+        assertFalse("nobody wakes it again in this call", q.awake)
+        runBlocking { d.prepare(two, "Ana") }
+        assertTrue("the next call tries anew", q.awake && d.choose(line).engine == Engine.QWEN)
     }
 
     @Test

@@ -75,7 +75,7 @@ fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: 
         is StressReading.Known -> {
             val tip = remember(reading, child) { StressTip.of(reading.stress, simple = child) } ?: return
             // By itself "record" has no strong syllable of its own: there only the sentence can be the example.
-            val alone = remember(reading) { if (saying.stress.of(reading.stress.word) is StressReading.Known) saying.example(voice, reading.stress.word, child) else null }
+            val alone = remember(reading) { if (saying.oneWay(reading.stress.word)) saying.example(voice, reading.stress.word, child) else null }
             val whole = remember(reading, sentence) { sentence?.let { saying.example(voice, it, child) } }
             Column(modifier) {
                 Syllables(tip)
@@ -125,8 +125,8 @@ fun WordAgain(a: SpeechAssessment.Assessed, i: Int, sentence: String?, voice: Pe
     val w = a.words[i]
     val readings = remember(a) { ConnectedSpeech.word.findAll(a.text).map { it.range.first to it.value }.toList().zip(saying.stress.inSentence(a.text)).associate { (at, r) -> at to r } }
     val tip = remember(a, i, child) { (readings[w.at to w.written] as? StressReading.Known)?.let { StressTip.of(it.stress, simple = child) } }
-    // "Record" by itself is another word than in "please record it": then only the sentence can be the example.
-    val alone = remember(a, i) { if (saying.stress.of(w.word) is StressReading.Several) null else saying.example(voice, w.word, child) }
+    // "Record" by itself is another word than in "please record it", and so is "used": then only the sentence can be the example.
+    val alone = remember(a, i) { if (saying.oneWay(w.word)) saying.example(voice, w.word, child) else null }
     val whole = remember(a, sentence) { sentence?.let { saying.example(voice, it, child) } }
     WordDetail(
         w, modifier, onHear = alone?.let { v -> { onSay(v, w.word, false) } }, onHearMe = onMine, tip = tip,

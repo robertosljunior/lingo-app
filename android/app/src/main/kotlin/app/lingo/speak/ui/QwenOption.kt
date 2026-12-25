@@ -254,7 +254,7 @@ internal fun QwenOption(p: Profile) {
         ),
         object : QwenDeeds {
             override fun fetch() = DownloadService.start(context, listOf(pack.id), mobile)
-            override fun stop() = DownloadService.stop(context)
+            override fun stop() = DownloadService.stop(context, listOf(pack.id))
             override fun today() = begin { note = tell(booth.preview(who, SAMPLE, Voices.ability(who.id).engine)) }
             override fun theOther() = begin {
                 if (!room()) return@begin

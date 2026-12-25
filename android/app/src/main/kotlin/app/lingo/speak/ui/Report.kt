@@ -385,7 +385,8 @@ fun ModuleCard(m: LearningModule, begun: Boolean = false, onClick: () -> Unit) {
 @Composable
 private fun TurnCard(t: TurnRow, before: String?, voice: Person, child: Boolean, onSay: (Person, String, Boolean) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit, onPutRight: ((String) -> Unit)? = null) {
     var writing by remember(t.id) { mutableStateOf<String?>(null) }
-    var open by remember(t.id) { mutableStateOf<Int?>(null) }
+    // Another text has other words: the one that was open is gone with the old one.
+    var open by remember(t.id, t.assessmentJson) { mutableStateOf<Int?>(null) }
     val speech = remember(t.assessmentJson) { t.speech() }
     val grammar = remember(t.grammarJson) { t.grammar() }
     Panel {
@@ -396,8 +397,8 @@ private fun TurnCard(t: TurnRow, before: String?, voice: Person, child: Boolean,
                 SpokenLine(speech.words, speech.text, selected = open, links = remember(speech) { LinksHeard.of(connected, speech).byWord }) { open = if (open == it) null else it }
                 open?.let { i ->
                     val w = speech.words[i]
-                    // A voice repeats what the learner said only when it was right.
-                    WordAgain(speech, i, speech.text.takeIf { grammar?.isCorrect == true }, voice, child, Modifier.padding(top = 10.dp), onSay, if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)
+                    // A voice repeats what the learner said only when it was right, and not when nobody could tell.
+                    WordAgain(speech, i, speech.text.takeIf { grammar?.let { g -> g.isCorrect && g.complete } == true }, voice, child, Modifier.padding(top = 10.dp), onSay, if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)
                 }
             }
             is SpeechAssessment.NotAssessed -> {

@@ -203,6 +203,13 @@ class VoiceDesk(
         for ((e, studio) in others) if (by[e].isNullOrEmpty()) studio.free() else runCatching { studio.wake() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else BlackBox.note("${e.title} não abriu", it) }
     }
 
+    /** There is no memory left for this kind of voice: it goes at once, and nobody who is here now asks for it again. */
+    suspend fun without(engine: Engine) {
+        BlackBox.note("a voz ${engine.title} dá o lugar: falta memória")
+        speaking.tire(cast.map { it.person }, engine, Reason.NO_ROOM)
+        if (engine == Engine.PHONON) phonons.free() else others[engine]?.free()
+    }
+
     val awake: Boolean get() = voices.loaded || phonons.loaded || others.values.any { it.awake }
 
     suspend fun free() {
@@ -219,7 +226,6 @@ class VoiceDesk(
         late.clear()
         ratios.clear()
         known = emptyMap()
-        cast = emptyList()
         speaking.begin()
     }
 

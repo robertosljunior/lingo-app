@@ -370,6 +370,8 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         }
         awake.complete(Unit)
         ready.joinAll()
+        // The large voice gives way first: somebody else can speak for these people, and nobody can think for them.
+        if (engines.qwen.awake && engines.gasping()) engines.desk.without(Engine.QWEN)
         val gasped = minded && engines.gasping()
         if (gasped) {
             partner?.close()
@@ -418,7 +420,11 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         while (!hangUp && !p.finished) {
             if (away) hold()
             // Better a goodbye and a report than an app that closes in the middle of a sentence. Once may be chance.
-            starved = if (minded && engines.starving()) starved + 1 else 0
+            starved = if ((minded || engines.qwen.awake) && engines.starving()) starved + 1 else 0
+            if (starved >= 2 && engines.qwen.awake) {
+                engines.desk.without(Engine.QWEN)
+                starved = 0
+            }
             if (starved >= 2 && turns.any { it.byLearner }) {
                 view.update { it.copy(problem = NO_MEMORY) }
                 speak(flowOf(Cue(people.first(), "Oh, I'm so sorry, I have to go now! It was lovely talking to you, ${who.name}. Bye!")), slow = false, moment = Moment(closing = true))

@@ -233,6 +233,28 @@ class StrongWordsTest {
         assertNull("better read than heard wrongly", nobody.example(grace, "Please record the call.", false))
     }
 
+    /** "Used", "live" and "close" sound in two ways with one syllable: by themselves they are no example, and the sheet shows the sounds they have there. */
+    @Test
+    fun aShortWordWithTwoReadingsNeedsItsSentence() {
+        val s = kit.saying
+        for (w in listOf("live", "used", "close", "read", "record", "Use")) assertFalse(w, s.oneWay(w))
+        for (w in listOf("hotel", "adult", "book", "Zelquorin")) assertTrue(w, s.oneWay(w))
+        fun ipa(w: String, t: String?) = s.sounds(w, t)?.ipa
+        assertTrue("${ipa("live", "Where do you live?")} and ${ipa("live", "There is live music tonight.")}", ipa("live", "Where do you live?")!!.contains("ɪ") && ipa("live", "There is live music tonight.")!!.contains("aɪ"))
+        assertNull("nothing tells", ipa("live", null))
+        assertNull(ipa("live", "I live for live music."))
+        assertEquals(ipa("hotel", null), ipa("hotel", "The hotel is open."))
+        assertNull("no dictionary has it", ipa("Zelquorin", null))
+    }
+
+    /** All voices that read letters and were examined say some verbs as nouns. One without a single fault on the list was not examined, and is not the best of all. */
+    @Test
+    fun whoWasNeverExaminedIsNotTheBest() {
+        val saying = Saying(kit.app, kit.knowledge, { setOf(Engine.PHONON) }, VoiceBlocks.parse(People.cast.filter { it.id in Timbre.CAST && it.id != "priya" }.joinToString("\n") { "phonon ${Timbre.CAST.getValue(it.id).voice} | export:verb | the noun" }))
+        assertNull("nobody who was examined says it right", saying.example(People["olivia"], "They export coffee.", false)?.id)
+        assertEquals("what can only be said in one way she may say", "priya", saying.example(People["priya"], "The hotel is open.", false)?.id)
+    }
+
     /** A turn grows while somebody talks: what is explained is the sentence with the word, and not all of it. */
     @Test
     fun theSentenceOfAWordInALongCaption() {

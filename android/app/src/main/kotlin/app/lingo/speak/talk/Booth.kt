@@ -101,7 +101,9 @@ class Take(
 class Booth(private val kit: Kit, private val who: Profile) {
     enum class State { IDLE, SPEAKING, LISTENING, JUDGING }
 
-    private val speaker = Speaker()
+    /** What is heard now. Every sentence has a player of its own: what a stopped one still writes never gets into the next. */
+    private var speaker: Speaker? = null
+    private val stand = Any()
     private val now = MutableStateFlow(State.IDLE)
     private val ear = MutableStateFlow(Hearing(0f, false, 0))
     private val trouble = MutableStateFlow<String?>(null)
@@ -125,6 +127,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
     private suspend fun <R> alone(s: State, excuse: String, work: suspend (current: () -> Boolean) -> R): R? {
         val mine = turn.incrementAndGet()
         val current = { turn.get() == mine }
+        // Whoever records next would have the end of the sentence before in the microphone.
+        silence()
         // Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard.
         if (taken || ticket?.let(kit.quiet::holds) != true) {
             taken = false
@@ -146,8 +150,23 @@ class Booth(private val kit: Kit, private val who: Profile) {
         }
     }
 
+    /** Opening a player takes a moment. If somebody stops everything in that moment, it is closed at once and nothing is heard. */
+    private fun open(rate: Int, stretch: Float, current: () -> Boolean): Speaker? = synchronized(stand) {
+        if (!current()) return null
+        speaker?.close()
+        Speaker().also {
+            it.open(rate, stretch)
+            speaker = it
+        }
+    }
+
+    private fun silence() = synchronized(stand) {
+        speaker?.close()
+        speaker = null
+    }
+
     private fun rest() {
-        speaker.close()
+        silence()
         now.value = State.IDLE
         ear.value = Hearing(0f, false, 0)
     }
@@ -172,16 +191,14 @@ class Booth(private val kit: Kit, private val who: Profile) {
     private suspend fun <R : Any> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R? = coroutineScope {
         val parts = Channel<Chunk>(Channel.UNLIMITED)
         val player = launch(Dispatchers.IO) {
-            var open = false
+            var out: Speaker? = null
             for (c in parts) {
                 if (!current()) break
-                if (!open) {
-                    open = true
-                    speaker.open(c.rate, c.stretch)
-                }
-                if (!speaker.write(c.pcm)) break
+                val s = out ?: open(c.rate, c.stretch, current) ?: break
+                out = s
+                if (!s.write(c.pcm)) break
             }
-            if (open && current()) speaker.finish()
+            if (current()) out?.finish()
         }
         val maker = async {
             try {
@@ -216,9 +233,11 @@ class Booth(private val kit: Kit, private val who: Profile) {
 
     suspend fun play(s: Sound) {
         alone(State.SPEAKING, NO_SOUND) { current ->
-            speaker.open(s.sampleRate)
-            withContext(Dispatchers.IO) { speaker.write(s.pcm) }
-            if (current()) speaker.finish()
+            withContext(Dispatchers.IO) {
+                val out = open(s.sampleRate, 1f, current) ?: return@withContext
+                out.write(s.pcm)
+                if (current()) out.finish()
+            }
         }
     }
 

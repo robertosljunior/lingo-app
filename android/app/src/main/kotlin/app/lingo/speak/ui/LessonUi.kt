@@ -570,7 +570,7 @@ private fun Outcome(t: Take, s: Step, voice: Person, child: Boolean, modifier: M
             Linked(links, Modifier.padding(top = 8.dp))
             if (t.missing.isNotEmpty() && s.kind != StepKind.ANSWER) Text("Faltou: ${t.missing.distinct().take(4).joinToString(", ")}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
             // The whole sentence is the example only where it was given: a free answer may be a wrong one.
-            open?.let { i -> WordAgain(a, i, a.text.takeIf { s.kind != StepKind.ANSWER }, voice, child, Modifier.padding(top = 10.dp), onSay) { onHearMe(a.words[i].startMs, a.words[i].endMs) } }
+            open?.let { i -> WordAgain(a, i, s.text.takeIf { s.kind != StepKind.ANSWER }, voice, child, Modifier.padding(top = 10.dp), onSay) { onHearMe(a.words[i].startMs, a.words[i].endMs) } }
         }
         t.grammar?.takeIf { !it.isCorrect }?.let { Correction(it, Modifier.padding(top = 14.dp)) }
     }

@@ -86,7 +86,7 @@ private fun met(kit: Kit, word: String, sentence: String?, p: Profile, voice: Pe
     val same = kit.knowledge.sentences.examples(word, p.level, p.isChild, 12).filter { s -> !moves || (kit.saying.reading(word, s.english) as? StressReading.Known)?.stress?.strong == known?.strong }
     // The ones that can be heard come first.
     val examples = same.map { it to kit.saying.example(voice, it.english, p.isChild) }.sortedBy { it.second == null }.take(3)
-    val ipa = if (reading is StressReading.Several) null else known?.said?.ipa ?: kit.knowledge.lexicon.find(word)?.pronunciations?.first()?.ipa
+    val ipa = if (reading is StressReading.Several) null else kit.saying.sounds(word, sentence)?.ipa
     return Met(reading, ipa, examples)
 }
 
