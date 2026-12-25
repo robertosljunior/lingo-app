@@ -53,6 +53,8 @@ PARTS = {
     "alignment and rules": [C + f"speech/{n}.kt" for n in (
         "Breaths Calibration ConnectedSpeech CtcScorer Habits Homographs LetterToSound Lexicon Linking LinksHeard Meeting Phone PitchTracker Pronouncer PronunciationAssessor Reductions ScoringFeatures ShipAndSheep SpeechAssessment "
         "SpokenText Tongue").split()] + [C + f"learning/{n}.kt" for n in ("SoundDiagnosis", "Skill")],
+    # It decides nothing in the app, and sits the exam with Brazilians beside the one that does (P1-06, P1-07).
+    "second judge": [A + f"inner/{n}" for n in ("head.onnx", "head.json", "phone-en.int8.slim")] + [C + "speech/InnerHead.kt"],
     "exam": [f"android/tools/lab/{n}.py" for n in ("brazilians", "ctc_gop", "habits")] + ["android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt"],
 }
 SETS = {

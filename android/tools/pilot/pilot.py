@@ -528,7 +528,7 @@ def export(p, part):
     with open(os.path.join(out, "list.jsonl"), "w", encoding="utf8", newline="\n") as f:
         for t in p.of(part):
             shutil.copyfile(p.path("som", t["code"] + ".wav"), os.path.join(out, t["code"] + ".wav"))
-            f.write(json.dumps({"id": t["code"], "wav": t["code"] + ".wav", "text": t["text"], "kind": "pilot"}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": t["code"], "wav": t["code"] + ".wav", "text": t["text"], "kind": "pilot", "talk": t["track"] == "B"}, ensure_ascii=False) + "\n")
     p.note(f"lista do {'exame' if part == 'exam' else 'ajuste'} feita para o app")
     print(f"{len(p.of(part))} trechos em {out}. A resposta do app fica na mesma pasta, em heard.jsonl.")
     return out
@@ -551,11 +551,16 @@ def told(p, file, part):
         s, l = {}, {}
         for q in asked:
             w = said[q["word"]] if said else None
-            got = [x.split() for x in w["sounds"]] if w else []
+            # A word without a score is shown and was not judged: unknown words, and in free talk the little ones that everybody blurs (InPassing.kt).
+            got = [x.split() for x in w["sounds"]] if w and w.get("score", 0) is not None else []
             spot = place(words[q["word"]], int(q["id"].split(".")[1]), [x[0] for x in got])
             added = {int(x.split()[0]) for x in (w or {}).get("added") or []}
             # A word that the app took in another accepted way, or without that sound, was judged, and nothing was marked.
             s[q["id"]] = {"judged": bool(got), "marked": spot is not None and not got[spot][2].startswith("GOOD"), "grew": spot is not None and spot in added}
+            if q["family"] in (r.get("second") or []):
+                # The judge that only counts in the app (P1-06) sits the same exam, about the difficulties in which it has a say.
+                other = dict(x.split() for x in (w or {}).get("second") or [])
+                s[q["id"]]["second"] = {"judged": bool(got) and (spot is None or str(spot) in other), "marked": spot is not None and other.get(str(spot)) == "marked"}
         for k in links:
             v = said[k].get("link") if said else None
             # Where two words cannot touch, as in "big house", the app has nothing to say, and nothing is held against it.
@@ -586,6 +591,10 @@ def place(word, i, got):
 
 
 # ---------------------------------------------------------------------------------- counting
+
+# After the name of a difficulty: what the second judge made of it.
+SECOND = "/2"
+
 
 def kappa(pairs):
     """Cohen's kappa of two people who gave each of these things a name; None when there is nothing to compare."""
@@ -644,6 +653,8 @@ def cases(p, file, part):
             a, x = v["sounds"][q["id"]]["a"], app[t["code"]]["sounds"][q["id"]]
             if a != "duvida":
                 yield q["family"], t["track"], t["person"], a in ("trocado", "faltou"), x["judged"], x["marked"]
+                if "second" in x:
+                    yield q["family"] + SECOND, t["track"], t["person"], a in ("trocado", "faltou"), x["second"]["judged"], x["second"]["marked"]
                 if q["grows"]:
                     yield "snd.extra_vowel", t["track"], t["person"], a == "vogal", x["judged"], x["grew"]
         for k in links:
@@ -679,7 +690,7 @@ def table(p, file, part, draws=1000):
             for key, v in measures([sum(s[i] for s in some) for i in range(6)]).items():
                 if v is not None:
                     spread[key].append(v)
-        wrong, same = n[0] + n[2] + n[4], k.get((f, track), (None, 0))[0]
+        wrong, same = n[0] + n[2] + n[4], k.get((f.removesuffix(SECOND), track), (None, 0))[0]
         links = f == "mel.link"
         if wrong < LEAST:
             verdict = "sem dados"
@@ -704,6 +715,8 @@ def show(t):
     for name, r in t.items():
         print(f"| {name.split()[0]} | {r['track']} | {r['people']} | {r['cases']} | {r['wrong']} | {' '.join(map(str, r['tp fp fn tn']))} | {r['without an answer']} | {'—' if r['kappa'] is None else r['kappa']} | "
               f"{cell(r['precision'])} | {cell(r['found'])} | {cell(r['false'])} | {cell(r['coverage'])} | {r['verdict']} |")
+    if any(name.split()[0].endswith(SECOND) for name in t):
+        print(f"\nOs sons com {SECOND} no nome são do segundo juiz (P1-06), que ouviu as mesmas gravações, nesta mesma vez.")
 
 
 def missing(p, judge=None):
