@@ -190,7 +190,8 @@ class StrongWordsTest {
         for (p in People.cast) {
             val mine = Saying.voicesOf(p)
             for ((voice, what) in lines.filter { it[0] in mine }.shuffled(kotlin.random.Random(3)).take(12)) {
-                val text = what.trim('"').substringBefore(':')
+                // "progress:verb" is a fault only where it is the verb: alone the word is taken for the noun, and that one is right.
+                val text = if (':' in what && !what.startsWith('"')) kit.knowledge.homographs.readings(what.substringBefore(':')).first { r -> r.roles.any { it.name.equals(what.substringAfter(':'), true) } }.example else what.trim('"')
                 assertNotEquals("$voice and $what", p.id, kit.saying.example(p, text, true)?.id)
             }
         }
