@@ -1,4 +1,4 @@
-# Counts what was judged elsewhere, without judging anybody again. The odd people were looked at first, to find out what is wrong (51837112946 and before);
+# Counts what was judged elsewhere, without judging anybody again. The odd people were looked at first, to find out what is wrong (51840472032);
 # here the even ones are counted once, by the judge of before (android-lab-accents.yml) and by the one that was mended (android-lab-marked-exam.yml).
 # See tools/lab/accents.py, rules 4 and 5.
 name: Android lab · accents, counted
