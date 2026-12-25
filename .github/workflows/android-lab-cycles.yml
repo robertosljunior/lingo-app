@@ -1,4 +1,5 @@
-# A nervous finger on a virtual phone, a hundred times each way: double taps, back, and the app closed by force. See tools/lab/phone/cycles.py.
+# A nervous finger, a hundred times each way: double taps, back, and the app closed by force. The screens alone, and on a virtual phone,
+# see tools/lab/phone/cycles.py. There a hundred calls and a hundred lessons took an hour and a half, so it does twenty of each.
 name: Android lab · cycles
 
 on:
@@ -81,7 +82,7 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
-          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/cycles.py app.apk models.json "$VOICE" words.txt phone-cycles 100
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/cycles.py app.apk models.json "$VOICE" words.txt phone-cycles calls=20 lessons=20 learners=100
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: phone-cycles, path: phone-cycles, retention-days: 14 }

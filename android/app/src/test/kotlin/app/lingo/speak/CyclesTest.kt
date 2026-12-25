@@ -289,6 +289,29 @@ class CyclesTest {
         println("CYCLES a new learner: $times times, one each")
     }
 
+    /** A phone that is busy hands over both taps before it draws the next picture: found on the virtual phone, which is slow. */
+    @Test
+    fun bothTapsBeforeTheNextPicture() {
+        runBlocking { kit.dao.deleteProfile(ana.id); kit.settings.setCurrentProfile(0) }
+        ui.show { Shell() }
+        finger.wait(hasSetTextAction())
+        ui.onNode(hasSetTextAction()).performTextInput("Bia")
+        fun both(text: String) {
+            ui.mainClock.advanceTimeBy(500)
+            ui.waitForIdle()
+            val tap = ui.onNode(button(text)).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            ui.runOnUiThread { tap(); tap() }
+            ui.waitForIdle()
+        }
+        for (next in listOf("você é…", "seu inglês", "gosta de falar")) {
+            both("Continuar")
+            finger.wait(hasText(next, substring = true))
+        }
+        both("Pronto")
+        finger.wait(hasText("falando hoje", substring = true))
+        assertEquals(listOf("Bia"), runBlocking { kit.dao.profiles().first() }.map { it.name })
+    }
+
     /** The battery, the system or somebody in a hurry: at any moment of a lesson the app is gone, and another one begins. */
     @Test
     fun aPhoneThatDies() = runBlocking {
