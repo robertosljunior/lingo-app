@@ -1,0 +1,47 @@
+{
+ "version": 3,
+ "candidate": 1,
+ "slow": 110,
+ "joined": [
+  -2.8731,
+  -2.4855
+ ],
+ "apart": [
+  0.2653,
+  1.2176
+ ],
+ "report": {
+  "natives fit: false apart": {
+   "consonant-vowel": 0.0082,
+   "stop-vowel": 0.005,
+   "vowel-vowel": 0.0015,
+   "same": 0.0096,
+   "0 to 85 ms a sound": 0.0046,
+   "85 to 110 ms a sound": 0.0063,
+   "110 to 999 ms a sound": 0.0211
+  },
+  "voices fit: slow but joined, called apart": 0.0193,
+  "voices fit: quick but joined, called apart": 0.0042,
+  "voices fit: blocks of 80 ms found": {
+   "quick": 0.8952,
+   "slow": 0.834
+  },
+  "voices fit: blocks called joined": 0.04,
+  "natives check: false apart": {
+   "consonant-vowel": 0.0058,
+   "stop-vowel": 0.0079,
+   "vowel-vowel": 0.013,
+   "same": 0.0102,
+   "0 to 85 ms a sound": 0.0057,
+   "85 to 110 ms a sound": 0.0087,
+   "110 to 999 ms a sound": 0.0256
+  },
+  "voices check: slow but joined, called apart": 0.0265,
+  "voices check: quick but joined, called apart": 0.0029,
+  "voices check: blocks of 80 ms found": {
+   "quick": 0.8525,
+   "slow": 0.8016
+  },
+  "voices check: blocks called joined": 0.0366
+ }
+}
