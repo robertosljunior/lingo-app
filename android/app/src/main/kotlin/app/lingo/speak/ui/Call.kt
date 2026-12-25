@@ -451,7 +451,7 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
                         s.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
                     }
                 }
-                if (talking && !look.goalsOpen) Words(s, v, look, floor, speaking, if (group) Modifier else Modifier.heightIn(max = captionHeight), hands)
+                if (talking && !look.goalsOpen) Words(s, v, look, floor, speaking, tight, if (group) Modifier else Modifier.heightIn(max = captionHeight), hands)
             }
             when (v.phase) {
                 CallPhase.RINGING -> Ringing(s, free = v.manner == Manner.FREE)
@@ -487,7 +487,7 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
 /** What was said, by whom, and whatever helps to answer it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines, speaking: Set<String>, modifier: Modifier, hands: CallHands) {
+private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines, speaking: Set<String>, tight: Boolean, modifier: Modifier, hands: CallHands) {
     val group = s.isGroup
     val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
     // With "after" the ear goes first: the words come when it is the learner's turn.
@@ -518,8 +518,10 @@ private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines,
             var size by remember { mutableStateOf(IntSize.Zero) }
             LaunchedEffect(v.hints, size, room) { if (size != IntSize.Zero) here.bringIntoView() }
             Column(Modifier.padding(top = 10.dp).onSizeChanged { size = it }.bringIntoViewRequester(here).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = 9.dp)) {
-                Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
-                FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(2.dp)) { v.hints.forEach { Text(it, style = T.strong, color = Color.White) } }
+                // Where every line counts, a beginning that ends in "…" explains itself; whoever listens to the screen is still told.
+                val how = if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim"
+                if (!tight || v.portuguese) Text(how, style = T.small, color = Color(0xE6FFFFFF))
+                FlowRow(Modifier.padding(top = 2.dp).semantics { if (tight) contentDescription = how }, Arrangement.spacedBy(16.dp), Arrangement.spacedBy(2.dp)) { v.hints.forEach { Text(it, style = T.strong, color = Color.White) } }
             }
         }
     }

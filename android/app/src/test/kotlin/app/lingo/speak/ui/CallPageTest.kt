@@ -211,7 +211,8 @@ class CallPageTest(private val letters: Float, private val width: Int, private v
         next(Now(view(CallPhase.LISTENING, Caption("Zoe", LONG), hints = listOf("The longest was…", "I once waited…"))))
         picture("grupo-ajuda")
         sight("Zoe").let { (lines, end) -> assertTrue("with a hint: $lines lines, the end $end", end && lines >= 0.99f) }
-        val help = whole(ui.onNodeWithText("Pode começar assim").fetchSemanticsNode())
+        // Said in words where there is room, and always to whoever listens to the screen.
+        val help = whole(ui.onAllNodes(hasText("Pode começar assim") or hasContentDescription("Pode começar assim")).onFirst().fetchSemanticsNode())
         assertTrue("the hint is not cut", all().filter { it.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text in setOf("The longest was…", "I once waited…") }.all { it.boundsInRoot.bottom >= whole(it).bottom - 1 } && help.top > 0)
         buttons("with a hint")
         next(Now(view(CallPhase.LISTENING, Caption("Zoe", LONG)), look = CallLook(goalsOpen = true)))
