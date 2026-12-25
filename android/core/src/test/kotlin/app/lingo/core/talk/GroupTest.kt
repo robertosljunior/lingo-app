@@ -203,6 +203,18 @@ class GroupTest {
         assertTrue(t.answer("Can you say that again please?").let { it.slow && it.cues.single().text.contains("pizza") })
     }
 
+    /** Read in a scene: "The best present you've ever got?" "A book from my sister." "I was thinking the same." */
+    @Test
+    fun whatSomebodyTellsAboutThemselvesIsNoOpinion() {
+        for ((title, said) in listOf("Festa surpresa" to listOf("We can do it at my house.", "I can bring the music.", "Say you are at the dentist.", "She is sleeping now.", "A book from my sister."), "Voo atrasado" to listOf("It says three hours.", "Let's play cards.", "Eight hours, at the hospital."))) for (seed in 1..12) {
+            val g = book.scenes.first { it.situation.title == title }
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Leo", Random(seed), meaning = TestData.meaning)
+            t.open()
+            val last = said.map { t.answer(it) }.last().cues.first().text
+            assertFalse("$title: $last", listOf("the same", "agree", "Good answer", "interesting", "got it").any { it in last })
+        }
+    }
+
     @Test
     fun childrenDoNotCallTheirParentsByName() {
         assertEquals("Dad", People.names("zoe", "marcus"))

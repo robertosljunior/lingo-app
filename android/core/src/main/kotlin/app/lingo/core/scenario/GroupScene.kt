@@ -54,8 +54,9 @@ data class ScriptLine(val who: Char, val join: Join, val laugh: Boolean, val tex
 }
 
 /** Something said only when the learner used one of the [words], and did not deny it. */
-class Echo(words: List<String>, val line: ScriptLine) {
+class Echo(private val words: List<String>, val line: ScriptLine) {
     private val trigger = Trigger(words)
+    fun waitsFor(word: String): Boolean = word in words
     fun fits(heard: String, waiting: Boolean = false): Boolean = trigger.fits(heard, waiting)
 }
 

@@ -118,6 +118,15 @@ class HintTest {
         ui.shot("dica-ligacao")
     }
 
+    /** People breathe at a comma: whoever does is not asked to join the two words around it. */
+    @Test
+    fun aCommaIsAPause() {
+        val text = "If you want to pick it, open it slowly."
+        open(Said(text, 93, alone = setOf("open")), step = Step(StepKind.SAY_SENTENCE, text))
+        assertFalse("${texts()}", seen("saíram separadas"))
+        assertEquals(0, ui.onAllNodes(hasContentDescription("Ouvir só", substring = true)).fetchSemanticsNodes().size)
+    }
+
     /** The last sound of a word was not there, and the judge is sure of it. */
     @Test
     fun aSoundThatIsMissing() {

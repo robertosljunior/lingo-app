@@ -333,7 +333,7 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 
 | Nº | O quê | Situação |
 |---|---|---|
-| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | examinado: ajuda em dois sons, *ship/sheep* e R, e em mais nenhum ([P1-04](pos-0.5/evidence/P1-04.md)). No app, só conta ([P1-06](pos-0.5/evidence/P1-06.md)) |
+| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | em parte: no exame, ouvir a sétima camada acha mais erros em *ship/sheep* (72 → 85 de 107) e no R (15 → 22 de 35), sem claramente mais alarmes, e em mais nenhum som ([P1-04](pos-0.5/evidence/P1-04.md)). Está no app como segundo juiz, desligado, que só conta ([P1-06](pos-0.5/evidence/P1-06.md)). Os 77,3% que se liam aqui não eram do juiz do app: ele achava 55,8% |
 | 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | as ferramentas do piloto estão prontas ([P1-02](pos-0.5/evidence/P1-02.md)); falta gravar |
 | 206 | As vozes que leem letras dizem muitos verbos como o substantivo (“conTRACT” sai “CONtract”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
 | 207 | Voltar no instante de um toque, antes do primeiro desenho, fechava o app inteiro (antigo) | a volta vale desde o toque ([P2-05](pos-0.5/evidence/P2-05.md)) |
@@ -341,7 +341,9 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 209 | O microfone abria um instante antes de a última sílaba dos outros sair do alto-falante (antigo) | o app sabe quanto falta, e não toma essa sílaba por resposta ([P3-11](pos-0.5/evidence/P3-11.md)) |
 | 210 | Com o modelo de linguagem, 34 de 2.557 falas vinham com o nome em dobro, e a voz lia: “Elena Elena, good talk” (antigo) | lido uma vez só; também a frase do aluno na boca de outro e as indicações de cena ([P3-03](pos-0.5/evidence/P3-03.md)) |
 | 211 | Na despedida, o modelo saía da cena em 8 de 72 ligações: “Keep practicing your English” (antigo) | 0 de 36 ([P3-03](pos-0.5/evidence/P3-03.md)) |
-| 212 | “I don't know yet.” ouvia “Hmm, interesting.” (antigo) | “Me neither, Caio.” ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 212 | “I don't know yet.” ouvia “Hmm, interesting.”, e “A book from my sister” ouvia “I was thinking the same” (antigo) | “Me neither, Caio.” e “I didn't know that about you” ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 213 | Em nativos lendo, 463 de 1.598 frases perdiam 3 pontos ou mais só por causa de pausas (antigo) | 5 de 1.598 ([P1-05](pos-0.5/evidence/P1-05.md)) |
+| 214 | Numa aula, “pick it, open it” pedia para juntar as palavras por cima da vírgula (antigo) | a vírgula é uma pausa ([P1-08](pos-0.5/evidence/P1-08.md)) |
 
 ## Entregas
 

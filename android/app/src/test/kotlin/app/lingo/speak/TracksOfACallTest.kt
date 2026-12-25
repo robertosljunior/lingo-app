@@ -5,7 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.compose.rememberNavController
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.Setting
@@ -16,6 +19,8 @@ import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study
 import app.lingo.speak.talk.Booth
+import app.lingo.speak.ui.Report
+import app.lingo.speak.ui.ReportScreen
 import app.lingo.speak.ui.WordDetail
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,6 +49,20 @@ class TracksOfACallTest {
     private fun call(vararg said: Said): Long = runBlocking { pretendCall(ana, kit.knowledge.situations.situations.first().id, "olivia", *said.map { "And then?" to it }.toTypedArray()) }
     private fun evidence(call: Long): List<EvidenceRow> = runBlocking { kit.dao.evidenceOf(call) }
     private fun waiting() = runBlocking { kit.dao.openModulesNow(ana.id).map { it.skillId } }
+
+    /** Its marks stand in the report and are counted nowhere: that is said, until the learner has put the words right. */
+    @Test
+    fun theReportSaysWhatDoesNotCount() {
+        val id = call(Said(four[0], 90, sure = .55f), Said(four[1], 90, sure = .93f))
+        fun note() = ui.onAllNodes(hasText("Não entendi bem esta fala", substring = true)).fetchSemanticsNodes().size
+        ui.show { ReportScreen(ana, Report(id), rememberNavController()) }
+        ui.waitFor("Não entendi bem esta fala")
+        assertEquals("of two only the one that was not clear", 1, note())
+        ui.onNode(hasText("Não entendi bem esta fala", substring = true)).performScrollTo()
+        ui.shot("relatorio-fala-que-nao-conta")
+        runBlocking { kit.study.putRight(id, 1, four[0]) }
+        ui.waitUntil(20_000) { note() == 0 }
+    }
 
     /** Of the sounds that seem wrong in a sentence the ears were not sure of, two in three belong to words that nobody said (P1-01). */
     @Test

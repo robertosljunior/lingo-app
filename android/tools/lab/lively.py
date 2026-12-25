@@ -6,7 +6,7 @@ usage: python lively.py play <lively.json> <models> <british.txt> <american.txt>
                                                                  the usual voices: how many of these signs find a pause, as they speak now and with their pauses whole
 
 lively.json is written by the code of the app (core/floor/LivelyDump.kt): the same answers of the learner, the same seed, with the director and without.
-The voices are those of the app, the new ones where a person has one. The sound is put together as talk/Stage.kt does it: whoever cuts in begins 0.42 s before
+Reading what they say, before anybody hears it, has found more than any test. The voices are those of the app, the new ones where a person has one. The sound is put together as talk/Stage.kt does it: whoever cuts in begins 0.42 s before
 the other has finished, whoever gives way gets softer, and a "mm-hmm" lies in a pause that is really there, 9 dB below, or is left out. The learner
 of these scenes is an invented voice as well.
 """

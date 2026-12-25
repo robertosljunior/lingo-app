@@ -219,15 +219,16 @@ object Understood {
     /**
      * @param certainty how sure the ear was of the words, 0 to 1
      * @param question what was asked last, when it settles something
+     * @param answers more time is what was asked about, see [app.lingo.core.talk.GroupTalk.timeIsTheAnswer]
      */
-    fun of(heard: String, certainty: Double, question: Question?, lost: Boolean = false, again: Boolean = false, people: List<Person> = emptyList(), clear: Double = CLEAR): Reply {
+    fun of(heard: String, certainty: Double, question: Question?, lost: Boolean = false, again: Boolean = false, people: List<Person> = emptyList(), clear: Double = CLEAR, answers: Boolean = false): Reply {
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
         val wants = when {
             words.isEmpty() -> Reply.Wants.NOTHING
             out.containsMatchIn(text) -> Reply.Wants.OUT
             again -> Reply.Wants.AGAIN
-            time.containsMatchIn(text) && words.size <= 7 -> Reply.Wants.TIME
+            time.containsMatchIn(text) && words.size <= 7 && !answers -> Reply.Wants.TIME
             lost || help.containsMatchIn(text) -> Reply.Wants.HELP
             skip.containsMatchIn(text) && words.size <= 9 -> Reply.Wants.SKIP
             else -> Reply.Wants.NOTHING

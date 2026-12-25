@@ -69,7 +69,7 @@ class LivelyDump {
                         continue
                     }
                     val lost = talk.lost(a)
-                    val first = d.heard(Understood.of(a, 0.95, d.question ?: talk.settles, lost = lost, people = people))
+                    val first = d.heard(Understood.of(a, 0.95, d.question ?: talk.settles, lost = lost, people = people, answers = talk.timeIsTheAnswer(a)))
                     say(first.cues)
                     if (!first.goesOn) continue
                     val r = talk.answer(a)

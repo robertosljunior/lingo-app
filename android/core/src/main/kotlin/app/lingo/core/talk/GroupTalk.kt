@@ -119,6 +119,9 @@ class GroupTalk(
     /** The learner said goodbye, and not in the first minute by mistake. */
     fun leaving(heard: String): Boolean = at >= minOf(3, scene.beats.size) && Talk.leaving(heard)
 
+    /** "What do you need from us?" "I need more time." That is an answer, and no wish for a pause. */
+    fun timeIsTheAnswer(heard: String): Boolean = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().any { it.waitsFor("time") && it.fits(heard) }
+
     /** The learner is lost or wants to hear it again: the scene waits for them. */
     fun lost(heard: String): Boolean = heard.lowercase().let { h -> SpokenText.words(h).joinToString(" ").let { Talk.lost.containsMatchIn(it) || Talk.asksAgain(it, scene.situation.leads, sure = scene.situation.leads) } }
 
@@ -171,6 +174,7 @@ class GroupTalk(
                 Talk.feeling(heard) == true -> glad
                 words.first() in setOf("no", "nope", "not", "never") -> noted
                 words.size >= 14 -> impressed
+                aboutThem.containsMatchIn(question) -> personal
                 else -> neutral
             },
         )
@@ -295,6 +299,12 @@ class GroupTalk(
         /** "I don't know yet." "Hmm, interesting." is what a machine says. */
         private val unsure = Regex("^((oh|well|hmm|um|uh|sorry|no|honestly) )*(i (really )?(don't|do not) know|(i have )?no idea|(i'm |i am )?not (really |so )?sure|who knows)\\b")
         private val neither = listOf("A: That's okay. Think about it.", "B: Me neither, {name}.", "B: That makes two of us.", "A: No problem. It's not easy to say.", "A: Fair enough. We can come back to it.")
+
+        /** "What's the longest you've ever waited?" "Eight hours." is no opinion that somebody could share: "I was thinking the same." */
+        private val aboutThem = Regex("\\b(you ever|you've|have you|did you|do you (?!think|say|want)|are you|happened to you|your (favourite|country|city|family|home|house|job|holiday|weekend|week))\\b", RegexOption.IGNORE_CASE)
+        private val personal = listOf(
+            "A: Oh, okay!", "B: I didn't know that about you, {name}.", "A: Ha! I like that.", "B: Really? Okay!", "A: I see. {B}, did you hear that? | B: I did!", "A: That's so you, {name}.", "B: Now I know you a little better.",
+        )
         private val neutral = listOf("A: Okay, nice.", "A: Right, got it.", "B: Good answer.", "B: I was thinking the same.", "A: I see. {B}, did you hear that? | B: I did!", "B: Hmm, interesting.", "A: All right!", "B: I agree with {name}. | A: You always agree with {name}.")
         private val invitations = listOf("What do you think, {name}?", "And you, {name}?", "How about you, {name}?", "What would you do, {name}?", "Do you agree, {name}?")
         private val patient = listOf("B: Take your time, {name}.", "A: No hurry, {name}. What do you think?", "B: {name}, are you still there?", "A: Just a few words, {name}. Anything you like.")

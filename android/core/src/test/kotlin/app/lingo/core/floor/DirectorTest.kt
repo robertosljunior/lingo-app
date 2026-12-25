@@ -36,7 +36,7 @@ class DirectorTest {
 
         fun hears(text: String): List<Cue> {
             val lost = talk.lost(text)
-            val r = Understood.of(text, 0.95, director.question ?: talk.settles, lost = lost, people = people)
+            val r = Understood.of(text, 0.95, director.question ?: talk.settles, lost = lost, people = people, answers = talk.timeIsTheAnswer(text))
             val first = director.heard(r)
             if (lost || r.wants == Reply.Wants.HELP) return directed(talk.answer(text))
             if (!first.goesOn) return first.cues
@@ -296,6 +296,24 @@ class DirectorTest {
             val end = turns.drop(5).flatten().filter { it.who != null }
             assertTrue("$title, $seed: ${end.words()}", end.none { it.act?.says == true || it.act == Act.INVITE })
         }
+    }
+
+    /** "What do you need from us to finish it?" "I need more time." Heard in the laboratory: "No hurry, Caio. We can wait." */
+    @Test
+    fun moreTimeMayBeTheAnswer() {
+        val g = TestData.groups.scenes.first { it.situation.title == "O projeto atrasado" }
+        for (seed in 1..6) {
+            val c = Call(g, g.casts.first(), seed)
+            c.open()
+            c.hears("The design changed three times.")
+            c.hears("The payments page.")
+            val said = c.hears("I need more time.").words()
+            assertTrue(said, "Yes! Thank you, Caio!" in said && "Friday" in said)
+        }
+        // Where nobody has asked about it, it is what it always was.
+        val c = Call(stores, listOf("marcus", "elena"), 1)
+        c.open()
+        assertFalse("somebody waits", c.hears("I need more time.").words().contains("three thousand"))
     }
 
     @Test

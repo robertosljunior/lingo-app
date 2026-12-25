@@ -310,7 +310,8 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         silent = false
         job = scope.launch {
             val gap = s.options.firstOrNull()?.takeIf { s.kind == StepKind.GAP }
-            val t = booth.take(if (s.kind == StepKind.ANSWER) null else s.text.replace(",", ""), s.answer.takeIf { gap != null }, gap?.let { SpokenText.words(it.substringBefore("____")).size })
+            // A round of words is written with commas that nobody says. In a sentence a comma is a pause, and no two words are joined across it.
+            val t = booth.take(if (s.kind == StepKind.ANSWER) null else if (s.kind == StepKind.WORDS) s.text.replace(",", "") else s.text, s.answer.takeIf { gap != null }, gap?.let { SpokenText.words(it.substringBefore("____")).size })
             if (t != null) {
                 takes += t
                 if (t.counts) confirmed = false

@@ -58,6 +58,7 @@ import app.lingo.core.scenario.names
 import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.EvenVolume
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.audio.Wav
@@ -423,6 +424,8 @@ private fun TurnCard(t: TurnRow, before: String?, voice: Person, child: Boolean,
             }
             null -> Text(t.text, style = T.speech)
         }
+        // Its marks may be about words that nobody said: they stand there to be looked at, and are counted nowhere.
+        if ((t.sure ?: 1.0) < Heard.CLEAR) Text("Não entendi bem esta fala, então ela não conta: nem na nota, nem nas revisões.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
         if (t.audio != null) QuietButton("Ouvir minha fala", Modifier.padding(top = 10.dp), Icons.Play) { onHearMe(0, Int.MAX_VALUE) }
         if (onPutRight != null) writing.let { w ->
             if (w == null) {

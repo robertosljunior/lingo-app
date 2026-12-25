@@ -32,7 +32,7 @@ O que ainda não foi provado, e por quê, está no [parecer da beta](../docs/and
 - **Aula.** Uma dica por vez, no lugar da frase, com o pedaço para ouvir na voz do professor e na sua. Um som que saiu depois da dica volta numa frase nova.
 - **Ligação.** Cada pessoa na sua linha, “Mais tempo” à vista, e lábios que fecham em P, B e M.
 - **Opções → Ligação em grupo (teste):** as pessoas retomam a ideia uma da outra, discordam, pedem para terminar e lembram do que você decidiu. Tudo desligado de fábrica, com “Modo normal” na própria ligação.
-- **Pronúncia:** o que o app corrige passa por uma lista. Ela só muda quando brasileiros gravarem o exame.
+- **Pronúncia:** uma pausa ou um “um” não valem mais como erro. O que o app corrige passa por uma lista, que só muda quando brasileiros gravarem o exame. Em **Opções → Registro de falhas** há um segundo juiz para comparar, desligado: ele só conta, e ocupa 0,7 MB.
 
 O estado de cada parte, com a prova: [as 40 tarefas](../docs/android-next/pos-0.5/evidence/README.md).
 

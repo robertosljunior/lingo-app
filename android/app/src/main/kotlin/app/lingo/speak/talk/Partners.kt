@@ -76,6 +76,9 @@ internal interface Partner {
     /** Whoever sees to it that the others talk to each other, when somebody does. */
     val directed: DirectedPartner? get() = null
 
+    /** What sounds like "give me a moment" is what the question of this scene was about. */
+    fun timeIsTheAnswer(heard: String): Boolean = false
+
     /** The same as [answer], or as [goOn] without words, with nobody waiting for it; null when nobody can say it before it is written. */
     fun atOnce(heard: String?): List<Cue>? = null
 
@@ -148,7 +151,7 @@ internal class DirectedPartner(private val inner: Partner, private val director:
         }
     }
 
-    private fun read(heard: String): Reply = Understood.of(heard, certainty, clear, Following.isLost(heard), Following.wantsAgain(heard, scenario.situation.leads), scenario.cast)
+    private fun read(heard: String): Reply = Understood.of(heard, certainty, clear, Following.isLost(heard), Following.wantsAgain(heard, scenario.situation.leads), scenario.cast, answers = inner.timeIsTheAnswer(heard))
 
     private fun directed(lines: Flow<Cue>, begun: Boolean = false, more: Boolean = true): Flow<Cue> = flow {
         if (!begun) director.begin()
@@ -211,6 +214,7 @@ internal class GroupPartner(private val talk: GroupTalk, /** What was decided he
     override val settles: Question? get() = talk.settles
 
     override fun open() = past?.let(talk::again) ?: talk.open()
+    override fun timeIsTheAnswer(heard: String) = talk.timeIsTheAnswer(heard)
     override fun goOn(): Flow<Cue> = play(talk.goOn())
     override fun atOnce(heard: String?): List<Cue> = (if (heard == null) talk.goOn() else talk.answer(heard)).also(::settle).cues
     override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(talk.silence(times))
@@ -248,6 +252,7 @@ internal class GroupMindPartner(
     private var free = 0
 
     override fun open() = opening
+    override fun timeIsTheAnswer(heard: String) = scene.timeIsTheAnswer(heard)
 
     // The model was told what had been said. The written scene only has to know how far it had come.
     override fun caughtUp(before: List<Turn>): Flow<Cue>? {
