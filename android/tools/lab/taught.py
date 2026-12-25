@@ -1,6 +1,6 @@
 """Does the judge hear more of what Brazilians do, once the mistakes that phoneticians marked teach it?
 
-usage: python taught.py readers  <folder> <out folder for those who teach> <out folder for those of the exam>     divides the readers of VCTK
+usage: python taught.py readers  <folder> <out folder>                         of the readers of VCTK only those whose voice is kept for exams
        python taught.py try      <out.json> <trial,trial,...> <folders...>      trials, three seeds each, judged by people and sentences they never heard
        python taught.py board    <out.json> <try.json...>                       all of them next to each other, and the one to go on with
        python taught.py families <out.json> <trial> <folders...>                sound by sound: what goes on to the exam
@@ -13,14 +13,14 @@ every sound. That layer is pressed into 64 numbers, as in P1-04, and a small net
 Who teaches
   teachers  speechocean762, training half: Chinese learners, five marks for each sound (CC BY 4.0)
   marked    L2-ARCTIC and EpaDB: 74 learners of seven languages, every sound that phoneticians heard as another one (marked.py; CC BY-NC 4.0, not for sale)
-  readers   29 natives of ten accents (VCTK, CC BY 4.0): only those whose synthetic voice may teach as well; everything they say is fine
+  readers   29 natives of ten accents reading the news (VCTK, CC BY 4.0): only those whose synthetic voice may teach as well; everything they say is fine
   natives   LibriSpeech dev-clean: Americans, fine as well
   voices    synthetic, one sound changed the way Portuguese does it. They only say whether the limits hold; they do not teach the marks
 
 The rules, written before the first trial
-  1. Nobody is judged by a network that heard them, nor, among the marked and the readers, by one that heard the sentence from somebody else: everybody
-     there reads the same sentences. What the archive reads teaches nobody.
-  2. Same price. Today's judge is the one whose two unfair habits were mended (accents.py, rule 5): nothing is won by keeping their false alarms.
+  1. Nobody is judged by a network that heard them, nor by one that heard the sentence from somebody else: among the marked everybody reads the same ones.
+     What the archive reads teaches nobody.
+  2. Same price. Today's judge is the one that was mended first, for the English that natives speak (accents.py, rule 5): nothing is won by its old faults.
      Within each difficulty the new judge may not raise more false alarms than today's: not among the fine sounds of the teachers' learners, not
      among those of the marked, not among readers, natives or voices, each by itself. For the last three one in a thousand is as few as can be counted.
   3. The best trial finds most, the mean of teachers, marked and voices. Between two that differ by less than one point the simpler one goes on.
@@ -70,23 +70,21 @@ MODES = ("one", "kin", "free")
 
 # ---------------------------------------------------------------------------------- who stands where
 
-def readers(folder, teach, exam):
-    """A reader teaches only if their synthetic voice does, and sits the exam only if that voice is kept for it: the others stay out. The first five sentences
-    are the paragraph that everybody in the archive reads, and teach nobody."""
-    for part, out in (("teach", teach), ("exam", exam)):
-        os.makedirs(out, exist_ok=True)
-        with open(os.path.join(folder, "list.jsonl"), encoding="utf8") as f:
-            rows = [r for r in map(json.loads, f) if A.half(r["who"]) == part and (part == "exam" or r["line"] > 5)]
-        ids = {r["id"] for r in rows}
-        with open(os.path.join(out, "list.jsonl"), "w", encoding="utf8") as f:
-            f.writelines(json.dumps({**r, "part": part}) + "\n" for r in rows)
-        with open(os.path.join(folder, "heard.jsonl"), encoding="utf8") as f, open(os.path.join(out, "heard.jsonl"), "w", encoding="utf8") as g:
-            g.writelines(l for l in f if json.loads(l)["id"] in ids)
-        # The numbers stay where they are: the rows know their place in the file.
-        for name in ("signs.f32", "inner.f16", "layers.json"):
-            if not os.path.exists(os.path.join(out, name)):
-                os.link(os.path.join(folder, name), os.path.join(out, name))
-        print(part, len({r["who"] for r in rows}), "readers,", len(rows), "sentences")
+def readers(folder, out):
+    """A reader teaches only if their synthetic voice does (accents.py teach), and sits the exam only if that voice is kept for it: the others stay out."""
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(folder, "list.jsonl"), encoding="utf8") as f:
+        rows = [r for r in map(json.loads, f) if A.half(r["who"]) == "exam"]
+    ids = {r["id"] for r in rows}
+    with open(os.path.join(out, "list.jsonl"), "w", encoding="utf8") as f:
+        f.writelines(json.dumps({**r, "part": "exam"}) + "\n" for r in rows)
+    with open(os.path.join(folder, "heard.jsonl"), encoding="utf8") as f, open(os.path.join(out, "heard.jsonl"), "w", encoding="utf8") as g:
+        g.writelines(l for l in f if json.loads(l)["id"] in ids)
+    # The numbers stay where they are: the rows know their place in the file.
+    for name in ("signs.f32", "inner.f16", "layers.json"):
+        if not os.path.exists(os.path.join(out, name)):
+            os.link(os.path.join(folder, name), os.path.join(out, name))
+    print(len({r["who"] for r in rows}), "readers,", len(rows), "sentences")
 
 
 class Heard:
@@ -97,7 +95,10 @@ class Heard:
         self.turn = d.turns()
         rng = np.random.default_rng(12)
         self.sentence = np.full(d.n, -1)
-        same = np.isin(d.source, ("marked", "readers"))
+        said = collections.defaultdict(set)
+        for t, w in zip(d.sentence, d.who):
+            said[t].add(w)
+        same = np.isin(d.source, ("marked", "readers")) & np.array([len(said[t]) > 1 for t in d.sentence])
         for i, t in enumerate(rng.permutation(np.unique(d.sentence[same]))):
             self.sentence[same & (d.sentence == t)] = i % FOLDS
         self.judged = ~same | (self.turn == self.sentence)
@@ -494,8 +495,5 @@ def group_of(i):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[0] == "plan":
-        print("\n".join(TRIALS))
-    else:
-        {"readers": readers, "try": lambda o, n, *f: try_(o, n, list(f)), "board": lambda o, *f: board(o, f), "families": lambda o, t, *f: families(o, t, list(f)),
-         "teach": lambda o, t, c, *f: teach(o, t, c, list(f)), "exam": lambda o, h, *f: exam(o, h, list(f))}[a[0]](*a[1:])
+    {"readers": readers, "try": lambda o, n, *f: try_(o, n, list(f)), "board": lambda o, *f: board(o, f), "families": lambda o, t, *f: families(o, t, list(f)),
+     "teach": lambda o, t, c, *f: teach(o, t, c, list(f)), "exam": lambda o, h, *f: exam(o, h, list(f))}[a[0]](*a[1:])

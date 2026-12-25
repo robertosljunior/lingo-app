@@ -9,7 +9,7 @@ usage: python accents.py people  <out.tsv.gz>                                  w
        python accents.py natives <out.json> <results...>                       alarms of natives, accent by accent, and the places where one accent is alarmed about
        python accents.py learners <out.json> <results...>                      found and false alarms, by first language
        python accents.py ceiling <habits.json> <results...>                    which habits doubt the natives of some accent more often than habits.py allows
-       python accents.py renew   <habits.json> <out.json> <results...>         sets the two of rule 5 again, with every accent under that ceiling
+       python accents.py renew   <habits.json> <out.json> <results...>         sets those of rule 5 again, with every accent under that ceiling
 
 All of it at once, on GitHub: gh workflow run android-lab-accents.yml --ref <branch>
 
@@ -29,11 +29,14 @@ The rules, written before the first result
   4. People whose number is odd may be looked at to find out what is wrong. Those with an even number, and the 40 of judge.py, are counted once, at the end.
   5. (Written after the first count, before the new limits.) habits.py lets no sound of real natives be doubted more often than in 3 of 100 sayings, but its
      natives were Americans reading books, and a sound with fewer than 40 examples among them was not held to it. So the ceiling holds for every accent by
-     itself. The odd half of the archive says which habits break it, the interval above 3 of 100: the vowel of "her" and "were", heard as another by the
-     second ear in more than half of the English and Australian sayings, and the S of "snow", 11 of 100 whatever the accent. The new limits come from the
-     readers of VCTK who may teach, from LibriSpeech and from the voices, never from the archive. For the S of "snow" the ceiling is 1 of 100: in the
-     studio of VCTK natives are doubted a third as often as in the recordings that people make themselves. The vowel of "look" breaks it too, among Scots
-     alone: for them "look" and "Luke" are one, as the books say, and nobody learns that accent here. It stays.
+     itself: in the odd half of the archive, and for the readers of VCTK who may teach, who read 11,000 sentences of the news that nobody else read. They are
+     29, and stand in four families of accents; the one Indian among them is told apart and sets no limit.
+       a. What the books on connected speech describe is no slip at all, and no matter of limits: it went into Meeting.kt.
+       b. Any other habit that breaks the ceiling somewhere, the interval above 3 of 100, is set again, so that every family stays below it. All the habits
+          of a sound at one place share it, as in habits.py. The new limits come from those readers, from LibriSpeech and from the voices, never from the archive.
+       c. The S of "snow" was doubted in 11 of 100 sayings of the archive, whatever the accent, and in 4 of 100 in the studio of VCTK: people record
+          themselves as those of the archive did. For it the ceiling is 1 of 100, and the balance of the two ears stays.
+       d. The vowel of "look" breaks the ceiling among Scots alone: for them "look" and "Luke" are one, and nobody learns that accent here. They have no say in it.
 """
 from __future__ import annotations
 
@@ -419,20 +422,22 @@ def learners(out, folders):
 
 # ---------------------------------------------------------------------------------- limits
 
-AGAIN = {("ER", "STRESS", True): (H.OFTEN, H.OFTEN_SURE), ("S", "HUMMING", False): (H.OFTEN_SURE, None)}  # the ceilings of what is worth trying again, and of what is sure
+KIN = {"England": "England and the south", "Wales": "England and the south", "New Zealand": "England and the south", "South Africa": "England and the south", "Australia": "England and the south",
+       "Scotland": "Scotland", "Ireland": "Ireland", "Northern Ireland": "Ireland", "United States": "North America", "Canada": "North America", "India": "India"}
+OWN = {("UH", "Scotland")}  # rule 5d
 
 
-def evidence(folders, everybody=True):
-    """(habit, in a little word) -> who spoke -> (person, evidence) of natives by accent, of the right words of voices and of their slips."""
+def evidence(folders, fine=None):
+    """(habit, in a little word) -> who spoke -> (person, evidence) of natives by accent, of the right words of voices and of their slips.
+    @param fine the recordings that may set a limit, as rights.py lets them through; everybody when it is only about looking"""
     ev = collections.defaultdict(lambda: collections.defaultdict(list))
-    for item, row in H.results(folders):
+    for folder, item, row in ((f, *r) for f in folders for r in H.results([f])):
         k = item["kind"]
-        if row.get("why") or k == "native" and item["style"] != "clean" or k == "archive" and not (item["home"] and item["odd"]) or k == "vctk" and not item["odd"] or k not in ("native", "vctk", "archive", "swap"):
+        if fine is not None and (folder, item["id"]) not in fine or row.get("why") or k == "native" and item["style"] != "clean" or k == "archive" and not (item["home"] and item["odd"]) or k == "vctk" and not item["odd"] or k not in ("native", "vctk", "archive", "swap"):
             continue
-        assert everybody or k != "archive", "the archive is an exam: it sets no limit"
         if len(row["words"]) != len(item["text"].split()):
             continue
-        g = {"native": "LibriSpeech", "swap": "voices, right" if item.get("good") else "voices, slips"}.get(k) or item["accent"]
+        g = {"native": "LibriSpeech", "swap": "voices, right" if item.get("good") else "voices, slips", "archive": "archive, " + item.get("accent", "")}.get(k) or KIN[item["accent"]]
         for n, w in enumerate(row["words"]):
             for s in w["slips"]:
                 p, name, before, *v = s.split()
@@ -447,50 +452,74 @@ def limit_of(h, ear):
     return (e["weight"], e["floor"]) if h["becomes"] else (0, 1)
 
 
-def ceiling(habits, folders):
+def over_the_ceiling(habits, ev):
+    """The habits that doubt natives somewhere more often than habits.py allows: (habit, in little words, who, people, sayings, share, interval)."""
     d = json.load(open(habits, encoding="utf8"))
-    ev = evidence(folders)
     for h in d["habits"]:
         name = f"{h['sound']}>{h['becomes'] or '-'}@{h['where']}"
         for g, rows in sorted(ev.get((name, h["little"]), {}).items()):
             who = np.array([p for p, _ in rows])
-            if g.startswith("voices") or len(set(who)) < 5 or len(rows) < 40:
+            if g.startswith("voices") or len(set(who)) < 5 or len(rows) < 40 or (h["sound"], g.replace("archive, ", "")) in OWN:
                 continue
             over = H.values([v for _, v in rows], *limit_of(h, d["ear"])) > h["limit"]
             v, (lo, hi), _ = share(over.astype(float), np.ones(len(over)), who)
             if v > 100 * H.OFTEN:
-                print(f"{name:14s} {'little' if h['little'] else 'other':6s} {g:24s}{len(set(who)):4d} people {len(rows):5d} sayings {v:5.1f}% [{lo:.1f} {hi:.1f}]{'  BREAKS IT' if lo > 100 * H.OFTEN else ''}")
+                yield h, name, g, len(set(who)), len(rows), v, lo, hi
+
+
+def ceiling(habits, folders):
+    for h, name, g, people_, n, v, lo, hi in over_the_ceiling(habits, evidence(folders)):
+        print(f"{name:14s} {'little' if h['little'] else 'other':6s} {g:34s}{people_:4d} people {n:5d} sayings {v:5.1f}% [{lo:.1f} {hi:.1f}]{'  BREAKS IT' if lo > 100 * H.OFTEN else ''}")
 
 
 def renew(today, out, folders):
-    R.permitted(folders, clean=False)  # nobody sets a limit who sits an exam
+    fine, left = R.permitted(folders, clean=True)  # nobody sets a limit who sits an exam
+    print(len(fine), "recordings set the limits;", left, "say a sentence of the exam and have no say")
     d = json.load(open(today, encoding="utf8"))
-    ev = evidence(folders, everybody=False)
-    for (sound, where, little), ceilings in AGAIN.items():
-        mine = [h for h in d["habits"] if (h["sound"], h["where"], h["little"]) == (sound, where, little)]
-        for h in mine:
-            rows = ev[f"{sound}>{h['becomes']}@{where}", little]
-            slips = [v for _, v in rows["voices, slips"]]
-            homes = {g: [v for _, v in r] for g, r in rows.items() if not g.startswith("voices")}
-            all_ = [v for r in homes.values() for v in r]
-            each = {g: r for g, r in homes.items() if len(r) >= 40}
+    ev = evidence(folders, {(i.folder, i.id) for i in fine})
+    broken = {(h["sound"], h["where"], h["little"]) for h, *_, lo, _ in over_the_ceiling(today, ev) if lo > 100 * H.OFTEN} | {("S", "HUMMING", False)}
 
-            def lowest(w, f, most):
-                """The lowest limit under which every accent, and all of them together, stay below the ceiling, counted on the safe side as habits.py does."""
-                t = np.unique(np.r_[H.values(slips, w, f), H.values(all_, w, f)])
-                t = np.r_[t, t[-1] + 2, t[-1] + 5]
-                worst = np.max([H.smooth(H.values(r, w, f), t) for r in (*each.values(), all_)], 0)
-                return float(t[np.flatnonzero(worst <= most)[0]])
-            most = ceilings[0] / len(mine)  # all the habits of a sound share it
-            # Limits alone where they are enough; the balance of the two ears is chosen again only where one of them is wrong about an accent.
-            ways = [limit_of(h, d["ear"])] if ceilings[1] is None else [(w, f) for w in (0, .25, .5, 1, 2, 4, 8, 16) for f in (.0005, .002, .005, .02, .05)]
-            w, f = max(ways, key=lambda x: float(H.smooth(H.values(slips, *x), lowest(*x, most))[0]))
-            old = {g: round(100 * float((H.values(r, *limit_of(h, d["ear"])) > h["limit"]).mean()), 1) for g, r in {**each, "slips": slips}.items()}
-            h.update({"limit": round(lowest(w, f, most), 2), "ear": {"weight": w, "floor": f}})
-            h["sure"] = max(h["limit"], h["sure"] if ceilings[1] is None else round(lowest(w, f, ceilings[1] / len(mine)), 2))
-            h["found"] = round(float(H.smooth(H.values(slips, w, f), h["limit"])[0]), 3)
-            new = {g: round(100 * float((H.values(r, w, f) > h["limit"]).mean()), 1) for g, r in {**each, "slips": slips}.items()}
-            print(f"{sound}>{h['becomes']}@{where} {'little' if little else 'other'}: {len(slips)} slips, {({g: len(r) for g, r in each.items()})}\n   doubted before {old}\n   and now        {new}\n   {h}")
+    def again(h, sharing, snow):
+        """The habit with its new limits, what it does to each family before and now, and how many of the slips it still finds."""
+        rows = ev[f"{h['sound']}>{h['becomes'] or '-'}@{h['where']}", h["little"]]
+        slips = [v for _, v in rows["voices, slips"]]
+        homes = {g: [v for _, v in r] for g, r in rows.items() if not g.startswith("voices") and g != "India" and (h["sound"], g) not in OWN}
+        all_ = [v for r in homes.values() for v in r]
+        each = {g: r for g, r in homes.items() if len(r) >= 40}
+
+        def lowest(w, f, most):
+            """The lowest limit under which every family, and all of them together, stay below the ceiling, counted on the safe side as habits.py does."""
+            t = np.unique(np.r_[H.values(slips, w, f), H.values(all_, w, f)])
+            t = np.r_[t, t[-1] + 2, t[-1] + 5]
+            worst = np.max([H.smooth(H.values(r, w, f), t) for r in (*each.values(), all_)], 0)
+            return float(t[np.flatnonzero(worst <= most)[0]])
+
+        def of(w, f, t):
+            return " ".join(f"{g} {100 * float((H.values(r, w, f) > t).mean()):.1f}%" for g, r in {**each, "all natives": all_, "SLIPS": slips}.items())
+        now, most = limit_of(h, d["ear"]), (H.OFTEN_SURE if snow else H.OFTEN) / sharing
+        ways = [now] if snow or h["becomes"] is None else [(w, f) for w in (0, .25, .5, 1, 2, 4, 8, 16) for f in (.0005, .002, .005, .02, .05)]
+        w, f = max(ways, key=lambda x: float(H.smooth(H.values(slips, *x), lowest(*x, most))[0]))
+        limit, sure = lowest(w, f, most), lowest(w, f, H.OFTEN_SURE / sharing)
+        if (w, f) == now:  # never lower than before: a habit that is far below the ceiling has a price of its own in habits.py
+            limit, sure = max(limit, h["limit"]), max(sure, h["sure"])
+        found = float(H.smooth(H.values(slips, w, f), limit)[0])
+        r = {**h, "limit": round(limit, 2), "sure": round(max(limit, sure), 2), "found": round(found, 3), **({} if h["becomes"] is None else {"ear": {"weight": w, "floor": f}})}
+        said = [f"{h['sound']}>{h['becomes'] or '-'}@{h['where']} {'little' if h['little'] else 'other'}: {len(slips)} slips, {len(all_)} sayings of natives", f"   before {of(*now, h['limit'])}",
+                f"   now    {of(w, f, limit)}", f"   sure   {of(w, f, r['sure'])}", f"   limit {r['limit']}, sure {r['sure']}, ear {r.get('ear')}"]
+        return r, found, said
+    for sound, where, little in sorted(broken):
+        mine = [h for h in d["habits"] if (h["sound"], h["where"], h["little"]) == (sound, where, little)]
+        while mine:  # all the habits of a sound at one place share the ceiling
+            new = [again(h, len(mine), where == "HUMMING") for h in mine]
+            worst = min(range(len(mine)), key=lambda i: new[i][1])
+            if new[worst][1] >= .15:
+                break
+            print(f"{sound}>{mine[worst]['becomes'] or '-'}@{where} {'little' if little else 'other'} finds {100 * new[worst][1]:.0f} of 100 slips below the ceiling: like every habit under 15 it is dropped")
+            d["habits"].remove(mine.pop(worst))
+        for h, (r, _, said) in zip(mine, new if mine else []):
+            h.clear()
+            h.update(r)
+            print(*said, sep="\n")
     json.dump(d, open(out, "w", encoding="utf8"), indent=1)
 
 

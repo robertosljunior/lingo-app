@@ -180,12 +180,6 @@ class Data:
         self.mark = np.clip(h @ np.array(w["w2"], np.float32) + w["b2"], 0, 2)
         self.normal = np.where(self.child, c["thresholds"]["child"]["normal"], c["thresholds"]["adult"]["normal"])
         self.today, self.known_by_heart = self.alarm.astype(bool), None
-        # Everybody was heard before two habits were set again (accents.py, rule 5). What the app says there today follows from the same evidence.
-        name = self.phone % len(G.PHONES)
-        again = self.little & (name == G.PIDX["ER"]) | ~self.little & (name == G.PIDX["S"])
-        self.today = np.where(again, self.today & (self.mark < self.normal) | (self.over > 0), self.today)
-        if (self.today != self.alarm).any():
-            print(f"habits set again since: {(self.alarm & ~self.today).sum()} alarms gone, {(self.today & ~self.alarm).sum()} new", flush=True)
         t = np.flatnonzero(self.source == "teachers")
         if clean and len(t):
             # The marks of today were learned from these very learners: among them the judge finds more than among people it never heard (P1-01). So

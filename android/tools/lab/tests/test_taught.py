@@ -106,14 +106,13 @@ class Taught(unittest.TestCase):
         for v in teach:
             self.assertEqual(0, R.VOICES.index(v) % 2, "their voice may teach")
         src = folder(os.path.join(self.dir.name, "all"), "vctk", "vctk", [teach[0], exam[0], next(v for v in R.VOICES if A.half(v) is None)], np.random.default_rng(1), 0, "all")
-        a, b = os.path.join(self.dir.name, "t"), os.path.join(self.dir.name, "e")
-        T.readers(src, a, b)
-        with open(os.path.join(a, "list.jsonl")) as f, open(os.path.join(b, "list.jsonl")) as g:
-            self.assertLess(5, min(json.loads(l)["line"] for l in f), "the paragraph of the archive teaches nobody")
-            self.assertGreaterEqual(5, min(json.loads(l)["line"] for l in g))
-        self.assertEqual({f"vctk {teach[0]}"}, {i.person for i in R.permitted([a])[0]})
-        with self.assertRaises(R.Refused):
-            R.permitted([b])
+        kept = os.path.join(self.dir.name, "e")
+        T.readers(src, kept)
+        with open(os.path.join(kept, "list.jsonl")) as f:
+            self.assertEqual({exam[0]}, {json.loads(l)["who"] for l in f})
+        for f in (src, kept):
+            with self.assertRaises(R.Refused):
+                R.permitted([f])
 
     def exam_after(self, planted):
         """The whole way: sound by sound, the network with its limits, and one look at people who taught nothing. Here every sound goes on: whether the

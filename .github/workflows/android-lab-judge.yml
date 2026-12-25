@@ -5,7 +5,7 @@ name: Android lab · judge
 
 on:
   push:
-    branches: ["pos05/p1-pronunciation"]
+    branches: ["pos05/p1-pronunciation", "pos05/06-marked-errors"]
     paths: [".github/workflows/android-lab-judge.yml"]
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ env:
   A: android/app/src/main/assets
   LAB: android/tools/lab
   # A run that has fetched the recordings: the volunteers who give them away are not asked twice. It keeps them for a day.
-  FETCHED: "51768229948"
+  FETCHED: "51845147123"
 
 jobs:
   # One machine asks the volunteer mirrors once; the others get their share from here.
@@ -35,7 +35,7 @@ jobs:
       - id: again
         continue-on-error: true
         uses: actions/download-artifact@v4
-        with: { name: judge-speech, path: speech, run-id: "${{ env.FETCHED }}", github-token: "${{ github.token }}" }
+        with: { name: exam-speech, path: speech, run-id: "${{ env.FETCHED }}", github-token: "${{ github.token }}" }
       - if: steps.again.outcome != 'success'
         run: |
           get() {
