@@ -15,7 +15,7 @@ android {
         applicationId = "app.lingo.speak"
         minSdk = 28
         targetSdk = 37
-        versionCode = 6
+        versionCode = 7
         versionName = "0.5.0-beta"
     }
 
