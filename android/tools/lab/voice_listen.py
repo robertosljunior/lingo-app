@@ -147,6 +147,7 @@ UNITS = "zero one two three four five six seven eight nine ten eleven twelve thi
 TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 DAYS = "monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december".split()
 NOT = ("not", "no", "never", "nobody", "nothing", "none")
+MONTHS = "january|february|march|april|june|july|august|september|october|november|december"
 
 
 def number(n):
@@ -166,8 +167,15 @@ def plainly(text):
     t = re.sub(r"[$]\s?(\d+(?:[.,]\d+)?)", r"\1 dollars", t)
     t = re.sub(r"[£]\s?(\d+(?:[.,]\d+)?)", r"\1 pounds", t)
     t = re.sub(r"\b(\d+)(?:st|nd|rd|th)\b", lambda m: " " + " ".join(nth(int(m[1]))) + " ", t)
+    # "Tuesday 2 February" is the second of February, in the hand of whoever writes it so.
+    t = re.sub(rf"\b([1-9]|[12]\d|3[01]) (?=(?:{MONTHS})\b)", lambda m: " ".join(nth(int(m[1]))) + " ", t)
+    t = re.sub(rf"\b({MONTHS}) ([1-9]|[12]\d|3[01])\b(?![.:]\d)", lambda m: m[1] + " " + " ".join(nth(int(m[2]))), t)
     t = re.sub(r"\b(\d{1,3})[.:](\d\d)\b", lambda m: f" {' '.join(number(int(m[1])))} {' '.join(number(int(m[2]))) if int(m[2]) else ''} ", t)
     t = re.sub(r"\d+", lambda m: f" {' '.join(number(int(m.group())))} " if int(m.group()) < 10000 else m.group(), t)
+    # "Seven fifty" is written 750 as well; and "no" may be heard as "nope", and "on Mondays" as "on Monday".
+    t = re.sub(rf"\bhundred (?:and )?(?=(?:{'|'.join(UNITS + TENS)})\b)", "", t)
+    t = re.sub(r"\bnope\b", "no", t)
+    t = re.sub(r"\b((?:mon|tues|wednes|thurs|fri|satur|sun)day)'?s\b", r"\1", t)
     t = re.sub(r"\bcan ?not\b", "can't", t)
     t = re.sub(r"\b(did|do|does|is|are|was|were|must|should|could|would|have|has|had) not\b", r"\1n't", t)
     t = re.sub(r"\b(it|he|she|that|what|where|here|there|who|how|somebody|someone)'s\b", r"\1 is", t)
@@ -215,6 +223,15 @@ class Two:
         return out
 
 
+def judged(r, text):
+    """What the four hearings of a clip say about it: two by each recogniser, with silence around it and without."""
+    words = plainly(text[r["id"]]["text"])
+    right = [weighty(plainly(h)) == weighty(words) for h in r["heard"]]
+    r["verdict"] = "right" if any(right[:2]) and any(right[2:]) else "doubt" if any(right) else "swap"
+    r["wrong"], r["words"] = min(A.edit(words, plainly(h)) for h in r["heard"]), len(words)
+    return r
+
+
 def hear(engine, folder, parakeet, whisper, out):
     import voice_check as C
     from scipy.signal import resample_poly
@@ -224,12 +241,7 @@ def hear(engine, folder, parakeet, whisper, out):
         q = int(np.gcd(16000, int(rate)))
         x = resample_poly(x, 16000 // q, int(rate) // q)
         r = {"engine": engine, "who": c["who"], "id": c["id"], "how": c["how"], "pace": float(c["pace"]), "reading": int(c["reading"]), "seconds": round(len(x) / 16000, 2), "heard": two(x / max(1e-3, np.abs(x).max()) * .7)}
-        want = weighty(plainly(text[c["id"]]["text"]))
-        right = [weighty(plainly(h)) == want for h in r["heard"]]
-        r["verdict"] = "right" if any(right[:2]) and any(right[2:]) else "doubt" if any(right) else "swap"
-        words = plainly(text[c["id"]]["text"])
-        r["wrong"], r["words"] = min(A.edit(words, plainly(h)) for h in r["heard"]), len(words)
-        kept.append(r)
+        kept.append(judged(r, text))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     json.dump(kept, open(out, "w", encoding="utf8"), ensure_ascii=False, indent=0)
     print(engine, len(kept), collections.Counter(r["verdict"] for r in kept), flush=True)
@@ -237,7 +249,8 @@ def hear(engine, folder, parakeet, whisper, out):
 
 def report(folder):
     text = {r["id"]: r for r in fresh()}
-    rows = [r for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for r in json.load(open(f, encoding="utf8"))]
+    # Judged anew from what was heard: whoever learns here that "2 February" is the second of February does not have to ask the voices again.
+    rows = [judged(r, text) for f in sorted(glob.glob(os.path.join(folder, "**", "*.json"), recursive=True)) for r in json.load(open(f, encoding="utf8"))]
     plain = [r for r in rows if r["how"] == "plain"]
     print(len(rows), "clips. Swap: neither recogniser hears the right negations, numbers and days in any way. Doubt: one of them does not. Wrong words: the best of four hearings\n")
     print(f"{'':9s}{'voice':8s}" + "".join(f"{t:>34s}" for t in ("natural: swaps, doubts, wrong", "slow: swaps, doubts, wrong")))
@@ -281,6 +294,11 @@ def pairs(folder, out):
             clips[engine, c["who"], c["id"], c["how"], float(c["pace"]), int(c["reading"])] = (os.path.dirname(f), c)
     rows = fresh()
     rng = np.random.default_rng(20261225)
+    # In every kind of sentence each side comes first as often as the other: many people like better what they have heard last.
+    turned = {}
+    for kind in dict.fromkeys(r["kind"] for r in rows):
+        for n, i in enumerate(rng.permutation([r["id"] for r in rows if r["kind"] == kind])):
+            turned[str(i)] = n % 2 == 1
     key = []
     for n, k in enumerate(rng.permutation(len(rows))):
         r = rows[k]
@@ -290,7 +308,7 @@ def pairs(folder, out):
             two = {"slow, as today": (engine, "plain"), "slow, with a breath": (engine, "paused")}
         else:
             two = {"today": ("usual", "plain"), "new": ("new", "plain")}
-        order = list(two) if rng.integers(2) else list(two)[::-1]
+        order = list(two)[::-1] if turned[r["id"]] else list(two)
         for side, name in zip("ab", order):
             engine, how = two[name]
             x, rate = as_heard(*clips[engine, r["who"], r["id"], how, pace, 0], out)
