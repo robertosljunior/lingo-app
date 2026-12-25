@@ -33,7 +33,10 @@ class FollowerTest {
         assertTrue(shapes[null].looks > 1f)
     }
 
-    /** "m", "p" and "b" are found where the large network hears them, by a table of five thousand letters. */
+    /**
+     * "m", "p" and "b" are found where the large network hears them, by a table of five thousand letters. The third sentence is murmured from
+     * "him" on: as long as a sound could last for ever, the rest of it passed for one long "m", in six of the voices.
+     */
     @Test
     fun theSoundsAreFoundInTheRecording() {
         for (s in sentences) {
@@ -108,6 +111,7 @@ class FollowerTest {
         assertTrue("nobody can read it", mouths(LipSync(rate), hum(600) to Spoken.UNKNOWN).any { it.press > 0.8f })
         assertTrue(mouths(LipSync(rate), hum(600) to spoken("No, no.")).none { it.press > 0f })
         assertTrue(mouths(LipSync(rate), hum(600) to spoken("Mum.")).any { it.press > 0.8f })
+        assertTrue("hums on when the word is over", mouths(LipSync(rate), hum(900) to spoken("Mum.")).drop(36).take(8).all { it.press > 0.8f })
         // One line after the other in one breath: each has its own text.
         val both = mouths(LipSync(rate), hum(600) to spoken("No, no."), hum(600) to spoken("Mum."))
         assertTrue(both.take(29).none { it.press > 0f })

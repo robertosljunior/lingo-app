@@ -106,7 +106,8 @@ class LipSync(private val sampleRate: Int) {
             var shape = 0f
             for (n in i..i + AHEAD) shape += HELD[f.sounds[at[min(n, at.lastIndex)]]]?.shape ?: 0f
             shape /= AHEAD + 1
-            mouths += if (meets(sound, at, i)) ease(before, 0f, shape, 1f, quick = 0.8f) else ease(before, min(l.open, HELD[sound]?.most ?: 1f), shape, 0f)
+            // Whoever says "hmm" for long hums on into what the follower takes for a pause.
+            mouths += if (meets(sound, at, i) || sound == null && l.hums) ease(before, 0f, shape, 1f, quick = 0.8f) else ease(before, min(l.open, HELD[sound]?.most ?: 1f), shape, 0f)
         }
         return from
     }
