@@ -5,7 +5,7 @@ name: Android lab · beside
 on:
   push:
     branches: ["pos05/p1-pronunciation"]
-    paths: [".github/workflows/android-lab-beside.yml"]
+    paths: [".github/workflows/android-lab-beside.yml", "android/app/src/main/assets/inner/**"]
   workflow_dispatch:
 
 permissions:
