@@ -351,7 +351,10 @@ class PronunciationAssessor(
         /** What a support vowel leaves of the sound it leans on, when the word is marked. */
         private const val EXTRA_VOWEL = 0.8
         internal const val HARDER = 1.5
-        /** The vowel that Portuguese puts in is short. From here on it is somebody thinking. */
+        /**
+         * The vowel that Portuguese puts in is short. From here on it is somebody thinking: one "uh" in five was taken for such a vowel, and with this
+         * limit it is one in sixteen (tools/lab/thinking.py, 1,221 of them in the AMI meetings).
+         */
         private const val THINKING_MS = 200
 
         /** A vowel is over when it is this much softer than it was. */

@@ -174,8 +174,11 @@ def read(out, folders):
             if row.get("why"):
                 groups[kind].append((item, None, []))
                 continue
-            here = [s for w, word in enumerate(row["words"]) for s in suspects(word) if item["kind"] != "talk" or item["what"] == "plain" or w - item["at"] in (0, 1)]
-            groups[kind].append((item, len(row["words"]), here))
+            # A piece was cut out of a longer sentence: what is heard before its first word and after its last one belongs to the neighbours.
+            last = len(row["words"]) - 1
+            edge = lambda w, word, s: item["kind"] == "talk" and (w == 0 and s[0] == 0 and len(word["sounds"]) > 1 or w == last and s[0] == len(word["sounds"]) - 1)  # noqa: B023, E731
+            here = [s for w, word in enumerate(row["words"]) for s in suspects(word) if not edge(w, word, s) and (item["kind"] != "talk" or item["what"] == "plain" or w - item["at"] in (0, 1))]
+            groups[kind].append((item, last if item["kind"] == "talk" else last + 1, here))
             vowels[kind] += here
     print("of each hundred places, at how many a vowel would be told of, if everything held for less than so many milliseconds counted:")
     print(f"{'':28s} {'places':>7s} {'refused':>7s} | " + " ".join(f"{l if l < 9999 else 'any':>6}" for l in LIMITS))
