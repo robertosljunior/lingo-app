@@ -11,21 +11,33 @@ class LipTrack(private val hop: Int) {
     private val mouths = ArrayList<Mouth>()
     private var last = 0.0
 
+    /** When the sound was last seen to go on, in nanoseconds. */
+    private var going = Long.MIN_VALUE
+
     @Synchronized
     fun add(m: List<Mouth>) {
         mouths += m
     }
 
+    /** So many samples have a mouth. When everything was read they reach a little beyond the sound: there the lips come to rest. */
+    val length: Long @Synchronized get() = mouths.size.toLong() * hop
+
     /**
      * The mouth at the sample that is heard at this moment, on the way between the two that were read from the sound. If the
      * lips met since the last picture, they are shown meeting: at thirty pictures a second a "p" would fall in between.
+     *
+     * Before the first sound and after the last one they are closed, and also when the sound stands still for longer than a "p"
+     * takes, because the voice is late or the headphones are being changed: a mouth that stays open in silence looks frozen.
+     *
+     * @param nanos when it is looked at
      */
     @Synchronized
-    fun at(sample: Double): Mouth {
+    fun at(sample: Double, nanos: Long): Mouth {
         val x = sample / hop
         val from = last
         last = x
-        if (x < 0 || x >= mouths.size) return Mouth.CLOSED
+        if (x != from || going == Long.MIN_VALUE) going = nanos
+        if (x <= 0 || x >= mouths.size || nanos - going > STILL) return Mouth.CLOSED
         val i = x.toInt()
         val f = (x - i).toFloat()
         val a = mouths[i]
@@ -33,6 +45,10 @@ class LipTrack(private val hop: Int) {
         val here = Mouth(a.open + (b.open - a.open) * f, a.shape + (b.shape - a.shape) * f, a.press + (b.press - a.press) * f)
         if (here.press < 0.5f && x > from && x - from < 6) for (k in ceil(from).toInt()..i) if (mouths[k].press > 0.8f) return mouths[k]
         return here
+    }
+
+    private companion object {
+        const val STILL = 80_000_000L
     }
 }
 

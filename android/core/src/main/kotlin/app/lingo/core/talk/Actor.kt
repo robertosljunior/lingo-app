@@ -65,6 +65,9 @@ class Actor(seed: Int, session: Int = 0) {
 
     private var time = 0f
     private var mood = Mood.IDLE
+
+    /** What others do has to be noticed first: a change of mood that has not come through yet, and when it will. */
+    private var coming: Pair<Float, Mood>? = null
     private var feel = Intent.PLAIN
     private var nextBlink = 0.4f + r.nextFloat() * 3.6f
     private var blinkAt = -10f
@@ -109,6 +112,13 @@ class Actor(seed: Int, session: Int = 0) {
             nodSize = 0.62f
         }
         val to = t.mood ?: return
+        // What people do themselves begins and ends at once. To what others do everybody reacts in a time of their own: three who hear
+        // the same question do not look up as one.
+        if (to in OWN || mood in OWN) become(to) else coming = time + 0.05f + r.nextFloat() * 0.4f to to
+    }
+
+    private fun become(to: Mood) {
+        coming = null
         if (to == mood) return
         // Whoever has finished a sentence often blinks, but not everybody, and not all at the same moment.
         if (mood == Mood.SPEAKING && r.nextFloat() < 0.6f) nextBlink = min(nextBlink, time + 0.08f + r.nextFloat() * 0.6f)
@@ -127,6 +137,7 @@ class Actor(seed: Int, session: Int = 0) {
     fun step(dt: Float, mouth: Mouth): Pose {
         while (true) hear(told.poll() ?: break)
         time += dt
+        coming?.let { (at, to) -> if (time >= at) become(to) }
         val t = time * tempo
         val laughing = mood == Mood.LAUGHING
         val talking = mood == Mood.SPEAKING || mood == Mood.GREETING || laughing
@@ -220,6 +231,9 @@ class Actor(seed: Int, session: Int = 0) {
     private companion object {
         /** Seconds a nod takes, both parts of it. */
         const val NOD = 1.1f
+
+        /** What somebody does, and does not only feel about what others do. */
+        val OWN = setOf(Mood.SPEAKING, Mood.GREETING, Mood.LAUGHING)
 
         val LOOKS = mapOf(
             Intent.PLAIN to Look(), Intent.WELCOME to Look(smile = 0.26f, brow = 0.14f), Intent.CURIOUS to Look(smile = 0.05f, brow = 0.26f, tilt = 0.24f),

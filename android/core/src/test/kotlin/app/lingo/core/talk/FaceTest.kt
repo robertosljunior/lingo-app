@@ -71,7 +71,8 @@ class FaceTest {
     /**
      * Speeds and jolts of a face to which everything happens, at 24, 30 and 60 pictures a second. The numbers of version 0.4 in the
      * same scene: the head began to nod at 8.8 a second in one picture, with a jolt of over 500, and a mouth that was cut off
-     * closed by 0.86 from one picture to the next.
+     * closed by 0.86 from one picture to the next. Eyes are quick, but they need more than one picture for their way: from one corner to
+     * the other it is 2.
      */
     @Test
     fun noMovementJumpsWhateverHappens() {
@@ -81,7 +82,7 @@ class FaceTest {
         for (seed in 1..12) for (fps in listOf(24, 30, 60)) {
             val a = Actor(seed)
             val poses = film(a, 40, fps, { t -> if (t % 1.7f < 0.8f) Mouth(0.9f, -0.6f, 0f) else if (t % 1.7f < 0.9f) Mouth(0f, 0f, 1f) else Mouth.CLOSED }) { t -> if (t % 9 > 8.5f) a.nod(); moods[((t * 0.7f).toInt() * 5 + seed) % moods.size] }
-            for ((name, f) in listOf<Pair<String, (Pose) -> Float>>("yaw" to { it.yaw }, "pitch" to { it.pitch }, "roll" to { it.roll }, "smile" to { it.smile }, "brow" to { it.brow }, "open" to { it.mouth.open }, "press" to { it.mouth.press })) {
+            for ((name, f) in listOf<Pair<String, (Pose) -> Float>>("yaw" to { it.yaw }, "pitch" to { it.pitch }, "roll" to { it.roll }, "smile" to { it.smile }, "brow" to { it.brow }, "open" to { it.mouth.open }, "press" to { it.mouth.press }, "eyes" to { it.gazeX }, "eyes up" to { it.gazeY })) {
                 val x = poses.map(f)
                 speed.merge(name, x.zipWithNext { p, q -> abs(p - q) }.max() * fps, ::maxOf)
                 jolt.merge(name, x.windowed(3) { (p, q, s) -> abs(s - 2 * q + p) }.max() * fps * fps, ::maxOf)
@@ -89,7 +90,7 @@ class FaceTest {
         }
         println("fastest in a second $speed")
         println("hardest $jolt")
-        for ((name, most) in mapOf("yaw" to 2.1f, "roll" to 2.4f, "pitch" to 6f, "smile" to 3.3f, "brow" to 5f, "open" to 16.1f, "press" to 22.1f)) assertTrue("$name ${speed[name]}", speed.getValue(name) <= most)
+        for ((name, most) in mapOf("yaw" to 2.1f, "roll" to 2.4f, "pitch" to 6f, "smile" to 3.3f, "brow" to 5f, "open" to 16.1f, "press" to 22.1f, "eyes" to 20f, "eyes up" to 20f)) assertTrue("$name ${speed[name]}", speed.getValue(name) <= most)
         for ((name, most) in mapOf("yaw" to 40f, "roll" to 50f, "pitch" to 160f, "smile" to 60f)) assertTrue("$name ${jolt[name]}", jolt.getValue(name) <= most)
     }
 
@@ -113,6 +114,36 @@ class FaceTest {
         // Three who stop talking at the same moment do not blink as one.
         val three = listOf("grace", "marcus", "zoe").map { id -> film(Actor(id.hashCode()), 8, 30) { t -> if (t < 5) Mood.SPEAKING else Mood.LISTENING }.drop(150).indexOfFirst { it.blink > 0.8f } }
         assertTrue("$three", three.toSet().size == 3)
+    }
+
+    /**
+     * The learner has finished, and three people think about it: `Stage.mood` tells all of them in the same instant. Before, their eyes
+     * left the camera in the very same picture, always (P0-07).
+     */
+    @Test
+    fun threeWhoHearTheSameDoNotMoveAsOne() {
+        val ids = listOf("amina", "aoife", "arjun", "camila", "dorothy", "elena", "grace", "isla", "leila", "lily", "lindiwe", "marcus", "mei", "noah", "olivia", "priya", "rohan", "sofia", "tom", "zoe")
+        fun looksAway(id: String, session: Int, to: Mood): Int {
+            val a = Actor(id.hashCode(), session)
+            film(a, 4, 30) { Mood.LISTENING }
+            val before = a.step(1 / 30f, Mouth.CLOSED).let { it.gazeX to it.gazeY }
+            a.turn(to)
+            return List(40) { a.step(1 / 30f, Mouth.CLOSED) }.indexOfFirst { abs(it.gazeX - before.first) > 0.25f || abs(it.gazeY - before.second) > 0.25f }
+        }
+        val pictures = List(12) { s -> ids.map { looksAway(it, s, Mood.THINKING) } }
+        for (all in pictures) assertTrue("everybody does notice, within half a second: $all", all.all { it in 0..16 })
+        val pairs = pictures.flatMap { all -> all.indices.flatMap { i -> (0 until i).map { j -> abs(all[i] - all[j]) } } }
+        val together = pairs.count { it == 0 } / pairs.size.toFloat()
+        println("two people look up in the same picture in ${together * 100}% of all pairs")
+        assertTrue("$together", together < 0.15f)
+        // What somebody does themselves waits for nothing: the mouth of whoever speaks is needed at once.
+        val a = Actor(5)
+        film(a, 2, 30) { Mood.LISTENING }
+        a.turn(Mood.THINKING)
+        a.step(1 / 30f, Mouth.CLOSED)
+        a.turn(Mood.LAUGHING)
+        val merry = List(12) { a.step(1 / 30f, Mouth.CLOSED).smile }
+        assertTrue("$merry", merry.last() > merry.first() + 0.4f)
     }
 
     /** The head goes where the eyes go: yaw is counted to the left, looks to the right. */
@@ -171,12 +202,17 @@ class FaceTest {
     fun lipsAreReadBetweenTwoPositionsAndAlwaysSeenMeeting() {
         val t = LipTrack(480)
         t.add(listOf(Mouth(0f, 0f, 0f), Mouth(1f, 1f, 0f), Mouth(0.2f, 0f, 0f), Mouth(0f, 0f, 1f), Mouth(0.8f, 0f, 0f), Mouth(0.8f, 0f, 0f)))
-        assertEquals(0.5f, t.at(240.0).open, 1e-4f)
-        assertEquals(0.75f, t.at(360.0).open, 1e-4f)
-        assertEquals("a thirtieth of a second later the lips had met in between", 1f, t.at(480 * 3.9).press, 1e-4f)
-        assertEquals(0.8f, t.at(480 * 4.5).open, 1e-4f)
-        assertEquals("after the sound", Mouth.CLOSED, t.at(480 * 6.0))
-        assertEquals(Mouth.CLOSED, LipTrack(480).at(0.0))
+        fun ms(n: Int) = n * 1_000_000L
+        assertEquals("nothing is heard yet", Mouth.CLOSED, t.at(0.0, ms(0)))
+        assertEquals(0.5f, t.at(240.0, ms(5)).open, 1e-4f)
+        assertEquals(0.75f, t.at(360.0, ms(8)).open, 1e-4f)
+        assertEquals("a thirtieth of a second later the lips had met in between", 1f, t.at(480 * 3.9, ms(78)).press, 1e-4f)
+        assertEquals(0.8f, t.at(480 * 4.5, ms(90)).open, 1e-4f)
+        assertEquals("the sound stands still for as long as in a p", 0.8f, t.at(480 * 4.5, ms(160)).open, 1e-4f)
+        assertEquals("and longer: a mouth that stays open in silence looks frozen", Mouth.CLOSED, t.at(480 * 4.5, ms(175)))
+        assertEquals("it goes on", 0.8f, t.at(480 * 4.6, ms(200)).open, 1e-4f)
+        assertEquals("after the sound", Mouth.CLOSED, t.at(480 * 6.0, ms(230)))
+        assertEquals(Mouth.CLOSED, LipTrack(480).at(0.0, 0))
     }
 
     /** The system answers in steps of twenty milliseconds, or every half second; the mouth has to go on evenly. */

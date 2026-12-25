@@ -22,7 +22,7 @@ object FaceBench {
     /** Read by the lips of the app, as if its clock were never wrong. */
     private class Sound(val from: Double, val rate: Int, val lips: LipTrack) {
         var cut = Double.MAX_VALUE
-        fun at(t: Double): Mouth = if (t < from || t >= cut) Mouth.CLOSED else lips.at((t - from) * rate)
+        fun at(t: Double): Mouth = if (t < from || t >= cut) Mouth.CLOSED else lips.at((t - from) * rate, (t * 1e9).toLong())
     }
 
     private fun wav(f: File): Pair<FloatArray, Int> {

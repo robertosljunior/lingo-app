@@ -36,9 +36,9 @@ import kotlin.random.Random
 @OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 internal val Channel<*>.spent: Boolean get() = isClosedForReceive || isEmpty
 
-/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
-class Seat(val person: Person) {
-    val actor = Actor(person.id.hashCode())
+/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. @param session another one for each call, or everybody would begin every call with the same blink */
+class Seat(val person: Person, session: Int = 0) {
+    val actor = Actor(person.id.hashCode(), session)
     internal val voice = Speaker()
     internal val laughter = Speaker()
 
@@ -65,7 +65,7 @@ fun interface Voicing {
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
 class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience) {
-    val seats: List<Seat> = people.map(::Seat)
+    val seats: List<Seat> = Random.nextInt().let { session -> people.map { Seat(it, session) } }
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
     /** Who is being heard at this moment. */

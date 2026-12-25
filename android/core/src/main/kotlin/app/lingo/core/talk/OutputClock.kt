@@ -23,7 +23,7 @@ interface Player {
 class Ways {
     private val known = ConcurrentHashMap<Int, Float>()
 
-    operator fun get(output: Int): Float = known[output] ?: FIRST
+    operator fun get(output: Int): Float = known[output] ?: if (output in WIRELESS) FAR else FIRST
 
     operator fun set(output: Int, seconds: Float) {
         known[output] = seconds
@@ -32,6 +32,15 @@ class Ways {
     private companion object {
         /** Of an output that was never measured. */
         const val FIRST = 0.05f
+
+        /**
+         * The same without a wire: such headphones are said to need between 0.1 and 0.3 s, and lips that come long before their sound are
+         * noticed more than lips that come a little after it. Not measured by us on any phone yet.
+         */
+        const val FAR = 0.15f
+
+        /** Kinds of output as Android numbers them: Bluetooth, the old and the new one, and hearing aids. */
+        val WIRELESS = setOf(7, 8, 23, 26, 27, 30)
     }
 }
 
