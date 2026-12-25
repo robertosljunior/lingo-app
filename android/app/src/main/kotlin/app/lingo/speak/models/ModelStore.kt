@@ -74,8 +74,11 @@ sealed interface PackState {
 /**
  * Keeps the models on the phone. They are downloaded once, resumed after any interruption and
  * checked byte by byte before being used; after that the app never needs the internet again.
+ *
+ * @param free how many bytes this app may still write in a folder
+ * @param pause how long to wait before asking again after a failure, a little longer each time
  */
-class ModelStore(private val context: Context, val catalog: ModelCatalog) {
+class ModelStore(private val context: Context, val catalog: ModelCatalog, private val free: (File) -> Long = File::getUsableSpace, private val pause: Long = 1500) {
     private val root = File(context.filesDir, "models").apply { mkdirs() }
     private val states = MutableStateFlow(catalog.packs.associate { it.id to if (present(it)) PackState.Ready else PackState.Missing })
     private val busy = Mutex()
@@ -96,7 +99,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     fun remaining(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes - part(it).length() }
 
     /** Free space on this phone. */
-    val space: Long get() = root.usableSpace
+    val space: Long get() = free(root)
 
     /** A finished file only gets its final name after the check, so name and size are enough here. */
     private fun here(f: ModelFile) = file(f.path).length() == f.bytes
@@ -181,11 +184,11 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
             BlackBox.note("download de ${p.id} parou: $r em ${done() shr 20} de ${total shr 20} MB")
             tell(PackState.Failed(r, done(), total))
         }
+        val net = context.getSystemService(ConnectivityManager::class.java)
         try {
-            val net = context.getSystemService(ConnectivityManager::class.java)
             if (net.activeNetwork == null) return fail(PackState.Reason.NO_NETWORK)
             if (net.isActiveNetworkMetered && !allowMobileData) return fail(PackState.Reason.NEEDS_WIFI)
-            if (root.usableSpace < total - done() + SPARE) return fail(PackState.Reason.NO_SPACE)
+            if (space < total - done() + SPARE) return fail(PackState.Reason.NO_SPACE)
             for (f in p.files.sortedBy { it.extra }) {
                 if (!working && present(p)) {
                     set(p.id, PackState.Ready)
@@ -207,7 +210,8 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
             tell(PackState.Missing)
             throw e
         } catch (_: IOException) {
-            fail(PackState.Reason.SERVER)
+            // The server is not to blame when somebody has turned the internet off, or when the phone has filled up meanwhile.
+            fail(if (net.activeNetwork == null) PackState.Reason.NO_NETWORK else if (space < total - done()) PackState.Reason.NO_SPACE else PackState.Reason.SERVER)
         }
     }
 
@@ -254,7 +258,7 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
                 if (part.length() > from) failures = 0
             } catch (e: IOException) {
                 if (++failures >= 4) throw e
-                kotlinx.coroutines.delay(1500L * failures)
+                kotlinx.coroutines.delay(pause * failures)
             }
         }
         progress(f.bytes)

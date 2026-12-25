@@ -179,11 +179,15 @@ class VoiceDesk(
 
     /** Lets go of a kind of voice before [then] takes its files away. */
     suspend fun forget(engine: Engine, then: () -> Unit) {
-        if (engine == Engine.PHONON) phonons.free() else others[engine]?.free()
+        suspend fun free() = if (engine == Engine.PHONON) phonons.free() else others[engine]?.free()
+        free()
         kept.forget { it.engine == engine }
         then()
         changed()
+        // A line that was waiting for its turn may have opened it once more while its files went: they would stay on the phone as long as it does.
+        free()
     }
+
     /** Whether this learner asked for this kind of voice, which does not mean that it can speak here and now. */
     fun wished(owner: Long, engine: Engine): Boolean = engine in wishes(owner)
 
