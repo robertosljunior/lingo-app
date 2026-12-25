@@ -7,6 +7,8 @@ usage: python film.py grid <people folder> <out folder> [id ...]           every
 
 The arithmetic is that of FaceMix and of the fragment shader in avatar/Avatar.kt, sample by sample; only the grain of the
 camera is left out, because it hides what is looked for. Pictures of invented people; nothing here shows a learner.
+
+FaceMix remembers which mouth it showed last, so the poses of a scene have to be mixed in their order.
 """
 from __future__ import annotations
 
@@ -30,11 +32,28 @@ def quick(t):
     return t * t * (3 - 2 * t)
 
 
+def eased(t):
+    t = min(max(t, 0), 1)
+    return t * t * (3 - 2 * t)
+
+
+def between(t):
+    """The same in the middle fifth of the way, since P0-06."""
+    return eased((t - .5) / FADE + .5)
+
+
+# How far a face may go where a movement does not hold on it, as Limits in FaceMix.kt; 1 is as far as anybody's.
+LIMITS = {"turn": 1., "open": 1., "round": 1., "wide": 1., "smile": 1., "gaze": 1., "half": True, "still": False}
+STAYS, NEXT, FADE = .68, ((1.45, 1.2, 1.55), (2.5, 2.5, 2.6), (3.5, 3.5, 3.5)), .2
+
 HEAD = {"yaw": ("yaw_minus", "yaw_plus", .62), "pitch": ("pitch_minus", "pitch_plus", .85), "roll": ("roll_minus", "roll_plus", .7)}
 
 
 class Rig:
-    def __init__(self, folder):
+    """[before]: as version 0.5 mixed its pictures, to compare with."""
+
+    def __init__(self, folder, before=False):
+        self.before, self.column = before, 1
         self.info = json.load(open(os.path.join(folder, "rig.json")))
         raw = open(os.path.join(folder, "rig.bin"), "rb").read()
         magic, n, grid = struct.unpack("<4sII", raw[:12])
@@ -51,9 +70,73 @@ class Rig:
         p = np.dstack([p[..., :3] * p[..., 3:], p[..., 3:]])  # Android hands it over multiplied
         self.patches = torch.from_numpy(p).permute(2, 0, 1)[None]
         self.layer = {s["name"]: i for i, s in enumerate(self.info["states"])}
+        self.limits = {**LIMITS, **({} if before else self.info.get("limits", {}))}
 
     def mix(self, p):
         """What [Mix] sends to the graphics chip for a pose."""
+        if self.before or OLD:
+            return self.mix_before(p)
+        head, face, layers, li = [], [], [], self.limits
+        if li["still"]:
+            return head, face, layers
+
+        def turn(name, w):
+            if w >= .002 and len(head) < 3:
+                head.append((self.layer[name], w * self.info["states"][self.layer[name]]["scale"]))
+
+        def see(name, seen):
+            i = self.layer[name]
+            s = self.info["states"][i]
+            if seen >= .004 and s["patch"] >= 0 and len(layers) < 7:
+                layers.append((s["patch"], s["group"], seen, i))
+
+        def add(name, w, seen=None):
+            """[w] of its motion, and [seen] of its picture."""
+            i = self.layer[name]
+            if w >= .004 and len(face) < 12:
+                face.append((i, w * self.info["states"][i]["scale"]))
+            see(name, w if seen is None else seen)
+        v = {k: p.get(k, 0.0) * most * li["turn"] for k, (_, _, most) in HEAD.items()}
+        far = sum(q * q for q in v.values()) ** .5
+        for k, (minus, plus, _) in HEAD.items():
+            q = v[k] * (.75 / far if far > .75 else 1)
+            turn(plus if q > 0 else minus, abs(q))
+        press, shape = p.get("press", 0.0), p.get("shape", 0.0)
+        free = 1 - press
+        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - .45 * min(max(shape * free * li["wide"], 0), 1))
+        s = 1 + min(max(shape * free * (li["round"] * (1 - eased((o - 1.7) / .5)) if shape < 0 else li["wide"]), -1), 1) * min(1, o / .5)
+        i, j = min(3, int(o)), min(1, int(s))
+        u, w = o - i, s - j
+        for x, y, q in ((i, j, (1 - u) * (1 - w)), (i, j + 1, (1 - u) * w), (i + 1, j, u * (1 - w)), (i + 1, j + 1, u * w)):
+            if x != 0 or y != 1:
+                add(f"mouth_{x}_{y}", q, 0)
+        shut = eased((press - .35) / .4)
+        add("press", press, shut)
+        if abs(s - self.column) >= STAYS:
+            self.column = int(s + .5)
+        left = (1 - shut) * eased((o - .04) / .3)
+        for r in (1, 2, 3, 4):
+            then = 0. if r == 4 else eased((o - NEXT[r - 1][self.column]) / FADE + .5)
+            see(f"mouth_{r}_{self.column}", left * (1 - then))
+            left *= then
+        smile, brow, b = p.get("smile", 0.0), p.get("brow", 0.0), min(max(p.get("blink", 0.0), 0), 1)
+        add("smile", smile * li["smile"]) if smile >= 0 else add("serious", min(1, -smile / .3))
+        add("brow_up", brow) if brow >= 0 else add("brow_down", -brow)
+        if not li["half"]:
+            if b >= .5:
+                add("blink", 1.)
+        elif b < .5:
+            add("blink_half", b * 2, between(b * 2))
+        else:
+            add("blink_half", (1 - b) * 2, 1 - between(b * 2 - 1))
+            add("blink", b * 2 - 1, between(b * 2 - 1))
+        gx, gy = p.get("gazeX", 0.0), p.get("gazeY", 0.0)
+        add("gaze_right" if gx > 0 else "gaze_left", abs(gx) * (1 - b) * li["gaze"])
+        add("gaze_up" if gy > 0 else "gaze_down", abs(gy) * (1 - b) * li["gaze"])
+        return head, face, layers
+
+    def mix_before(self, p):
+        """As versions 0.4 and 0.5 did it: one picture fades into the next."""
         head, face, layers = [], [], []
 
         def turn(name, w):
@@ -104,7 +187,8 @@ class Rig:
         f = sum(self.fields[i] * w for i, w in some)[None]
         return sample(f, at[None] / self.info["frame"])[0].permute(1, 2, 0)
 
-    def draw(self, p, w=540, h=720, radius=0.0, meet=MEET):
+    def draw(self, p, w=540, h=720, radius=0.0, meet=MEET, mixed=None, box=None):
+        """[mixed]: what [mix] made of this pose in its turn; without it the pose is taken for the next one. [box]: only this piece of the portrait, in its own pixels."""
         q = self.info
         iw, ih = q["image"]
         k = min(max(w / iw, h / ih), w / (iw * (.44 if radius > 0 else .5)))
@@ -114,10 +198,12 @@ class Rig:
         hidden = max(0., ih - shown[1])
         top = hidden * .35 if OLD else max(hidden * .35, min(hidden, q["chin"] * s + ty + .05 * ih - shown[1]))
         px = torch.stack([(iw - shown[0]) * .5 + x * shown[0], top + y * shown[1]], -1)
+        if box is not None:
+            px = torch.stack([box[0] + x * (box[2] - box[0]), box[1] + y * (box[3] - box[1])], -1)
         at = (px - torch.tensor([tx, ty])) / s
         t = ((at[..., 1] - (q["chin"] - 10)) / 140).clamp(0, 1)
         at[..., 1] += p.get("breath", 0.0) * 1.5 * t * t * (3 - 2 * t)
-        head, face, layers = self.mix(p)
+        head, face, layers = mixed or self.mix(p)
         turned = at + self.field(at, head)
         sway = self.field(turned, face)
         moved = turned + sway

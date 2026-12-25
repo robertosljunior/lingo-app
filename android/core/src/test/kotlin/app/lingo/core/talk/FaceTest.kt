@@ -38,11 +38,55 @@ class FaceTest {
             if (seen.values.count { it > 0.2f } > 1) double++
         }
         println("two mouths at once in ${double * 100 / all}% of all positions")
-        assertTrue("$double of $all", double < all * 0.42)
+        // With version 0.5 it was more than a third of them.
+        assertTrue("$double of $all", double < all * 0.08)
         mix.set(Pose(mouth = Mouth(0.5f, 0f, 1f)))
         assertEquals("lips together hide the teeth", setOf("press"), mix.pictures.all().keys)
         mix.set(Pose(mouth = Mouth(0.02f, 1f, 0f)))
         assertTrue("no teeth between closed lips", mix.pictures.all().values.sum() < 0.02f)
+    }
+
+    private fun mouths(m: FaceMix, open: Float, shape: Float = 0f, press: Float = 0f): Map<String, Float> {
+        m.set(Pose(mouth = Mouth(open, shape, press)))
+        return m.pictures.all().filterKeys { it.startsWith("mouth") }
+    }
+
+    /** P0-06, found by looking at all twenty faces: pictures 514 to 516 of Leila in the scene of the lab had teeth, closed lips and teeth again. */
+    @Test
+    fun aMouthKeepsItsTeethWhileItHesitates() {
+        val seen = listOf(0.42f to 0.69f, 0.51f to 0.38f, 0.67f to 0.67f).map { (o, s) -> mouths(mix, o, s).keys.map { it.last() }.distinct() }
+        assertEquals(List(3) { listOf('2') }, seen)
+        assertEquals("a mouth that gets round is another one", setOf("mouth_2_0"), mouths(mix, 0.6f, -0.9f).keys)
+    }
+
+    /** P0-06. Lips that part have something between them from the beginning, or they look swollen; and lips that meet do not shine (Mei, picture 390; Lily, 660). */
+    @Test
+    fun lipsPartAndMeetAsOne() {
+        assertTrue(mouths(mix, 0.12f).values.sum() > 0.9f)
+        for (k in 0..20) {
+            mix.set(Pose(mouth = Mouth(0.8f, 0.2f, k / 20f)))
+            assertTrue("pressed by ${k / 20f}: ${mix.pictures.all()}", mix.pictures.all().values.sum() < 1.001f)
+        }
+    }
+
+    /** P0-06. What does not hold on a face is taken from that face, and from nobody else. */
+    @Test
+    fun aFaceGoesNoFartherThanItCan() {
+        fun of(l: Limits) = FaceMix(states, l) { states[it].startsWith("mouth") || states[it] == "press" || states[it].startsWith("blink") }
+        val wild = Pose(yaw = 1f, pitch = 1f, smile = 1f, blink = 0.3f, gazeX = 1f, mouth = Mouth(1f, 0f, 0f))
+        of(Limits(still = true)).let { it.set(wild); assertEquals(0, it.turns.count + it.moves.count + it.pictures.count) }
+        assertEquals(setOf("mouth_3_1"), mouths(of(Limits()), 1f).keys)
+        assertEquals("a smaller mouth never gets the picture of the wide one", setOf("mouth_2_1"), mouths(of(Limits(open = 0.8f)), 1f).keys)
+        assertEquals("round only halfway", setOf("mouth_2_1"), mouths(of(Limits(round = 0.5f)), 0.6f, -1f).keys)
+        // Lids that do not match halfway are open or closed, and the same movement has no picture in between.
+        for (k in 0..10) of(Limits(half = false)).let { m ->
+            m.set(Pose(blink = k / 10f))
+            assertFalse("blink_half" in m.pictures.all())
+            assertEquals(if (k >= 5) 1f else 0f, m.pictures.all()["blink"] ?: 0f, 0f)
+        }
+        val (half, whole) = of(Limits(turn = 0.5f)) to of(Limits())
+        for (m in listOf(half, whole)) m.set(Pose(yaw = 0.8f))
+        assertEquals(whole.turns.weight[0] / 2, half.turns.weight[0], 1e-4f)
     }
 
     @Test

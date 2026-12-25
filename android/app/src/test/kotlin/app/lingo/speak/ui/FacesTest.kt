@@ -64,11 +64,27 @@ class FacesTest {
             assertEquals("$id", 255, Color.alpha(r.face.getPixel((256 * s + tx).toInt(), (300 * s + ty).toInt())))
             assertEquals("$id", 0, Color.alpha(r.face.getPixel(4, 4)))
             // Every pose finds its motions and pictures.
-            val mix = FaceMix(r.info.states.map { it.name }) { r.info.states[it].patch >= 0 }
+            val mix = FaceMix(r.info.states.map { it.name }, r.info.limits) { r.info.states[it].patch >= 0 }
             mix.set(Pose(yaw = 1f, pitch = -1f, roll = 1f, smile = 0.5f, brow = 1f, blink = 0.8f, gazeX = -1f, gazeY = 1f, mouth = Mouth(0.6f, 0.5f, 0.2f)))
             assertEquals(id, 3, mix.turns.count)
-            assertTrue(id, mix.moves.count >= 9 && mix.pictures.count >= 3)
+            assertTrue(id, mix.moves.count >= 8 && mix.pictures.count >= 2)
         }
+    }
+
+    /** P0-06. Whose widest mouth has a double lip or teeth in the wrong place never gets there, and lids that do not match are never half closed. */
+    @Test
+    fun everyFaceStaysWhereItLooksRight() {
+        fun seen(id: String, p: Pose): List<String> {
+            val r = Rig.load(context, id)
+            val names = r.info.states.map { it.name }
+            val mix = FaceMix(names, r.info.limits) { r.info.states[it].patch >= 0 }.apply { set(p) }
+            return List(mix.pictures.count) { names[mix.pictures.state[it]] }
+        }
+        val wide = ids.filter { id -> seen(id, Pose(mouth = Mouth(1f, 0f, 0f))).any { it.startsWith("mouth_3") } }
+        assertEquals(ids - setOf("amina", "aoife", "arjun", "camila", "dorothy", "lily", "olivia", "tom"), wide)
+        val half = ids.filter { "blink_half" in seen(it, Pose(blink = 0.4f)) }
+        assertEquals(ids - setOf("arjun", "elena", "priya", "rohan"), half)
+        for (id in ids) assertEquals("$id closes both eyes", listOf("blink"), seen(id, Pose(blink = 1f)))
     }
 
     @Test

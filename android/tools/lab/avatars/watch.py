@@ -144,16 +144,14 @@ def far(ps):
     return out
 
 
-def crop(r, p, part):
+def crop(r, p, part, mixed=None):
     """A piece of the portrait at its own size: the head, the eyes or the mouth."""
     from PIL import Image
     s, tx, ty = r.info["toImage"]
-    w, h = r.info["image"]
-    im = r.draw(p, w, h)[0]
     x0, y0, x1, y1 = {"head": (56, 0, 456, 480), "eyes": (rect(r, "eyes", .12)), "mouth": (rect(r, "mouth", .10))}[part]
     box = [int(x0 * s + tx), int(y0 * s + ty), int(x1 * s + tx), int(y1 * s + ty)]
     size = {"head": (360, 432), "eyes": (360, 130), "mouth": (190, 152)}[part]
-    return Image.fromarray(im).crop(tuple(box)).resize(size, Image.LANCZOS)
+    return Image.fromarray(r.draw(p, box[2] - box[0], box[3] - box[1], mixed=mixed, box=box)[0]).resize(size, Image.LANCZOS)
 
 
 def rect(r, name, more):
@@ -161,7 +159,7 @@ def rect(r, name, more):
     return x - w * more, y - h * more, x + w * (1 + more), y + h * (1 + more)
 
 
-def numbers(r, ps):
+def numbers(r, ps, mixes):
     """See the head of this file."""
     import torch
     s, tx, ty = r.info["toImage"]
@@ -174,8 +172,8 @@ def numbers(r, ps):
         x0, y0, x1, y1 = rect(r, name, 0)
         return slice(max(0, int((y0 * s + ty) * k)), int((y1 * s + ty) * k)), slice(max(0, int((x0 * s + tx) * k)), int((x1 * s + tx) * k))
     pictures, bent = [], []
-    for p in ps:
-        im, (at, turned, _) = r.draw(p, wide, high)
+    for p, m in zip(ps, mixes):
+        im, (at, turned, _) = r.draw(p, wide, high, mixed=m)
         pictures.append(im)
         # Stiff things: how the area of the eyes is stretched in one direction more than in the other. Only by the turns of the head: lids and brows are meant to move.
         step = float(at[0, 1, 0] - at[0, 0, 0])
@@ -231,24 +229,28 @@ def job(a):
     def save(name, rows):
         wide = max(q.shape[1] for q in rows)
         Image.fromarray(np.vstack([np.pad(q, ((0, 0), (0, wide - q.shape[1]), (0, 0))) for q in rows])).save(os.path.join(sheets, f"{who}-{name}.jpg"), quality=88)
-    versions = [("", mine)] if also is None else [("antes ", F.Rig(os.path.join(also, who))), ("depois ", mine)]
+    versions = [("", mine)] if also is None else [("antes ", F.Rig(os.path.join(also, who), before=True)), ("depois ", mine)]
+    # Every face remembers its last mouth: all poses in their order, once.
+    mixes = {v: [v.mix(p) for p in ps] for _, v in versions}
     even = np.linspace(8, n - 2, 24).astype(int)
     if also is None:
-        cells = [title(Image.fromarray(r.draw(ps[k], 190, 232)[0]), f"{k / FPS:.1f} s {ps[k]['mood'].lower()}") for k in even]
+        cells = [title(Image.fromarray(r.draw(ps[k], 190, 232, mixed=mixes[r][k])[0]), f"{k / FPS:.1f} s {ps[k]['mood'].lower()}") for k in even]
         save("1-cena", [np.hstack(cells[q:q + 8]) for q in range(0, 24, 8)])
-    save("2-olhos", [np.hstack([title(crop(v, ps[k], "eyes"), f"{tag}{name} {k}" if i == 0 else str(k)) for i, k in enumerate(where[name][q:q + 4])]) for name in ("pisca", "pisca olhando de lado", "muda o olhar") for q in (0, 4) for tag, v in versions])
-    save("3-boca", [np.hstack([title(crop(v, ps[k], "mouth"), f"{tag}{name} {k}" if i == 0 else str(k)) for i, k in enumerate(where[name])]) for name in ("junta os labios", "boca mais aberta", "mais larga", "mais redonda", "cortada", "ri") for tag, v in versions])
+    save("2-olhos", [np.hstack([title(crop(v, ps[k], "eyes", mixes[v][k]), f"{tag}{name} {k}" if i == 0 else str(k)) for i, k in enumerate(where[name][q:q + 4])]) for name in ("pisca", "pisca olhando de lado", "muda o olhar") for q in (0, 4) for tag, v in versions])
+    save("3-boca", [np.hstack([title(crop(v, ps[k], "mouth", mixes[v][k]), f"{tag}{name} {k}" if i == 0 else str(k)) for i, k in enumerate(where[name])]) for name in ("junta os labios", "boca mais aberta", "mais larga", "mais redonda", "cortada", "ri") for tag, v in versions])
     ends = far(ps)
-    heads = [np.hstack([title(crop(v, ps[k], "head"), f"{tag}{name} q{k}") for name, k in list(ends.items())[q:q + 4]]) for q in (0, 4) for tag, v in versions]
+    heads = [np.hstack([title(crop(v, ps[k], "head", mixes[v][k]), f"{tag}{name} q{k}") for name, k in list(ends.items())[q:q + 4]]) for q in (0, 4) for tag, v in versions]
     save("4-cabeca", heads)
-    row = {"who": who, "pictures": n, **{k: (round(v, 2) if isinstance(v, float) else v) for k, v in numbers(r, ps).items()}, "moments": {k: v[0] for k, v in where.items()}}
+    def tell(v):
+        return {k: (round(q, 2) if isinstance(q, float) else q) for k, q in numbers(v, ps, mixes[v]).items()}
+    row = {"who": who, "pictures": n, **tell(mine), **({"before": tell(versions[0][1])} if also else {}), "moments": {k: v[0] for k, v in where.items()}}
     json.dump(row, open(os.path.join(sheets, who + ".json"), "w"), indent=0)
     # The whole scene with its sound, for people.
     if os.environ.get("FILM") and also is None:
         pipe = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", os.path.join(scene, who, "sound.wav"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
                                  "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-shortest", os.path.join(sheets, who + ".mp4")], stdin=subprocess.PIPE)
-        for p in ps:
-            pipe.stdin.write(r.draw(p, W, H)[0].tobytes())
+        for p, m in zip(ps, mixes[r]):
+            pipe.stdin.write(r.draw(p, W, H, mixed=m)[0].tobytes())
         pipe.stdin.close()
         assert pipe.wait() == 0
     print(who, {k: v for k, v in row.items() if k != "moments"}, flush=True)
@@ -264,8 +266,10 @@ def look(people, scene, sheets, some, also=None):
 def table(sheets):
     rows = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(sheets, "*.json")))]
     print(f"{'':9s}{'edge':>7s} {'of':12s}{'flicker':>8s} {'picture':>8s}{'bent %':>8s} {'picture':>8s}{'halo':>7s}")
-    for q in rows:
-        print(f"{q['who']:9s}{q['edge']:7.1f} {q['edge of']:12s}{q['flicker']:8.2f} {q['flicker at']:8d}{q['bent']:8.1f} {q['bent at']:8d}{q['halo']:7.1f}")
+    for row in rows:
+        for tag, q in (("antes", row.get("before")), ("depois" if "before" in row else "", row)):
+            if q:
+                print(f"{row['who']:9s}{q['edge']:7.1f} {q['edge of']:12s}{q['flicker']:8.2f} {q['flicker at']:8d}{q['bent']:8.1f} {q['bent at']:8d}{q['halo']:7.1f}  {tag}")
 
 
 if __name__ == "__main__":

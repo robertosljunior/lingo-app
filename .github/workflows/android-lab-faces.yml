@@ -5,7 +5,7 @@ name: Android lab · faces in motion
 on:
   push:
     branches: ["pos05/p0-voice-faces"]
-    paths: ["android/tools/lab/avatars/watch.py", ".github/workflows/android-lab-faces.yml"]
+    paths: ["android/tools/lab/avatars/watch.py", "android/tools/lab/avatars/film.py", ".github/workflows/android-lab-faces.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 env:
   REL: https://github.com/robertosljunior/lingo-app/releases/download
   TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
-  # The faces of 0.5.0-beta: the same moments are drawn with them, wherever a face has changed since.
+  # The faces of 0.5.0-beta: the same movement is drawn with them too.
   BEFORE: 4f060f04c31b4d75103c424e16b2ea0f932586eb
 
 jobs:
@@ -54,9 +54,7 @@ jobs:
         run: |
           FILM=1 python android/tools/lab/avatars/watch.py look android/app/src/main/assets/people scene sheets | tee sheets.txt
           git worktree add before "$BEFORE"
-          CHANGED=$(cd android/app/src/main/assets/people && for w in *; do cmp -s "$w/rig.json" "$GITHUB_WORKSPACE/before/android/app/src/main/assets/people/$w/rig.json" && cmp -s "$w/rig.bin" "$GITHUB_WORKSPACE/before/android/app/src/main/assets/people/$w/rig.bin" || echo $w; done)
-          echo "changed since 0.5.0-beta: $CHANGED"
-          if [ -n "$CHANGED" ]; then python android/tools/lab/avatars/watch.py both before/android/app/src/main/assets/people android/app/src/main/assets/people scene both $CHANGED | tee both.txt; fi
+          python android/tools/lab/avatars/watch.py both before/android/app/src/main/assets/people android/app/src/main/assets/people scene both | tee both.txt
           mkdir -p films && mv sheets/*.mp4 films/
       - uses: actions/upload-artifact@v4
         with: { name: face-sheets, path: "sheets\nsheets.txt\nboth\nboth.txt", retention-days: 60 }
