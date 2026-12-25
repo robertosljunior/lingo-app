@@ -16,6 +16,7 @@
 # Something the people can talk about beyond their lines, for the talk that is not only read (core/floor):
 # % pilot = start with one store     an idea, in the words that follow "if we"
 # %+ %- %! approve it, doubt it (=> what whoever proposed it says to that), answer any other doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
+# %^ the scene cannot do without it: when the learner says no, whoever proposed it asks once more, and they go on together
 # %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no
 # {pilot.store/one store}            what was settled, or these words as long as nothing was
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
@@ -40,6 +41,8 @@ find: a cave full of gold / a lost treasure map / a baby dragon / a secret door
 %+ house: Yes, {by}! And I make the door.
 %- house: That needs a lot of stone, {by}. => I'm fast. Very fast.
 %~ house: Okay, not that. What do you want to build, {name}?
+%^ house: Aww, {name}! But you're the best at building. We'll make it a small one.
+%^ house: You don't have to build, {name}. You can guard the door!
 %? house what: What do you want to build, {name}? => castle: +our castle ; tree house, tree: +our tree house ; tower: +our tower ; house, home: +our house ; wall: +our wall ; boat, ship: +our boat ; school: +our school
 %= house: So it's {house.what/our house}. Let's go!
 A: Okay, we are all in! {name}, can you hear us?
@@ -351,6 +354,8 @@ who: Tom / Priya / Elena / Sofia
 %+ party: I love it, {by}. If we have a surprise party, I'll do the music.
 %- party: I don't know, {by}. What if it isn't a surprise any more? => Then it's just a party. Also good.
 %~ party: Okay, no party. What can we do for the birthday, {name}?
+%^ party: Oh, come on, {name}! It's only cake and music. You'll love it.
+%^ party: Too late, {name}! I've already bought the balloons.
 %? party place: Where should we do it, {name}? => my house, my place, my flat, my home: +at your house ; park: +in the park ; beach: +at the beach ; restaurant: +at a restaurant ; garden: +in the garden ; bar, cafe: +at the cafe ; house, home: +at home
 %? party bring: What can you bring, {name}? => cake: the cake ; music, songs, playlist: the music ; drinks, juice: the drinks ; food, snacks, sandwiches, sandwich: the food ; balloons: the balloons ; games: the games
 %= party: So the party is {party.place/a secret}. Even from us.

@@ -269,6 +269,63 @@ class DirectorTest {
         assertEquals("at your house", c.ideas["party"]!!.details["place"]!!.value)
     }
 
+    /** One no does not call off what the story needs: they ask once more, and nobody says "all right" to it first. */
+    @Test
+    fun aSurprisePartyIsNotCalledOffByTheFirstNo() {
+        for ((title, id) in listOf("Festa surpresa" to "party", "O mundo de blocos" to "house")) for (seed in 1..6) {
+            val g = TestData.groups.scenes.first { it.situation.title == title }
+            val c = Call(g, g.casts.first(), seed)
+            c.open()
+            val said = c.hears("No, I don't want to do that. Let's not do it.")
+            assertTrue("$title: ${said.words()}", said.first().text in g.matters.first().pleas.map { it.replace("{name}", "Caio") })
+            assertEquals("whoever had the idea", c.ideas[id]!!.by, said.first().who!!.id)
+            assertTrue("and it stands", c.ideas[id]!!.yes)
+            assertTrue("the story goes on", said.size > 2)
+        }
+    }
+
+    /** The film has been watched and the plane is there: nobody begins again with what was open an hour ago. A learner who says little is asked for more, and that is all. */
+    @Test
+    fun nobodyDigsUpWhatIsOver() {
+        for (title in listOf("Que filme vamos ver?", "Voo atrasado")) for (seed in 1..8) {
+            val g = TestData.groups.scenes.first { it.situation.title == title }
+            val c = Call(g, g.casts.first(), seed)
+            c.open()
+            val turns = ArrayList<List<Cue>>()
+            for (a in listOf("Something funny.", "I don't know yet.", "I'm tired today.", "I like that.", "Maybe next month.", "That's fine.", "Thank you.")) if (!c.over) turns += c.hears(a)
+            val end = turns.drop(5).flatten().filter { it.who != null }
+            assertTrue("$title, $seed: ${end.words()}", end.none { it.act?.says == true || it.act == Act.INVITE })
+        }
+    }
+
+    @Test
+    fun whoeverDoesNotKnowIsNotCalledInteresting() {
+        val g = TestData.groups.scenes.first { it.situation.title == "O projeto atrasado" }
+        for (seed in 1..12) for (a in listOf("I don't know yet.", "Hmm, I'm not sure.", "I have no idea.")) {
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Caio", Random(seed), TestData.meaning)
+            t.open()
+            val first = t.answer(a).cues.first().text
+            assertFalse(first, listOf("interesting", "Good answer", "Right, got it", "agree", "nice", "the same", "All right!").any { it in first })
+        }
+    }
+
+    /** Every scene in which something is decided, with a learner who refuses it: in build/refused.txt, for whoever wants to read it. */
+    @Test
+    fun aRefusalInEveryScene() {
+        val out = StringBuilder()
+        for (g in TestData.groups.scenes.filter { it.matters.isNotEmpty() }) {
+            val c = Call(g, g.casts.first(), 1)
+            out.append("\n## ${g.situation.title}  ${g.matters.joinToString { it.id + " = " + it.what }}\n").append(c.open().words()).append('\n')
+            for (a in listOf("No, I don't want to do that. Let's not do it.", "I don't know yet.", "I'm tired today.", "I like that.", "Maybe next month.", "That's fine.", "Thank you.")) {
+                if (c.over) break
+                val said = c.hears(a).words()
+                out.append("  CAIO: $a   [${c.ideas.all.joinToString { it.id + if (it.yes) "+" else "-" }}]\n$said\n")
+            }
+        }
+        java.io.File("build/refused.txt").apply { parentFile.mkdirs() }.writeText(out.toString())
+        assertFalse("a hole", '{' in out || "[if" in out)
+    }
+
     /** "And then?" is what one says to somebody who tells a story: they go on, and nobody finds it a good question. */
     @Test
     fun whoeverTellsAStoryGoesOn() {

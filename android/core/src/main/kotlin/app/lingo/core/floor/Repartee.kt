@@ -5,6 +5,7 @@ import app.lingo.core.people.Person
 import app.lingo.core.scenario.Denial
 import app.lingo.core.scenario.Trigger
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Gist
 import app.lingo.core.voice.Intent
 import kotlin.random.Random
@@ -29,6 +30,8 @@ class Matter(
     val asks: List<Question> = emptyList(),
     /** What was decided, in one sentence. */
     val sums: List<String> = emptyList(),
+    /** The story cannot do without it: what whoever proposed it says when the learner says no. */
+    val pleas: List<String> = emptyList(),
 )
 
 /** A question for the learner that settles something, with what they may answer. */
@@ -85,9 +88,9 @@ class Repartee(
     private val written = HashMap<String, String>()
     private var doubt: String? = null
 
-    /** What somebody might say or do now that [last] has finished, the dearest wish first. */
-    fun wishes(floor: Floor, last: String): List<Wish> {
-        val idea = floor.ideas.current
+    /** What somebody might say or do now that [last] has finished, the dearest wish first. @param fresh whether they are still talking about the last idea */
+    fun wishes(floor: Floor, last: String, fresh: Boolean = true): List<Wish> {
+        val idea = floor.ideas.current.takeIf { fresh }
         val out = ArrayList<Wish>()
         val m = idea?.let { matters[it.id] }
         if (m != null) people.filter { it.id != last }.sortedByDescending { tempers(it.id).eager + random.nextFloat() * 0.3f }.forEach { out += about(m, idea, it, floor) }
@@ -119,6 +122,14 @@ class Repartee(
             // Without a sound of one's own there is still a nod.
             own + Wish(p.id, Act.LISTEN, last, strength = 0.2f)
         }
+    }
+
+    /** The learner has said no to something the story cannot do without: whoever had the idea asks once more. Null where another way was written. */
+    fun plea(floor: Floor, matter: String): Cue? {
+        val idea = floor.ideas[matter]?.takeIf { it.yes } ?: return null
+        val line = matters[matter]?.pleas?.randomOrNull(random) ?: return null
+        val who = people.firstOrNull { it.id == idea.by } ?: people.first()
+        return Cue(who, fill(line, idea, who.id), act = Act.ANSWER, intent = Intent.WELCOME)
     }
 
     /** What [who] might say about [matter] now, the written line last. */

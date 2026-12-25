@@ -157,12 +157,14 @@ class GroupTalk(
         val teller = if (directed && fact == null && echo == null && wantsMore.containsMatchIn(text)) scene.beats.getOrNull(at)?.lines?.firstOrNull { it.who in 'A'..'C' && it.marks.isEmpty() }?.let { cast.getOrNull(it.who - 'A') } else null
         if (teller == null && fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
-            return Answer(say(more))
+            // They wait for more of it: nobody begins with something else now.
+            return Answer(say(more).let { it.dropLast(1) + it.last().copy(asks = LEARNER, question = settles) })
         }
         val reaction = if (teller != null) listOf(Cue(teller, pick(goingOn))) else if (fact != null) perform(fact) else if (echo != null) perform(echo.line) else say(
             when {
                 Talk.andYou.containsMatchIn(text) -> aboutUs
                 Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted
+                words.size <= 6 && unsure.containsMatchIn(text) -> neither
                 Gist.of(heard).asks == null -> if (heard.trim().endsWith("?")) accepted else neutral
                 heard.trim().endsWith("?") || Gist.of(heard).asks == true -> asked
                 Talk.feeling(heard) == false -> sorry
@@ -289,6 +291,10 @@ class GroupTalk(
         private val glad = listOf("B: Ha, I love that!", "A: That's great! | B= Yes!", "B: Yes! Exactly!", "A: Nice one, {name}!", "B: Aww, that's lovely.")
         private val noted = listOf("A: Okay, fair enough.", "B: Really? Okay!", "A: All right, no problem.", "B: [laugh] Honest. I like that.")
         private val impressed = listOf("A: Wow, thank you for telling us all that.", "B: You explained that really well.", "A: Now I get it. {B}, you could learn something. | B: Hey!")
+
+        /** "I don't know yet." "Hmm, interesting." is what a machine says. */
+        private val unsure = Regex("^((oh|well|hmm|um|uh|sorry|no|honestly) )*(i (really )?(don't|do not) know|(i have )?no idea|(i'm |i am )?not (really |so )?sure|who knows)\\b")
+        private val neither = listOf("A: That's okay. Think about it.", "B: Me neither, {name}.", "B: That makes two of us.", "A: No problem. It's not easy to say.", "A: Fair enough. We can come back to it.")
         private val neutral = listOf("A: Okay, nice.", "A: Right, got it.", "B: Good answer.", "B: I was thinking the same.", "A: I see. {B}, did you hear that? | B: I did!", "B: Hmm, interesting.", "A: All right!", "B: I agree with {name}. | A: You always agree with {name}.")
         private val invitations = listOf("What do you think, {name}?", "And you, {name}?", "How about you, {name}?", "What would you do, {name}?", "Do you agree, {name}?")
         private val patient = listOf("B: Take your time, {name}.", "A: No hurry, {name}. What do you think?", "B: {name}, are you still there?", "A: Just a few words, {name}. Anything you like.")

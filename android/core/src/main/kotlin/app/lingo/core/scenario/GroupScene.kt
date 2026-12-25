@@ -166,7 +166,7 @@ private class MatterLines(val id: String, val what: String) {
     fun done(): Matter {
         // A doubt may bring the answer that fits it: "What if it rains? => Then we play cards."
         val doubts = lines['-'].orEmpty().map { it.split(" => ", limit = 2) }
-        return Matter(id, what, lines['+'].orEmpty(), doubts.map { it[0] }, lines['!'].orEmpty(), doubts.filter { it.size == 2 }.associate { it[0] to it[1] }, lines['~'].orEmpty(), asks, lines['='].orEmpty())
+        return Matter(id, what, lines['+'].orEmpty(), doubts.map { it[0] }, lines['!'].orEmpty(), doubts.filter { it.size == 2 }.associate { it[0] to it[1] }, lines['~'].orEmpty(), asks, lines['='].orEmpty(), lines['^'].orEmpty())
     }
 
     companion object {
@@ -176,7 +176,7 @@ private class MatterLines(val id: String, val what: String) {
             val text = l.substringAfter(':').trim()
             val m = requireNotNull(all[head[0]]) { "nobody has said what ${head[0]} is: $l" }
             if (l[1] != '?') {
-                require(l[1] in "+-!~=") { "bad line: $l" }
+                require(l[1] in "+-!~=^") { "bad line: $l" }
                 m.lines.getOrPut(l[1]) { ArrayList() } += text
                 return
             }

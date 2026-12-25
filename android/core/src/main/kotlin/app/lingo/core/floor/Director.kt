@@ -38,6 +38,9 @@ class Director(
     private var clashes = 0
     private var first = true
 
+    /** In which turn each idea was last spoken of. What was settled three turns ago is not dug up again. */
+    private val touched = HashMap<String, Int>()
+
     /** The learner was asked something in this turn already, and somebody has only added a word to it. */
     private var hasAsked = false
 
@@ -75,7 +78,8 @@ class Director(
         repeat(MOST_ADDED) {
             val l = last ?: return out
             if (hasAsked || asks(l)) return out
-            val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id)).filter { it.act != Act.WAIT }
+            val fresh = floor.ideas.current?.let { turns - (touched[it.id] ?: 0) <= 1 } == true
+            val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id, fresh)).filter { it.act != Act.WAIT }
             if (moves.isEmpty()) return out
             for (m in moves) {
                 out += play(cue(m))
@@ -93,12 +97,14 @@ class Director(
 
     fun heard(r: Reply): Heard {
         floor.on(LearnerTakes(now))
-        val moves = floor.on(LearnerAnswered(now, r), repartee.signs(LEARNER))
+        // A surprise party is not called off by the first no of one friend: the others ask once more, and the story goes on.
+        val plea = r.claims.firstNotNullOfOrNull { c -> (c as? Decides)?.takeIf { !it.yes }?.let { repartee.plea(floor, it.idea) } }
+        val moves = floor.on(LearnerAnswered(now, if (plea == null) r else r.copy(claims = emptyList())), repartee.signs(LEARNER))
         val waits = moves.any { it.act in WAITING }
         val said = moves.filter { it.act != Act.WAIT && !(it.act == Act.AGAIN) }.map(::cue).filter { it.text.isNotEmpty() || it.act?.sign == true }
         begin()
-        val skips = r.wants == Reply.Wants.SKIP
-        return Heard(said.flatMap(::play), goesOn = !waits, skips = skips)
+        r.claims.forEach { touched[it.idea] = turns }
+        return Heard((said + listOfNotNull(plea)).flatMap(::play), goesOn = !waits, skips = r.wants == Reply.Wants.SKIP || plea != null)
     }
 
     /** The learner is silent. @return null when it is not time for anything */
@@ -203,6 +209,7 @@ class Director(
         }
         now = at
         floor.heard()
+        (c.claims.map { it.idea } + listOfNotNull(written.react)).forEach { touched[it] = turns }
         last = c
         // Each question is a matter of its own, unless it is the same one put in other words.
         if (asks(c)) hasAsked = true
