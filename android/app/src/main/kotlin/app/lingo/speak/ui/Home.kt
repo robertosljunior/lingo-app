@@ -382,7 +382,8 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
     fun play(s: Situation) = scope.launch { nav.call(kit.study.call(p, s, person)) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
+        // Each part has a name. Parts come in while the page is drawn already, and without a name one of them could be drawn twice in the place of another: "Crie a sua cena" was gone.
+        item(key = "top") {
             Text("Conversar", style = T.hero, color = L.c.ink)
             Text("Quem você quer ouvir?", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
@@ -397,11 +398,11 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
             }
         }
         person?.let { id -> item(key = "who") { About(People[id], p) } }
-        if (groups.isNotEmpty()) item {
+        if (groups.isNotEmpty()) item(key = "groups") {
             Section("Em grupo")
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) { groups.forEach { g -> GroupCard(g) { nav.call(g) } } }
         }
-        item {
+        item(key = "own") {
             Panel(Modifier.padding(top = 10.dp)) {
                 Text("Crie a sua cena", style = T.heading)
                 if (hasMind) {
@@ -464,10 +465,10 @@ fun TalkScreen(p: Profile, nav: NavHostController) {
             }
         }
         if (scenes.isNotEmpty()) {
-            item { Section("As suas cenas") }
+            item(key = "mine") { Section("As suas cenas") }
             items(scenes.take(6), key = { it.id }) { r -> val s = remember(r.id) { kit.study.scene(r) }; SituationRow(s) { play(s) } }
         }
-        item {
+        item(key = "all") {
             Section("Situações")
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Choice("Todas", domain == null && !together) { domain = null; together = false }

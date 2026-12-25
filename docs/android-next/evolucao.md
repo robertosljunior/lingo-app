@@ -347,6 +347,8 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 215 | Um toque no instante em que o som de alguém abria não calava ninguém (antigo) | cala ([P3-11](pos-0.5/evidence/P3-11.md)) |
 | 216 | No grupo, a reação pronta ouvia a primeira palavra: “The mountains are cheaper than the beach” ganhava um viva à praia (antigo) | ouve o que foi escolhido ([P3-03](pos-0.5/evidence/P3-03.md)) |
 | 217 | “Can you repeat that?” podia repetir o que os outros perguntaram entre si: “Of course. Is it a dog?” (antigo) | repete o que disseram ao aluno ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 218 | Na página Conversar, “Crie a sua cena” podia sumir, com “Situações” duas vezes no lugar, quando os grupos chegavam com a página já desenhada (antigo; dois testes falharam por isso na nuvem) | cada parte da página tem o seu nome, e há um teste que conta cada uma |
+| 219 | No grupo, o app entendia ao contrário uma em cada cinco respostas a uma pergunta que decide algo: “My wife works on Friday, so Saturday” marcava a sexta | um leitor próprio para respostas, medido com frases que ninguém do código tinha visto ([P3-03](pos-0.5/evidence/P3-03.md)) |
 
 ## Entregas
 

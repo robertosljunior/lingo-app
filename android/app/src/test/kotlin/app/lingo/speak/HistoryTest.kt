@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
@@ -423,8 +424,15 @@ class HistoryTest {
     @Test
     fun aWishFindsAScene() {
         ui.show { TalkScreen(ana, rememberNavController()) }
-        // Which groups are offered above it is left to chance, and so is how much room they take: it may stand below the screen.
         wait("Em grupo")
+        // Each part of the page is there once, in whatever order they came in.
+        val parts = listOf("Quem você quer ouvir?", "Crie a sua cena", "Situações")
+        val seen = (0..5).map { i ->
+            ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToIndex(i)
+            ui.waitForIdle()
+            parts.map { ui.onAllNodes(hasText(it)).fetchSemanticsNodes().size }
+        }
+        assertEquals("$seen", listOf(1, 1, 1), parts.indices.map { k -> seen.maxOf { it[k] } })
         ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("Crie a sua cena"))
         ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performScrollTo()
         ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("reunião sobre uma entrega atrasada")
