@@ -36,11 +36,7 @@ KOTLIN = os.path.join(HERE, "..", "..", "app", "src", "main", "kotlin", "app", "
 def cast():
     """Who speaks with what, from the code of the app itself."""
     text, out = open(KOTLIN, encoding="utf8").read(), {}
-<<<<<<< HEAD
     for who, number, gain in re.findall(r'"(\w+)" to Throat\.Recording\((\d+), ([\d.]+)f[,)]', text):
-=======
-    for who, number, gain in re.findall(r'"(\w+)" to Throat\.Recording\((\d+), ([\d.]+)f[^)]*\)', text):
->>>>>>> pos05/p0-voice-faces
         out[who] = {"kind": "pocket", "number": int(number), "gain": float(gain)}
     for who, pack, sid, rest in re.findall(r'"(\w+)" to Throat\.Speaker\(Pack\.(\w+), (\d+)([^)]*)\)', text):
         v = dict(re.findall(r"(\w+) = ([\d.]+)f", rest))
