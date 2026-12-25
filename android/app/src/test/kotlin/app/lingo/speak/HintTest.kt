@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
+import app.lingo.core.learning.Elsewhere
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
@@ -34,6 +35,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -124,6 +126,27 @@ class HintTest {
         oneHint(say)
         assertTrue("a piece of the sentence with the word in it: ${texts()}", ui.onAllNodes(hasContentDescription("Ouvir só", substring = true)).fetchSemanticsNodes().any { n -> "shop" in n.config[SemanticsProperties.ContentDescription].joinToString() })
         ui.shot("dica-som")
+    }
+
+    /** It came out in the end. Whether it was learned shows in a sentence that nobody has trained (P1-08). */
+    @Test
+    fun aSoundThatCameOutIsAskedForInAnotherSentence() {
+        open(Said(PICK, 82, cut = setOf("shop")), Said(PICK, 95))
+        ui.waitForIdle()
+        speak()
+        wait("excelente")
+        // It is looked for among thousands of sentences meanwhile, which nobody sees.
+        val shop = assessed(kit, PICK, 82, setOf("shop"))
+        runBlocking { repeat(3) { kit.study.elsewhere(ana, Elsewhere.told(shop, shop.words.indexOfFirst { it.word == "shop" })!!) } }
+        ui.waitForIdle()
+        ui.onNodeWithText("Seguir").performClick()
+        ui.waitUntil(20_000) { seen("Esse som saiu!") || seen("Saiu! O mesmo som") }
+        // The page draws the sentence with its strong words and its breaths, so it is found by what it means.
+        val bank = kit.knowledge.sentences.sentences.groupBy { it.portuguese }
+        val new = texts().mapNotNull { bank[it] }.firstOrNull()
+        assertNotNull("a sentence of the bank, with its translation: ${texts()}", new)
+        assertTrue(new!!.none { it.english == PICK } && !seen("They walk home together."))
+        ui.shot("dica-em-outra-frase")
     }
 
     @Test

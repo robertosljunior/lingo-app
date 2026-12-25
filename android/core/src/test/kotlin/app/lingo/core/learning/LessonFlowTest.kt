@@ -38,6 +38,30 @@ class LessonFlowTest {
         return seen to f
     }
 
+    /** A sound that came out after something was told about it is asked for in a sentence nobody has trained: twice in a lesson, and only when it did come out. */
+    @Test
+    fun whatWasMendedIsAskedForElsewhere() {
+        val new = TestData.bank.sentences.filter { it.words in 5..8 }.take(4)
+        val m = LearningModule("snd.th-1", "snd.th", "TH", "", emptyList(), List(5) { Step(StepKind.SAY_SENTENCE, "This is the sentence number $it here.", sentenceId = 90_000 + it) } + Step(StepKind.MINI_CALL, "call"), 2, 1)
+        for (seed in 0 until 20) {
+            val f = LessonFlow(m, speech, Random(seed))
+            assertTrue("not mended yet", f.next(StepResult(60, listOf("this"), elsewhere = new[0]))!!.text != new[0].english)
+            val g = LessonFlow(m, speech, Random(seed))
+            val asked = ArrayList<Step>()
+            var i = 0
+            while (g.current?.kind == StepKind.SAY_SENTENCE || g.current?.kind == StepKind.LINKED) {
+                val s = g.next(StepResult(92, elsewhere = new[i++ % 4])) ?: break
+                if (s.sentenceId == new[(i - 1) % 4].id) {
+                    asked += s
+                    assertEquals(new[(i - 1) % 4].portuguese, s.translation)
+                    assertTrue("the learner is told why: ${g.remark}", "som" in g.remark!!)
+                }
+            }
+            assertEquals("twice in a lesson", 2, asked.size)
+            assertTrue("and what was said there is no longer new", g.sentencesSaid.containsAll(asked.map { it.sentenceId!! }))
+        }
+    }
+
     @Test
     fun lessonsAreMostlySentencesAndTalk() {
         var words = 0

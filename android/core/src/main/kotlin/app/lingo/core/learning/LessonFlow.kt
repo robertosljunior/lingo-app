@@ -1,5 +1,6 @@
 package app.lingo.core.learning
 
+import app.lingo.core.content.BankSentence
 import app.lingo.core.speech.ConnectedSpeech
 import java.util.IdentityHashMap
 import kotlin.random.Random
@@ -22,6 +23,8 @@ data class StepResult(
     val read: Boolean = false,
     /** Something was heard well, and it was another sentence. */
     val other: Boolean = false,
+    /** Something was told about a sound, and then it came out: a sentence with the same sound that this learner has not met, see [Elsewhere]. */
+    val elsewhere: BankSentence? = null,
 )
 
 /**
@@ -38,6 +41,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private val used = HashSet<String>()
     private var added = 0
     private var climbed = false
+    private var moved = 0
     private var finished = 0
     private val practised = LinkedHashSet<Int>()
 
@@ -140,6 +144,13 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         if (score >= GOOD) {
             wins++
             struggles = 0
+            // What only comes out in the sentence it was trained with was not learned: the same sound once more, where nobody has trained it.
+            r.elsewhere?.takeIf { moved < MOST_MOVED && room() }?.let { e ->
+                moved++
+                add(Step(StepKind.SAY_SENTENCE, e.english, translation = e.portuguese, focus = s.focus, sentenceId = e.id))
+                remark = pick("Esse som saiu! Agora numa frase nova.", "Saiu! O mesmo som, em outra frase.")
+                return
+            }
             // Going well: skip the small steps that were planned as help.
             if (wins >= 2) {
                 val easy = ahead.firstOrNull()?.takeIf { it.kind == StepKind.WORDS || it.kind == StepKind.CHUNK }
@@ -251,6 +262,9 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         const val HARD = 52
         private const val MAX_TRIES = 2
         private const val MAX_EXTRA = 9
+
+        /** So many times in a lesson a sound that was mended is asked for in another sentence. */
+        private const val MOST_MOVED = 2
 
         /** More of them would turn another day into homework. */
         private const val MOST_OWED = 3
