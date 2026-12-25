@@ -19,8 +19,9 @@ Who teaches
 
 The rules, written before the first trial
   1. Nobody is judged by a network that heard them, nor, among the marked and the readers, by one that heard the sentence from somebody else: everybody
-     there reads the same sentences.
-  2. Same price. Within each difficulty the new judge may not raise more false alarms than today's: not among the fine sounds of the teachers' learners, not
+     there reads the same sentences. What the archive reads teaches nobody.
+  2. Same price. Today's judge is the one whose two unfair habits were mended (accents.py, rule 5): nothing is won by keeping their false alarms.
+     Within each difficulty the new judge may not raise more false alarms than today's: not among the fine sounds of the teachers' learners, not
      among those of the marked, not among readers, natives or voices, each by itself. For the last three one in a thousand is as few as can be counted.
   3. The best trial finds most, the mean of teachers, marked and voices. Between two that differ by less than one point the simpler one goes on.
   4. A difficulty goes on to the exam when the mean of the truths with 20 cases or more is above today's with an interval of 95% (drawing people) above zero
@@ -69,11 +70,12 @@ MODES = ("one", "kin", "free")
 # ---------------------------------------------------------------------------------- who stands where
 
 def readers(folder, teach, exam):
-    """A reader teaches only if their synthetic voice does, and sits the exam only if that voice is kept for it: the others stay out."""
+    """A reader teaches only if their synthetic voice does, and sits the exam only if that voice is kept for it: the others stay out. The first five sentences
+    are the paragraph that everybody in the archive reads, and teach nobody."""
     for part, out in (("teach", teach), ("exam", exam)):
         os.makedirs(out, exist_ok=True)
         with open(os.path.join(folder, "list.jsonl"), encoding="utf8") as f:
-            rows = [r for r in map(json.loads, f) if A.half(r["who"]) == part]
+            rows = [r for r in map(json.loads, f) if A.half(r["who"]) == part and (part == "exam" or r["line"] > 5)]
         ids = {r["id"] for r in rows}
         with open(os.path.join(out, "list.jsonl"), "w", encoding="utf8") as f:
             f.writelines(json.dumps({**r, "part": part}) + "\n" for r in rows)

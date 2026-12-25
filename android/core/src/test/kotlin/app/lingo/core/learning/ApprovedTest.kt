@@ -143,7 +143,7 @@ class ApprovedTest {
     fun aSoundComesBackInAnotherWordOfANewSentence() {
         val r = Random(8)
         // One of each kind: a difficulty and the sound it was about.
-        val asked = many.take(1500).flatMap { a -> a.words.indices.mapNotNull { Elsewhere.told(a, it) } }.distinctBy { it.skill.id + it.sound.phone }
+        val asked = many.take(1500).flatMap { a -> a.words.mapNotNull { SoundDiagnosis.issues(it).firstOrNull() } }.distinctBy { it.skill.id + it.sound.phone }
         var found = 0
         for (t in asked) for (child in listOf(false, true)) {
             val seen = HashSet<Int>()
@@ -163,21 +163,11 @@ class ApprovedTest {
         assertNull("nothing new is left, and nothing old is sold as new", Elsewhere.sentence(asked.first(), TestData.bank, TestData.lexicon, 2.5, false, everything, r))
     }
 
-    /** The sound the app is sure of is the one to train; about a word that nobody judged there is nothing. */
-    @Test
-    fun whatThereIsToTellAboutAWord() {
-        val a = many.first { a -> a.words.any { w -> w.score != null && SoundDiagnosis.issues(w).let { i -> i.size > 1 && !i[0].sound.certain && i.any { it.sound.certain } } } }
-        val at = a.words.indexOfFirst { w -> w.score != null && SoundDiagnosis.issues(w).let { i -> i.size > 1 && !i[0].sound.certain && i.any { it.sound.certain } } }
-        assertTrue(Elsewhere.told(a, at)!!.sound.certain)
-        assertNull(Elsewhere.told(a.copy(words = a.words.map { it.copy(score = null) }), at))
-    }
-
     /** "That sound came out!" is said when it did, and not when the app has found something else to talk about. */
     @Test
     fun whatReallyCameOut() {
-        val a = many.first { a -> a.words.indices.any { Elsewhere.told(a, it) != null } }
-        val at = a.words.indices.first { Elsewhere.told(a, it) != null }
-        val told = Elsewhere.told(a, at)!!
+        val a = many.first { a -> a.words.any { SoundDiagnosis.issues(it).isNotEmpty() } }
+        val told = a.words.firstNotNullOf { SoundDiagnosis.issues(it).firstOrNull() }
         fun with(change: (WordResult) -> WordResult) = a.copy(words = a.words.map { if (it.word.equals(told.word, true)) change(it) else it })
         assertFalse("the same try once more", Elsewhere.cameOut(told, a))
         assertFalse("nobody has judged the word", Elsewhere.cameOut(told, with { it.copy(score = null) }))

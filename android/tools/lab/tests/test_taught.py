@@ -108,15 +108,23 @@ class Taught(unittest.TestCase):
         src = folder(os.path.join(self.dir.name, "all"), "vctk", "vctk", [teach[0], exam[0], next(v for v in R.VOICES if A.half(v) is None)], np.random.default_rng(1), 0, "all")
         a, b = os.path.join(self.dir.name, "t"), os.path.join(self.dir.name, "e")
         T.readers(src, a, b)
+        with open(os.path.join(a, "list.jsonl")) as f, open(os.path.join(b, "list.jsonl")) as g:
+            self.assertLess(5, min(json.loads(l)["line"] for l in f), "the paragraph of the archive teaches nobody")
+            self.assertGreaterEqual(5, min(json.loads(l)["line"] for l in g))
         self.assertEqual({f"vctk {teach[0]}"}, {i.person for i in R.permitted([a])[0]})
         with self.assertRaises(R.Refused):
             R.permitted([b])
 
     def exam_after(self, planted):
-        """The whole way: sound by sound, the network with its limits, and one look at people who taught nothing."""
+        """The whole way: sound by sound, the network with its limits, and one look at people who taught nothing. Here every sound goes on: whether the
+        rule lets it hangs on a handful of false alarms, so small is this world."""
         fold, at = self.everybody(planted), lambda name: os.path.join(self.dir.name, name)
         T.families(at("families.json"), "both 7, kin", fold)
-        T.teach(at("head"), "both 7, kin", at("families.json"), fold)
+        with open(at("families.json")) as f:
+            self.each = json.load(f)
+        with open(at("all.json"), "w") as f:
+            json.dump({"goes on": list(self.each["families"])}, f)
+        T.teach(at("head"), "both 7, kin", at("all.json"), fold)
         rng, h = np.random.default_rng(8), at("exam")
         T.exam(at("exam.json"), at("head"), [folder(h, "archive", "archive", [f"portuguese{n}" for n in range(20)], rng, planted, "all"), folder(h, "home", "at home", [f"english{n}" for n in range(12)], rng, planted, "all"),
                                              folder(h, "learners", "learner", [f"9{n:03d}" for n in range(12)], rng, planted, "test"), folder(h, "clean", "native", [str(9000 + n) for n in range(8)], rng, planted, "test-clean")])
@@ -125,8 +133,8 @@ class Taught(unittest.TestCase):
 
     def test_what_helps_passes_the_exam_and_carries_the_licences(self):
         r, rule = self.exam_after(1.0)
-        self.assertTrue(r["passes"])
-        self.assertLessEqual(set(r["passes"]), set(rule["goes on"]), "what did not go on is only looked at")
+        self.assertEqual(["snd.ih_iy", "snd.sk", "snd.th"], sorted(r["passes"]))
+        self.assertGreater(min(v["points"][1] for v in self.each["families"].values()), 50, "and each was seen to help before")
         (today, new, went, mixed), (paid, pays, *_) = r["groups"]["Brazil"]["found %"], r["groups"]["natives, England"]["false %"]
         self.assertGreater(mixed, today + 20)
         self.assertLess(pays, paid + 1.5)
@@ -136,6 +144,7 @@ class Taught(unittest.TestCase):
     def test_what_does_not_help_does_not_pass(self):
         r, _ = self.exam_after(0.0)
         self.assertEqual([], r["passes"])
+        self.assertEqual([], self.each["goes on"])
 
     def test_a_lower_price_finds_less_and_costs_less(self):
         h = T.Heard(self.everybody(.5))
