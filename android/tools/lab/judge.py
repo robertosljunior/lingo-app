@@ -305,10 +305,6 @@ def group_of(item):
     return g + (", in a room" if item.get("style") == "room" and k != "swap" else "") + (", words of the recogniser" if item.get("heard") else "")
 
 
-def norm(t):
-    return re.sub(r"[^a-z' ]+", " ", t.lower().replace("’", "'")).split()
-
-
 def usual(folders):
     """How often natives of the archive were written with another sound at a place: that is no mistake, and nobody is told so."""
     n, seen = collections.Counter(), collections.defaultdict(collections.Counter)
@@ -328,7 +324,7 @@ VOICELESS, VOICED = "0325 030a".split(), ["032c"]
 def cases(item, row, at_home):
     """One line for every sound that should have been said: what became of it, and what the judge made of it."""
     g, who = group_of(item), item.get("who", "?")
-    ref = norm(item.get("ref", item["text"]))
+    ref = [re.sub(r"[^a-z']", "", w) for w in item.get("ref", item["text"]).lower().split()]
     if item["kind"] == "native":
         truth = None
     else:

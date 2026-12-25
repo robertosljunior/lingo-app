@@ -8,8 +8,13 @@ import kotlin.math.roundToInt
 /** Phone positions of a sentence as actually matched, kept for replay and melody comparison. */
 class AlignedSentence(val sounds: List<Sound>, val wordOf: IntArray, val spans: List<FrameSpan>, val frameMs: Double)
 
-/** Outcome of an assessment together with the alignment behind it. */
-class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?)
+/**
+ * Outcome of an assessment together with the alignment behind it.
+ *
+ * @param signs what each sound was marked by, one row for each sound of the alignment, see [ScoringFeatures]: whoever judges the same speech in
+ *   another way begins with the same numbers
+ */
+class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?, val signs: Array<FloatArray>? = null)
 
 /**
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
@@ -115,7 +120,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             modelVersion = version,
             normal = if (strictness == Strictness.ADVANCED) marks(Strictness.NORMAL) else null,
         )
-        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs))
+        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows)
     }
 
     /** Keeps, for every word, the accepted pronunciation that fits the audio best. */

@@ -43,6 +43,13 @@ object SoundDiagnosis {
         return id?.let { Skills["snd.$it"] } ?: Skills.forPhone.getValue(s.phone)
     }
 
+    /**
+     * The difficulty that sound [i] belongs to by what it is and where it stands, whatever became of it. What only shows once it went wrong, such as
+     * the vowel of "eschool" or the Z of "znow", has a name of its own then, see [skillFor].
+     */
+    fun difficulty(word: WordResult, i: Int): Skill =
+        skillFor(word.copy(sounds = word.sounds.mapIndexed { k, s -> if (k == i) s.copy(verdict = SoundVerdict.WRONG, heardAs = null, extraVowel = null) else s }), i)!!
+
     private val ownEnding = setOf(Phone.M, Phone.N, Phone.NG, Phone.L)
 
     private fun isEdEnding(word: WordResult, i: Int): Boolean {
