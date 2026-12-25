@@ -57,15 +57,19 @@ class Thinking(unittest.TestCase):
         with open(os.path.join(folder, "list.jsonl"), "w") as f:
             f.write(json.dumps({"id": "a", "text": "I kept the big key at", "kind": "talk", "what": "uh, silence", "tongue": "English", "at": 1, "uh": "uh", "length": 300, "who": "x"}) + "\n")
         with open(os.path.join(folder, "heard.jsonl"), "w") as f:
+            word = lambda w, n, little=False, said=(), **more: {"w": w, "sounds": sounds(n), "little": little, "said": list(said), **more}  # noqa: E731
             f.write(json.dumps({"id": "a", "words": [
-                {"w": "i", "sounds": sounds(1)}, {"w": "kept", "sounds": sounds(4), "lasts": ["3 AH 60 260 400"]}, {"w": "the", "sounds": sounds(2)}, {"w": "big", "sounds": sounds(3), "lasts": ["2 IY 60 80 60"]},
-                {"w": "key", "sounds": sounds(2)}, {"w": "at", "sounds": sounds(2), "lasts": ["1 AH 60 50 60"]}]}) + "\n")
+                word("i", 1, True, ["snd.glide!"]), word("kept", 4, lasts=["3 AH 60 260 400"]), word("the", 2, True, ["snd.dh"]), word("big", 3, said=["snd.sk"], lasts=["2 IY 60 80 60"]),
+                word("key", 2, said=["snd.sk!"]), word("at", 2, True, ["snd.uh"], lasts=["1 AH 60 50 60"])]}) + "\n")
         out = os.path.join(self.dir.name, "out.json")
         T.read(out, [folder])
         with open(out) as f:
-            r = json.load(f)["uh, silence, natives"]
+            whole = json.load(f)
+        r = whole["uh, silence, natives"]
         self.assertEqual((1, 0.0, 100.0), (r["places"], r["told %"]["200"], r["told %"]["300"]), "the uh was held for 260 ms")
         self.assertEqual({"after a word": [260] * 5}, r["held"], "what follows another word, or the cut, is another matter")
+        b = whole["words told about"]["talking, natives"]
+        self.assertEqual((4, 75.0, 50.0, 25.0), (b["words"], *(b[k][0] for k in ("as judged", "little words only when sure", "all words only when sure"))), "the, big and key; the first and the last word were cut")
 
     def test_the_length_is_asked_only_where_it_tells_something(self):
         long = lambda place, vowel: T.suspects({"sounds": ["S 90 GOOD -", "K 90 GOOD -"], "lasts": [f"{place} {vowel} 60 400 60"]})[0]  # noqa: E731

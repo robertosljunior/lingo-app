@@ -290,7 +290,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
         val heard = all.text
         if (target == null) {
             val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
-            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.knowledge.approved.told(kit.senses.judge(heard, pcm, who), Setting.CONVERSATION), grammar, null, clear = all.sure.isEmpty() || all.certainty >= Heard.CLEAR)
+            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.knowledge.inTalk(kit.senses.judge(heard, pcm, who)), grammar, null, clear = all.sure.isEmpty() || all.certainty >= Heard.CLEAR)
         }
         val c = SpokenAnswer.compare(target, heard, key, place)
         if (c.matched < 0.34 && target.contains(' ')) {

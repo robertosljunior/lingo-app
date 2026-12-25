@@ -9,7 +9,8 @@ vowel after "kept" is wrong. "I kept-i the key" is another matter: that vowel is
 The notes are ami_public_manual_1.6.2.zip (or ami_manual_1.6.1.tar.gz of openslr.org/16): every word and every "uh" with its beginning and its end. The
 sound is huggingface.co/datasets/edinburghcstr/ami, the same corpus cut into utterances, each speaker with a microphone of their own. Both CC BY 4.0.
 
-Four kinds of pieces: an "uh" before a silence, an "uh" that runs into the next word, a silence without an "uh", and plain words.
+Four kinds of pieces: an "uh" before a silence, an "uh" that runs into the next word, a silence without an "uh", and plain words. And because natives talk
+there: of how many of their words would the app tell them something, and of how many when natives read?
 """
 from __future__ import annotations
 
@@ -170,10 +171,38 @@ def told(s, limit):
     return s.near < 1000 * PAUSE and (s.before or s.vowel not in ("AH", "EH") or s.held < limit)
 
 
+def interval(part, whole, who, draws=2000):
+    """Share in percent with its interval of 95%, drawing people."""
+    people, back = np.unique(who, return_inverse=True)
+    a, b = np.bincount(back, part, len(people)), np.bincount(back, whole, len(people))
+    w = np.random.default_rng(0).multinomial(len(people), np.full(len(people), 1 / len(people)), draws)
+    return [round(100 * float(x), 2) for x in (a.sum() / b.sum(), *np.quantile((w @ a) / np.maximum(w @ b, 1), (.025, .975)))]
+
+
+def blamed(rows, res):
+    """Of how many words somebody would be told something: as the judge has it, without what is said in passing (InPassing.kt), and only where it is sure."""
+    rules = {"as judged": lambda w, s: True, "little words only when sure": lambda w, s: s.endswith("!") or not w["little"], "all words only when sure": lambda w, s: s.endswith("!")}
+    some = collections.defaultdict(list)
+    for item, row in rows:
+        if row.get("why") or item.get("child") or item["kind"] == "learner":
+            continue
+        talk = item["kind"] == "talk"
+        group = ("talking, " + ("natives" if item["tongue"] == "English" else "others")) if talk else "reading, natives"
+        for w in row["words"][1:-1] if talk else row["words"]:  # the cut goes through the neighbours of a piece
+            some[group].append((item["who"], *(any(rule(w, s) for s in w["said"]) for rule in rules.values())))
+    print("\nof each hundred words, about how many something would be told:")
+    for group, words in sorted(some.items()):
+        who, ones = np.array([w[0] for w in words]), np.ones(len(words))
+        r = {name: interval(np.array([w[k + 1] for w in words], float), ones, who) for k, name in enumerate(rules)}
+        res["words told about"] = {**res.get("words told about", {}), group: {"words": len(words), "people": len(set(who)), **r}}
+        print(f"{group:20s} {len(words):6d} words of {len(set(who)):3d} people: " + ", ".join(f"{name} {v[0]} [{v[1]} to {v[2]}]" for name, v in r.items()))
+
+
 def read(out, folders):
-    groups, vowels, res = collections.defaultdict(list), collections.defaultdict(list), {}
+    groups, vowels, res, every = collections.defaultdict(list), collections.defaultdict(list), {}, []
     for f in folders:
         for item, row in wanted(f):
+            every.append((item, row))
             kind = {"learner": "read aloud by " + ("children" if item.get("child") else "adults"), "native": "read aloud by natives"}.get(item["kind"]) or item["what"] + (", natives" if item["tongue"] == "English" else ", others")
             if row.get("why"):
                 groups[kind].append((item, None, []))
@@ -205,6 +234,7 @@ def read(out, folders):
     if len(pairs) > 2:
         a = np.array(pairs, float)
         print(f"{len(a)} of them; median {np.median(a[:, 0]):.0f} and {np.median(a[:, 1]):.0f} ms, correlation {np.corrcoef(a.T)[0, 1]:.2f}")
+    blamed(every, res)
     with open(out, "w", encoding="utf8", newline="\n") as f:
         json.dump(res, f, indent=1)
 

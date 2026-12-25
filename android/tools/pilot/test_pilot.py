@@ -84,8 +84,8 @@ class Rehearsal(unittest.TestCase):
             for k, text in enumerate(FREE):
                 P.bring(self.pilot, who, f"B{k + 1:02d}", wav, text)
 
-    def play(self, errors=.3, slip=.03, finds=.8, invents=.02, seed=1):
-        """Throws the dice: what everybody really said, what two people and a third heard, and what the app made of it."""
+    def play(self, errors=.3, slip=.03, finds=.8, invents=.02, seed=1, second=()):
+        """Throws the dice: what everybody really said, what two people and a third heard, and what the app made of it. [second]: where another judge has a say, who finds everything."""
         rng, self.truth, rows = random.Random(seed), {}, []
         for t in self.pilot.pieces:
             words, asked, links = P.questions(t["text"])
@@ -102,19 +102,22 @@ class Rehearsal(unittest.TestCase):
                 self.assertIsNone(P.keep(self.pilot, who, heard(slip)))
             said = []
             for k, w in enumerate(words):
-                s, added = [], []
+                s, added, other = [], [], []
+                mine = {int(q["id"].split(".")[1]) for q in asked if q["word"] == k and q["family"] in second}
                 for i, (p, _) in enumerate(P.sounds(w)):
                     a = real.get(f"{k}.{i}", "certo")
                     marked = rng.random() < (finds if a in ("trocado", "faltou") else invents)
                     if a == "vogal" and rng.random() < finds:
                         added.append(f"{i} AFTER")
                     s.append(f"{P.MERGE.get(p, p)} {30 if marked else 95} {'WRONG!' if marked else 'GOOD'} -")
+                    if i in mine:
+                        other.append(f"{i} {'marked' if a in ('trocado', 'faltou') else 'fine'}")
                 touch = border.get(str(k))
-                said.append({"w": w, "sounds": s, "added": added, "link": None if touch is None else "APART" if rng.random() < (.9 if touch == "pausa" else .01) else "JOINED"})
+                said.append({"w": w, "sounds": s, "added": added, **({"second": other} if other else {}), "link": None if touch is None else "APART" if rng.random() < (.9 if touch == "pausa" else .01) else "JOINED"})
             # At one border of each sentence the words cannot touch: the app says nothing there, and nobody may blame it.
             mute = rng.choice(links)
             said[mute]["link"] = None
-            rows.append({"id": t["code"], "links": [k for k in links if k != mute], **({"words": said} if rng.random() > .02 else {"why": "NOISY"})})
+            rows.append({"id": t["code"], "links": [k for k in links if k != mute], **({"second": list(second)} if second else {}), **({"words": said} if rng.random() > .02 else {"why": "NOISY"})})
         # The third one knows the truth.
         for t, s, l, *_ in P.disputes(self.pilot):
             real, border = self.truth[t["code"]]
@@ -136,6 +139,7 @@ class Rehearsal(unittest.TestCase):
 
         t, printed = quietly(P.exam, self.pilot, self.heard, JUDGE)
         print(printed)
+        self.assertNotIn("/2", printed, "nobody else was asked")
         ship = t["snd.ih_iy A"]
         self.assertEqual("passa", ship["verdict"], ship)
         self.assertGreaterEqual(ship["kappa"], .8)
@@ -193,6 +197,45 @@ class Rehearsal(unittest.TestCase):
         left = [f for d, _, fs in os.walk(self.home) for f in fs]
         self.assertEqual(sorted(["PILOTO.json", "pessoas.json", "trechos.jsonl", "diario.txt"]), sorted(left))
         self.assertTrue(all(v == {"removed": "2027-05-30"} or v == {"removed": "2027-03-01"} for v in self.again().people.values()))
+
+    def test_the_second_judge_sits_the_same_exam(self):
+        """There is one exam, and both judges sit it: the one that decides and the one that only counts (P1-06), each in rows of its own."""
+        self.cast()
+        self.play(second=("snd.ih_iy", "snd.r"))
+        t, printed = quietly(P.exam, self.pilot, self.heard, JUDGE)
+        one, two = t["snd.ih_iy A"], t["snd.ih_iy/2 A"]
+        self.assertEqual((one["cases"], one["wrong"], one["kappa"]), (two["cases"], two["wrong"], two["kappa"]), "the same recordings and the same ears")
+        self.assertAlmostEqual(80, one["found"][0], delta=12)
+        self.assertGreater(two["found"][0], one["found"][0] + 5, "it misses only what the app refused to judge")
+        self.assertLess(two["false"][0], one["false"][0])
+        self.assertIn("snd.r/2 A", t)
+        self.assertEqual({"snd.ih_iy/2", "snd.r/2"}, {k.split()[0] for k in t if "/2" in k}, "it has no say anywhere else")
+        self.assertIn("| snd.ih_iy/2 | leitura | 10 |", printed)
+        self.assertIn("segundo juiz", printed)
+
+    def test_a_word_without_a_score_was_not_judged(self):
+        """In free talk the app keeps quiet about little words that everybody blurs. That is no answer, neither a right nor a wrong one."""
+        self.cast(exam=1, tune=0)
+        self.play(errors=0, slip=0, invents=0)
+        with open(self.heard) as f:
+            rows = [json.loads(l) for l in f]
+        before = quietly(P.table, self.pilot, self.heard, "exam")[0]["snd.nasal_end B"]
+        quieted = 0
+        for r in rows:
+            for w in r.get("words", []):
+                if w["w"] == "in":
+                    w["score"], quieted = None, quieted + 1
+                elif w["w"] == "is":
+                    w["score"] = 90
+        with open(self.heard, "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+        after = quietly(P.table, self.pilot, self.heard, "exam")[0]["snd.nasal_end B"]
+        self.assertEqual(before["cases"], after["cases"], "it is still asked about")
+        self.assertEqual(before["without an answer"] + sum(w["w"] == "in" for r in rows for w in r.get("words", []) if self.track(r["id"]) == "B"), after["without an answer"])
+        self.assertTrue(quieted)
+
+    def track(self, code):
+        return next(t["track"] for t in self.pilot.pieces if t["code"] == code)
 
     def test_no_exam_before_everything_is_there(self):
         self.cast(exam=3, tune=1)
@@ -382,7 +425,7 @@ class WithTheApp(unittest.TestCase):
                 out, _ = quietly(P.export, p, "exam")
                 heard = os.path.join(out, "heard.jsonl")
                 assets = os.path.join(android, "app", "src", "main", "assets")
-                subprocess.run(["java", "-Dlingo.assets=" + assets, "-cp", os.path.join(os.environ["BENCH"], "*"), "app.lingo.core.bench.Bench", os.environ["PHONES"], os.path.join(assets, "habits.json"), os.path.join(out, "list.jsonl"), heard], check=True)
+                subprocess.run(["java", "-Dlingo.assets=" + assets, "-cp", os.path.join(os.environ["BENCH"], "*"), "app.lingo.core.bench.Bench", os.environ["PHONES"], os.path.join(assets, "habits.json"), os.path.join(out, "list.jsonl"), heard, "-", os.path.join(assets, "inner")], check=True)
                 told = P.told(p, heard, "exam")
                 by = {t["item"]: (told[t["code"]], P.questions(t["text"])[1]) for t in p.pieces}
 
@@ -394,6 +437,12 @@ class WithTheApp(unittest.TestCase):
                 self.assertFalse(any(marks("B03", "snd.extra_vowel", "grew") + [x["grew"] for x in by["B03"][0]["sounds"].values()]))
                 self.assertTrue(any(x["grew"] for x in by["B04"][0]["sounds"].values()), "“eschool” is marked")
                 self.assertFalse(any(x["judged"] for x in by["B06"][0]["sounds"].values()), "another sentence was said: nothing is judged")
+                # The second judge has a say in two difficulties and in nothing else, and no word of these begins with an R. Both are asked about the same sounds.
+                twice = [(q["family"], said["sounds"][q["id"]]) for said, asked in by.values() for q in asked if "second" in said["sounds"][q["id"]]]
+                self.assertEqual({"snd.ih_iy"}, {f for f, _ in twice})
+                self.assertEqual(sum(q["family"] == "snd.ih_iy" for _, asked in by.values() for q in asked), len(twice), "also in the sentence that was refused")
+                self.assertTrue(any(s["second"]["judged"] for _, s in twice))
+                self.assertFalse(any(x.get("second", {}).get("judged") for x in by["B06"][0]["sounds"].values()))
                 links = [x for said, _ in by.values() for x in said["links"].values() if x["asked"]]
                 self.assertTrue(links and any(x["judged"] for x in links))
                 # Everybody who listens hears a good sentence: whatever the app marks is a false alarm, and the table says so.

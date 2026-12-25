@@ -63,5 +63,6 @@ jobs:
           echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
           echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
           (cd android && ./gradlew :core:bench --console=plain)
-          curl -fsSL --retry 5 -o phone.onnx https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx
-      - run: export BENCH=$PWD/android/core/build/bench PHONES=$PWD/phone.onnx; cd android/tools/pilot && python -m unittest -v -k WithTheApp test_pilot
+          curl -fsSL --retry 5 -o phone-en.int8.onnx https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx
+          gunzip -c android/app/src/main/assets/inner/phone-en.int8.slim > phone-en.int8.inner.slim.onnx
+      - run: export BENCH=$PWD/android/core/build/bench PHONES=$PWD/phone-en.int8.inner.slim.onnx; cd android/tools/pilot && python -m unittest -v -k WithTheApp test_pilot

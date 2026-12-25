@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import app.lingo.core.TestData
 import app.lingo.core.content.Decency
+import app.lingo.core.learning.InPassing
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Breaths
@@ -54,6 +55,8 @@ object Bench {
     /** @param heard the text is what the recogniser wrote, as on a call, and goes through the same hands as there */
     @Serializable
     private class Item(val id: String, val wav: String, val text: String, val child: Boolean = false, val kind: String = "", val good: Boolean = false, val heard: Boolean = false,
+        /** Free talk: what the app keeps quiet about there is not told here either, see [InPassing]. Such a word has no score. */
+        val talk: Boolean = false,
         /** Share of the sounds whose numbers are kept; the one that was changed on purpose, [place] of [word], always is. */
         val keep: Double = 1.0, val word: Int = -1, val place: Int = -1,
     )
@@ -76,6 +79,8 @@ object Bench {
         val lasts: List<String>? = null,
         /** Which accepted way of saying the word was taken, when it was not the one of the dictionary. */
         val form: String? = null,
+        /** What the second judge says of the sounds it has a say in, by their place: "1 marked", "2 fine" (P1-06). */
+        val second: List<String>? = null,
         /** The difficulty each sound belongs to by its place, whatever became of it. */
         val kin: List<String> = emptyList(),
         /** Where it could touch the word before it: whether it did. Null where the app says nothing. */
@@ -84,6 +89,8 @@ object Bench {
 
     @Serializable
     private class Row(val id: String, val why: String? = null, val overall: Int? = null, val pronunciation: Int? = null, val fluency: Int? = null, val melody: Int? = null, val words: List<Word> = emptyList(),
+        /** The difficulties in which the second judge has a say, when it was asked. */
+        val second: List<String>? = null,
         /** Word, place in the word, and the row in the files of numbers. */
         val kept: List<List<Int>>? = null,
         /** The words that could touch the one before them, as far as the text goes: only there does the app have anything to say about joining. */
@@ -171,10 +178,11 @@ object Bench {
         val text = if (item.heard) Decency.meant(item.text) else item.text
         val a = assessor.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear, witness = witness)
         val places = connected.of(text).links.map { it.after + 1 }
-        val r = a.result as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name, links = places)
+        val r = (if (item.talk) InPassing.eased(a.result) else a.result) as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name, second = head?.families?.sorted(), links = places)
         val hard = assessor.assess(text, pcm, post, pitch, strictness = Strictness.ADVANCED, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed
         val asked = if (item.kind == "native" || item.good) listOf(AccentTarget.AMERICAN, AccentTarget.BRITISH).map { t -> assessor.assess(text, pcm, post, pitch, accent = t, isChild = item.child, ear = TestData.ear).result as? SpeechAssessment.Assessed } else emptyList()
         val line = a.alignment!!
+        val other = head?.beside(a, inside, item.child)?.associate { it.at to it.new }
         val links = LinksHeard.of(connected, r).byWord
         fun said(x: SpeechAssessment.Assessed, w: Int) = SoundDiagnosis.issues(x.words[w]).map { it.skill.id + if (it.sound.certain) "!" else "" }
         val words = r.words.mapIndexed { w, word ->
@@ -192,7 +200,7 @@ object Bench {
                 },
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
                 asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
-                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
+                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, at.mapNotNull { i -> other?.get(i)?.let { "${i - start} ${if (it) "marked" else "fine"}" } }.ifEmpty { null }, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
             )
         }
         val second = head?.marks(a, inside)
@@ -205,14 +213,14 @@ object Bench {
             }
         }
         val forgiven = others.mapValues { (_, o) -> (o.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed).scores.pronunciation }.ifEmpty { null }
-        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words, kept = kept, links = places, forgiven = forgiven)
+        return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words, second = head?.families?.sorted(), kept = kept, links = places, forgiven = forgiven)
     }
 
     @JvmStatic
     fun main(args: Array<String>) {
         val (model, habits, list, out) = args
         val head = args.getOrNull(5)?.let { f -> InnerHead(checkNotNull(TestData.head(File(f, "head.onnx"))), File(f, "head.json").readText()) }
-        val numbers = args.getOrNull(4)?.let { Numbers(File(it).apply { mkdirs() }, head != null) }
+        val numbers = args.getOrNull(4)?.takeIf { it != "-" }?.let { Numbers(File(it).apply { mkdirs() }, head != null) }
         val json = Json { ignoreUnknownKeys = true }
         val env = OrtEnvironment.getEnvironment()
         val workers = Runtime.getRuntime().availableProcessors()
@@ -232,7 +240,7 @@ object Bench {
             val jobs = items.map { item ->
                 pool.submit {
                     val pcm = wav(File(folder, item.wav))
-                    val inside = if (numbers == null) null else ArrayList<Inside>()
+                    val inside = if (numbers == null && head == null) null else ArrayList<Inside>()
                     val row = json.encodeToString(judge(item, pcm, posteriors(env, session, pcm, inside), assessor, inside.orEmpty(), numbers, others, head))
                     synchronized(w) { w.append(row).append('\n') }
                     done.incrementAndGet().let { if (it % 100 == 0) println("$it of ${items.size}") }

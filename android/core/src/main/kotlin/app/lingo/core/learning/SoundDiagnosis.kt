@@ -21,6 +21,13 @@ object SoundDiagnosis {
         SoundIssue(skill, word.word, s, message(word, i, skill))
     }
 
+    /** The word as if nobody had listened to these of its sounds. A low mark with nothing to say about it would be a riddle: then the word is shown, and was not judged. */
+    internal fun quiet(word: WordResult, about: Collection<Int>): WordResult {
+        if (about.isEmpty()) return word
+        val left = word.copy(sounds = word.sounds.mapIndexed { i, s -> if (i in about) s.copy(verdict = SoundVerdict.GOOD, certain = false, heardAs = null, extraVowel = null, normal = null) else s })
+        return if (issues(left).isEmpty()) left.copy(score = null) else left
+    }
+
     /** Null when this sound was fine. */
     fun skillFor(word: WordResult, i: Int): Skill? {
         val s = word.sounds[i]

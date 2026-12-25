@@ -111,6 +111,9 @@ def main():
     same = [t for t in first if t in second]
     r["sentences judged in both calls"] = len(same)
     r["with the very same marks"] = sum(first[t] == second[t] for t in same)
+    # Little words said in passing are shown and not judged (InPassing.kt), and so is an "um".
+    words = [w for t in same for w in json.loads(second[t]).get("words", [])]
+    r["words, and those without a mark"] = [len(words), [w["word"] for w in words if w.get("score") is None]]
     r["milliseconds for a second of speech, off and on"] = [round(statistics.median(x)) if x else None for x in (before, after)]
     r["each"] = [[round(v) for v in x] for x in (before, after)]
     r["falls"] = len(re.findall(r"FATAL EXCEPTION", D.sh("logcat -d -b all | grep 'FATAL EXCEPTION'")))

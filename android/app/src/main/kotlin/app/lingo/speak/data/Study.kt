@@ -215,7 +215,7 @@ class Study(
         val t = dao.turns(session).firstOrNull { it.position == position } ?: return
         dao.update(
             t.copy(
-                assessmentJson = speech?.let { knowledge.approved.told(it, Setting.CONVERSATION) }?.let { json.encodeToString(SpeechAssessment.serializer(), it) } ?: t.assessmentJson,
+                assessmentJson = speech?.let(knowledge::inTalk)?.let { json.encodeToString(SpeechAssessment.serializer(), it) } ?: t.assessmentJson,
                 grammarJson = grammar?.let { json.encodeToString(GrammarResult.serializer(), it) } ?: t.grammarJson,
             ),
         )

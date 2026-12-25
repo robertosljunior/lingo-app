@@ -63,7 +63,7 @@ class InnerHead(private val net: HeadNet, rules: String) {
             val k = i - line.wordOf.indexOf(line.wordOf[i])
             val family = SoundDiagnosis.difficulty(word, k).id
             val limit = rules.families[family]?.takeIf { family in families } ?: return@mapIndexedNotNull null
-            SideBySide.Both(family, today = word.sounds[k].verdict != SoundVerdict.GOOD, new = m < (if (isChild) limit.child else limit.adult) && a.excused?.get(i) != true || rules.besideHabits && a.slipped?.get(i) == true)
+            SideBySide.Both(family, today = word.sounds[k].verdict != SoundVerdict.GOOD, new = m < (if (isChild) limit.child else limit.adult) && a.excused?.get(i) != true || rules.besideHabits && a.slipped?.get(i) == true, at = i)
         }
     }
 
@@ -78,7 +78,8 @@ class InnerHead(private val net: HeadNet, rules: String) {
  */
 @Serializable
 data class SideBySide(val counts: Map<String, List<Int>> = emptyMap()) {
-    class Both(val family: String, val today: Boolean, val new: Boolean)
+    /** @param at which sound of the sentence, for whoever compares both with a person who listened; it is never kept */
+    class Both(val family: String, val today: Boolean, val new: Boolean, val at: Int = -1)
 
     /** With what one more sentence says. */
     operator fun plus(some: List<Both>): SideBySide = SideBySide(
