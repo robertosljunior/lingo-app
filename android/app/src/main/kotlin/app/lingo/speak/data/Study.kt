@@ -291,19 +291,20 @@ class Study(
         dao.update(done.copy(notesJson = json.encodeToString(CallNotes.serializer(), notes)))
     }
 
-    /** A sentence that the ears were not sure of may hold mistakes that nobody made: its grammar says nothing. */
-    private fun spoken(t: TurnRow) = SpokenTurn(t.text, t.speech(), t.grammar()?.takeIf { (t.sure ?: 1.0) >= Heard.CLEAR }, aloud = t.audioMs > 0)
+    /** A sentence that the ears were not sure of may hold mistakes that nobody made: neither its grammar nor its sounds teach anything about somebody. */
+    private fun spoken(t: TurnRow) = ((t.sure ?: 1.0) >= Heard.CLEAR).let { clear -> SpokenTurn(t.text, t.speech(), t.grammar()?.takeIf { clear }, aloud = t.audioMs > 0, clear = clear) }
 
     /** What a call teaches about somebody. Each slip keeps the sentence it was in, the way it should be said. */
     private fun evidence(spoken: List<SpokenTurn>, now: Long): List<Evidence> = EvidenceMaker.settle(
         spoken.flatMap { t ->
-            val right = t.grammar?.let { g -> if (g.isCorrect) t.text.takeIf { g.complete } else g.model }
-            val speech = t.speech ?: return@flatMap emptyList()
+            // The original is what was said without its "um" and its false starts: that is the sentence that may come back in a lesson.
+            val right = t.grammar?.let { g -> if (g.isCorrect) g.original.takeIf { g.complete } else g.model }
+            val speech = t.speech?.takeIf { t.clear } ?: return@flatMap emptyList()
             // A corrected sentence may have lost the very word.
             EvidenceMaker.fromSpeech(speech, Setting.CONVERSATION, now).map { e -> e.copy(sentence = right?.takeIf { s -> e.said == null || SpokenText.words(s).any { it.equals(e.said, true) } }) }
         } +
             spoken.flatMap { t -> t.grammar?.let { EvidenceMaker.fromGrammar(it, Setting.CONVERSATION, now) }.orEmpty() } +
-            spoken.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() },
+            spoken.filter { it.clear }.flatMap { t -> (t.speech as? SpeechAssessment.Assessed)?.let { a -> EvidenceMaker.fromLinks(LinksHeard.of(knowledge.connected, a), t.grammar?.original ?: a.text, Setting.CONVERSATION, now, model = t.grammar?.let { it.isCorrect && it.complete } == true) }.orEmpty() },
     )
 
     /** "That is not what I said": the words are put right, and the sentence waits to be judged again. */
@@ -351,7 +352,7 @@ class Study(
         val fixes = turns.mapNotNull { it.grammar }.filter { !it.isCorrect && it.complete }.take(3).map { g ->
             ReviewRow(profileId = p.id, kind = ReviewKind.FIX, text = g.corrected, said = g.original, note = g.issues.first().skill.howTo, skillId = g.issues.first().skillId, due = soon)
         }
-        val words = turns.mapNotNull { it.speech as? SpeechAssessment.Assessed }.flatMap { it.words }.filter { w -> w.score != null && w.score!! < 60 && w.word.length > 2 && knowledge.sentences.using(w.word).size >= 3 }
+        val words = turns.filter { it.clear }.mapNotNull { it.speech as? SpeechAssessment.Assessed }.flatMap { it.words }.filter { w -> w.score != null && w.score!! < 60 && w.word.length > 2 && knowledge.sentences.using(w.word).size >= 3 }
             .sortedBy { it.score }.distinctBy { it.word }.take(2).map { ReviewRow(profileId = p.id, kind = ReviewKind.USE, text = it.word, due = soon) }
         dao.insertReviews(fixes + words)
     }
@@ -394,7 +395,7 @@ class Study(
 
     /** Whether the learner has one "i" or two, asked of all the words of the last calls together. */
     suspend fun shipAndSheep(p: Profile): ShipAndSheep = withContext(Dispatchers.Default) {
-        ShipAndSheep.of(dao.lastJudged(p.id, 200).mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
+        ShipAndSheep.of(dao.lastJudged(p.id, 200).filter { (it.sure ?: 1.0) >= Heard.CLEAR }.mapNotNull { it.speech() as? SpeechAssessment.Assessed }, p.isChild)
     }
 
     /** The lesson that is waiting for this skill, and a new one only when there is none. */
