@@ -87,6 +87,16 @@ class Settings(private val context: Context) {
     fun expressive(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("expressive-$profile")] == "on" }.distinctUntilChanged()
     suspend fun setExpressive(profile: Long, on: Boolean) = write(stringPreferencesKey("expressive-$profile"), if (on) "on" else "off")
 
+    /**
+     * The talk among the others on a group call, each choice of its own and all of it off until somebody turns it on: whether they take
+     * up ideas, come in and remember ([LIVELY]); whether short sounds like "mm-hmm" are heard ([SIGNS]) or are only nods; whether two may be
+     * heard at once for a moment ([OVERLAP]); whether voices act where they can ([ACTING]); and whether a meeting may press for an answer
+     * ([PRESSURE]), which is never taken over from another profile and never there for a child.
+     */
+    enum class Lively(val key: String) { LIVELY("lively"), SIGNS("signs"), OVERLAP("overlap"), ACTING("acting"), PRESSURE("pressure") }
+    fun lively(profile: Long): Flow<Set<Lively>> = context.store.data.map { p -> Lively.entries.filter { p[stringPreferencesKey("${it.key}-$profile")] == "on" }.toSet() }.distinctUntilChanged()
+    suspend fun setLively(profile: Long, what: Lively, on: Boolean) = write(stringPreferencesKey("${what.key}-$profile"), if (on) "on" else "off")
+
     /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)

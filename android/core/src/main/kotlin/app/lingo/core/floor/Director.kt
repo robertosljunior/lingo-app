@@ -78,6 +78,9 @@ class Director(
         return out
     }
 
+    /** The line that was waiting for another one, and nothing of anybody's own: for the last words of a call. */
+    fun rest(): List<Cue> = held?.let(::play).orEmpty().also { held = null }
+
     /** @return what the others do because of it, before the scene goes on; and whether it goes on */
     class Heard(val cues: List<Cue>, val goesOn: Boolean, val skips: Boolean = false)
 

@@ -44,7 +44,7 @@ class FloorTest {
 
     private val cases: Map<String, () -> Unit> = mapOf(
         "C01" to {
-            val f = floor().proposed()
+            val f = floor().proposed().apply { heard() }
             val t = talk()
             val a = f.on(Ended(2500), t.wishes(f, beto)).single()
             assertTrue("$a", a.who == ana && a.act == Act.BUILD && a.wish.idea == "pilot" && "store" in a.wish.text)
@@ -57,6 +57,7 @@ class FloorTest {
             val f = floor().proposed()
             f.on(Ended(2000))
             f.on(Began(2300, beto, "On second thought, let's not do that.", listOf(Proposes("pilot", pilot.what, yes = false))))
+            f.heard()
             val a = f.on(Ended(4500), talk().wishes(f, beto)).single()
             assertTrue("$a", a.act == Act.ASK && "instead" in a.wish.text)
             assertEquals("a line about the plan that is off", Why.AGAINST_THE_FACTS, floor().proposed().apply { on(Ended(1)); ideas.take(Decides("pilot", false), beto, 2) }.on(WantsIn(5, Wish(ana, Act.BUILD, text = "We save money.", idea = "pilot"))).single().why)
@@ -100,7 +101,7 @@ class FloorTest {
             assertTrue("$m", m.act == Act.ASK && m.who == ana && f.promise == null)
         },
         "C08" to {
-            val f = floor().proposed()
+            val f = floor().proposed().apply { heard() }
             val a = f.on(Ended(2500), talk(doubter).wishes(f, beto)).single()
             assertTrue("$a", a.act == Act.OBJECT && a.wish.intent == Intent.SERIOUS && a.wish.text.contains(Regex("worried|cheap, but")))
         },

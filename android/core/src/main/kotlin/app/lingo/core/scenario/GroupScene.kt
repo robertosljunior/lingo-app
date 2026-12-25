@@ -1,6 +1,7 @@
 package app.lingo.core.scenario
 
 import app.lingo.core.floor.Matter
+import app.lingo.core.floor.Mode
 import app.lingo.core.floor.Question
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
@@ -69,9 +70,11 @@ class GroupScene(
     val facts: List<Fact> = emptyList(),
     /** What its people can talk about beyond their lines: ideas to take up, to doubt and to decide. */
     val matters: List<Matter> = emptyList(),
+    /** How people treat each other there. Pressure is only there for whoever asked for it. */
+    val mode: Mode = if (place == Place.MEETING) Mode.MEETING else Mode.CASUAL,
 ) {
     /** For the language model, which plays the rest of an own scene by itself. */
-    fun onlyOpening() = GroupScene(situation, place, casts, choices, beats.take(1), goals, words, facts, matters)
+    fun onlyOpening() = GroupScene(situation, place, casts, choices, beats.take(1), goals, words, facts, matters, mode)
 
     companion object {
         /** A scene from the learner's own words. Its people take turns with the few lines that fit any subject. */
@@ -119,7 +122,7 @@ class GroupBook(val scenes: List<GroupScene>) {
                     domain = Domain.of(h[0]), title = h[1], place = place.english, learnerRole = h[3], partnerRole = "the other people on the call", level = h[4].toInt(), audience = Audience.valueOf(h[5].uppercase()),
                     mission = fields.getValue("mission"), goals = list("goals", "|"), words = list("words", ","), lines = emptyList(), leads = fields["leads"] == "yes",
                 )
-                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList(), facts.toList(), matters.values.map { it.done() })
+                out += GroupScene(s, place, h[6].split(',').map { c -> c.trim().split('+').map { it.trim() } }, choices.toMap(), beats.toList(), goals.toList(), notes.toList(), facts.toList(), matters.values.map { it.done() }, fields["mode"]?.let { m -> Mode.valueOf(m.uppercase()) } ?: if (place == Place.MEETING) Mode.MEETING else Mode.CASUAL)
                 matters.clear()
                 facts.clear()
                 goals.clear()

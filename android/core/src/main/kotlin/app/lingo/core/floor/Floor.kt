@@ -201,6 +201,7 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
     private val said = HashSet<String>()
     private val openings = ArrayDeque<String>()
     private var inARow = 0
+    private var speaker: String? = null
     private var clashed = false
     private var around = 0
     private val helped = HashSet<String>()
@@ -237,8 +238,10 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
             turn++
             signs = 0
             clashed = false
-            if (e.says) inARow++
+            // Somebody who goes on after their own full stop is still one person with one thing to say.
+            if (e.says && e.who != speaker) inARow++
         }
+        speaker = e.who
         holder = e.who
         finished = false
         asked = e.asks
@@ -307,6 +310,8 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
     private fun ended(e: Ended, wishes: List<Wish>): List<Move> {
         val last = holder
         if (!e.clear || last == null) return quiet(Why.NOT_FINISHED, e.at)
+        // The learner has finished when it is known what they said, see [LearnerAnswered], and not when they breathe.
+        if (last == LEARNER) return quiet(Why.LEARNER_SPEAKS, e.at)
         finished = true
         heard()
         return next(last, wishes, e.at)
@@ -396,6 +401,7 @@ class Floor(private val people: List<String>, wanted: Mode, private val child: B
         finished = false
         tone = r.tone
         inARow = 0
+        speaker = LEARNER
         asked = r.asks
         val kind = people.first()
         fun help(act: Act, why: Why) = listOf(Move(Wish(kind, act, LEARNER, intent = Intent.SUPPORT, strength = 0.4f), why, generation, turn, e.at, e.at + limits.holdsWords))

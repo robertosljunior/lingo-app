@@ -44,8 +44,13 @@ class GroupTalk(
     /** What was proposed and decided. @see directed */
     private val ideas: Ledger = Ledger(),
     /** Somebody else hears the lines and the answers, and keeps [ideas]: see [app.lingo.core.floor.Director]. */
-    private val directed: Boolean = false,
+    private var directed: Boolean = false,
 ) {
+    /** From now on it keeps them by itself. */
+    fun alone() {
+        directed = false
+    }
+
     class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false, /** The word that was explained. */ val note: WordNote? = null)
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }

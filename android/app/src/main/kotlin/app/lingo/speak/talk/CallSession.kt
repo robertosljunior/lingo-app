@@ -1,5 +1,11 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.floor.Can
+import app.lingo.core.floor.Director
+import app.lingo.core.floor.Floor
+import app.lingo.core.floor.Ledger
+import app.lingo.core.floor.Repartee
+import app.lingo.core.floor.Stopped
 import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
@@ -35,6 +41,7 @@ import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Quiet
 import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
+import app.lingo.speak.data.Settings
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.Collections
 import kotlin.random.Random
@@ -129,6 +136,9 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val turns = ArrayList<Turn>()
     private val judging = ArrayList<Job>()
     private var partner: Partner? = null
+
+    /** The others talk to each other as well, for whoever turned that on: see [DirectedPartner]. */
+    private var lively = emptySet<Settings.Lively>()
 
     /** When the learner said their last word, until somebody answers; and how long each answer took, as the learner feels it. */
     private var silentSince = 0L
@@ -316,6 +326,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     }
 
     private suspend fun hold() {
+        (partner as? DirectedPartner)?.stop(Stopped.What.PAUSE)
         deaf()
         silentSince = 0
         view.update { it.copy(phase = CallPhase.PAUSED) }
@@ -335,6 +346,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         everyday = who.level >= EVERYDAY_FROM && kit.settings.melted(who.id).first()
         upright = kit.settings.speakingUp(who.id).first()
         expressive = kit.settings.expressive(who.id).first()
+        lively = if (scenario.isGroup) kit.settings.lively(who.id).first() else emptySet()
         val began = System.currentTimeMillis()
         // What is left of a lesson: the talk comes first, and that voice again only if there is room next to it.
         engines.qwen.free()
@@ -398,14 +410,30 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private suspend fun group(): Partner {
         val written = engines.knowledge.groups[scenario.situation.id]
         val scene = written ?: GroupScene.improvised(scenario)
-        if (!minded) return GroupPartner(GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning))
+        val directs = Settings.Lively.LIVELY in lively
+        val ideas = Ledger()
+        fun directed(p: Partner, talk: GroupTalk): Partner = if (directs) DirectedPartner(p, director(scene, ideas), scenario, talk::alone) else p
+        fun written(): Partner = GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning, ideas = ideas, directed = directs).let { directed(GroupPartner(it), it) }
+        if (!minded) return written()
         return awaken { mind ->
             // Of an own scene only the beginning is written: the rest is for the language model to play.
-            val talk = GroupTalk(if (written == null) scene.onlyOpening() else scene, people, who.name, meaning = engines.knowledge.meaning)
+            val talk = GroupTalk(if (written == null) scene.onlyOpening() else scene, people, who.name, meaning = engines.knowledge.meaning, ideas = ideas, directed = directs)
             val opening = talk.open()
             val lines = opening.filter { it.who != null && (it.text.isNotEmpty()) }.joinToString("\n") { "${it.who!!.name}: ${if (it.laugh) "[laughs] " else ""}${it.text}" }
-            GroupMindPartner(mind.call(Prompts.group(scenario, learner), lines, longest = 190), scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3)
-        } ?: GroupPartner(GroupTalk(scene, people, who.name, meaning = engines.knowledge.meaning))
+            directed(GroupMindPartner(mind.call(Prompts.group(scenario, learner), lines, longest = 190), scenario, learner, opening, talk, freeTurns = if (written == null) 9 else 3), talk)
+        } ?: written()
+    }
+
+    private fun director(scene: GroupScene, ideas: Ledger): Director {
+        val can = Can(sounds = Settings.Lively.SIGNS in lively, overlap = Settings.Lively.OVERLAP in lively)
+        val floor = Floor(people.map { it.id }, scene.mode, who.isChild, agreed = Settings.Lively.PRESSURE in lively, can = can, ideas = ideas)
+        return Director(people, who.name, floor, Repartee(people, who.name, scene.matters, if (can.sounds) kit.murmurs.of(people) else emptyList()), can = can, learning = scenario.situation.words, pace = who.voiceSpeed)
+    }
+
+    /** Back to the plain talk, in the middle of a call: nothing that was planned is said any more, and the call goes on. */
+    fun plain() {
+        (partner as? DirectedPartner)?.leave()
+        BlackBox.note("a conversa volta ao modo normal")
     }
 
     private suspend fun talk() {
@@ -571,6 +599,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
         val at = position++
         study.addTurn(view.value.sessionId, at, true, text, pcm, sure = sure)
         judge(at, text, pcm)
+        (p as? DirectedPartner)?.certainty = sure ?: 1.0
         val answer = p.answer(text, turns.count { it.byLearner })
         if (p.slow) again++ else if (wasSlow) solved++
         wasSlow = p.slow

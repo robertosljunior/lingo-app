@@ -21,6 +21,7 @@
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
 # [react pilot] takes it up: the line that is written is one way to do it   [if pilot] [if not pilot] [if pilot.store] only then
 # [joke] [good news] [hard news]     what the others may answer it with
+# mode: pressure                     somebody asks for a straight answer, of a grown-up who turned that on; for everybody else it is a meeting
 
 ## friends | O mundo de blocos | game | a player on the team | 1 | kid | mei+noah, zoe+noah, marcus+zoe, noah+rohan, noah+camila
 mission: Construir um abrigo com o time antes que a noite chegue.
@@ -1892,6 +1893,7 @@ goals: Give a clear yes or no | Explain your decision in one sentence | Ask for 
 2 Because our customers have been asking for it. | We don't have enough people for it now. | It's a risk, but a small one.
 3 I need to see the numbers first. | Can you send me the plan before lunch? | I'd like to talk to the team first.
 words: decide, budget, launch, risk, deadline
+mode: pressure
 = launch | the day something new goes out to the public | lançamento
 = go ahead | start doing it | ir em frente
 = on hold | stopped for now | em espera

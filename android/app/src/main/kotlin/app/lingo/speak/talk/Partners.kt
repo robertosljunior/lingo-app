@@ -1,6 +1,12 @@
 package app.lingo.speak.talk
 
 import app.lingo.core.content.Decency
+import app.lingo.core.floor.Director
+import app.lingo.core.floor.Question
+import app.lingo.core.floor.Quiet
+import app.lingo.core.floor.Reply
+import app.lingo.core.floor.Stopped
+import app.lingo.core.floor.Understood
 import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
@@ -17,6 +23,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -46,7 +53,84 @@ internal interface Partner {
     /** The learner asked to hear it again: it is said slowly, and without the street behind it. */
     val slow: Boolean get() = false
     val note: WordNote? get() = null
+
+    /** What the answer to the last question settles, in a scene that remembers it. */
+    val settles: Question? get() = null
+
+    /** The learner would rather go on to the next thing. */
+    fun goOn(): Flow<Cue> = answer("Let's go on.", 0)
     fun close() {}
+}
+
+/**
+ * A group with somebody who sees to it that they talk to each other: see [Director]. Whoever writes the lines stays the same, and
+ * whoever has switched it off never comes by here.
+ */
+internal class DirectedPartner(private val inner: Partner, private val director: Director, private val scenario: Scenario, /** The scene keeps its ideas by itself from now on. */ private val alone: () -> Unit) : Partner {
+    @Volatile private var off = false
+    override val finished: Boolean get() = inner.finished
+    override val slow: Boolean get() = inner.slow
+    override val note: WordNote? get() = inner.note
+    private val clear get() = director.question ?: inner.settles
+
+    override fun open(): List<Cue> {
+        director.begin()
+        return inner.open().flatMap(director::add) + director.end()
+    }
+
+    override fun silence(times: Int): Flow<Cue>? {
+        if (off) return inner.silence(times)
+        // The first time somebody offers help, in the way of this scene; after that the scene knows what to do.
+        val offered = director.quiet(times * PATIENCE, Quiet.Because.LEARNER, PATIENCE)
+        if (offered != null && times == 1) return offered.asFlow()
+        return inner.silence(times)?.let(::directed)
+    }
+
+    /** What the learner said, and how sure the ear was: known before [answer] is asked for. */
+    var certainty = 1.0
+
+    override fun answer(heard: String, turn: Int): Flow<Cue> {
+        if (off) return inner.answer(heard, turn)
+        val leads = scenario.situation.leads
+        val reply = Understood.of(heard, certainty, clear, Following.isLost(heard), Following.wantsAgain(heard, leads), scenario.cast)
+        // Whoever did not follow, says goodbye or wants to hear it again is answered as ever.
+        if (reply.wants == Reply.Wants.AGAIN || reply.wants == Reply.Wants.HELP || inner.finished) {
+            director.heard(reply)
+            return directed(inner.answer(heard, turn))
+        }
+        val first = director.heard(reply)
+        if (!first.goesOn) return first.cues.asFlow()
+        val next = directed(if (first.skips) inner.goOn() else inner.answer(heard, turn), begun = true)
+        return flow {
+            first.cues.forEach { emit(it) }
+            emitAll(next)
+        }
+    }
+
+    private fun directed(lines: Flow<Cue>, begun: Boolean = false): Flow<Cue> = flow {
+        if (!begun) director.begin()
+        lines.collect { c -> if (off) emit(c) else director.add(c).forEach { emit(it) } }
+        if (off) return@flow
+        // Whoever says goodbye asks nothing more.
+        if (inner.finished) director.rest().forEach { emit(it) } else director.end().forEach { emit(it) }
+    }
+
+    /** Pause, another way for the sound, or the end: what was planned is worth nothing any more. */
+    fun stop(why: Stopped.What) = director.stop(why)
+
+    /** The learner wants the plain talk back, now. */
+    fun leave() {
+        if (off) return
+        off = true
+        director.stop(Stopped.What.COMFORT)
+        director.stop(Stopped.What.SWITCHED_OFF)
+        alone()
+    }
+    override fun close() = inner.close()
+
+    private companion object {
+        const val PATIENCE = 9000L
+    }
 }
 
 internal class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?, meaning: Meaning) : Partner {
@@ -80,8 +164,10 @@ internal class GroupPartner(private val talk: GroupTalk) : Partner {
     override var finished = false
     override var slow = false
     override var note: WordNote? = null
+    override val settles: Question? get() = talk.settles
 
     override fun open() = talk.open()
+    override fun goOn(): Flow<Cue> = play(talk.goOn())
     override fun silence(times: Int): Flow<Cue>? = if (times > 2) null else play(talk.silence(times))
     override fun answer(heard: String, turn: Int): Flow<Cue> = play(talk.answer(heard))
 

@@ -25,6 +25,7 @@ import app.lingo.speak.speech.Qwens
 import app.lingo.speak.speech.Saying
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Desk
+import app.lingo.speak.talk.Murmurs
 import app.lingo.speak.talk.PhoneSenses
 import app.lingo.speak.talk.Senses
 import java.io.File
@@ -88,6 +89,7 @@ class Kit(val app: Application) {
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
+    val murmurs = Murmurs(app)
 
     /** Whether the voice of a learner stays on this phone. A no is a no for what is already there too. */
     suspend fun keepVoice(p: Profile, on: Boolean) {
