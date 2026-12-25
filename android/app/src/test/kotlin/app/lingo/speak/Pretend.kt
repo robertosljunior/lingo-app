@@ -110,10 +110,16 @@ suspend fun newProfile(name: String = "Ana", child: Boolean = false, level: Doub
 
 /** As on a phone where everything was fetched, and the packs [more] too: the files are not here, and nobody opens them. */
 fun everythingIsHere(vararg more: String) {
-    val states = ModelStore::class.java.getDeclaredField("states").apply { isAccessible = true }
-    @Suppress("UNCHECKED_CAST")
-    (states.get(kit.store) as MutableStateFlow<Map<String, PackState>>).value = kit.store.catalog.packs.associate { it.id to if (it.required || it.id in more) PackState.Ready else PackState.Missing }
+    packs.value = kit.store.catalog.packs.associate { it.id to if (it.required || it.id in more) PackState.Ready else PackState.Missing }
 }
+
+/** What has become of the download of one pack. */
+fun packIs(id: String, state: PackState) {
+    packs.value += id to state
+}
+
+@Suppress("UNCHECKED_CAST")
+private val packs get() = ModelStore::class.java.getDeclaredField("states").apply { isAccessible = true }.get(kit.store) as MutableStateFlow<Map<String, PackState>>
 
 fun allowMicrophone() = shadowOf(ApplicationProvider.getApplicationContext<LingoApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
 
