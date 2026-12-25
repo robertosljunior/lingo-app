@@ -1,5 +1,6 @@
 package app.lingo.speak.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -39,7 +39,6 @@ import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
@@ -66,7 +65,10 @@ private class Tab(val route: Any, val label: String, val icon: ImageVector)
 private val tabs = listOf(Tab(Today, "Hoje", Icons.Home), Tab(TalkRoute, "Conversar", Icons.Chat), Tab(Practice, "Praticar", Icons.School), Tab(Progress, "Progresso", Icons.Chart))
 
 @Composable
-fun Shell() {
+fun Shell() = CompositionLocalProvider(LocalStill provides noAnimations()) { Pages() }
+
+@Composable
+private fun Pages() {
     val kit = LocalKit.current
     // null while reading, so the first screen never flashes.
     val start by produceState<Any?>(null) {
@@ -80,10 +82,12 @@ fun Shell() {
     LaunchedEffect(here) { here?.route?.let { BlackBox.note("tela: ${it.substringAfterLast('.').substringBefore('/').substringBefore('?')}") } }
     KeepAwake(nav)
     val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
+    val still = LocalStill.current
     Scaffold(
         containerColor = L.c.bg,
         bottomBar = {
-            if (onTab) {
+            // It leaves and comes back together with the page it belongs to.
+            AnimatedVisibility(onTab, enter = slide(on = false, still).targetContentEnter, exit = slide(on = true, still).initialContentExit) {
                 NavigationBar(containerColor = L.c.surface, contentColor = L.c.soft) {
                     tabs.forEach { t ->
                         val on = here?.hasRoute(t.route::class) == true
@@ -98,7 +102,7 @@ fun Shell() {
     ) { pad ->
         val below = PaddingValues(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))
         // What the bar at the bottom has taken, the keyboard does not take again.
-        NavHost(nav, first, Modifier.fillMaxSize().padding(below).consumeWindowInsets(below)) {
+        Screens(nav, first, Modifier.fillMaxSize().padding(below).consumeWindowInsets(below), tabs.map { it.route }) {
             composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::back) }
             composable<Models> { ModelsScreen(onDone = { nav.navigate(Today) { popUpTo(0) } }) }
             composable<Today> { WithProfile { HomeScreen(it, nav) } }
@@ -108,7 +112,7 @@ fun Shell() {
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
             composable<About> { AboutScreen(nav::back) }
             composable<Failures> { FailuresScreen(nav::back) }
-            composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.popBackStack() }) } }
+            composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.leaveCall() }) } }
             composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
             composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }
             composable<Review> { WithProfile { ReviewScreen(it, nav) } }
@@ -125,19 +129,34 @@ fun NavHostController.go(route: Any) {
 /** What a finger closes: two quick taps do not take the screen below away too. */
 fun NavHostController.back(): Boolean = !settled || popBackStack()
 
+/** A call goes away at any moment, also while it is still coming in; and only once, however often somebody hangs up. */
+private fun NavHostController.leaveCall() {
+    if (currentBackStackEntry?.destination?.hasRoute<CallRoute>() == true) popBackStack()
+}
+
 /**
  * A screen that comes back before the one above it was ever drawn is not told that the change has ended. It would stay half awake, and
- * [go] would open nothing from it any more.
+ * [go] would open nothing from it any more. The time that counts is the one that was seen: a phone that needs half a second to draw a
+ * new screen has not moved it yet, and the second half of a double tap is still on its way.
  */
 @Composable
 fun KeepAwake(nav: NavHostController) = LaunchedEffect(nav) {
     nav.currentBackStackEntryFlow.collectLatest {
-        delay(LONGER_THAN_A_CHANGE)
+        var last = withFrameNanos { t -> t }
+        var seen = 0L
+        while (seen < LONGER_THAN_A_CHANGE) withFrameNanos { t ->
+            seen += minOf(t - last, A_PICTURE)
+            last = t
+        }
         if (!nav.settled) nav.navigatorProvider.getNavigator(ComposeNavigator::class.java).onTransitionComplete(it)
     }
 }
 
-private const val LONGER_THAN_A_CHANGE = 1500L
+/** Twice the time that a screen takes to come in, in nanoseconds. */
+private const val LONGER_THAN_A_CHANGE = 2L * SLIDE * 1_000_000
+
+/** No picture of a movement counts for more than this, however late the next one comes. */
+private const val A_PICTURE = 34_000_000L
 
 private val NavHostController.settled: Boolean get() = currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false
 
