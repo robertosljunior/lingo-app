@@ -123,12 +123,12 @@ class TracksTest {
             return Breaths.pauses(judged(text, Spoken.plainly(text, mapOf(at to 500))))
         }
         for ((text, before) in listOf(
-            "I live in a small town near the sea." to "small", "She is waiting at home with the kids." to "home", "Can you call me after lunch today?" to "me", "We have to turn it off right now." to "off", "He was very happy with the new job." to "happy", "I want to buy a new phone." to "buy", "They walked in the park for an hour." to "the",
+            "I live in a small town near the sea." to "small", "She is waiting at home with the kids." to "home", "Can you call me after lunch today?" to "me", "We have to turn it off right now." to "off", "He was very happy with the new job." to "happy", "I want to buy a new phone." to "buy", "They walked in the park for an hour." to "the", "We know more of that old story." to "that", "It is too hot to go out now." to "too",
         )) assertEquals("$text, before “$before”", 1, stop(text, before).broken.size)
-        for ((text, before) in listOf("If you want I can help you tomorrow." to "i", "We went to the beach but it was cold." to "but", "I was at home when you called me." to "when", "I think he knows my older sister." to "he"))
+        for ((text, before) in listOf("If you want I can help you tomorrow." to "i", "We went to the beach but it was cold." to "but", "I was at home when you called me." to "when", "I think he knows my older sister." to "he", "The problem is that he never calls." to "that", "You can stay here if you like." to "if", "Could you open the window now please?" to "please"))
             stop(text, before).let { assertEquals("$text, before “$before”", listOf(0, 1, 0), listOf(it.broken.size, it.natural, it.doubtful)) }
         // Nobody can say whether these break something, so nobody is blamed, and nobody is praised either.
-        for ((text, before) in listOf("I went to the market with my sister." to "with", "My favourite kind of food is pizza." to "of", "We had dinner at a small place." to "dinner")) {
+        for ((text, before) in listOf("I went to the market with my sister." to "with", "My favourite kind of food is pizza." to "of", "We had dinner at a small place." to "dinner", "You should not do that again today." to "that", "He looked as if he knew me." to "if")) {
             stop(text, before).let { assertEquals("$text, before “$before”", listOf(0, 1, 1), listOf(it.broken.size, it.natural, it.doubtful)) }
             val a = judged(text, Spoken.plainly(text, mapOf(SpokenText.words(text).indexOf(before) to 1500)))
             assertEquals(SoundDiagnosis.Reading.UNKNOWN, SoundDiagnosis.melody(a)["mel.pauses"])

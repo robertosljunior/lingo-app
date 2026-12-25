@@ -1,6 +1,5 @@
 package app.lingo.speak.data
 
-import app.lingo.core.content.BankSentence
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Attempt
 import app.lingo.core.learning.Badge
@@ -379,7 +378,7 @@ class Study(
      * The sound that something was [told] about, in a sentence that this learner has not met yet (P1-08): what only comes out where it was trained was
      * not learned. Null when there is none left, and then nothing is offered.
      */
-    suspend fun elsewhere(p: Profile, told: SoundIssue): BankSentence? = withContext(Dispatchers.Default) { Elsewhere.sentence(told, knowledge.sentences, knowledge.lexicon, p.level, p.isChild, dao.seen(p.id).toSet()) }
+    suspend fun elsewhere(p: Profile, told: SoundIssue) = withContext(Dispatchers.Default) { Elsewhere.sentence(told, knowledge.sentences, knowledge.lexicon, p.level, p.isChild, dao.seen(p.id).toSet()) }
 
     /** Somebody was told that it comes back tomorrow: so it does, also when it was in the queue already, for some day next month. */
     private suspend fun promise(p: Profile, rows: List<ReviewRow>) {

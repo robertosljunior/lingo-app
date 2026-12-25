@@ -42,7 +42,20 @@ object Breaths {
     private val politeness = "please today tomorrow yesterday tonight now then again too though".split(' ').toSet()
 
     /** Whether a new idea may begin with word [i] as far as the sense goes, however short what stands before it. */
-    private fun begins(w: List<String>, i: Int) = w[i] in always || w[i] in sometimes || w[i] in whoDoes && w[i - 1] !in leadsTo || w[i] in politeness
+    private fun begins(w: List<String>, i: Int): Boolean {
+        val before = w[i - 1]
+        val next = w.getOrNull(i + 1)
+        return when (w[i]) {
+            // "Even if" and "as if" are one word in all but writing.
+            in always -> before !in setOf("even", "as", "what", "only")
+            "and", "or", "then" -> next != null
+            // "I know | that he left" and "the problem is | that he left", but "of that" and "do that".
+            in sometimes -> next in somebody && (before !in leaning || w[i] == "that" && (before == "is" || before == "was"))
+            in whoDoes -> before !in leadsTo && before !in leaning
+            in politeness -> i == w.lastIndex && before != "right"
+            else -> false
+        }
+    }
 
     /** Whether words [i] - 1 and [i] hold together so closely that no sense puts a pause between them. */
     private fun glued(w: List<String>, i: Int): Boolean = w[i - 1] in leaning || w[i - 1] in prepositions && w[i] in pointing || w[i] in led || w[i] == "it" && w.getOrNull(i + 1).let { it == null || it in particles || it in sometimes || it in always || it in politeness } ||
