@@ -5,6 +5,7 @@ import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.SceneTalk
+import app.lingo.core.scenario.Turn
 import app.lingo.core.scenario.WordNote
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Following
@@ -37,6 +38,21 @@ internal const val VERY_LONG_CALL = 24
 /** Whoever answers the learner: the language model, or the guided scene when there is none. */
 internal interface Partner {
     fun open(): List<Cue>
+
+    /** The first words of this call; for one that goes on, see [GoingOn]. */
+    fun begin(): Flow<Cue> = open().asFlow()
+
+    /**
+     * Brings the scene to where it was when the line was cut, without a sound: what had been answered is answered once more. Returns what
+     * the others were about to say to the last of it; null when they had said it already.
+     */
+    fun caughtUp(before: List<Turn>): Flow<Cue>? {
+        open()
+        var last: Flow<Cue>? = null
+        before.filter { it.byLearner }.forEachIndexed { i, t -> last = answer(t.text, i + 1) }
+        return last?.takeIf { before.last().byLearner }
+    }
+
     /** Sentences, as soon as each one is complete. [slow] and [note] belong to them as soon as this returns: the voice needs to know before the first one. */
     fun answer(heard: String, turn: Int): Flow<Cue>
     /** What happens when the learner says nothing for the [times]th time in a row; null puts the call on hold. */
@@ -49,8 +65,9 @@ internal interface Partner {
     fun close() {}
 }
 
-internal class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?, meaning: Meaning) : Partner {
-    private val talk = GuidedTalk(scenario, name, talk = scene, meaning = meaning)
+/** @param luck decides what is left to chance: with the same one, a call that goes on is the same talk */
+internal class GuidedPartner(private val scenario: Scenario, name: String, scene: SceneTalk?, meaning: Meaning, luck: Random = Random.Default) : Partner {
+    private val talk = GuidedTalk(scenario, name, luck, scene, meaning)
     override var note: WordNote? = null
     override var finished = false
     override var slow = false
@@ -108,6 +125,14 @@ internal class GroupMindPartner(private val call: Writer, private val scenario: 
     private var free = 0
 
     override fun open() = opening
+
+    // The model was told what had been said. The written scene only has to know how far it had come.
+    override fun caughtUp(before: List<Turn>): Flow<Cue>? {
+        val open = before.lastOrNull()?.takeIf { it.byLearner }
+        repeat(before.count { it.byLearner } - if (open != null) 1 else 0) { if (scene.moment().isEmpty()) free++ }
+        return open?.let { answer(it.text, before.count { t -> t.byLearner }) }
+    }
+
     override fun silence(times: Int): Flow<Cue>? = when (times) {
         1 -> scene.silence(1).cues.asFlow()
         2 -> scene.moment().asFlow()
@@ -180,6 +205,11 @@ internal class MindPartner(private val call: Writer, private val scenario: Scena
     private var last: List<String> = SentenceSplitter().let { s -> s.add(scenario.opener + " ") + listOfNotNull(s.rest()) }
 
     override fun open() = listOf(Cue(scenario.person, scenario.opener))
+    override fun caughtUp(before: List<Turn>): Flow<Cue>? {
+        before.lastOrNull { !it.byLearner }?.let { t -> last = SentenceSplitter().let { s -> s.add(t.text + " ") + listOfNotNull(s.rest()) } }
+        return before.lastOrNull()?.takeIf { it.byLearner }?.let { answer(it.text, before.count { t -> t.byLearner }) }
+    }
+
     override fun silence(times: Int): Flow<Cue>? = when (times) {
         1 -> emptyFlow()
         2 -> flowOf(Cue(scenario.person, "Take your time. I'm still here."))

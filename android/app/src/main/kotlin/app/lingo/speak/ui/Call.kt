@@ -214,7 +214,7 @@ class CallModel : ViewModel() {
     var session: CallSession? = null
         private set
 
-    fun start(kit: Kit, p: Profile, json: String): CallSession = session ?: CallSession(kit, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), Noise.forLevel(p.level, p.isChild), viewModelScope).also {
+    fun start(kit: Kit, p: Profile, json: String, before: Long): CallSession = session ?: CallSession(kit, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), Noise.forLevel(p.level, p.isChild), viewModelScope, before).also {
         session = it
         it.start()
     }
@@ -224,8 +224,9 @@ class CallModel : ViewModel() {
     }
 }
 
+/** @param before the call that goes on after the line was cut; 0 for a new one */
 @Composable
-fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, before: Long = 0, onLeave: () -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var asked by remember { mutableStateOf(false) }
@@ -239,7 +240,7 @@ fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -
         return
     }
     if (!LocalKit.current.store.essentialsReady) return PartMissing(onLeave)
-    LiveCall(p, json, onReport, onLeave)
+    LiveCall(p, json, before, onReport, onLeave)
 }
 
 /** After an update there may be voices to fetch before anybody can speak. */
@@ -263,7 +264,7 @@ fun MicNeeded(onLeave: () -> Unit, onAsk: () -> Unit) {
 }
 
 @Composable
-private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+private fun LiveCall(p: Profile, json: String, before: Long, onReport: (Long) -> Unit, onLeave: () -> Unit) {
     val kit = LocalKit.current
     val context = LocalContext.current
     val model: CallModel = viewModel()
@@ -273,7 +274,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
         LaunchedEffect(Unit) { onLeave() }
         return
     }
-    val session = remember { model.start(kit, p, json) }
+    val session = remember { model.start(kit, p, json, before) }
     SideEffect { began = true }
     val v by session.state.collectAsStateWithLifecycle()
     val cast = session.scenario.cast

@@ -56,7 +56,7 @@ val LocalKit = staticCompositionLocalOf<Kit> { error("no kit") }
 @Serializable data object Options
 @Serializable data object About
 @Serializable data object Failures
-@Serializable data class CallRoute(/** A scenario, ready to be played. */ val scenarioJson: String)
+@Serializable data class CallRoute(/** A scenario, ready to be played. */ val scenarioJson: String, /** The call that goes on after the line was cut; 0 for a new one. */ val before: Long = 0)
 @Serializable data class Report(val session: Long, val fresh: Boolean = false)
 @Serializable data class Lesson(val module: String)
 @Serializable data object Review
@@ -114,7 +114,7 @@ private fun Pages() {
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
             composable<About> { AboutScreen(nav::back) }
             composable<Failures> { FailuresScreen(nav::back) }
-            composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.leaveCall() }) } }
+            composable<CallRoute> { e -> WithProfile { p -> CallScreen(p, e.toRoute<CallRoute>().scenarioJson, before = e.toRoute<CallRoute>().before, onReport = { id -> nav.navigate(Report(id, true)) { popUpTo<CallRoute> { inclusive = true } } }, onLeave = { nav.leaveCall() }) } }
             composable<Report> { e -> WithProfile { ReportScreen(it, e.toRoute<Report>(), nav) } }
             composable<Lesson> { e -> WithProfile { LessonScreen(it, e.toRoute<Lesson>().module, nav) } }
             composable<Review> { WithProfile { ReviewScreen(it, nav) } }

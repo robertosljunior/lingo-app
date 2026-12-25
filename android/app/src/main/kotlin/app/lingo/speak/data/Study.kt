@@ -50,6 +50,7 @@ import app.lingo.core.speech.ShipAndSheep
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
+import app.lingo.core.talk.GoalTracker
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.speech.Knowledge
@@ -118,12 +119,12 @@ class Study(
     fun today(): Long = Streak.today(clock(), zone)
 
     /** What waits on the first screen for this learner and for nobody else, again whenever something of it changes. */
-    fun nextUp(p: Profile, now: Long): Flow<List<NextUp>> = combine(dao.openModules(p.id), dao.dueCount(p.id, now), settings.left(p.id)) { open, due, left ->
+    fun nextUp(p: Profile, now: Long, calls: List<Begun> = emptyList()): Flow<List<NextUp>> = combine(dao.openModules(p.id), dao.dueCount(p.id, now), settings.left(p.id)) { open, due, left ->
         val begun = open.filter { it.nextStep > 0 }.map { r ->
             val m = decode(r)
             Begun(Begun.Kind.LESSON, r.id, m.title, NextUp.answersLeft(m, r.nextStep), r.nextStep / m.steps.size.coerceAtLeast(1).toFloat(), left?.takeIf { it.first == r.id }?.second ?: r.createdAt)
         }
-        NextUp.of(begun, due, now)
+        NextUp.of(begun + calls, due, now)
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     // -- what to do next -------------------------------------------------------------------------
@@ -232,6 +233,15 @@ class Study(
         val (spoken, empty) = dao.unfinishedCalls(p.id).filter { it.id !in open }.partition { s -> dao.turns(s.id).any { it.byLearner } }
         empty.forEach { dao.deleteSession(it.id) }
         return spoken
+    }
+
+    /** A call that can go on: it was today, and something of it is still to be done. Null when only its report is left. */
+    suspend fun begun(s: SessionRow): Begun? = withContext(Dispatchers.Default) {
+        val scene = s.scenario()?.takeIf { clock() - s.startedAt < A_DAY } ?: return@withContext null
+        val goals = GoalTracker(scene.situation.goals, knowledge.waysToReachGoals(scene.situation), knowledge.intention)
+        dao.turns(s.id).filter { it.byLearner }.forEach { goals.hear(it.text) }
+        val reached = goals.achieved.count { it }
+        Begun(Begun.Kind.CALL, s.id.toString(), scene.situation.title, goals.achieved.size - reached, reached / goals.achieved.size.coerceAtLeast(1).toFloat(), s.startedAt)
     }
 
     /** What the people of this call know about the learner: what was said to one of them. */
@@ -670,6 +680,9 @@ class Study(
 
     companion object {
         private const val KEEP_RECORDINGS = 30 * 86_400_000L
+
+        /** After this nobody on a call that was cut off is still waiting. */
+        private const val A_DAY = 86_400_000L
         val json = Json { ignoreUnknownKeys = true }
 
         fun TurnRow.speech(): SpeechAssessment? = assessmentJson?.let { runCatching { json.decodeFromString(SpeechAssessment.serializer(), it) }.getOrNull() }
