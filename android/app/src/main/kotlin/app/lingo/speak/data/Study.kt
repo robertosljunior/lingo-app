@@ -494,12 +494,14 @@ class Study(
         if (dao.deleteSession(row.id) == 0) return
         val d = row.notesJson?.let { runCatching { json.decodeFromString(LessonDraft.serializer(), it) }.getOrNull() } ?: return
         val p = dao.profileNow(row.profileId) ?: return
-        val module = row.moduleId?.let { dao.module(it) }?.takeIf { it.doneAt == 0L && it.profileId == p.id } ?: return
+        val module = row.moduleId?.let { dao.module(it) }?.takeIf { it.profileId == p.id } ?: return
         bringBack(p, module.skillId, d.owed, d.atMillis)
         learn(p, null, EvidenceMaker.settle(d.evidence))
         dao.insertSeen(d.said.map { SeenRow(p.id, it) })
-        dao.upsert(module.copy(nextStep = d.next, score = average(module, d.scores)))
         maxOf(speakingMs, d.speakingMs).let { if (it > 0) dao.addToDay(p.id, Streak.today(d.atMillis, zone), 0, it, 0, 0) }
+        // One that was finished before and is done once more begins anew each time: what was said counts, and there is no place to go on from.
+        if (module.doneAt > 0) return
+        dao.upsert(module.copy(nextStep = d.next, score = average(module, d.scores)))
         settings.setLeft(p.id, module.id, d.atMillis)
     }
 
