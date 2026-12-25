@@ -298,7 +298,13 @@ class AnswersInCallsTest {
             val c = at(title)
             val said = c.hears("Can you repeat that, please?").words()
             assertTrue("$title: $said", said.trimEnd().endsWith(again) && said.lines().size == 1)
+            // Whoever asks for help hears it once more, and not "Okay, let's do that."
+            val helped = at(title).hears("Can you help me, please?").words()
+            assertTrue("$title: $helped", helped.trimEnd().endsWith(again) && listOf("say it again", "Once more", "Listen").any { it in helped })
         }
+        // "I asked Caio!" is said to somebody else.
+        val road = at("Perdidos na estrada", "In the middle of nowhere.").hears("Can you repeat, please?").words()
+        assertTrue(road, road.trimEnd().endsWith("left or right?"))
     }
 
     /** A learner who has the name of somebody on the call: what these two say to each other is answered between them. */
@@ -471,7 +477,7 @@ class AnswersInCallsTest {
         for ((title, id, about) in listOf(Triple("Que filme vamos ver?", "film", "pick"), Triple("O projeto atrasado", "date", "when"), Triple("Um bichinho novo", "pet", "yes"), Triple("Uma pizza para todos", "big", "count"))) {
             val q = scene(title).matters.first { it.id == id }.asks.first { it.about == about }
             val written = listOf(Cue(People["grace"], q.text.replace("{name}", "Caio"), question = q, asks = LEARNER))
-            for (t in listOf("Really?", "A fridge?", "Are you hungry, Caio?", "Do you like salt, Caio?", "What do you think?")) assertEquals("$title: $t", null, Retold(written).of(Cue(leila, t)).question)
+            for (t in listOf("Really?", "A fridge?", "Are you hungry, Caio?", "Do you like salt, Caio?", "What do you think?", "What's the name of that dog, Caio?")) assertEquals("$title: $t", null, Retold(written).of(Cue(leila, t)).question)
             assertEquals("the same words", q, Retold(written).of(Cue(leila, q.text.replace("{name}", "Caio"))).question)
         }
         val day = scene("Quatro dias livres").matters.first().asks.first { it.about == "day" }
