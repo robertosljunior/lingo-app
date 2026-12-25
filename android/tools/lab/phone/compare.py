@@ -61,6 +61,31 @@ def at(values, share):
     return v[min(len(v) - 1, int(len(v) * share))] if v else None
 
 
+def ring():
+    """Olivia, in the café, and nobody else: another person has another voice, and another voice another speed. True when she calls."""
+    for _ in range(3):
+        # From the beginning each time: a list that was scrolled hides the people above it.
+        D.sh(f"am force-stop {D.APP}")
+        time.sleep(3)
+        D.sh(f"am start -n {D.APP}/.MainActivity")
+        time.sleep(10)
+        D.tap("Conversar", wait=30)
+        if not D.tap("Olivia", wait=10) or D.seek("No café", times=50) is None:
+            continue
+        D.tap("No café", wait=10)
+        # A scene may be shown before anybody rings.
+        if D.find("Ligar agora") is not None:
+            D.tap("Ligar agora", wait=5)
+        time.sleep(4)
+        called = re.findall(r"ligação: (\S+) com (\S+),", D.log())
+        if called and called[-1][1] == "olivia" and "caf" in called[-1][0]:
+            return True
+        D.note("somebody else called")
+        D.tap("Desligar", wait=8)
+        time.sleep(4)
+    return False
+
+
 def arm(name, apk, catalog, mic, turns, voices):
     D.OUT = os.path.join(ROOT, name)
     os.makedirs(D.OUT, exist_ok=True)
@@ -87,14 +112,12 @@ def arm(name, apk, catalog, mic, turns, voices):
     some = sorted(os.listdir(mic))
     for k in range(2):
         D.hand_over(mic, some[k * turns:(k + 1) * turns], f"call{k}")
-        D.tap("Conversar")
-        D.tap("Olivia", wait=8)
-        D.seek("No café")
-        D.tap("No café", wait=10)
-        # A scene may be shown before anybody rings.
-        if D.find("Ligar agora") is not None:
-            D.tap("Ligar agora", wait=5)
-        ended.append(D.talk(watch, f"call{k}", turns))
+        before = D.used()
+        if not ring():
+            ended.append(False)
+            continue
+        # A call in which nobody spoke has not ended well, whatever the screen says.
+        ended.append(D.talk(watch, f"call{k}", turns) and D.used() - before >= turns)
         D.tap("Fechar") or D.sh("input keyevent BACK")
         time.sleep(3)
     watch.go = False

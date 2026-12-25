@@ -87,8 +87,8 @@ def hear(*buttons):
     return spoken()[0] > before
 
 
-def steps(who, name, most=30):
-    """Goes through a lesson or a review as somebody who does what the screen asks for."""
+def steps(who, name, most=30, badly=()):
+    """Goes through a lesson or a review as somebody who does what the screen asks for. @param badly which sentences come out wrong, by their number"""
     r = {"steps": 0, "said": 0, "judged": 0, "the example was heard": 0, "a word was heard again": 0, "stuck": None}
     for k in range(most):
         here = [t for t, _ in texts()]
@@ -122,9 +122,11 @@ def steps(who, name, most=30):
                 D.shot(f"{name}-{k}-nothing")
                 D.tap("Pular", "Seguir", exact=True)
                 continue
-            who.ready(what)
-            D.tap("Falar", exact=True)
             r["said"] += 1
+            words = what.split()
+            # Half of it, and then something else: that comes back another day.
+            who.ready(" ".join(words[:max(3, len(words) * 6 // 10)]) + " some green bananas." if r["said"] in badly and not free else what)
+            D.tap("Falar", exact=True)
             told = D.until("Seguir", "Não consegui", "Não ouvi", wait=120)
             if told is None:
                 r["stuck"] = f"step {k}: no answer to “{what}”"
@@ -154,7 +156,17 @@ def steps(who, name, most=30):
     return r
 
 
-def lesson(who, area, skill, name):
+def home():
+    """Back to where the tabs are: a lesson is closed on the page of its skill."""
+    for _ in range(5):
+        if D.find("Praticar") is not None and D.find("Progresso") is not None:
+            return
+        D.sh("input keyevent BACK")
+        time.sleep(2)
+
+
+def lesson(who, area, skill, name, badly=()):
+    home()
     D.tap("Praticar")
     if D.seek(area) is None:
         return {"stuck": f"no {area}"}
@@ -165,7 +177,7 @@ def lesson(who, area, skill, name):
     if not D.tap("Começar uma aula", wait=15):
         return {"stuck": "it does not begin"}
     time.sleep(6)
-    r = steps(who, name)
+    r = steps(who, name, badly=badly)
     D.tap("Fechar", wait=20)
     time.sleep(3)
     return r
@@ -218,13 +230,14 @@ def main():
     r = {"without the internet": offline, **(D.new_voices() if voices else {})}
     watch.stage = "lesson"
     r["a lesson about the strong syllable"] = lesson(who, "Ritmo", "Sílaba forte", "strong")
-    r["a lesson about a sound"] = lesson(who, "Sons", "TH", "sound")
+    r["a lesson about a sound"] = lesson(who, "Sons", "TH", "sound", badly=(2, 3, 4))
     D.sh(f"am force-stop {D.APP}")
     today = U.pull("today")
     r["it is"] = tomorrow()
     D.sh(f"am start -n {D.APP}/.MainActivity")
     time.sleep(10)
     watch.stage = "review"
+    home()
     D.tap("Praticar", wait=60)
     due = D.look("Dizer de novo") is not None
     r["what was promised is there the next day"] = due
@@ -234,6 +247,7 @@ def main():
         r["the review"] = steps(who, "review")
         D.tap("Fechar", wait=20)
         time.sleep(3)
+    home()
     D.tap("Progresso", wait=10)
     time.sleep(2)
     D.shot("progress")
@@ -246,6 +260,7 @@ def main():
           "said to the end, failed": spoken(), "its own at most, MB": {s: top(s) for s in ("lesson", "review")}, "falls": len(re.findall(r"FATAL EXCEPTION|ANR in " + D.APP, D.sh("logcat -d -b all | grep -E 'FATAL EXCEPTION|ANR in' | tail -5")))}
     D.note(json.dumps(r, indent=1, ensure_ascii=False))
     json.dump(r, open(os.path.join(D.OUT, "lesson.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
+    # What was said badly is judged as well, and is what comes back.
     parts = [r["a lesson about the strong syllable"], r["a lesson about a sound"], r.get("the review", {})]
     good = offline and r["falls"] == 0 and all(p.get("ended") and p["judged"] == p["said"] > 0 for p in parts) and end["session"] >= today["session"] + 1 >= 3
     D.note("LESSONS AND REVIEWS HOLD" if good else "SOMETHING IS WRONG WITH THE LESSONS")
