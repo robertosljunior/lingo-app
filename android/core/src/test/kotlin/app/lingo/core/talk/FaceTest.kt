@@ -59,6 +59,21 @@ class FaceTest {
         assertEquals("and it stays on the way back too", setOf("mouth_3_1"), mouths(mix, 0.85f).keys)
     }
 
+    /**
+     * P0-06. The picture of a laugh has the upper teeth in it, and they grew when it was pulled open any wider (Olivia, pictures 685 and 687 of the
+     * second scene; Noah and Dorothy the same). Whoever goes on laughing with lips that come together keeps that picture, and it holds then too.
+     */
+    @Test
+    fun theTeethOfALaughDoNotGrow() {
+        for (s in 20 downTo 7) {
+            mouths(mix, 0.7f, 1f)
+            assertEquals("at ${s / 20f}", setOf("mouth_2_2"), mouths(mix, 1f, s / 20f).keys)
+            assertFalse("${mix.moves.all()}", mix.moves.all().keys.any { it.startsWith("mouth_3") })
+        }
+        mouths(mix, 1f, 0f)
+        assertTrue("an \"ah\" still opens wide", "mouth_3_1" in mix.moves.all())
+    }
+
     /** P0-06. Lips that part have something between them from the beginning, or they look swollen; and lips that meet do not shine (Mei, picture 390; Lily, 660). */
     @Test
     fun lipsPartAndMeetAsOne() {

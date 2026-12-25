@@ -291,16 +291,26 @@ def learn(placed, said, out):
     write(x, y, long, out, f"{len(y)} looks at {len(voices)} voices")
 
 
+# None of the forty sentences has an "oy": it lies between the two sounds that it is made of, and lasts a little longer than each of them.
+MADE_OF = {"OY": ("OW", "IH")}
+
+
 def write(x, y, long, out, what):
     whole = x.var(0)
+    rows = {}
+    for p in sorted(set(y)):
+        z = x[y == p]
+        rows[p] = float(np.mean(long[p])), z.mean(0), (z.var(0) * len(z) + whole * 5) / (len(z) + 5) + 1e-3
+    for p, (a, b) in MADE_OF.items():
+        if p not in rows:
+            a, b = rows[a], rows[b]
+            rows[p] = .6 * (a[0] + b[0]), (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + ((a[1] - b[1]) / 2) ** 2
     with open(out, "w", encoding="utf8", newline="\n") as o:
         o.write(f"# Where the nine numbers of LipSync.kt lie for each sound, and how long it lasts, in looks of 20 ms. Written by tools/lab/voice_lips.py learn from {what}.\n"
                 "# sound, looks, the middle of each number, how far each spreads (variance); - is a pause\n")
-        for p in sorted(set(y)):
-            z = x[y == p]
-            spread = (z.var(0) * len(z) + whole * 5) / (len(z) + 5) + 1e-3
-            o.write("\t".join([p, f"{np.mean(long[p]):.2f}"] + [f"{v:.3f}" for v in z.mean(0)] + [f"{v:.4f}" for v in spread]) + "\n")
-    print(len(set(y)), "sounds from", what)
+        for p, (looks, middle, spread) in sorted(rows.items()):
+            o.write("\t".join([p, f"{looks:.2f}"] + [f"{v:.3f}" for v in middle] + [f"{v:.4f}" for v in spread]) + "\n")
+    print(len(rows), "sounds from", what)
 
 
 if __name__ == "__main__":

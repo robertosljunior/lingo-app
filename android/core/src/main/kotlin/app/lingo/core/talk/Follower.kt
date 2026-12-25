@@ -66,6 +66,11 @@ class Follower(shapes: SoundShapes, val sounds: List<Phone?>) {
     private val go = DoubleArray(steps) { ln(1 / looks(it)) }
     private var best = DoubleArray(steps) { NEVER }
     private var next = DoubleArray(steps)
+
+    /** How many looks the best way to each step has spent in it, and how many are still usual. A pause is as long as it is. */
+    private var been = IntArray(steps) { 1 }
+    private var soon = IntArray(steps)
+    private val longest = DoubleArray(steps) { if (pause[it]) Double.MAX_VALUE else LONG * looks(it) }
     private val fits = FloatArray(kinds.size)
 
     /** For every look and every step: how it was reached, by staying, from the one before, or over a pause that nobody made. */
@@ -83,11 +88,13 @@ class Follower(shapes: SoundShapes, val sounds: List<Phone?>) {
             // Some voices begin without a pause.
             if (steps > 1) next[1] = fits[kind[1]] - SKIP
         } else for (j in 0 until steps) {
-            var most = best[j] + stay[j]
+            var most = best[j] + stay[j] - if (been[j] >= longest[j]) TIRED else 0.0
             if (j > 0) (best[j - 1] + go[j - 1]).let { if (it > most) { most = it; way[j] = 1 } }
             if (j > 1 && pause[j - 1]) (best[j - 2] + go[j - 2] - SKIP).let { if (it > most) { most = it; way[j] = 2 } }
             next[j] = most + fits[kind[j]]
+            soon[j] = if (way[j] == 0.toByte()) been[j] + 1 else 1
         }
+        if (ways.isNotEmpty()) been = soon.also { soon = been }
         ways += way
         best = next.also { next = best }
     }
@@ -106,6 +113,14 @@ class Follower(shapes: SoundShapes, val sounds: List<Phone?>) {
     companion object {
         private const val NEVER = -1e9
         private const val SKIP = 1.0
+
+        /**
+         * A sound that has lasted for two and a half times what it lasts on average is hardly the same sound any more, and every further
+         * look makes that dearer. Without this a murmured "shouldn't worry" passed for one long "m" in six voices. Chosen among eight by the sentences that
+         * the table was learned from, and by slow speech (P0-07).
+         */
+        private const val LONG = 2.5
+        private const val TIRED = 5.0
 
         /**
          * The sounds of [text] as the voices say it, with a place for a pause around every word. Empty when one of the words is not known:
