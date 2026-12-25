@@ -2,6 +2,7 @@ package app.lingo.speak
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -185,8 +186,11 @@ class GoingOnFromTheFirstScreenTest {
         assertTrue("and its report is there for whoever has had enough", seen("Ver o relatório"))
         ui.shot("hoje-ligacao-que-caiu")
         ui.onNodeWithText("Continuar a ligação").performClick()
-        ui.waitUntil(30_000) { seen("Marcus e Zoe") && ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() }
-        ui.waitUntil(30_000) { kit.calling.value == id }
+        try {
+            ui.waitUntil(30_000) { seen("Marcus e Zoe") && ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() && kit.calling.value == id }
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError("the screen says ${ui.texts()}, the line ${kit.calling.value}, and ${World.notes()}", e)
+        }
         // What the call has read is on the screen a moment later.
         ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
