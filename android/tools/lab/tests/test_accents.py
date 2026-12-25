@@ -22,10 +22,10 @@ def drawn(n, middle, people=8):
 class Accents(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
-        habit = lambda s, b, limit: {"sound": s, "becomes": b, "where": "STRESS", "little": True, "limit": limit, "sure": limit + 4, "found": .7, "ear": {"weight": 1, "floor": .02}}  # noqa: E731
+        habit = lambda s, b, limit: {"sound": s, "becomes": b, "where": "STRESS", "little": False, "limit": limit, "sure": limit + 4, "found": .7, "ear": {"weight": 1, "floor": .02}}  # noqa: E731
         self.path = os.path.join(self.dir.name, "habits.json")
         with open(self.path, "w") as f:
-            json.dump({"habits": [habit("ER", "OW", -3.0), habit("ER", "EH", -3.0), habit("UH", "UW", -3.0), {**habit("S", "Z", -3.0), "where": "HUMMING", "little": False}], "ear": {"weight": 1, "floor": .02}}, f)
+            json.dump({"habits": [habit("ER", "OW", -3.0), habit("ER", "EH", -3.0), habit("UH", "UW", -3.0), {**habit("S", "Z", -3.0), "where": "HUMMING"}, {**habit("ER", "OW", -3.0), "becomes": "AA", "little": True}], "ear": {"weight": 1, "floor": .02}}, f)
         self.kept = A.evidence, A.R.permitted
 
     def tearDown(self):
@@ -43,7 +43,7 @@ class Accents(unittest.TestCase):
         """Everybody is far below the limit, but for whom the test says otherwise."""
         ev = {}
         for n in NAMES:
-            ev[n, True] = {"North America": drawn(200, -9), "Scotland": drawn(200, -9), "England and the south": drawn(200, south.get(n[:2] + n[3:5], -9)), "voices, slips": drawn(60, 3)}
+            ev[n, False] = {"North America": drawn(200, -9), "Scotland": drawn(200, -9), "England and the south": drawn(200, south.get(n[:2] + n[3:5], -9)), "voices, slips": drawn(60, 3)}
         ev["S>Z@HUMMING", False] = {"North America": drawn(80, -9), "voices, slips": drawn(60, 3)}
         return A.collections.defaultdict(lambda: A.collections.defaultdict(list), {k: A.collections.defaultdict(list, v) for k, v in ev.items()})
 
@@ -52,7 +52,7 @@ class Accents(unittest.TestCase):
         was = {(h["sound"], h["becomes"]): h for h in json.load(open(self.path))["habits"]}
         now = self.renewed(ev)
         h = now["ER", "OW"]
-        doubted = lambda g, h: float((A.H.values([v for _, v in ev["ER>OW@STRESS", True][g]], h["ear"]["weight"], h["ear"]["floor"]) > h["limit"]).mean())  # noqa: E731
+        doubted = lambda g, h: float((A.H.values([v for _, v in ev["ER>OW@STRESS", False][g]], h["ear"]["weight"], h["ear"]["floor"]) > h["limit"]).mean())  # noqa: E731
         self.assertGreater(doubted("England and the south", was["ER", "OW"]), .3)
         self.assertLessEqual(doubted("England and the south", h), .03)
         self.assertGreater(doubted("voices, slips", h), .5)
@@ -65,11 +65,14 @@ class Accents(unittest.TestCase):
 
     def test_what_is_the_accent_itself_has_no_say(self):
         ev = self.world()
-        ev["UH>UW@STRESS", True]["Scotland"] = drawn(200, 4)
-        ev["ER>OW@STRESS", True]["India"] = drawn(200, 4)
+        ev["UH>UW@STRESS", False]["Scotland"] = drawn(200, 4)
+        ev["ER>OW@STRESS", False]["India"] = drawn(200, 4)
         was = {(h["sound"], h["becomes"]): h for h in json.load(open(self.path))["habits"]}
         now = self.renewed(ev)
         self.assertEqual([was[k] for k in (("UH", "UW"), ("ER", "OW"))], [now[k] for k in (("UH", "UW"), ("ER", "OW"))])
+
+    def test_what_tells_nothing_apart_at_home_is_gone(self):
+        self.assertNotIn(("ER", "AA"), self.renewed(self.world()), "the vowel of the little words, rule 5e")
 
     def test_readers_of_the_two_halves_are_never_the_same(self):
         halves = {v: A.half(v) for v in A.R.VOICES}

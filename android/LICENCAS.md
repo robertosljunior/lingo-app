@@ -29,6 +29,7 @@
 | Notas de pronúncia | ajustadas com speechocean762 (OpenSLR 101) | CC BY 4.0 |
 | Segundo juiz dos sons, em teste | treinado aqui com speechocean762 (OpenSLR 101), resumido com LibriSpeech (OpenSLR 12) e com vozes do Piper (VCTK e LibriTTS-R) | CC BY 4.0 |
 | Segundo ouvido | treinado aqui com LibriSpeech (OpenSLR 12 e 31) | CC BY 4.0 |
+| Limites do que se corrige: sotaques e palavras lidas pela escrita (`habits.json`, `misread.json`) | medidos aqui com leitores do CSTR VCTK Corpus, com LibriSpeech e com vozes do Piper (LibriTTS-R) | CC BY 4.0 |
 | Ouvido das ligações | treinado aqui com LibriSpeech (OpenSLR 12) e as marcas de tempo de Lugosch et al. (Zenodo 2619474) | CC BY 4.0 |
 | Som de cada letra, para os lábios (`lips.tsv`) | médias medidas aqui nas vozes sintéticas do app, em `tools/lab/voice_lips.py` | |
 | Sons dos lugares | DEMAND (um canal, recortado) | CC BY 4.0 |

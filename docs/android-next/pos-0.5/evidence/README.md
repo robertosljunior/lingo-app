@@ -1,6 +1,6 @@
 # As 40 tarefas depois da 0.5, uma por uma
 
-Situação em 25/12/2026. **Nada daqui está publicado nem juntado na `main`**: são cinco pull requests, à espera do dono. [Plano](../README.md) · [Como se decide](../validacao.md) · [Arquitetura](../../arquitetura-e-engenharia.md#revisão-da-linha-depois-da-05)
+Situação em 25/12/2026. **Nada daqui está publicado nem juntado na `main`**: são seis pull requests, à espera do dono. [Plano](../README.md) · [Como se decide](../validacao.md) · [Arquitetura](../../arquitetura-e-engenharia.md#revisão-da-linha-depois-da-05)
 
 **Como ler.** *Aprovado* passou no que a própria tarefa pedia. *No computador* quer dizer JVM, Android simulado ou virtual: falta um celular de verdade. *Pendente* depende de gente escutando, gente usando ou um celular. Nada foi dado por aprovado sem prova.
 
@@ -65,6 +65,18 @@ Tudo desligado de fábrica, em Opções → Ligação em grupo.
 | [14](P3-14.md) | De onde se aprende o momento do “mm-hmm” | aprovado o preparo: 139 reuniões públicas | duas pessoas anotando |
 | [15](P3-15.md) | Uma rede sabe melhor que as regras? | **não**: ficam as regras | — |
 | [16](P3-16.md) | O que está aprovado, parte por parte | o grupo fica desligado | a escuta e um celular |
+
+## C · O que as gravações e os estudos de outros ensinaram
+
+Depois das 40, em 25/12/2026, a partir das conversas do dono sobre corpora. O plano de seis passos: testar com mais gente, pesar o que muda o sentido, prever a leitura pela escrita, ensinar o juiz com erros marcados, testar conversa com brasileiros, e o piloto.
+
+| | O que é | Situação | O que falta |
+|---|---|---|---|
+| [Estudos](../erros-de-brasileiros.md) | O que 105 estudos contaram em brasileiros, e o que impede de entender | aprovado: a dica e as aulas seguem essa ordem | — |
+| [C1](C1.md) | Quem nasceu falando inglês não pode ser corrigido | aprovado no laboratório: avisos falsos a brasileiros, 149 → 101. Em gravações caseiras, ingleses e australianos ainda recebem o dobro dos americanos | um celular; o dono decidir se, em conversa, o app só diz aquilo de que tem certeza |
+| [C2](C2.md) | Ensinar o juiz com erros marcados de outros povos | **reprovado**: não ajuda brasileiros. Nada entrou | brasileiros marcados |
+| [C3](C3.md) | O app ouve quando uma palavra foi lida pela escrita | aprovado no laboratório, em 321 palavras | brasileiros (P1-07) |
+| — | Conversa de brasileiros, com o LINDSEI-BR | **pendente**: não está no GitHub nem no Hugging Face. A parte brasileira só sai por um formulário da UFMG, com nome e e-mail | o dono pedir, se quiser |
 
 ## O que só o dono pode destravar
 

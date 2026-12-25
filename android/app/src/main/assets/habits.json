@@ -349,19 +349,6 @@
   },
   {
    "sound": "ER",
-   "becomes": "OW",
-   "where": "STRESS",
-   "little": true,
-   "limit": 0.88,
-   "sure": 3.75,
-   "found": 0.592,
-   "ear": {
-    "weight": 4,
-    "floor": 0.002
-   }
-  },
-  {
-   "sound": "ER",
    "becomes": "EH",
    "where": "STRESS",
    "little": false,

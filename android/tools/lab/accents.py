@@ -38,6 +38,9 @@ The rules, written before the first result
        c. The S of "snow" was doubted in 11 of 100 sayings of the archive, whatever the accent, and in 4 of 100 in the studio of VCTK: people record
           themselves as those of the archive did. For it the ceiling is 1 of 100, and the balance of the two ears stays.
        d. The vowel of "look" breaks the ceiling among Scots alone: for them "look" and "Luke" are one, and nobody learns that accent here. They have no say in it.
+       e. (Added after the last count.) At home the vowel of "her" and "were" broke the ceiling again with its new limit: 14 of 64 sayings of the English in the
+          odd half of the archive. And among learners it accused 15 of 100 who had said it well and 20 who had not. No limit from a studio holds there, so the
+          habit is gone, and only the marks speak about that vowel.
 """
 from __future__ import annotations
 
@@ -427,6 +430,7 @@ def learners(out, folders):
 KIN = {"England": "England and the south", "Wales": "England and the south", "New Zealand": "England and the south", "South Africa": "England and the south", "Australia": "England and the south",
        "Scotland": "Scotland", "Ireland": "Ireland", "Northern Ireland": "Ireland", "United States": "North America", "Canada": "North America", "India": "India"}
 OWN = {("UH", "Scotland")}  # rule 5d
+GONE = {("ER", "STRESS", True)}  # rule 5e
 
 
 def evidence(folders, fine=None):
@@ -509,8 +513,12 @@ def renew(today, out, folders):
         said = [f"{h['sound']}>{h['becomes'] or '-'}@{h['where']} {'little' if h['little'] else 'other'}: {len(slips)} slips, {len(all_)} sayings of natives", f"   before {of(*now, h['limit'])}",
                 f"   now    {of(w, f, limit)}", f"   sure   {of(w, f, r['sure'])}", f"   limit {r['limit']}, sure {r['sure']}, ear {r.get('ear')}"]
         return r, found, said
-    for sound, where, little in sorted(broken):
+    for sound, where, little in sorted(broken | GONE):
         mine = [h for h in d["habits"] if (h["sound"], h["where"], h["little"]) == (sound, where, little)]
+        if (sound, where, little) in GONE:
+            print(f"{sound}@{where} {'little' if little else 'other'}: gone with its {len(mine)} habits")
+            d["habits"] = [h for h in d["habits"] if h not in mine]
+            continue
         while mine:  # all the habits of a sound at one place share the ceiling
             new = [again(h, len(mine), where == "HUMMING") for h in mine]
             worst = min(range(len(mine)), key=lambda i: new[i][1])

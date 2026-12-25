@@ -38,6 +38,8 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
         }
         base.forEach { add(it, Variant.Origin.DICTIONARY) }
         weak[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
+        // "We will" is "we'll" and "I would" is "I'd", whether it is written like that or not. At the beginning of a question both keep their W.
+        if (i > 0) contracted[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
         melted.forEach { add(it, Variant.Origin.REDUCED) }
         linked(words, i, base).forEach { add(it, Variant.Origin.LINKED) }
         out.keys.toList().forEach { p -> met(key, p).forEach { add(it, Variant.Origin.DICTIONARY) } }
@@ -194,6 +196,9 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
             "i'm" to p("AY1 M", "AH0 M"), "going" to p("G OW1 IH0 NG", "G OW1 IH0 N", "G OW1 AH0 N"), "because" to p("B IH0 K AO1 Z", "B IH0 K AH1 Z", "K AH0 Z"),
             "it's" to p("IH1 T S", "IH0 T S"), "don't" to p("D OW1 N T", "D OW1 N"), "not" to p("N AA1 T"), "what" to p("W AH1 T", "W AA1 T", "HH W AH1 T"),
         )
+
+        /** What is left of these after another word. */
+        private val contracted = mapOf("will" to p("AH0 L", "IH0 L", "L"), "would" to p("AH0 D", "D"))
 
         /** Words where most of England says ɑː and America says æ. */
         private val bath = (
