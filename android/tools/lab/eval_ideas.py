@@ -28,6 +28,8 @@ HOLDS = {
     "Quatro dias livres": r"\b(the (lake|cabin|train)|leave on|we leave)\b",
     "Cinco minutos para decidir": r"\bwe('re| are)? (launch|launching|going ahead)\b|\bwe launch\b|\bgood[,.]? (then )?we go ahead\b",
 }
+# Somebody steps out of the scene and speaks to a pupil.
+TEACHER = re.compile(r"\bkeep (on )?(practi[cs]ing|learning|studying)\b|\bkeep up the good work\b|\b(your|that|good|better) english\b|\byou('re| are) learning\b|\bpracti[cs]e (your|more|every)\b", re.I)
 OFF = re.compile(r"\b(no|not|never|won't|don't|isn't|aren't|instead|off|cancel|wait|later|if|could|would|why)\b|n't\b", re.I)
 
 
@@ -67,20 +69,25 @@ def judge(p):
     return again, holds, n
 
 
+def teacher(p):
+    """@return lines in which somebody of the scene talks like a teacher, the first answer included"""
+    return [l.strip() for t in p["turns"] for l in t["said"].splitlines() if TEACHER.search(l)]
+
+
 def table(folder):
     rows = [p for f in sorted(glob.glob(os.path.join(folder, "**", "ideas-*.json"), recursive=True)) for p in json.load(open(f, encoding="utf8"))]
     c = collections.defaultdict(lambda: collections.Counter())
     for p in rows:
         a, h, n = judge(p)
         k = c[p["way"], p["path"]]
-        k.update({"calls": 1, "lines": n, "again": len(a), "calls again": bool(a), "holds": len(h), "calls holds": bool(h), "seconds": sum(t["seconds"] for t in p["turns"]) / len(p["turns"])})
-    print("| O app conta o que vale | O aluno disse | Ligações | Falas | Perguntam de novo | em ligações | Seguem com o que foi recusado | em ligações | Segundos por resposta |\n|---|---|---|---|---|---|---|---|---|")
+        k.update({"calls": 1, "lines": n, "calls teacher": bool(teacher(p)), "again": len(a), "calls again": bool(a), "holds": len(h), "calls holds": bool(h), "seconds": sum(t["seconds"] for t in p["turns"]) / len(p["turns"])})
+    print("| O app conta o que vale | O aluno disse | Ligações | Falas | Perguntam de novo | em ligações | Seguem com o que foi recusado | em ligações | Ligações em que alguém fala como professor | Segundos por resposta |\n|---|---|---|---|---|---|---|---|---|---|")
     for (way, path), k in sorted(c.items()):
-        print(f"| {'sim' if way == 'told' else 'não'} | {'sim' if path == 'yes' else 'não'} | {k['calls']} | {k['lines']} | {k['again']} | {k['calls again']} | {k['holds']} | {k['calls holds']} | {k['seconds'] / k['calls']:.1f} |")
+        print(f"| {'sim' if way == 'told' else 'não'} | {'sim' if path == 'yes' else 'não'} | {k['calls']} | {k['lines']} | {k['again']} | {k['calls again']} | {k['holds']} | {k['calls holds']} | {k['calls teacher']} | {k['seconds'] / k['calls']:.1f} |")
     print()
     for p in rows:
         a, h, _ = judge(p)
-        for what, ls in (("de novo", a), ("como se valesse", h)):
+        for what, ls in (("de novo", a), ("como se valesse", h), ("professor", teacher(p))):
             for l in ls:
                 print(f"- {p['scene']}, {p['path']}, {'com' if p['way'] == 'told' else 'sem'}, {p['seed']}: {what}: {l}")
 

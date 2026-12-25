@@ -135,7 +135,8 @@ object Prompts {
 
     fun again(l: Learner) = "${l.name} did not understand. One person says the last thing again with easier words, in one or two short sentences, and asks the same question again. Nothing new happens."
 
-    fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
+    /** Asked only for a warm goodbye, the real model stepped out of the scene in 8 of 72 calls: "Bye! Keep practicing your English." (P3-03) */
+    fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} the way these people end a call, with a word about what was said here. Nobody talks about learning. No more questions."
 
     /** The same for a talk between two. */
     fun easier(l: Learner) = "(${l.name} did not understand. Say your last idea again with easier words, in one or two short sentences, and ask the same question again. Nothing new.)"
