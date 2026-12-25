@@ -41,7 +41,7 @@ class Matter(
 class Question(val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>, /** False when it asks whether something is still off: "yes" keeps the no. */ private val plan: Boolean = true) {
     /** "+the small one" says yes to the plan as well, "-not yet" says no, "?somewhere else" wants another one and has not said which. A date alone says neither. */
     private class Choice(private val words: List<String>, value: String) {
-        private val pattern = Regex("(?<![\\w'])(?:${words.joinToString("|") { Regex.escape(it.lowercase()) }})(?![\\w'])")
+        private val pattern = Regex("(?<![\\w'])(?:${words.joinToString("|") { Regex.escape(it.lowercase()) }})(?![\\w'])", RegexOption.IGNORE_CASE)
         val yes = if (value.startsWith("+")) true else if (value.startsWith("-")) false else null
         val other = value.startsWith("?")
         val value = if (value.first() in "+-?") value.drop(1) else value
@@ -49,6 +49,7 @@ class Question(val matter: String, /** "store" */ val about: String, val text: S
         /** Its words say no themselves, "not yet", so a no does not turn them around. */
         val hearsNo = words.any { w -> w.split(' ').any(Denial::isNo) }
         fun find(piece: String): MatchResult? = pattern.find(piece)
+        fun without(text: String): String = pattern.replace(text, "")
         fun find(piece: String, these: Set<String>): Boolean = words.any { it in these && Choice(listOf(it), value).find(piece) != null }
     }
 
@@ -62,6 +63,9 @@ class Question(val matter: String, /** "store" */ val about: String, val text: S
 
     /** "No", and nothing that would stand in its place. */
     fun refused(heard: String): Boolean = SpokenText.words(heard).firstOrNull()?.lowercase() in no && chosen(heard) == null
+
+    /** [heard] without the answers that were named and not chosen. In "the mountains are cheaper than the beach" nobody has spoken up for the beach, and nobody cheers for it. */
+    fun meant(heard: String): String = chosen(heard).let { c -> all.filter { it !== c }.fold(heard) { t, other -> other.without(t) } }
 
     /** They want another one, and have not said which. */
     fun other(heard: String): String? = chosen(heard)?.takeIf { it.other }?.value

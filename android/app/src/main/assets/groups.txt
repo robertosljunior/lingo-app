@@ -743,7 +743,7 @@ A: This one, {B}!
 B: That works for me. If we say the end of the month, I can still sleep. [react date] [if lively]
 A: {name}, is that realistic for you? Be honest. [?date.when]
 ? yes|sure|ok|think so => A: Excellent. I'm writing it down before you change your mind.
-? no|not|hard|difficult => A: Thank you for being honest. Then let's say two weeks more.
+? no|not|hard|difficult|time|weeks|too much|too soon|too fast => A: Thank you for being honest. Then let's say two weeks more.
 --
 A: Great. Let me check if I understood. Who can sum up the plan?
 B~ Not me, I'm eating.

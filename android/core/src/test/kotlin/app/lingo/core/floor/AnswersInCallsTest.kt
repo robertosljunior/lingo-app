@@ -46,7 +46,7 @@ class AnswersInCallsTest {
     @Test
     fun whatWasChosenAndNotWhatWasNamedFirst() {
         val lake = listOf("The lake, please.")
-        val date = listOf("The small one.", "It's cheaper.", "No, it's fine.", "My friend can help.")
+        val date = listOf("The small one.", "Because it's cheaper.", "No, it's fine.", "My friend can help.")
         assertRead(
             Row("Quatro dias livres", lake, "I can't leave before Saturday.", true, "on Saturday"),
             Row("Quatro dias livres", lake, "I don't think I can leave before Saturday.", true, "on Saturday"),
@@ -181,7 +181,26 @@ class AnswersInCallsTest {
         }
     }
 
-    /** Whoever ends with a question has asked, also when nobody says a name: "Could you tell us a little about yourself?" */
+    /** Whoever cheers for something cheers for what was chosen: nobody says "Breakfast on the train!" to a Friday that is only the reason for Saturday. */
+    @Test
+    fun theyAnswerWhatWasChosen() {
+        val lake = listOf("The lake, please.")
+        val rows = listOf(
+            Triple("Quatro dias livres" to lake, "I work on Friday, so Saturday is better.", "That's a short trip" to "Friday morning"), Triple("Quatro dias livres" to lake, "Friday, not Saturday.", "Friday morning" to "short trip"),
+            Triple("Praia ou montanha?" to emptyList(), "The mountains are cheaper than the beach.", "Thank you! Fresh air" to "what I'm talking about"),
+            Triple("Praia ou montanha?" to emptyList(), "I hate the beach, so the mountains.", "Thank you! Fresh air" to "what I'm talking about"),
+            Triple("Uma loja primeiro" to emptyList(), "The small one is too small, so the big one.", "Downtown? Brave." to "Nobody gets angry there"), Triple("Uma loja primeiro" to emptyList(), "I don't like the big one.", "one store. Tell us why" to "Downtown? Brave."),
+            Triple("Cinco minutos para decidir" to emptyList(), "Let's launch in May.", "Good. A clear answer." to "Somebody had to say it"), Triple("Cinco minutos para decidir" to emptyList(), "It's not a good moment for this.", "Somebody had to say it" to "A clear answer"),
+            Triple("O projeto atrasado" to listOf("It is late.", "The design is a problem.", "I need two people.", "The first page."), "I need more time.", "Thank you for being honest" to "Excellent"),
+        )
+        val wrong = ArrayList<String>()
+        for ((where, heard, words) in rows) for (seed in 1..5) at(where.first, *where.second.toTypedArray(), seed = seed).hears(heard).words().let { said ->
+            if (words.first !in said || words.second in said) wrong += "${where.first}, $seed: \"$heard\"\n    ${said.replace("\n", "\n    ")}"
+        }
+        assertTrue(wrong.joinToString("\n\n"), wrong.isEmpty())
+    }
+
+    /** Each written moment gives the learner something to say, also when nobody says their name or somebody makes a joke behind it: nobody asks "What do you think, Caio?" as well. */
     @Test
     fun oneQuestionAtATime() {
         var ends = 0
@@ -193,8 +212,7 @@ class AnswersInCallsTest {
             var cues = c.open()
             var turn = 0
             while (!c.over && turn++ < 30) {
-                val last = c.written.lastOrNull { it.text.isNotEmpty() }
-                if (last?.text?.endsWith("?") == true) {
+                if (c.written.any { it.asks == LEARNER }) {
                     ends++
                     if (cues.any { it.act == Act.INVITE }) twice += "${g.situation.title}: ${cues.words()}"
                 }
@@ -214,6 +232,30 @@ class AnswersInCallsTest {
             own.filter { o -> words(o).let { x -> x.size > 2 && x.count { it in words(q) } >= x.size * 0.7 } }.forEach { twice += "${g.situation.title}: \"$q\" and \"$it\"" }
         }
         assertTrue(twice.joinToString("\n"), twice.isEmpty())
+    }
+
+    /** One word is a little: they would like to hear more. Whoever has just said why is not asked why. */
+    @Test
+    fun oneWordIsNotMuch() {
+        val asked = HashSet<String>()
+        for (seed in 1..20) {
+            val c = at("Uma loja primeiro", "The small one.", seed = seed)
+            val said = c.hears("Coffee.").words()
+            asked += said
+            assertFalse(said, "why" in said.lowercase())
+            assertTrue(said, said.lines().size == 1)
+        }
+        assertTrue("$asked", asked.any { "Tell us more" in it } && asked.any { "we're listening" in it })
+    }
+
+    /** "Can you repeat that?" is about the last thing that was said to the learner, and not about what the others asked each other. */
+    @Test
+    fun whatIsSaidAgain() {
+        for ((title, again) in listOf("Que bicho eu sou?" to "Caio, your turn. Ask me something about it.", "Entrevista com duas pessoas" to "?", "Cinco minutos para decidir" to "Do we go ahead or not, Caio?")) {
+            val c = at(title)
+            val said = c.hears("Can you repeat that, please?").words()
+            assertTrue("$title: $said", said.trimEnd().endsWith(again) && said.lines().size == 1)
+        }
     }
 
     /** A learner who has the name of somebody on the call: what these two say to each other is answered between them. */
@@ -315,7 +357,7 @@ class AnswersInCallsTest {
             val c = again("Uma loja primeiro", decided("Uma loja primeiro", true, "store" to "the small one"), seed)
             val then = if (way == "silence") c.silent(1).let { c.silent(2) } else c.hears("Can we skip this one?")
             assertTrue("$way: ${then.words()}", "So, the small one. Tell us why, Caio." in then.words())
-            val next = c.hears("It's cheaper.").words()
+            val next = c.hears("Because it's cheaper.").words()
             assertFalse("$way: $next", "Let's start with one store" in next || "Then we go on from there" in next)
             assertTrue("$way: $next", "Who pays for it" in next)
         }

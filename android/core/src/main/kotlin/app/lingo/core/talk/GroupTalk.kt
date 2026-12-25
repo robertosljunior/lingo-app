@@ -179,7 +179,11 @@ class GroupTalk(
         }
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
-        val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().filter { holds(it.line) }.let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
+        val echoes = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().filter { holds(it.line) }
+        fun answers(t: String) = echoes.firstOrNull { it.fits(t) } ?: echoes.firstOrNull { it.fits(t, waiting = true) }
+        val last = settles
+        // "Let's launch in May" is a yes, whatever words were expected.
+        val echo = answers(last?.meant(heard) ?: heard) ?: last?.takeIf { it.decides }?.read(heard)?.firstNotNullOfOrNull { it as? Decides }?.let { answers(if (it.yes) "yes" else "no") }
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
         val expected = facts.expected(heard, at) ?: parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {
@@ -202,8 +206,8 @@ class GroupTalk(
         val teller = if (directed && fact == null && echo == null && wantsMore.containsMatchIn(text)) scene.beats.getOrNull(at)?.lines?.firstOrNull { it.who in 'A'..'C' && it.marks.isEmpty() }?.let { cast.getOrNull(it.who - 'A') } else null
         if (teller == null && fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
-            // They wait for more of it: nobody begins with something else now.
-            return Answer(say(more).let { it.dropLast(1) + it.last().copy(asks = LEARNER, question = settles) })
+            // They wait for more of it: nobody begins with something else now. "Tell us why." "Money." "And why is that?" is one why too many.
+            return Answer(say(if (question.contains("why", ignoreCase = true)) more.filter { !it.contains("why", ignoreCase = true) } else more).let { it.dropLast(1) + it.last().copy(asks = LEARNER, question = settles) })
         }
         val reaction = if (teller != null) listOf(Cue(teller, pick(goingOn))) else if (fact != null) perform(fact) else if (echo != null) perform(echo.line) else say(
             when {
@@ -234,7 +238,7 @@ class GroupTalk(
     }
 
     /** The last question once more: the answer settles what it would have settled the first time. */
-    private fun repeated(before: String = "") = Cue(asker, before + question, asks = LEARNER.takeIf { '?' in question }, question = settles)
+    private fun repeated(before: String = "") = Cue(asker, before + question, asks = LEARNER, question = settles)
 
     /** The learner said nothing: first a kind word, then the others go on without making a fuss. */
     fun silence(times: Int): Answer = when {
@@ -250,11 +254,14 @@ class GroupTalk(
     private fun beat(): List<Cue> {
         confirming = null
         // Some lines are only for whoever said yes to a plan, and some for whoever did not.
-        val out = scene.beats[at++].lines.filter(::holds).flatMap(::perform)
+        val played = scene.beats[at++].lines.filter(::holds).flatMap { l -> perform(l).map { it to (NAME in l.text) } }
+        // Each moment is written so that the learner has something to say after it: to the last line that asks, or calls them. "Why should we choose you?" "No pressure at all."
+        val said = played.filter { (c, _) -> c.who != null && c.text.isNotEmpty() }
+        val theirs = (said.lastOrNull { (c, calls) -> calls || '?' in c.text } ?: said.lastOrNull())?.first
+        val out = played.map { (c, _) -> if (c === theirs) c.copy(asks = LEARNER) else c }
         settles = out.lastOrNull { it.question != null }?.question
         if (!directed) out.forEach { c -> c.claims.forEach { ideas.take(it, c.who!!.id, at) } }
-        val said = out.filter { it.who != null && it.text.isNotEmpty() }
-        (said.lastOrNull { '?' in it.text } ?: said.lastOrNull())?.let {
+        theirs?.let {
             asker = it.who!!
             question = question(it.text)
         }
@@ -332,6 +339,7 @@ class GroupTalk(
     private fun question(line: String): String = Regex("[^.!?]*\\?(?:\\s*[^.!?]{1,40}[.!?])?$").find(line)?.value?.trim() ?: line
 
     companion object {
+        private const val NAME = "{name}"
         private val WISHES = setOf("time", "more time", "more weeks", "too much", "hard", "difficult", "later", "go on")
 
         // Android wants the closing brace escaped too, unlike Java.
