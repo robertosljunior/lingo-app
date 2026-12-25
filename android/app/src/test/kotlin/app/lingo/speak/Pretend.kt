@@ -34,11 +34,14 @@ import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ThemeChoice
+import app.lingo.speak.models.ModelStore
+import app.lingo.speak.models.PackState
 import app.lingo.speak.talk.Senses
 import app.lingo.speak.ui.LingoTheme
 import app.lingo.speak.ui.LocalKit
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.Shadows.shadowOf
 
 /** What a pretended learner says, and what the ears of the app make of it. */
@@ -104,6 +107,13 @@ val kit: Kit get() = ApplicationProvider.getApplicationContext<LingoApp>().kit
 
 suspend fun newProfile(name: String = "Ana", child: Boolean = false, level: Double = 2.5): Profile =
     Profile(name = name, isChild = child, level = level, createdAt = 1).let { p -> p.copy(id = kit.dao.insert(p)) }.also { kit.settings.setCurrentProfile(it.id) }
+
+/** As on a phone where everything was fetched: the files are not here, and nobody opens them. */
+fun everythingIsHere() {
+    val states = ModelStore::class.java.getDeclaredField("states").apply { isAccessible = true }
+    @Suppress("UNCHECKED_CAST")
+    (states.get(kit.store) as MutableStateFlow<Map<String, PackState>>).value = kit.store.catalog.packs.associate { it.id to if (it.required) PackState.Ready else PackState.Missing }
+}
 
 fun allowMicrophone() = shadowOf(ApplicationProvider.getApplicationContext<LingoApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
 
