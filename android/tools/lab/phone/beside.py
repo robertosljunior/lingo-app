@@ -12,6 +12,7 @@ import os
 import re
 import sqlite3
 import statistics
+import subprocess
 import sys
 import time
 
@@ -77,6 +78,13 @@ def turn_on():
     return off, on
 
 
+def counted():
+    """What the second judge has counted so far, as the options keep it; None before there is anything."""
+    b = subprocess.run(["adb", "exec-out", f"run-as {D.APP} cat files/datastore/lingo.preferences_pb"], stdout=subprocess.PIPE, timeout=60).stdout
+    m = re.search(rb'\{"counts":\{.*?\}\}', b)
+    return json.loads(m[0])["counts"] if m else None
+
+
 def marks(name):
     """For each call, each sentence of the learner with everything that was made of it."""
     U.pull(name)
@@ -94,10 +102,10 @@ def main():
     watch = D.Watch()
     watch.start()
     r["the first call ended well"], before = call(watch, "first", recordings)
-    r["counted while it was off"] = U.choices().get("side-by-side")
+    r["counted while it was off"] = counted()
     r["the switch before and after"] = turn_on()
     r["the second call ended well"], after = call(watch, "second", recordings)
-    r["counted"] = json.loads(U.choices().get("side-by-side") or "{}")
+    r["counted"] = counted()
     both = marks("end")
     first, second = both[0], both[-1]
     same = [t for t in first if t in second]
@@ -110,7 +118,7 @@ def main():
     open(os.path.join(D.OUT, "app.log"), "w", encoding="utf8").write(D.log())
     D.note(json.dumps(r, indent=1, ensure_ascii=False))
     json.dump(r, open(os.path.join(D.OUT, "beside.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
-    n = sum(map(sum, r["counted"].get("counts", {}).values()))
+    n = sum(map(sum, (r["counted"] or {}).values()))
     good = len(both) == 2 and same and r["with the very same marks"] == len(same) and n > 0 and r["counted while it was off"] is None and r["falls"] == 0
     D.note(f"THE SECOND JUDGE COUNTS ({n} sounds) AND CHANGES NOTHING" if good else "SOMETHING IS WRONG WITH THE SECOND JUDGE")
     sys.exit(0 if good else 1)
