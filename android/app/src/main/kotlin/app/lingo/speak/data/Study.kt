@@ -607,6 +607,11 @@ class Study(
         return Xp.forReview(count)
     }
 
+    /** Closed before the end: it counts for as many sentences as were said. */
+    suspend fun leaveReviews(p: Profile, sitting: Long, speakingMs: Long) = together {
+        dao.session(sitting)?.takeIf { it.endedAt == 0L && it.profileId == p.id }?.let { endReviews(it.copy(speakingMs = maxOf(it.speakingMs, speakingMs)), clock()) }
+    }
+
     /** @param at when the last sentence was said; for a sitting that was cut off nobody knows, and it counts for the day on which it began */
     private suspend fun endReviews(row: SessionRow, at: Long = row.startedAt) {
         if (row.turns == 0) return dao.deleteSession(row.id)

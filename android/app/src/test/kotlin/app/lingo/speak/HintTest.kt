@@ -86,7 +86,7 @@ class HintTest {
     private fun oneHint(say: String) {
         assertTrue("$say: ${texts()}", seen(say))
         assertEquals("no window over a window", 1, ui.onAllNodes(isRoot()).fetchSemanticsNodes().size)
-        assertEquals("the title made way", 0, count("Diga a frase"))
+        assertEquals("the title made way", 0, ui.onAllNodes(hasText("Diga a frase")).fetchSemanticsNodes().size)
         assertEquals("the sentence to read made way too", 0, ui.onAllNodes(hasText(PICK)).fetchSemanticsNodes().size)
         assertTrue(listOf("Não ouvi", "saíram separadas", "ficou claro").count { seen(it) } <= 1)
     }
@@ -255,12 +255,12 @@ class HintSizesTest(private val letters: Float, private val width: Int, private 
             ui.onNodeWithContentDescription("Falar").performClick()
             ui.waitUntil(20_000) { seen("Seguir") }
             ui.waitForIdle()
+            if (again == 0) ui.shot("dica-letra-$letters${if (width < 360) "-pequena" else ""}")
             whole(ui.onNodeWithContentDescription("Falar").fetchSemanticsNode(), "Falar")
             whole(ui.onNode(hasText("Seguir") and hasClickAction()).fetchSemanticsNode(), "Seguir")
             whole(ui.onNodeWithText("“pick” e “it” saíram separadas.").fetchSemanticsNode(), "the hint")
             whole(ui.onNodeWithContentDescription("Ouvir só “you pick it up”").fetchSemanticsNode(), "the piece")
             whole(ui.onNodeWithContentDescription("Ouvir como eu disse “you pick it up”").fetchSemanticsNode(), "my own piece")
-            if (again == 0) ui.shot("dica-letra-$letters${if (width < 360) "-pequena" else ""}")
         }
         assertEquals(emptyList<String>(), ui.brokenWords())
     }

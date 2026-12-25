@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.StressTip
@@ -107,7 +109,7 @@ fun BigButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = 
 }
 
 @Composable
-fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, oneLine: Boolean = false, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
     Surface(onClick = onClick, shape = shape, color = L.c.accentSoft, contentColor = if (L.c.dark) L.c.ink else L.c.accent, interactionSource = source, modifier = modifier.defaultMinSize(minHeight = 50.dp).ringed(source, shape)) {
@@ -116,7 +118,9 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? 
                 Icon(icon, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = T.label, textAlign = TextAlign.Center)
+            // One word next to something that needs its room: it gives up a little of its size, and is never cut in two.
+            if (oneLine) Text(text, style = T.label, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(12.sp, T.label.fontSize))
+            else Text(text, style = T.label, textAlign = TextAlign.Center)
         }
     }
 }

@@ -3,6 +3,7 @@ package app.lingo.speak
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Step
@@ -37,9 +40,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** From one step to the next (P2-05): it slides, it takes a fifth of a second, one tap is one step, and whatever happens meanwhile changes nothing of that. */
 @RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows = [PretendVoice::class, PretendSpeaker::class, PretendEars::class, PretendAmbience::class, PretendMind::class, PretendTalk::class],
+    instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
+)
 class MovingTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
     private lateinit var ana: Profile
@@ -48,6 +56,7 @@ class MovingTest {
     @Before
     fun someone() {
         allowMicrophone()
+        World.enter()
         everythingIsHere()
         ana = runBlocking { newProfile() }
         val m = LearningModule("snd.th-1", "snd.th", "O TH de “think”", "teste", emptyList(), bank.map { Step(StepKind.SHADOW, it.english, translation = it.portuguese, sentenceId = it.id) } + Step(StepKind.MINI_CALL, "call"), 2, 1)
@@ -127,7 +136,7 @@ class MovingTest {
         open()
         ui.mainClock.autoAdvance = false
         skip()
-        fun all() = ui.onAllNodes(touchable("Pular")).let { n -> repeat(n.fetchSemanticsNodes().size) { i -> n[i].performClick() } }
+        fun all() = ui.onAllNodes(touchable("Pular")).fetchSemanticsNodes().map { it.boundsInRoot.center }.forEach { at -> ui.onRoot().performTouchInput { click(at) } }
         all()
         pictures("the next sentence") { all(); place(2) != null }
         repeat(16) { all(); ui.mainClock.advanceTimeByFrame() }
@@ -220,7 +229,9 @@ class MovingTest {
                 ui.onNode(touchable("Continuar a aula")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!()
                 ui.activity.onBackPressedDispatcher.onBackPressed()
             }
-            ui.mainClock.advanceTimeBy(600)
+            // Half a second for the pages, and as long as the database needs to tell again what waits.
+            ui.mainClock.advanceTimeBy(500)
+            pictures("the first screen is whole again") { ui.onAllNodes(touchable("Continuar a aula")).fetchSemanticsNodes().isNotEmpty() }
         }
         ui.mainClock.autoAdvance = true
         assertEquals("the app is still there", false, ui.activity.isFinishing)

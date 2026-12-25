@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,6 +111,7 @@ import app.lingo.speak.talk.Take
 import app.lingo.speak.talk.message
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -148,8 +150,9 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     val teacher = remember { teacherOf(p) }
     val evidence = remember { ArrayList<Evidence>() }
     val scores = remember { ArrayList<Int>() }
-    var step by remember { mutableStateOf(flow.current) }
-    var count by remember { mutableIntStateOf(0) }
+    // What is on the screen. It changes in one go, and only when the answer before it is written down.
+    var turn by remember { mutableStateOf(Turn(0, flow.current, null)) }
+    var answered by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
     var calling by remember { mutableStateOf(false) }
     suspend fun finish() = kit.study.finishLesson(p, m, evidence, scores, booth.spokenMs, flow.sentencesSaid, began, flow.owed)
@@ -159,9 +162,9 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
             kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
             // Left in the middle: what was done is kept, and the lesson goes on from here another day. It is asked for at once, so that
             // whoever opens the lesson again in this very moment waits for it. The last page is only an invitation: there it is done.
-            if (step != null && !calling && count > 0) {
+            if (turn.step != null && !calling && answered > 0) {
                 val said = booth.spokenMs
-                val over = step?.kind == StepKind.MINI_CALL
+                val over = turn.step?.kind == StepKind.MINI_CALL
                 kit.scope.launch(start = CoroutineStart.UNDISPATCHED) { if (over) finish() else kit.study.leaveLesson(p, m, began, said) }
             }
         }
@@ -178,10 +181,10 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         booth.hush()
         evidence += found
         r.score?.takeIf { r.key == null || r.key == KeyWord.Verdict.SAID }?.let { scores += it }
-        val following = flow.next(r)
-        count++
-        if (following == null) {
-            step = null
+        val following = Turn(turn.number + 1, flow.next(r), flow.remark)
+        answered++
+        if (following.step == null) {
+            turn = following
             // Whoever closes the screen at this moment has still finished the lesson.
             scope.launch { points = kit.scope.async { finish() }.await() }
             return
@@ -191,7 +194,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         val kept = kit.scope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { kit.study.keepLesson(p, m, began, draft) }.onFailure { BlackBox.note("a aula em curso", it) } }
         scope.launch {
             kept.await()
-            step = following
+            turn = following
         }
     }
     BackHandler { nav.back() }
@@ -200,10 +203,10 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     Column(Modifier.fillMaxSize().background(L.c.bg).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             RoundButton(Icons.Close, "Sair da aula") { nav.back() }
-            Meter(if (step == null) 1f else flow.progress, Modifier.weight(1f))
+            Meter(if (turn.step == null) 1f else flow.progress, Modifier.weight(1f))
         }
         // One step goes out on the left while the next comes in on the right, and the last page comes like any other.
-        AnimatedContent(Turn(count, step, flow.remark), Modifier.weight(1f), transitionSpec = { slide(on = true, still) }, contentKey = { it.number }, label = "step") { (_, now, remark) ->
+        AnimatedContent(turn, Modifier.weight(1f), transitionSpec = { slide(on = true, still) }, contentKey = { it.number }, label = "step") { (_, now, remark) ->
             if (now == null) return@AnimatedContent LessonDone(m, scores, points, remember { LessonEnd(flow.owed.toList(), flow.unheard.size) }) { nav.back() }
             StepView(now, remark, m, p, teacher, booth, onNext = ::advance, onCall = {
                 if (!calling) {
@@ -590,7 +593,12 @@ private fun Result(t: Take, text: String, hint: OneHint?, voice: Person, child: 
 private fun Hint(h: OneHint, a: SpeechAssessment.Assessed, modifier: Modifier = Modifier, onSay: (Person?, String, Boolean) -> Unit, onHearMe: (Int, Int) -> Unit) {
     val here = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(h, size) { if (size != IntSize.Zero) here.bringIntoView() }
+    LaunchedEffect(h, size) {
+        if (size == IntSize.Zero) return@LaunchedEffect
+        // The page goes to its beginning first, see [StepView].
+        withFrameNanos { }
+        here.bringIntoView()
+    }
     Panel(modifier.onSizeChanged { size = it }.bringIntoViewRequester(here), pad = 16.dp) {
         Text(h.say, style = T.strong)
         h.todo?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 3.dp)) }
@@ -709,11 +717,11 @@ private fun SayBar(state: Booth.State, level: Float, done: Boolean, silent: Bool
             style = T.label, color = if (problem != null && state == Booth.State.IDLE) L.c.miss else L.c.soft, textAlign = TextAlign.Center,
         )
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Spacer(Modifier.size(104.dp, 1.dp))
+            Spacer(Modifier.weight(1f))
             Box(Modifier.size(82.dp).scale(s).clip(CircleShape).background(if (listening) L.c.good else L.c.accent).clickable(enabled = state != Booth.State.JUDGING, role = Role.Button, onClick = onMic), Alignment.Center) {
                 if (state == Booth.State.JUDGING) CircularProgressIndicator(Modifier.size(30.dp), L.c.onAccent) else Icon(if (listening) Icons.Stop else Icons.Mic, if (listening) "Terminei" else "Falar", Modifier.size(36.dp), L.c.onAccent)
             }
-            Box(Modifier.size(104.dp, 58.dp), Alignment.CenterEnd) { if (!listening && state != Booth.State.JUDGING) QuietButton(if (done) "Seguir" else "Pular", onClick = onNext) }
+            Box(Modifier.weight(1f).heightIn(min = 58.dp), Alignment.CenterEnd) { if (!listening && state != Booth.State.JUDGING) QuietButton(if (done) "Seguir" else "Pular", oneLine = true, onClick = onNext) }
         }
     }
 }
@@ -730,13 +738,19 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
     var i by remember { mutableIntStateOf(0) }
     var counted by remember { mutableIntStateOf(0) }
     var points by remember { mutableStateOf<Int?>(null) }
+    var writing by remember { mutableStateOf<Deferred<Unit>?>(null) }
     DisposableEffect(Unit) {
         kit.scope.launch { booth.wake(teacher) }
         onDispose {
             booth.close()
             kit.scope.launch { if (!kit.engines.busy) kit.engines.qwen.free() }
-            // What was said counts, also when the rest waits for another time.
-            if (counted > 0 && points == null) kit.scope.launch { kit.study.finishReviews(p, sitting.await(), counted, booth.spokenMs) }
+            // What was said counts, also when the rest waits for another time, and when it is still being written down.
+            val last = writing
+            val said = booth.spokenMs
+            if (points == null && last != null) kit.scope.launch {
+                runCatching { last.await() }
+                if (sitting.isCompleted) kit.study.leaveReviews(p, sitting.await(), said)
+            }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { booth.hush() }
@@ -755,7 +769,7 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
             } else {
                 ReviewStep(p, list[k], teacher, booth) { attempt, speech ->
                     // Written down first, and only then does the next sentence come in.
-                    kit.scope.async { kit.study.reviewed(p, list[k], attempt, speech, if (attempt is Attempt.Scored) sitting.await() else null, booth.spokenMs) }.await()
+                    kit.scope.async { kit.study.reviewed(p, list[k], attempt, speech, if (attempt is Attempt.Scored) sitting.await() else null, booth.spokenMs) }.also { writing = it }.await()
                     if (attempt is Attempt.Scored) counted++
                     i++
                 }
