@@ -230,7 +230,7 @@ class Rehearsal(unittest.TestCase):
             item = json.loads(get("next"))
             told = json.dumps(item)
             t = next(t for t in self.pilot.pieces if t["code"] == item["code"])
-            for secret in ("P01", t["id"], self.pilot.people["P01"]["region"] + '"', "WRONG", "exam", "ruido"):
+            for secret in ("P01", t["id"], "region", "level", "WRONG", "exam", "ruido"):
                 self.assertNotIn(secret, told)
             self.assertEqual(b"RIFF", get("som/" + item["code"])[:4])
 
