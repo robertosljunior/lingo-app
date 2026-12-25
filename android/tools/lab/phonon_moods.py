@@ -2,6 +2,7 @@
 
 usage: python phonon_moods.py pairs <texts.txt> <out folder> <utterances>       the small voice speaks with many voices: its sound and the numbers it was made of
        python phonon_moods.py encoder <pairs folder> <encoder.pt> <minutes>     learns to hear those numbers in a sound
+       python phonon_moods.py refs <people> <refs folder>                       ten seconds of each person, as they sound in the app
        python phonon_moods.py act <people> <refs folder> <out folder> <tries>   a large voice acts as each person (see acted.py)
        python phonon_moods.py tune <people> <acted folder> <encoder.pt> <out folder>   looks for the beginning from which the small voice speaks like that
        python phonon_moods.py say <people> <tuned folder> <out folder>          lines that nobody has used, in every mood
@@ -179,6 +180,33 @@ def cast(people):
     return {w: t[w] for w in (t if people == "all" else people.split(","))}
 
 
+def sentences(text):
+    import re
+    return [p for p in re.split(r"(?<=[.!?])\s+", text) if p]
+
+
+def refs(people, out):
+    """A child is the voice of a grown-up said slower and played faster: the recording is what the ear hears."""
+    import soundfile as sf
+
+    import acted
+    os.makedirs(out, exist_ok=True)
+    proc, net, dev = load()
+    who_has = cast(people)
+    vs = voices({t["voice"] for t in who_has.values()})
+    for who, t in who_has.items():
+        x = np.concatenate([np.append(y, np.zeros(RATE // 4, np.float32)) for y, _ in spoken(proc, net, sentences(acted.MOODS["plain"][0]), [vs[t["voice"]]] * 3, dev, seed=3)])
+        x = pitched(x, t["pitch"])
+        sf.write(os.path.join(out, who + ".wav"), x / np.abs(x).max() * .7, RATE, subtype="PCM_16")
+        print(who, t["voice"], round(len(x) / RATE, 1), "s", flush=True)
+
+
+def pitched(x, by):
+    """Played faster by so much: tone and resonance go up together."""
+    from scipy.signal import resample_poly
+    return x if by == 1 else resample_poly(x, 100, round(100 * by)).astype(np.float32)
+
+
 def act(people, refs, out, tries):
     """The same as acted.make, for the voices of today: a few recordings of each mood and of the plain way."""
     import torch
@@ -219,9 +247,10 @@ def tune(people, folder, ear_path, out, steps="400", hold="0.02"):
     rows = json.load(open(os.path.join(folder, "judged.json" if os.path.exists(os.path.join(folder, "judged.json")) else "clips.json")))
     latent = net.config.audio_latent_token_id
 
-    def numbers(path):
+    def numbers(path, pitch):
         x, rate = sf.read(path, dtype="float32")
         x = resample_poly(x, RATE, rate).astype(np.float32) if rate != RATE else x
+        x = pitched(x, 1 / pitch)
         x = x / max(1e-3, np.abs(x).max()) * .7
         with torch.no_grad():
             return ear(torch.from_numpy(x[:len(x) // FRAME * FRAME])[None].to(dev))[0] * std + mean
@@ -241,7 +270,7 @@ def tune(people, folder, ear_path, out, steps="400", hold="0.02"):
         v0 = neutral[t["voice"]].to(dev)
         for mood in ("plain",) + MOODS:
             clips = [c for c in rows if c["who"] == who and c["mood"] == mood and c.get("wrong", 0) <= 1 and c.get("same", 1) > .5]
-            clips = [{**c, "z": numbers(os.path.join(folder, c["file"]))} for c in clips]
+            clips = [{**c, "z": numbers(os.path.join(folder, c["file"]), t["pitch"])} for c in clips]
             if len(clips) < 3:
                 print(who, mood, "too few recordings that hold:", len(clips), flush=True)
                 continue
@@ -291,11 +320,11 @@ def say(people, tuned, out, seeds="2"):
             for s in range(int(seeds)):
                 for i, (x, _) in enumerate(spoken(proc, net, acted.LINES, [v] * len(acted.LINES), dev, seed=s)):
                     name = f"{who}-{mood}-{arm}--{i:02d}-{s}.flac"
-                    acted.save(out, name, x, RATE)
+                    acted.save(out, name, pitched(x, t["pitch"]), RATE)
                     clips.append({"who": who, "mood": mood, "arm": arm if arm == "recording" else "tuned " + mood, "text": acted.LINES[i], "file": name})
         print(who, "spoke", flush=True)
     json.dump(clips, open(os.path.join(out, "clips.json"), "w"), indent=0)
 
 
 if __name__ == "__main__":
-    {"pairs": pairs, "encoder": learn, "act": act, "tune": tune, "say": say}[sys.argv[1]](*sys.argv[2:])
+    {"pairs": pairs, "encoder": learn, "refs": refs, "act": act, "tune": tune, "say": say}[sys.argv[1]](*sys.argv[2:])
