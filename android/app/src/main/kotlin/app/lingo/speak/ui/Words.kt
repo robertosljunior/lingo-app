@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -116,7 +117,7 @@ fun WordSheet(word: String, note: String?, p: Profile, voice: Person, close: Str
                 val told = m != null && (m.reading as? StressReading.Known)?.let { StressTip.of(it.stress) } != null
                 if (!told) {
                     Text(word, style = T.title)
-                    if (m?.ipa != null) Text("/${m.ipa}/", style = T.ipa, color = L.c.soft)
+                    if (m?.ipa != null) Text("/${m.ipa}/", style = T.ipa, color = L.c.soft, modifier = Modifier.clearAndSetSemantics { })
                 }
                 if (m != null) StrongCard(m.reading, voice, p.isChild, Modifier.padding(top = if (told) 0.dp else 10.dp), sentence, m.ipa, onSay = ::say)
                 if (note != null) Text(note, style = T.strong, modifier = Modifier.padding(top = 8.dp))

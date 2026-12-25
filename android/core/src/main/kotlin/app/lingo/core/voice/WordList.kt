@@ -31,7 +31,7 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
             val w = m.value.lowercase()
             val named = when {
                 !w.all(Char::isLetter) -> null
-                w in homographs.all -> homographs.inSentence(words, i, ::pause)?.let { r -> name(w, homographs.readings(w).indexOf(r)) }
+                w in homographs.all -> (homographs.inSentence(words, i, ::pause) ?: homographs.inExample(words, i))?.let { r -> name(w, homographs.readings(w).indexOf(r)) }
                 // Little words are blurred in the middle of a sentence, and whole when it ends with them: "What are you waiting for?"
                 w in strong && pause(i) && i > 0 && !pause(i - 1) -> name(w, STRONG)
                 else -> null
@@ -65,19 +65,20 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
 }
 
 /**
- * The dictionary is American. In England "contest" has a round o, and an r is only heard before a vowel: "tear" ends like "here".
- * Good for the words with two readings; "father" would need another vowel.
+ * The dictionary is American. In England "contest" has a round o, and an r is only heard before a vowel: "tear" ends like "here",
+ * and "separate" keeps its r. Good for the words with two readings; "father" would need another vowel.
  */
 internal fun Pronunciation.inEngland() = Pronunciation(
-    sounds.mapIndexedNotNull { i, s ->
+    sounds.flatMapIndexed { i, s ->
         fun vowel(k: Int) = sounds.getOrNull(k)?.phone?.isVowel == true
         val fades = sounds.getOrNull(i + 1)?.phone == Phone.R && !vowel(i + 2)
         when {
-            s.phone == Phone.R && vowel(i - 1) && !vowel(i + 1) -> null
-            s.phone == Phone.AA && s.symbol != "ɔː" && !fades -> s.copy(symbol = "ɒ")
-            fades && (s.phone == Phone.IH || s.phone == Phone.IY) -> s.copy(symbol = "iə")
-            fades && (s.phone == Phone.EH || s.phone == Phone.EY) -> s.copy(symbol = "eə")
-            else -> s
+            s.phone == Phone.R && vowel(i - 1) && !vowel(i + 1) -> emptyList()
+            s.phone == Phone.ER && vowel(i + 1) -> listOf(s, Lexicon.sound("R"))
+            s.phone == Phone.AA && s.symbol != "ɔː" && !fades -> listOf(s.copy(symbol = "ɒ"))
+            fades && (s.phone == Phone.IH || s.phone == Phone.IY) -> listOf(s.copy(symbol = "iə"))
+            fades && (s.phone == Phone.EH || s.phone == Phone.EY) -> listOf(s.copy(symbol = "eə"))
+            else -> listOf(s)
         }
     },
 )

@@ -34,8 +34,10 @@ class Saying(private val context: Context, private val knowledge: Knowledge) {
      * Null when no voice of the app says it right: then it is better read than heard.
      */
     fun example(asked: Person, text: String, child: Boolean): Person? {
-        val at = ConnectedSpeech.word.findAll(text).map { it.value }.toList()
-        val role: (Int) -> Role? = { i -> knowledge.homographs.inSentence(at, i)?.roles?.firstOrNull() }
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val words = at.map { it.value }
+        fun pause(i: Int) = i == at.lastIndex || text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }
+        val role: (Int) -> Role? = { i -> (knowledge.homographs.inSentence(words, i, ::pause) ?: knowledge.homographs.inExample(words, i))?.roles?.firstOrNull() }
         fun right(p: Person) = voicesOf(p).all { blocks.says(it, text, role) }
         if (right(asked)) return asked
         return People.cast.filter { it.id != asked.id && (child || !it.child) && right(it) }.sortedBy { (if (it.accent == asked.accent) 0 else 2) + if (it.female == asked.female) 0 else 1 }.firstOrNull()

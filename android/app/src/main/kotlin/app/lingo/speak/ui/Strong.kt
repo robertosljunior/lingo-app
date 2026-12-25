@@ -79,7 +79,8 @@ fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: 
             val whole = remember(reading, sentence) { sentence?.let { saying.example(voice, it, child) } }
             Column(modifier) {
                 Syllables(tip)
-                if (ipa != null) Text("/$ipa/", style = T.ipa, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                // Signs for the eye: read aloud they are noise, and the syllables were just said.
+                if (ipa != null) Text("/$ipa/", style = T.ipa, color = L.c.soft, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { })
                 Text(tip.where, style = T.strong, modifier = Modifier.padding(top = 10.dp))
                 Text(tip.unlike, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 3.dp))
                 if (alone != null || whole != null || onMine != null) Buttons(Modifier.padding(top = 12.dp)) {

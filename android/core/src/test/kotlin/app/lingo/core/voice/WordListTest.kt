@@ -31,6 +31,16 @@ class WordListTest {
         assertEquals("The train leaves at ten, doesn't it?", list.write("The train leaves at ten, doesn't it?"))
     }
 
+    /** What is shown as an example has to be heard as one, also where the neighbours of the word say nothing. */
+    @Test
+    fun everyExampleIsSaidAsWhatItIsAnExampleOf() {
+        for (w in homographs.all) homographs.readings(w).forEachIndexed { k, r ->
+            val words = Regex("[\\p{L}'’]+").findAll(list.write(r.example)).map { it.value.lowercase() }.toList()
+            assertTrue("$w in “${r.example}”: $words", WordList.name(w, k) in words)
+        }
+        assertEquals("no example, and nothing tells", "Contract.", list.write("Contract."))
+    }
+
     @Test
     fun littleWordsAreWholeAtTheEnd() {
         assertTrue(said("What are you waiting for?").getValue("for").startsWith("f ɔː' "))
@@ -46,7 +56,7 @@ class WordListTest {
     fun aNameIsWrittenLikeTheWordsOfItsVoice() {
         val england = WordList(homographs, british = true)
         fun marks(l: WordList, name: String, british: Boolean) = Names.symbols(l.names.getValue(name), british).replace(" ", "")
-        for ((name, marks) in listOf("therexqz" to "ðˈeə", "tearxqa" to "tˈiə", "tearxqb" to "tˈeə", "recordxqb" to "ɹɪkˈɔːd", "contestxqa" to "kˈɒntɛst", "fromxqz" to "fɹˈɒm", "arexqz" to "ˈɑː", "exportxqa" to "ˈɛkspˌɔːt"))
+        for ((name, marks) in listOf("therexqz" to "ðˈeə", "tearxqa" to "tˈiə", "tearxqb" to "tˈeə", "recordxqb" to "ɹɪkˈɔːd", "contestxqa" to "kˈɒntɛst", "fromxqz" to "fɹˈɒm", "arexqz" to "ˈɑː", "exportxqa" to "ˈɛkspˌɔːt", "separatexqb" to "sˈɛpəɹˌeɪt"))
             assertEquals(name, marks, marks(england, name, true))
         for ((name, marks) in listOf("therexqz" to "ðˈɛɹ", "tearxqa" to "tˈɪɹ", "recordxqb" to "ɹɪkˈɔːɹd", "contestxqa" to "kˈɑːntɛst", "fromxqz" to "fɹˈʌm", "exportxqa" to "ˈɛkspˌɔːɹt"))
             assertEquals(name, marks, marks(list, name, false))
