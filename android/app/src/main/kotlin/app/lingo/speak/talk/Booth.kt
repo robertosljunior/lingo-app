@@ -85,6 +85,9 @@ class Take(
     /** 0..100, the sounds and how much of the sentence there was; null when it could not be judged fairly. */
     val score: Int? get() = assessed?.let { a -> (a.scores.overall * (0.45 + 0.55 * (matched ?: 1.0))).toInt().coerceIn(0, 100) }
 
+    /** Whether it could be judged in any way. What could not be changes nothing: neither what is on the screen nor what is counted. */
+    val counts: Boolean get() = score != null || key != null || grammar != null
+
     /** Whether it says anything about the sentence: it has a mark, or was another sentence. Silence and noise say nothing. */
     val tells: Boolean get() = score != null || (speech as? SpeechAssessment.NotAssessed)?.reason == NotAssessedReason.DIFFERENT_TEXT
 
@@ -292,7 +295,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
-        val at = System.currentTimeMillis()
+        val at = kit.clock()
         return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty() +
             t.links(kit.knowledge.connected)?.let { EvidenceMaker.fromLinks(it, t.assessed!!.text, setting, at) }.orEmpty()
     }

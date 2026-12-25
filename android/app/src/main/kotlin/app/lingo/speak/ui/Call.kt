@@ -19,14 +19,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -40,11 +47,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -61,30 +71,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -97,6 +121,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -112,6 +137,8 @@ import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.names
 import app.lingo.core.scenario.tie
 import app.lingo.core.talk.Beat
+import app.lingo.core.talk.Caption
+import app.lingo.core.talk.CaptionLines
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Pose
 import app.lingo.speak.Kit
@@ -126,7 +153,7 @@ import app.lingo.speak.data.CaptionMode
 import app.lingo.speak.data.Profile
 import app.lingo.speak.talk.CallPhase
 import app.lingo.speak.talk.CallSession
-import app.lingo.speak.talk.Caption
+import app.lingo.speak.talk.CallView
 import app.lingo.speak.talk.Manner
 import app.lingo.speak.talk.Seat
 import kotlin.math.roundToInt
@@ -187,7 +214,7 @@ class CallModel : ViewModel() {
     var session: CallSession? = null
         private set
 
-    fun start(kit: Kit, p: Profile, json: String): CallSession = session ?: CallSession(kit, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), Noise.forLevel(p.level, p.isChild), viewModelScope).also {
+    fun start(kit: Kit, p: Profile, json: String, before: Long): CallSession = session ?: CallSession(kit, p, Json { ignoreUnknownKeys = true }.decodeFromString(Scenario.serializer(), json), Noise.forLevel(p.level, p.isChild), viewModelScope, before).also {
         session = it
         it.start()
     }
@@ -197,8 +224,9 @@ class CallModel : ViewModel() {
     }
 }
 
+/** @param before the call that goes on after the line was cut; 0 for a new one */
 @Composable
-fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, before: Long = 0, onLeave: () -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     var asked by remember { mutableStateOf(false) }
@@ -212,7 +240,7 @@ fun CallScreen(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -
         return
     }
     if (!LocalKit.current.store.essentialsReady) return PartMissing(onLeave)
-    LiveCall(p, json, onReport, onLeave)
+    LiveCall(p, json, before, onReport, onLeave)
 }
 
 /** After an update there may be voices to fetch before anybody can speak. */
@@ -236,7 +264,7 @@ fun MicNeeded(onLeave: () -> Unit, onAsk: () -> Unit) {
 }
 
 @Composable
-private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave: () -> Unit) {
+private fun LiveCall(p: Profile, json: String, before: Long, onReport: (Long) -> Unit, onLeave: () -> Unit) {
     val kit = LocalKit.current
     val context = LocalContext.current
     val model: CallModel = viewModel()
@@ -246,12 +274,10 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
         LaunchedEffect(Unit) { onLeave() }
         return
     }
-    val session = remember { model.start(kit, p, json) }
+    val session = remember { model.start(kit, p, json, before) }
     SideEffect { began = true }
     val v by session.state.collectAsStateWithLifecycle()
     val cast = session.scenario.cast
-    val group = session.scenario.isGroup
-    val names = cast.names()
     val reads by remember(p.id) { kit.settings.captions(p.id) }.collectAsStateWithLifecycle(null)
     val mode = reads ?: if (p.captions) CaptionMode.LIVE else CaptionMode.OFF
     // The button on the call is for this call; the options say how the next ones begin.
@@ -299,108 +325,23 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     LaunchedEffect(live) { while (live) { delay(1000); seconds++ } }
     LaunchedEffect(v.phase) { if (v.phase == CallPhase.DONE) if (v.sessionId > 0) onReport(v.sessionId) else onLeave() }
     LaunchedEffect(v.turns) { if (v.turns == 1) goalsOpen = false }
+    LaunchedEffect(v.phase == CallPhase.RINGING) { if (v.phase == CallPhase.RINGING) session.stage.mood(Mood.IDLE) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session.pause() }
     BackHandler { if (word != null) { word = null; session.resume() } else if (v.turns == 0) { session.end(); onLeave() } else leaving = true }
 
-    val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky))) {
-        val captionHeight = maxHeight * 0.2f
-        val stageHeight = with(LocalDensity.current) { tableHeight(maxHeight, cast.size, (T.speech.lineHeight * GROUP_LETTERS).toDp(), T.small.lineHeight.toDp(), T.label.lineHeight.toDp()) }
-        if (group) {
-            Table(session, p, camera, Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 70.dp).fillMaxWidth().height(stageHeight))
-        } else {
-            // The mouth teaches as much as the words: the face keeps the top of the screen for itself and the captions stay below it.
-            Faces(session, Modifier.fillMaxWidth().height(maxHeight * FACE))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.16f to Color(0x00070B1E), FACE - 0.12f to Color(0x00070B1E), FACE to Color(0xFF070B1E), 1f to Color(0xFF070B1E))))
-        }
-
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(names, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val place = if (group) session.scenario.soundsLike.title else cast.first().city
-                    Text((if (v.phase == CallPhase.RINGING) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(seconds / 60, seconds % 60, if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // The faces of a group begin right below: there is no room for a third line.
-                    if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (noise == Noise.OFF) Color(0x33FFFFFF) else Color.White, tint = if (noise == Noise.OFF) Color.White else Color(0xFF11162A)) { tuning = !tuning }
-                RoundButton(Icons.Captions, if (captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (captions) Color.White else Color(0x33FFFFFF), tint = if (captions) Color(0xFF11162A) else Color.White) { switched = !captions }
-            }
-            // The three goals, when open, lie over the faces for a moment: below them there is hardly room with large letters.
-            if (group && !goalsOpen) Spacer(Modifier.height(stageHeight + 14.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    // One line, so that the face stays free: what to do next. A tap shows the three.
-                    if (v.phase != CallPhase.RINGING && !goalsOpen) {
-                        val next = v.goals.indexOf(false)
-                        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (group) Color(0x26FFFFFF) else Color(0x59070B1E)).clickable(role = Role.Button) { goalsOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-                            v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
-                            Text(
-                                if (next < 0) "Tudo feito!" else session.scenario.situation.goals.getOrElse(next) { "" }, style = T.small, color = Color.White, maxLines = if (group) 1 else 2, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Objetivos: ${v.goals.count { it }} de ${v.goals.size}. " + if (next < 0) "Tudo feito." else "Agora: ${session.scenario.situation.goals.getOrElse(next) { "" }}" },
-                            )
-                        }
-                    }
-                }
-                if (camera && cast.size < 3) SelfView(Modifier.size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
-            }
-            val talking = v.phase !in setOf(CallPhase.RINGING, CallPhase.WRAPPING_UP, CallPhase.DONE, CallPhase.FAILED)
-            // What is said takes the room that is left; the controls below never move or shrink.
-            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), Alignment.BottomStart) {
-                androidx.compose.animation.AnimatedVisibility(v.phase != CallPhase.RINGING && goalsOpen, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
-                    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(if (group) Color(0xF2151B36) else Color(0xB3070B1E)).clickable { goalsOpen = false }.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        Text(session.scenario.situation.mission, style = T.strong, color = Color.White)
-                        session.scenario.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
-                    }
-                }
-                if (talking && !goalsOpen) Column(Modifier.heightIn(max = if (group) Dp.Unspecified else captionHeight).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
-                    val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
-                    // With "after" the ear goes first: the words come when it is the learner's turn.
-                    val early = mode == CaptionMode.AFTER && v.phase == CallPhase.SPEAKING
-                    if (captions && early) Text("Ouça primeiro. A legenda vem depois.", style = T.body, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
-                    if (captions && !early) {
-                        v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) { w -> word = w; wordIn = c.text; wordBy = c.who; session.pause() } }
-                        if (v.turns < 2 && v.phase == CallPhase.LISTENING && v.captions.isNotEmpty() && !hinting) Text("Toque numa palavra para ver o que significa.", style = T.small, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
-                    }
-                    v.notice?.let { Text(it, style = T.small, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
-                    v.note?.let { n -> Text("${n.word} = ${n.portuguese}", style = T.strong, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
-                    if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING) Text("Você: ${v.heard}", style = T.body, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 10.dp))
-                    if (hinting) {
-                        Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = if (group) 9.dp else 14.dp)) {
-                            Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
-                            if (group) Text(v.hints.joinToString("   "), style = T.strong, color = Color.White, modifier = Modifier.padding(top = 2.dp)) else v.hints.forEach { Text(it, style = T.strong, color = Color.White, modifier = Modifier.padding(top = 4.dp)) }
-                            if (!group) {
-                                if (v.patient) Text("Combinado: esperam mais por você.", style = T.small, color = Color(0xE6FFFFFF), modifier = Modifier.padding(top = 8.dp))
-                                else if (usual) Text("Preciso de mais tempo para pensar", style = T.label, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 4.dp).clickable(role = Role.Button) { session.moreTime() }.padding(vertical = 8.dp))
-                            }
-                        }
-                    }
-                }
-            }
-            when (v.phase) {
-                CallPhase.RINGING -> Ringing(session, free = v.manner == Manner.FREE)
-                CallPhase.WRAPPING_UP, CallPhase.DONE -> Text("Ouvindo de novo o que você disse…", style = T.title, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 80.dp))
-                CallPhase.FAILED -> Column(Modifier.fillMaxWidth().padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
-                    QuietButton("Voltar", Modifier.padding(top = 14.dp), onClick = onLeave)
-                }
-                CallPhase.WRITING -> WriteBar(typed, { typed = it }, onSend = { session.send(typed); typed = "" }, onSpeak = { session.write(false) })
-                else -> TalkBar(v.phase, session.hearing, names, group, onTap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, onWrite = { goalsOpen = false; session.write(true) })
-            }
-            if (v.phase != CallPhase.WRAPPING_UP && v.phase != CallPhase.DONE && v.phase != CallPhase.FAILED && v.phase != CallPhase.WRITING) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                    RoundButton(Icons.Bulb, "Uma ajuda", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { session.askForHints() }
-                    RoundButton(Icons.HangUp, "Desligar", size = 70.dp, color = Color(0xFFD93A2B), tint = Color.White) { if (v.turns == 0) { session.end(); onLeave() } else session.end() }
-                    if (hasFrontCamera(context)) {
-                        RoundButton(Icons.Camera, if (camera) "Desligar minha câmera" else "Ligar minha câmera", size = 56.dp, color = if (camera) Color.White else Color(0x33FFFFFF), tint = if (camera) Color(0xFF11162A) else Color.White) {
-                            if (camera) showMe(false) else if (mayUseCamera(context)) showMe(true) else askCamera.launch(Manifest.permission.CAMERA)
-                        }
-                    } else {
-                        RoundButton(Icons.Star, "Objetivos", size = 56.dp, color = Color(0x33FFFFFF), tint = Color.White) { goalsOpen = !goalsOpen }
-                    }
-                }
-            }
-        }
+    val speaking by session.stage.speaking.collectAsStateWithLifecycle()
+    // Whoever listens to the screen finds only what lies on top of it.
+    Box(Modifier.fillMaxSize()) {
+        Box(if (word != null || tuning || leaving) Modifier.clearAndSetSemantics { } else Modifier) { CallPage(
+            session.scenario, p, v, session.hearing, speaking, CallLook(seconds, noise, mode, captions, camera, goalsOpen, typed, usual),
+            CallHands(
+                tap = { if (v.phase == CallPhase.PAUSED) session.resume() else session.tap() }, pause = session::pause, resume = session::resume, help = session::askForHints, moreTime = session::moreTime,
+                hangUp = { session.end(); if (v.turns == 0) onLeave() }, leave = onLeave, write = { on -> goalsOpen = false; session.write(on) }, type = { typed = it }, send = { session.send(typed); typed = "" },
+                sound = { tuning = !tuning }, captions = { switched = !captions }, goals = { goalsOpen = it },
+                camera = { if (camera) showMe(false) else if (mayUseCamera(context)) showMe(true) else askCamera.launch(Manifest.permission.CAMERA) },
+                word = { w, c -> word = w; wordIn = c.text; wordBy = c.who; session.pause() },
+            ),
+        ) { m -> Faces(session, m) } }
         word?.let { w ->
             val notes = remember(w) { kit.knowledge.situations.talk(session.scenario.situation.id)?.words ?: kit.knowledge.groups[session.scenario.situation.id]?.words.orEmpty() }
             val note = notes.firstOrNull { n -> n.word.split(' ').any { it.equals(w, true) } }?.let { "${it.word} = ${it.portuguese}" }
@@ -409,16 +350,235 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
             WordSheet(w, note, p, cast.firstOrNull { it.name == wordBy } ?: cast.first(), "Voltar à ligação", sentence) { word = null; session.resume() }
         }
         if (tuning) NoisePanel(noise, session.scenario.soundsLike.title, onPick = { n -> scope.launch { kit.settings.setNoise(p.id, n) } }, onClose = { tuning = false })
-        if (leaving) {
-            Box(Modifier.fillMaxSize().background(Color(0xB3070B1E)).clickable { leaving = false }, Alignment.Center) {
-                Panel(Modifier.padding(30.dp)) {
-                    Text("Encerrar a ligação?", style = T.title)
-                    Text("Eu preparo o relatório do que você já falou.", style = T.body, color = L.c.soft, modifier = Modifier.padding(vertical = 8.dp))
-                    BigButton("Encerrar e ver", Modifier.fillMaxWidth()) { leaving = false; session.end() }
-                    QuietButton("Continuar falando", Modifier.fillMaxWidth().padding(top = 8.dp)) { leaving = false }
+        if (leaving) Over("Encerrar a ligação?", { leaving = false }) {
+            Text("Eu preparo o relatório do que você já falou.", style = T.body, color = L.c.soft, modifier = Modifier.padding(vertical = 8.dp))
+            BigButton("Encerrar e ver", Modifier.fillMaxWidth()) { leaving = false; session.end() }
+            QuietButton("Continuar falando", Modifier.fillMaxWidth().padding(top = 8.dp)) { leaving = false }
+        }
+    }
+}
+
+/** What the learner has chosen to see, and what lies open. */
+internal class CallLook(
+    val seconds: Int = 0, val noise: Noise = Noise.OFF, val mode: CaptionMode = CaptionMode.LIVE, val captions: Boolean = true, val camera: Boolean = false, val goalsOpen: Boolean = false,
+    /** Half a sentence, for whoever writes. */
+    val typed: String = "",
+    /** Everybody still waits as long as for anybody else, so more time can be asked for. */
+    val usual: Boolean = true,
+)
+
+/** What a finger can do on a call. */
+internal class CallHands(
+    /** "I'm done", "let me speak", or "here I am again". */
+    val tap: () -> Unit = {}, val pause: () -> Unit = {}, val resume: () -> Unit = {}, val help: () -> Unit = {}, val moreTime: () -> Unit = {}, val hangUp: () -> Unit = {}, val leave: () -> Unit = {},
+    val write: (Boolean) -> Unit = {}, val type: (String) -> Unit = {}, val send: () -> Unit = {}, val sound: () -> Unit = {}, val captions: () -> Unit = {}, val goals: (Boolean) -> Unit = {}, val camera: () -> Unit = {},
+    /** A word was touched, in what somebody said. */
+    val word: (String, Caption) -> Unit = { _, _ -> },
+)
+
+/**
+ * Everything that is seen on a call, at any moment of it. The talk itself is somewhere else, and so are the faces: pictures and
+ * tests bring their own. Faces, lines and buttons keep their places from the first word to the last.
+ */
+@Composable
+internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<Hearing>, speaking: Set<String>, look: CallLook, hands: CallHands, faces: @Composable (Modifier) -> Unit) {
+    val context = LocalContext.current
+    val cast = s.cast
+    val group = s.isGroup
+    val names = cast.names()
+    val floor = remember(v.captions, s) { CaptionLines.of(v.captions, cast.map { it.name }) }
+    val ringing = v.phase == CallPhase.RINGING
+    val talking = !ringing && v.phase !in setOf(CallPhase.WRAPPING_UP, CallPhase.DONE, CallPhase.FAILED)
+    // Whoever comes with a keyboard begins where the turn is taken and given back, and not among the words of the captions; from there
+    // on it goes round, through everything.
+    val bar = remember { FocusRequester() }
+    var begun by remember { mutableStateOf(false) }
+    val sky = if (group) listOf(Room, Room) else cast.first().skyNow()
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(sky)).focusProperties { onEnter = { if (!begun && talking && v.phase != CallPhase.WRITING) { begun = true; bar.requestFocus() } } }.focusGroup()) {
+        val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
+        // Next to a hint there have to be two lines of the question, however large the letters are, and whatever word was just explained.
+        val captionHeight = if (!hinting) maxHeight * 0.2f else maxOf(maxHeight * 0.26f, with(LocalDensity.current) { T.speech.lineHeight.toDp() * 2 + T.small.lineHeight.toDp() + T.strong.lineHeight.toDp() * (if (v.note == null) 2 else 3) } + 52.dp)
+        val stageHeight = with(LocalDensity.current) { tableHeight(maxHeight, cast.size, (T.speech.lineHeight * GROUP_LETTERS).toDp(), T.small.lineHeight.toDp(), T.label.lineHeight.toDp()) }
+        // Large letters on a small phone: what is said needs every bit of room that signs and gaps can spare.
+        val tight = tight() || maxHeight < 680.dp
+        if (group) {
+            // The faces begin below the letters above them, whatever their size.
+            val top = with(LocalDensity.current) { maxOf(70.dp, 18.dp + T.title.lineHeight.toDp() + T.label.lineHeight.toDp()) }
+            Table(cast, speaking, floor.main, v.phase, p, look.camera, Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = top).fillMaxWidth().height(stageHeight), faces)
+        } else {
+            // The mouth teaches as much as the words: the face keeps the top of the screen for itself and the captions stay below it.
+            faces(Modifier.fillMaxWidth().height(maxHeight * FACE))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99070B1E), 0.16f to Color(0x00070B1E), FACE - 0.12f to Color(0x00070B1E), FACE to Color(0xFF070B1E), 1f to Color(0xFF070B1E))))
+        }
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(names, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val place = if (group) s.soundsLike.title else cast.first().city
+                    Text((if (ringing) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(look.seconds / 60, look.seconds % 60, if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The faces of a group begin right below: there is no room for a third line.
+                    if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                val quiet = look.noise == Noise.OFF
+                RoundButton(Icons.Sound, "Som do lugar", size = 48.dp, color = if (quiet) Color(0x33FFFFFF) else Color.White, tint = if (quiet) Color.White else Color(0xFF11162A), onClick = hands.sound)
+                RoundButton(Icons.Captions, if (look.captions) "Esconder legendas" else "Mostrar legendas", size = 48.dp, color = if (look.captions) Color.White else Color(0x33FFFFFF), tint = if (look.captions) Color(0xFF11162A) else Color.White, onClick = hands.captions)
+            }
+            // The three goals, when open, lie over the faces for a moment: below them there is hardly room with large letters.
+            if (group && !look.goalsOpen) Spacer(Modifier.height(stageHeight + 14.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    // One line, so that the face stays free: what to do next. A tap shows the three. Where there is little room it makes
+                    // way for a hint and the question that goes with it.
+                    if (!ringing && !look.goalsOpen && !(hinting && (group || tight))) {
+                        val next = v.goals.indexOf(false)
+                        Row(Modifier.clip(RoundedCornerShape(14.dp)).background(if (group) Color(0x26FFFFFF) else Color(0x59070B1E)).clickable(role = Role.Button) { hands.goals(true) }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+                            v.goals.forEach { done -> Box(Modifier.size(13.dp).clip(CircleShape).background(if (done) Color(0xFF5ADBAA) else Color(0x4DFFFFFF))) }
+                            Text(
+                                if (next < 0) "Tudo feito!" else s.situation.goals.getOrElse(next) { "" }, style = T.small, color = Color.White, maxLines = if (group) 1 else 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Objetivos: ${v.goals.count { it }} de ${v.goals.size}. " + if (next < 0) "Tudo feito." else "Agora: ${s.situation.goals.getOrElse(next) { "" }}" },
+                            )
+                        }
+                    }
+                }
+                if (look.camera && cast.size < 3) SelfView(Modifier.size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
+            }
+            // What is said takes the room that is left; the controls below never move or shrink.
+            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), if (group) Alignment.TopStart else Alignment.BottomStart) {
+                androidx.compose.animation.AnimatedVisibility(!ringing && look.goalsOpen, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
+                    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(if (group) Color(0xF2151B36) else Color(0xB3070B1E)).clickable { hands.goals(false) }.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        Text(s.situation.mission, style = T.strong, color = Color.White)
+                        s.situation.goals.forEachIndexed { i, g -> Goal(g, v.goals.getOrElse(i) { false }) }
+                    }
+                }
+                if (talking && !look.goalsOpen) Words(s, v, look, floor, speaking, if (group) Modifier else Modifier.heightIn(max = captionHeight), hands)
+            }
+            when (v.phase) {
+                CallPhase.RINGING -> Ringing(s, free = v.manner == Manner.FREE)
+                CallPhase.WRAPPING_UP, CallPhase.DONE -> Text("Ouvindo de novo o que você disse…", style = T.title, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 80.dp))
+                CallPhase.FAILED -> Column(Modifier.fillMaxWidth().padding(bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(v.problem.orEmpty(), style = T.body, color = Color.White, textAlign = TextAlign.Center)
+                    QuietButton("Voltar", Modifier.padding(top = 14.dp), onClick = hands.leave)
+                }
+                CallPhase.WRITING -> WriteBar(look.typed, hands.type, onSend = hands.send, onSpeak = { hands.write(false) })
+                else -> TalkBar(v.phase, hearing, if (group) floor.holder?.who else names, group, look.usual, v.patient, tight, Modifier.padding(top = if (tight) 8.dp else 16.dp).focusRequester(bar), hands)
+            }
+            if (ringing || talking && v.phase != CallPhase.WRITING) {
+                Row(Modifier.fillMaxWidth().padding(top = if (tight) 10.dp else 16.dp, bottom = if (tight) 10.dp else 22.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                    // While it rings there is nothing to help with and nothing to wait for; the red button is already where it stays.
+                    @Composable
+                    fun Small(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) =
+                        if (ringing) Spacer(Modifier.size(56.dp)) else RoundButton(icon, label, size = 56.dp, color = if (on) Color.White else Color(0x33FFFFFF), tint = if (on) Color(0xFF11162A) else Color.White, onClick = onClick)
+                    val paused = v.phase == CallPhase.PAUSED
+                    Small(Icons.Bulb, "Uma ajuda", onClick = hands.help)
+                    Small(if (paused) Icons.Play else Icons.Pause, if (paused) "Voltar a conversar" else "Pausar a ligação", paused, if (paused) hands.resume else hands.pause)
+                    RoundButton(Icons.HangUp, "Desligar", size = 70.dp, color = Color(0xFFD93A2B), tint = Color.White, onClick = hands.hangUp)
+                    if (hasFrontCamera(context)) {
+                        RoundButton(Icons.Camera, if (look.camera) "Desligar minha câmera" else "Ligar minha câmera", size = 56.dp, color = if (look.camera) Color.White else Color(0x33FFFFFF), tint = if (look.camera) Color(0xFF11162A) else Color.White, onClick = hands.camera)
+                    } else {
+                        Small(Icons.Star, "Objetivos", look.goalsOpen) { hands.goals(!look.goalsOpen) }
+                    }
                 }
             }
         }
+    }
+}
+
+/** What was said, by whom, and whatever helps to answer it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Words(s: Scenario, v: CallView, look: CallLook, floor: CaptionLines, speaking: Set<String>, modifier: Modifier, hands: CallHands) {
+    val group = s.isGroup
+    val hinting = v.hints.isNotEmpty() && v.phase != CallPhase.WRITING
+    // With "after" the ear goes first: the words come when it is the learner's turn.
+    val early = look.mode == CaptionMode.AFTER && v.phase == CallPhase.SPEAKING
+    val scroll = rememberScrollState()
+    var room by remember { mutableIntStateOf(0) }
+    fun up() = scroll.value
+    fun rest() = if (scroll.maxValue == Int.MAX_VALUE) 0 else scroll.maxValue - scroll.value
+    // One person's words begin at the bottom, those of a group at the top.
+    Column(modifier.fading({ if (group) up() else rest() }, { if (group) rest() else up() }).onSizeChanged { room = it.height }.verticalScroll(scroll, reverseScrolling = !group)) {
+        if (look.captions && early) Text("Ouça primeiro. A legenda vem depois.", style = T.body, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
+        if (look.captions && !early) {
+            if (group) s.cast.forEachIndexed { i, q ->
+                // Next to a hint only the question counts.
+                if (!hinting || i == floor.main) PersonLine(q, voices[i], floor.lines[i], i == floor.main, q.id in speaking, if (hinting) null else room) { w, c -> hands.word(w, c) }
+            } else v.captions.lastOrNull()?.let { c -> Text(remember(c.text) { touchable(c.text) { w -> hands.word(w, c) } }, style = T.speech, color = Color.White, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) }
+            if (v.turns < 2 && v.phase == CallPhase.LISTENING && v.captions.isNotEmpty() && !hinting) Text("Toque numa palavra para ver o que significa.", style = T.small, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
+        }
+        v.notice?.let { Text(it, style = T.small, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
+        v.note?.let { n -> Text("${n.word} = ${n.portuguese}", style = T.strong, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
+        // What the app understood: all of it while somebody thinks about it, and in one line next to the question that came after it.
+        if (v.heard.isNotEmpty() && v.phase != CallPhase.SPEAKING && !(group && hinting)) {
+            val small = v.phase != CallPhase.THINKING
+            Text("Você: ${v.heard}", style = if (small) T.small else T.body, color = Color(0xCCFFFFFF), maxLines = if (small) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = if (group) GUTTER else 0.dp, top = if (small) 6.dp else 10.dp))
+        }
+        if (hinting) {
+            val here = remember { BringIntoViewRequester() }
+            var size by remember { mutableStateOf(IntSize.Zero) }
+            LaunchedEffect(v.hints, size, room) { if (size != IntSize.Zero) here.bringIntoView() }
+            Column(Modifier.padding(top = 10.dp).onSizeChanged { size = it }.bringIntoViewRequester(here).clip(RoundedCornerShape(18.dp)).background(Color(0x40FFFFFF)).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                Text(if (v.portuguese) "Ouvi português. Em inglês, pode começar assim:" else "Pode começar assim", style = T.small, color = Color(0xE6FFFFFF))
+                FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(2.dp)) { v.hints.forEach { Text(it, style = T.strong, color = Color.White) } }
+            }
+        }
+    }
+}
+
+/** How much of the place for the words fades out where they go on beyond its edge. */
+private val EDGE = 14.dp
+
+/** Lines at the edge of their place fade out, instead of being cut in half. @param above how much of the text is over the upper edge, @param below the same at the lower one */
+private fun Modifier.fading(above: () -> Int, below: () -> Int): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val edge = EDGE.toPx()
+    if (above() > 0) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, edge), blendMode = BlendMode.DstIn)
+    if (below() > 0) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - edge, size.height), blendMode = BlendMode.DstIn)
+}
+
+/** Room for the sign of whoever is heard now, on the left of their line. */
+private val GUTTER = 24.dp
+
+/**
+ * The line of one person in a group. It is there before they have said anything and stays where it is; whoever has the floor is
+ * bright, and an aside of somebody else changes nothing but the line of who said it.
+ *
+ * @param loud they are heard at this moment: a sign says so, and not only a colour
+ * @param room how high the place for all the lines is: whenever it changes, the end of what is being told has to be in sight again. Null
+ * when something else is to be seen
+ */
+@Composable
+private fun PersonLine(p: Person, color: Color, said: Caption?, main: Boolean, loud: Boolean, room: Int?, onWord: (String, Caption) -> Unit) {
+    val style = T.speech.copy(fontSize = T.speech.fontSize * GROUP_LETTERS, lineHeight = T.speech.lineHeight * GROUP_LETTERS)
+    val line = with(LocalDensity.current) { style.lineHeight.toPx() }
+    val edge = with(LocalDensity.current) { EDGE.toPx() }
+    val here = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    // As much of it as there is room for, and in any case its end, clear of the edge: that is what has to be answered. An aside moves nothing.
+    LaunchedEffect(main, room, said?.text, size) {
+        if (!main || room == null || size == IntSize.Zero) return@LaunchedEffect
+        here.bringIntoView()
+        here.bringIntoView(Rect(0f, (size.height - line).coerceAtLeast(0f), 1f, size.height + edge))
+    }
+    // "Mm-hmm." after two lines would pull up everything below it: within a turn the line keeps its height.
+    var least by remember { mutableIntStateOf(1) }
+    LaunchedEffect(said == null) { if (said == null) least = 1 }
+    val name = SpanStyle(color = if (said == null) color.copy(alpha = 0.6f) else color, fontWeight = FontWeight.Bold)
+    val text = remember(said, name) {
+        buildAnnotatedString {
+            withStyle(name) { append(p.name) }
+            if (said != null) {
+                append("  ")
+                append(touchable(said.text) { w -> onWord(w, said) })
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).onSizeChanged { size = it }.bringIntoViewRequester(here)) {
+        Box(Modifier.width(GUTTER).height(with(LocalDensity.current) { line.toDp() }), Alignment.CenterStart) { if (loud) Icon(Icons.Sound, null, Modifier.size(17.dp), color) }
+        Text(
+            text, style = style, color = if (main) Color.White else Color(0x99FFFFFF), minLines = least, maxLines = if (said?.aside == true && !main) least else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.lineCount > least) least = minOf(it.lineCount, 2) }, modifier = Modifier.weight(1f).semantics { if (loud) stateDescription = "falando agora" },
+        )
     }
 }
 
@@ -429,15 +589,15 @@ internal const val FACE = 0.6f
 private const val GROUP_LETTERS = 0.88f
 
 /** Everything on the screen of a group that is neither a face nor a letter: bars of the phone, buttons and the gaps between them. */
-private val AROUND = 374.dp
+private val AROUND = 384.dp
 
 /**
- * How high the faces of a group may be. The words come first, four lines of them whatever the size of the letters: on the emulator
- * the faces had taken so much that the sentence to be answered was cut in half.
+ * How high the faces of a group may be. The words come first, four lines of them for two people and five for three, whatever the size
+ * of the letters: on the emulator the faces had taken so much that the sentence to be answered was cut in half.
  *
  * @param line height of a line of the captions; @param small and @param label of the texts around them
  */
-internal fun tableHeight(screen: Dp, people: Int, line: Dp, small: Dp, label: Dp): Dp = (screen - AROUND - line * 4 - small * 2 - label).coerceIn(screen * 0.24f, screen * if (people > 2) 0.47f else 0.43f)
+internal fun tableHeight(screen: Dp, people: Int, line: Dp, small: Dp, label: Dp): Dp = (screen - AROUND - line * (people + 2) - small * 2 - label).coerceIn(screen * 0.24f, screen * if (people > 2) 0.47f else 0.43f)
 
 /** The colour between the faces of a group, the same that [AvatarRenderer] paints. */
 private val Room = Color(AvatarRenderer.BEHIND[0], AvatarRenderer.BEHIND[1], AvatarRenderer.BEHIND[2])
@@ -513,7 +673,7 @@ private fun CallPhoto(p: Person, tile: Boolean, modifier: Modifier) {
 
 /** The same places as [share], with pictures that do not move. */
 @Composable
-private fun StillFaces(people: List<Person>, modifier: Modifier) {
+internal fun StillFaces(people: List<Person>, modifier: Modifier) {
     @Composable
     fun RowScope.Face(p: Person) = CallPhoto(p, true, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)))
     when (people.size) {
@@ -535,22 +695,28 @@ internal fun share(people: Int, w: Int, h: Int, gap: Int, radius: Float): List<C
     return listOf(Cell(0, 0, cw, ch, radius), Cell(cw + gap, 0, cw, ch, radius), Cell(0, ch + gap, cw, ch, radius))
 }
 
-/** A group call: the faces, who is who, and a light around whoever is speaking. */
+/** A group call: the faces, who is who, a light around whoever has the floor, and a sign next to the name of everybody who is heard. */
 @Composable
-private fun Table(session: CallSession, me: Profile, camera: Boolean, modifier: Modifier) {
-    val people = session.scenario.cast
-    val speaking by session.stage.speaking.collectAsStateWithLifecycle()
-    val state by session.state.collectAsStateWithLifecycle()
+private fun Table(people: List<Person>, speaking: Set<String>, floor: Int?, phase: CallPhase, me: Profile, camera: Boolean, modifier: Modifier, faces: @Composable (Modifier) -> Unit) {
+    // Two rows of small faces and large letters: a name must not lie over a mouth.
+    val small = people.size > 2 && tight()
+    val edge = if (small) 5.dp else 10.dp
     Box(modifier) {
-        Faces(session, Modifier.fillMaxSize())
+        faces(Modifier.fillMaxSize())
+        @Composable
+        fun Name(text: String, sign: ImageVector?, m: Modifier = Modifier) = Row(m.clip(RoundedCornerShape(10.dp)).background(Color(0x99070B1E)).padding(horizontal = if (small) 7.dp else 10.dp, vertical = if (small) 2.dp else 4.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            if (sign != null) Icon(sign, null, Modifier.size(15.dp), Color.White)
+            Text(text, style = if (small) T.small else T.label, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         @Composable
         fun Frame(i: Int, m: Modifier) {
             val on = people[i].id in speaking
-            val edge by animateFloatAsState(if (on) 1f else 0f, tween(160), label = "edge")
+            // "Mm-hmm." does not light up a face: the light stays with whoever is telling something.
+            val light by animateFloatAsState(if (on && (floor == null || floor == i)) 1f else 0f, tween(160), label = "light")
             val faceless = rememberPortrait(people[i].id) == null
-            Box(m.fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(if (faceless) Color(0xFF26305C) else Color.Transparent).border(3.dp, voices[i].copy(alpha = edge), RoundedCornerShape(22.dp)).padding(10.dp), Alignment.BottomStart) {
+            Box(m.fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(if (faceless) Color(0xFF26305C) else Color.Transparent).border(3.dp, voices[i].copy(alpha = light), RoundedCornerShape(22.dp)).padding(edge), Alignment.BottomStart) {
                 if (faceless) Text(people[i].name.take(1), style = T.number, color = Color.White, modifier = Modifier.align(Alignment.Center))
-                Text(people[i].name, style = T.label, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x99070B1E)).padding(horizontal = 10.dp, vertical = 4.dp))
+                Name(people[i].name, Icons.Sound.takeIf { on })
             }
         }
         if (people.size == 2) {
@@ -560,10 +726,10 @@ private fun Table(session: CallSession, me: Profile, camera: Boolean, modifier: 
                 Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Frame(0, Modifier.weight(1f)); Frame(1, Modifier.weight(1f)) }
                 Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                     Frame(2, Modifier.weight(1f))
-                    val mine = state.phase == CallPhase.LISTENING || state.phase == CallPhase.WRITING
+                    val mine = phase == CallPhase.LISTENING || phase == CallPhase.WRITING
                     Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp)).background(Color(0xFF1A2140)).border(3.dp, if (mine) Color(0xFF5ADBAA) else Color.Transparent, RoundedCornerShape(22.dp)), Alignment.Center) {
                         if (camera) SelfView(Modifier.fillMaxSize()) else Picture(me.name, me.picture, 72.dp)
-                        Text("Você", style = T.label, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99070B1E)).padding(horizontal = 10.dp, vertical = 4.dp))
+                        Name("Você", (if (phase == CallPhase.WRITING) Icons.Pencil else Icons.Mic).takeIf { mine }, Modifier.align(Alignment.BottomStart).padding(edge))
                     }
                 }
             }
@@ -571,31 +737,27 @@ private fun Table(session: CallSession, me: Profile, camera: Boolean, modifier: 
     }
 }
 
-/** What is being said, with the name in front when there are several people. */
-@Composable
-private fun Line(c: Caption, people: List<Person>?, modifier: Modifier, onWord: (String) -> Unit) {
-    val text = remember(c.text) { touchable(c.text, onWord) }
-    if (people == null) return Text(text, style = T.speech, color = Color.White, modifier = modifier)
-    val i = people.indexOfFirst { it.name == c.who }.coerceAtLeast(0)
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = voices[i], fontWeight = FontWeight.Bold)) { append(c.who) }
-            append("  ")
-            append(text)
-        },
-        style = T.speech.copy(fontSize = T.speech.fontSize * GROUP_LETTERS, lineHeight = T.speech.lineHeight * GROUP_LETTERS), color = Color.White, modifier = modifier,
-    )
-}
-
 /** Real places are noisy. The learner decides how much of that they want today. */
 @Composable
 private fun NoisePanel(now: Noise, place: String, onPick: (Noise) -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xB3070B1E)).clickable(onClick = onClose), Alignment.Center) {
-        Panel(Modifier.padding(30.dp)) {
-            Text("Som do lugar", style = T.title)
-            Text("Vocês estão $place. Quanto barulho você quer em volta? Quando é a sua vez de falar, ele some, a não ser que você use fones.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Noise.entries.forEach { n -> Choice(n.title, n == now) { onPick(n) } } }
-            BigButton("Pronto", Modifier.fillMaxWidth().padding(top = 18.dp), onClick = onClose)
+    Over("Som do lugar", onClose) {
+        Text("Vocês estão $place. Quanto barulho você quer em volta? Quando é a sua vez de falar, ele some, a não ser que você use fones.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Noise.entries.forEach { n -> Choice(n.title, n == now) { onPick(n) } } }
+        BigButton("Pronto", Modifier.fillMaxWidth().padding(top = 18.dp), onClick = onClose)
+    }
+}
+
+/** A panel over the call. Touching beside it closes it; for whoever listens to the screen that is no button, as in [WordSheet]. */
+@Composable
+private fun Over(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val close by rememberUpdatedState(onClose)
+    Box(Modifier.fillMaxSize().alone(), Alignment.Center) {
+        Box(Modifier.matchParentSize().background(Color(0xB3070B1E)).pointerInput(Unit) { detectTapGestures { close() } })
+        Panel(Modifier.padding(30.dp).semantics { paneTitle = title }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(title, style = T.title)
+                content()
+            }
         }
     }
 }
@@ -609,55 +771,94 @@ private fun Goal(text: String, done: Boolean) {
 }
 
 @Composable
-private fun Ringing(s: CallSession, free: Boolean) {
+private fun Ringing(s: Scenario, free: Boolean) {
     val t = rememberInfiniteTransition(label = "ring")
     val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "ring")
-    LaunchedEffect(Unit) { s.stage.mood(Mood.IDLE) }
     Column(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Chamando…", style = T.title, color = Color.White.copy(alpha = a))
-        Text(s.scenario.situation.title, style = T.heading, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
-        Text(s.scenario.situation.mission, style = T.body, color = Color(0xE6FFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
-        (s.scenario.cast.takeIf { s.scenario.isGroup }?.tie()?.plus(".") ?: s.scenario.hint().takeIf { free })?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
-        Text(s.scenario.situation.words.joinToString("  ·  "), style = T.label, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+        Text(s.situation.title, style = T.heading, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+        Text(s.situation.mission, style = T.body, color = Color(0xE6FFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        (s.cast.takeIf { s.isGroup }?.tie()?.plus(".") ?: s.hint().takeIf { free })?.let { Text(it, style = T.body, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
+        Text(s.situation.words.joinToString("  ·  "), style = T.label, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
     }
 }
 
-/** Shows whose turn it is. A tap says "I'm done" or "let me speak". */
+/**
+ * Shows whose turn it is, by name, by a sign and by words. A tap says "I'm done" or "let me speak". It is always of the same height,
+ * so that nothing above it moves when the turn passes.
+ *
+ * @param who has the floor; null while nobody does. @param tight the room is needed for the words: what can be asked for is a sign and no text
+ */
 @Composable
-private fun TalkBar(phase: CallPhase, hearing: StateFlow<Hearing>, name: String, several: Boolean, onTap: () -> Unit, onWrite: () -> Unit) {
+private fun TalkBar(phase: CallPhase, hearing: StateFlow<Hearing>, who: String?, several: Boolean, usual: Boolean, patient: Boolean, tight: Boolean, modifier: Modifier, hands: CallHands) {
     val listening = phase == CallPhase.LISTENING
     val h by hearing.collectAsStateWithLifecycle()
     val speaking = listening && h.speaking
     val l by animateFloatAsState(if (listening) h.level else 0f, tween(90), label = "level")
     // Nothing moves when nothing happens: the face is drawn elsewhere and the battery is not for free.
     val wave = if (phase == CallPhase.THINKING || speaking) rememberInfiniteTransition(label = "wait").animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "wait") else null
-    val text = when (phase) {
-        CallPhase.LISTENING -> if (speaking) "Ouvindo. Toque quando terminar." else "Sua vez. Pode falar."
-        CallPhase.SPEAKING -> if (several) "Conversa animada. Toque para entrar." else "$name está falando. Toque para interromper."
-        CallPhase.THINKING -> if (several) "Já vão responder…" else "$name está pensando…"
-        else -> "Pausado. Toque para voltar."
+    val (turn, touch) = when (phase) {
+        CallPhase.LISTENING -> if (speaking) "Ouvindo você" to "Toque quando terminar" else "Sua vez. Pode falar." to null
+        CallPhase.SPEAKING -> (if (who == null) "Estão falando" else "$who está falando") to if (several) "Toque para entrar" else "Toque para interromper"
+        CallPhase.THINKING -> (if (several || who == null) "Já vão responder…" else "$who está pensando…") to null
+        else -> "Pausado" to "Toque para voltar"
     }
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(24.dp)).background(if (listening) Color(0x3317B26A) else Color(0x26FFFFFF)).clickable(role = Role.Button, onClick = onTap).padding(horizontal = 14.dp, vertical = if (several) 10.dp else 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier.fillMaxWidth().clip(shape).background(if (listening) Color(0x3317B26A) else Color(0x26FFFFFF)).border(2.dp, if (listening) Color(0xFF5ADBAA) else Color.Transparent, shape).ringed(source, shape)
+            .clickable(source, LocalIndication.current, role = Role.Button, onClick = hands.tap).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Canvas(Modifier.widthIn(max = 260.dp).fillMaxWidth().height(if (several) 22.dp else 38.dp)) {
-            val n = 23
-            val step = size.width / n
-            val at = wave?.value ?: 0f
-            repeat(n) { i ->
-                val mid = 1 - kotlin.math.abs(i - n / 2) / (n / 2f)
-                val v = when (phase) {
-                    CallPhase.LISTENING -> 0.1f + l * mid * (0.65f + 0.35f * kotlin.math.sin(i * 1.7f + at * 6.28f * 3))
-                    CallPhase.THINKING -> 0.1f + 0.3f * (0.5f + 0.5f * kotlin.math.sin(at * 6.28f - i * 0.5f))
-                    else -> 0.1f
-                }.coerceIn(0.08f, 1f)
-                val h = size.height * v
-                drawLine(if (listening) Color(0xFF5ADBAA) else Color(0xB3FFFFFF), Offset(step * (i + 0.5f), size.height / 2 - h / 2), Offset(step * (i + 0.5f), size.height / 2 + h / 2), step * 0.42f, StrokeCap.Round)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).scale(1f + l * 0.16f).clip(CircleShape).background(if (listening) Color(0xFF5ADBAA) else Color(0x33FFFFFF)), Alignment.Center) {
+                Icon(when (phase) { CallPhase.LISTENING -> Icons.Mic; CallPhase.SPEAKING -> Icons.Sound; CallPhase.THINKING -> Icons.More; else -> Icons.Pause }, null, Modifier.size(24.dp), if (listening) Color(0xFF07321F) else Color.White)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                // One line whoever speaks: "Dorothy está pensando…" in large letters gives up a little of their size.
+                Box(Modifier.height(with(LocalDensity.current) { T.strong.lineHeight.toDp() }), Alignment.CenterStart) {
+                    Text(turn, style = T.strong, color = Color.White, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(12.sp, T.strong.fontSize))
+                }
+                Canvas(Modifier.fillMaxWidth().padding(top = 4.dp).height(if (several) 14.dp else 20.dp)) {
+                    val n = 23
+                    val step = size.width / n
+                    val at = wave?.value ?: 0f
+                    repeat(n) { i ->
+                        val mid = 1 - kotlin.math.abs(i - n / 2) / (n / 2f)
+                        val x = when (phase) {
+                            CallPhase.LISTENING -> 0.1f + l * mid * (0.65f + 0.35f * kotlin.math.sin(i * 1.7f + at * 6.28f * 3))
+                            CallPhase.THINKING -> 0.1f + 0.3f * (0.5f + 0.5f * kotlin.math.sin(at * 6.28f - i * 0.5f))
+                            else -> 0.1f
+                        }.coerceIn(0.2f, 1f)
+                        val y = size.height * x / 2
+                        drawLine(if (listening) Color(0xFF5ADBAA) else Color(0xB3FFFFFF), Offset(step * (i + 0.5f), size.height / 2 - y), Offset(step * (i + 0.5f), size.height / 2 + y), 3.dp.toPx(), StrokeCap.Round)
+                    }
+                }
             }
         }
-        Text(text, style = T.label, color = Color.White, modifier = Modifier.padding(top = 6.dp))
-        if (listening && !speaking) Text("Prefiro escrever", style = T.small, color = Color(0xCCFFFFFF), modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onWrite).padding(horizontal = 12.dp, vertical = 6.dp))
+        // What can be asked for keeps its place when it is not the learner's turn: with large letters it may be two lines.
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp), Alignment.Center) {
+            val mine = listening && !speaking
+            Buttons(if (mine) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }) {
+                if (patient) Chip("Mais tempo", Icons.Check, tight, null, "Combinado: esperam mais por você") else if (usual) Chip("Mais tempo", Icons.Time, tight, hands.moreTime.takeIf { mine })
+                Chip("Escrever", Icons.Pencil, tight, { hands.write(true) }.takeIf { mine })
+            }
+            if (touch != null) Text(touch, style = T.label, color = Color(0xE6FFFFFF), textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Something small that can be asked for while it is the learner's turn; without [onClick] it only says that it was given. */
+@Composable
+private fun Chip(text: String, icon: ImageVector, signOnly: Boolean, onClick: (() -> Unit)?, aloud: String = text) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.clip(shape).background(Color(0x33FFFFFF)).ringed(source, shape).then(if (onClick != null) Modifier.clickable(source, LocalIndication.current, role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = if (signOnly) 26.dp else 12.dp, vertical = 8.dp).semantics { if (signOnly || aloud != text) contentDescription = aloud },
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(if (signOnly) 24.dp else 16.dp), Color.White)
+        if (!signOnly) Text(text, style = T.label, color = Color.White)
     }
 }
 

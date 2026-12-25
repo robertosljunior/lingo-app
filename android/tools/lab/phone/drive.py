@@ -231,7 +231,7 @@ def impatient(name):
     The answer has to come all the same.
     """
     # The bar never moves: where it is is found out while there is time.
-    bar = find("Ouvindo. Toque", "Sua vez", "Toque para interromper", "está pensando", "Já vão responder")
+    bar = find("Ouvindo você", "Ouvindo. Toque", "Sua vez", "Toque para interromper", "está pensando", "Já vão responder")
     if bar is None:
         note(name, "has no bar to tap")
         return False

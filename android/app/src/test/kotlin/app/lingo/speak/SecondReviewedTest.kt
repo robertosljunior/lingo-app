@@ -167,7 +167,7 @@ class SecondReviewedTest {
         assertTrue("still to be remembered", seen("Como se diz?") && seen("Mostrar a frase"))
         say()
         wait("excelente")
-        assertTrue(seen("Diga a frase"))
+        assertFalse("what became of it stands where the question stood", seen("Como se diz?"))
         next()
         assertTrue(runBlocking { kit.dao.allReviews(ana.id).single() }.difficulty < 5.0)
     }

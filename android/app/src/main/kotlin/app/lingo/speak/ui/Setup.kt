@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -125,11 +126,16 @@ fun NewProfileScreen(first: Boolean, onDone: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(20.dp))
         }
+        // The button stays where it is from one question to the next: a double tap answers one of them, and makes one learner.
+        val ready = settled(page)
+        var made by remember { mutableStateOf(false) }
         BigButton(if (page < 3) "Continuar" else "Pronto", Modifier.fillMaxWidth().padding(bottom = 16.dp), enabled = name.isNotBlank()) {
+            if (made || !ready()) return@BigButton
             keyboard.clearFocus()
             if (page < 3) {
                 page++
             } else {
+                made = true
                 scope.launch {
                     val id = kit.dao.insert(Profile(name = name.trim(), isChild = child, picture = picture, level = level + 0.2, minutesPerDay = minutes, domains = domains, voiceSpeed = if (level == 1) 0.88f else 1f, createdAt = System.currentTimeMillis()))
                     kit.settings.setCurrentProfile(id)

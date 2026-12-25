@@ -70,7 +70,10 @@ class Kit(val app: Application) {
         Voices.ability(person).engine, Engine.PHONON.takeIf { newVoices.value && person in Timbre.CAST && store.ready(Engines.NEW_VOICES) }, Engine.QWEN.takeIf { qwenFor.value.isNotEmpty() && person in Qwens.CAST },
     )
     val saying = Saying(app, knowledge, ::heardWith)
-    val study = Study(dao, settings, knowledge, recordings, together)
+
+    /** What time it is for whoever studies. Tests bring their own. */
+    @Volatile var clock: () -> Long = System::currentTimeMillis
+    val study = Study(dao, settings, knowledge, recordings, together) { clock() }
 
     init {
         // Another choice, or files that have just come: what was made with the old voices is not played again.
@@ -125,6 +128,7 @@ class LingoApp : Application() {
         super.onCreate()
         BlackBox.open(this)
         kit = Kit(this)
+        kit.scope.launch { kit.study.settleAll() }
         kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
         kit.engines.qwen.begin(innocent = BlackBox.lastEnd in BlackBox.harmless)
         // The app fell while a model was being opened: a damaged file does that every time, until somebody looks at it.

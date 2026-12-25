@@ -53,6 +53,10 @@ class Settings(private val context: Context) {
     fun captions(profile: Long): Flow<CaptionMode?> = context.store.data.map { p -> CaptionMode.entries.firstOrNull { it.name == p[stringPreferencesKey("captions-$profile")] } }.distinctUntilChanged()
     suspend fun setCaptions(profile: Long, m: CaptionMode) = write(stringPreferencesKey("captions-$profile"), m.name)
 
+    /** The lesson that this learner left in the middle last, and when. */
+    fun left(profile: Long): Flow<Pair<String, Long>?> = context.store.data.map { p -> p[stringPreferencesKey("left-$profile")]?.split(' ')?.takeIf { it.size == 2 }?.let { (id, at) -> at.toLongOrNull()?.let { id to it } } }.distinctUntilChanged()
+    suspend fun setLeft(profile: Long, lesson: String, at: Long) = write(stringPreferencesKey("left-$profile"), "$lesson $at")
+
     /** Whether lessons also write what melts together: "did you" as "didja". */
     fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
