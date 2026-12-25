@@ -21,11 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -100,15 +102,15 @@ private fun Pages() {
             }
         },
     ) { pad ->
-        val below = PaddingValues(bottom = if (onTab) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f))
-        // What the bar at the bottom has taken, the keyboard does not take again.
-        Screens(nav, first, Modifier.fillMaxSize().padding(below).consumeWindowInsets(below), tabs.map { it.route }) {
+        // Only the pages of the tabs make room for it. One that fills the screen keeps its size also while the bar comes back in.
+        val bar = rememberUpdatedState(pad.calculateBottomPadding())
+        Screens(nav, first, Modifier.fillMaxSize(), tabs.map { it.route }) {
             composable<NewProfile> { e -> NewProfileScreen(first = e.toRoute<NewProfile>().first, onDone = { nav.navigate(if (kit.store.essentialsReady) Today else Models) { popUpTo(0) } }, onBack = nav::back) }
             composable<Models> { ModelsScreen(onDone = { nav.navigate(Today) { popUpTo(0) } }) }
-            composable<Today> { WithProfile { HomeScreen(it, nav) } }
-            composable<TalkRoute> { WithProfile { TalkScreen(it, nav) } }
-            composable<Practice> { WithProfile { PracticeScreen(it, nav) } }
-            composable<Progress> { WithProfile { ProgressScreen(it, nav) } }
+            composable<Today> { AboveBar(bar.value) { HomeScreen(it, nav) } }
+            composable<TalkRoute> { AboveBar(bar.value) { TalkScreen(it, nav) } }
+            composable<Practice> { AboveBar(bar.value) { PracticeScreen(it, nav) } }
+            composable<Progress> { AboveBar(bar.value) { ProgressScreen(it, nav) } }
             composable<Options> { WithProfile { OptionsScreen(it, nav) } }
             composable<About> { AboutScreen(nav::back) }
             composable<Failures> { FailuresScreen(nav::back) }
@@ -176,6 +178,13 @@ fun NavHostController.tab(route: Any) = navigate(route) {
     popUpTo(graph.startDestinationId) { saveState = true }
     launchSingleTop = true
     restoreState = true
+}
+
+/** A page of a tab. What the [bar] at the bottom has taken, the keyboard does not take again. */
+@Composable
+private fun AboveBar(bar: Dp, content: @Composable (Profile) -> Unit) {
+    val below = PaddingValues(bottom = bar)
+    Box(Modifier.fillMaxSize().padding(below).consumeWindowInsets(below)) { WithProfile(content) }
 }
 
 @Composable
