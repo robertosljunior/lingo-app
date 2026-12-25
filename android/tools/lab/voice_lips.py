@@ -2,8 +2,9 @@
 
 usage: python voice_lips.py place <folder with clips.tsv and sounds> <texts> <phone-en.int8.onnx> <lexicon.bin> <out.json>
            where each sound of each sentence is, by the network that knows sounds, for clips at the natural pace
-       python voice_lips.py learn <folder with usual.json and new.json> <folder with usual/ and new/> <app/src/main/assets/lips.tsv>
-           where the numbers of each sound lie, for core/talk/Follower.kt; from every second sentence only
+       python voice_lips.py learn <folder with usual.json and new.json> <folder with usual/ and new/> <out.tsv> [<app/src/main/assets/lips.tsv>]
+           where the numbers of each sound lie, for core/talk/Follower.kt; from every second sentence only. The table of the app is
+           replaced when it says something else: another machine places a sound a little otherwise, and the third digit changes with it
        java -cp ... app.lingo.core.bench.LipsBench <folder with sounds> <lips.tsv> <assets of the app> <plan.tsv>
            what a face does while each clip is heard, by the code of the app
        python voice_lips.py table <folder with usual.json and new.json> <name>=<folder with usual.tsv and new.tsv> [<name>=<folder> ...]
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -267,7 +269,7 @@ def learning(i):
     return int(i.rsplit("-", 1)[1]) % 2 == 1
 
 
-def learn(placed, said, out):
+def learn(placed, said, out, mine=None):
     import soundfile as sf
     x, y, long = [], [], {}
     voices = set()
@@ -289,6 +291,14 @@ def learn(placed, said, out):
                     k = i
     x, y = np.concatenate(x), np.concatenate(y)
     write(x, y, long, out, f"{len(y)} looks at {len(voices)} voices")
+    if mine:
+        a, b = ({v[0]: np.array(v[1:], float) for v in (l.split() for l in open(p, encoding="utf8") if l.strip() and not l.startswith("#"))} for p in (out, mine))
+        far = max(float(np.abs(a[p] - b[p]).max()) for p in a) if a.keys() == b.keys() else np.inf
+        if far < .05:
+            print(f"the table of the app says the same, no number is off by more than {far:.3f}: it is judged")
+        else:
+            print(f"another table than in the app ({far:.3f}): the new one is judged")
+            shutil.copy(out, mine)
 
 
 # None of the forty sentences has an "oy": it lies between the two sounds that it is made of, and lasts a little longer than each of them.
@@ -315,4 +325,4 @@ def write(x, y, long, out, what):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"place": lambda: place(*a[1:6]), "table": lambda: table(*a[1:]), "learn": lambda: learn(*a[1:4])}[a[0]]()
+    {"place": lambda: place(*a[1:6]), "table": lambda: table(*a[1:]), "learn": lambda: learn(*a[1:5])}[a[0]]()

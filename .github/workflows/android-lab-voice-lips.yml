@@ -52,9 +52,7 @@ jobs:
           for k in usual new; do python $LAB/voice_lips.py place said/$k texts phone.onnx $A/lexicon.bin placed/$k.json; done
       # The table that the app ships was learned here, from every second sentence.
       - name: Where the numbers of each sound lie
-        run: |
-          python $LAB/voice_lips.py learn placed said learned.tsv
-          diff learned.tsv $A/lips.tsv > /dev/null && echo "the same table as in the app" || { echo "another table than in the app: this one is judged"; cp learned.tsv $A/lips.tsv; }
+        run: python $LAB/voice_lips.py learn placed said learned.tsv $A/lips.tsv
       - name: What the faces do, judged by the other sentences
         run: |
           (cd android && ./gradlew :core:bench --console=plain -q)
