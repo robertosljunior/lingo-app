@@ -126,6 +126,31 @@ class AsideTest {
         assertTrue(seen.isNotEmpty() && stage.seats.all { it.aside.left() == 0f && it.voice.left() == 0f })
     }
 
+    /** The plan asks for silence within 200 ms, 95 times of 100. How the sound that is already on its way to the ear fares is for a phone to say. */
+    @Test
+    fun silenceComesAtOnce() {
+        val took = (1..20).map { n ->
+            cut = false
+            val stage = stage(rest = 400)
+            var at = 0L
+            var quiet = 0L
+            fun silent() = stage.seats.all { it.aside.left() == 0f && it.voice.left() == 0f && it.laughter.left() == 0f }
+            play(stage, Cue(mei, line, murmur = mm), Cue(tom, "But what about the rain?")) {
+                if (it.heard >= 90 * n && !cut) {
+                    // What a tap does, and a voice that is heard with headphones on.
+                    at = System.nanoTime()
+                    cut = true
+                    stage.hush()
+                    if (silent()) quiet = System.nanoTime()
+                } else if (cut && quiet == 0L && silent()) quiet = System.nanoTime()
+            }
+            assertTrue(silent())
+            ((if (quiet == 0L) System.nanoTime() else quiet) - at) / 1_000_000
+        }.sorted()
+        println("SILENCE after ${took[took.size / 2]} ms, 95% after ${took[took.size * 95 / 100 - 1]} ms, ${took.last()} at most")
+        assertTrue("$took", took[took.size * 95 / 100 - 1] < 200)
+    }
+
     /** One comes in too early, is asked to wait, and everything that was planned is heard in its order. */
     @Test
     fun aDisputeIsHeardInItsOrder() {

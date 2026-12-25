@@ -14,15 +14,28 @@ import kotlinx.coroutines.withContext
  * person (tools/lab/acted.py). Only what people have listened to and found right is in the list; who has none nods.
  */
 class Murmurs(private val context: Context, private val sounds: Sounds) : Quietly {
-    /** Who, what it does, its file, how long it lasts, its words. */
-    private val rows: List<List<String>> by lazy { runCatching { context.assets.open("murmurs/list.tsv").bufferedReader().readLines() }.getOrDefault(emptyList()).filter { it.isNotBlank() }.map { it.split('\t') } }
-    private val all: Map<String, List<Sound>> by lazy { rows.map { (who, act, name, lasts) -> Sound(who, Act.valueOf(act), name, lasts.toInt()) }.groupBy { it.who } }
-    private val words: Map<String, String> by lazy { rows.associate { it[2] to it.getOrElse(4) { "" } } }
+    private val rows: List<Row> by lazy { read(runCatching { context.assets.open("murmurs/list.tsv").bufferedReader().readLines() }.getOrDefault(emptyList())) }
+    private val all: Map<String, List<Sound>> by lazy { rows.map { it.sound }.groupBy { it.who } }
+    private val words: Map<String, String> by lazy { rows.associate { it.sound.name to it.says } }
     private val kept = ConcurrentHashMap<String, Small>()
 
     fun of(people: List<Person>): List<Sound> = people.flatMap { all[it.id].orEmpty() }
 
     override suspend fun sound(name: String): Small? = kept[name] ?: withContext(Dispatchers.IO) {
         sounds.read("murmurs/$name.ogg")?.let { s -> Small(FloatArray(s.size) { s[it] / 32768f }, words[name].orEmpty()) }?.also { kept[name] = it }
+    }
+
+    internal class Row(val sound: Sound, /** Its words. */ val says: String)
+
+    internal companion object {
+        /**
+         * Who, what it does, its file, how long it lasts, its words. What the rules of the talk have no use for, or cannot read, is as if it were not there:
+         * a list that knows more than the app once ended every call of a group (P3-16).
+         */
+        fun read(lines: List<String>): List<Row> = lines.mapNotNull { l ->
+            val f = l.split('\t')
+            val act = Act.entries.firstOrNull { it.sign && it.name == f.getOrNull(1) } ?: return@mapNotNull null
+            Row(Sound(f[0], act, f.getOrNull(2)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null, f.getOrNull(3)?.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null), f.getOrElse(4) { "" })
+        }
     }
 }

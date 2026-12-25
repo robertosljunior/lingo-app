@@ -80,16 +80,18 @@ def ring(who):
         return False
     D.sh("input tap %d %d" % D.middle(n))
     time.sleep(2)
-    if D.seek("Situações") is None:
-        return False
-    # The same words stand over a row of cards further up: the lowest on the screen is the choice.
-    D.scroll()
-    chips = [n for n in D.nodes() if n.get("text") == "Em grupo"]
-    if not chips:
+    # The same words stand over a row of cards further up: the one that can be tapped is the choice.
+    for _ in range(12):
+        chip = next((n for n in D.nodes() if n.get("clickable") == "true" and "Em grupo" in {c.get("text") for c in n.iter("node")} and D.middle(n)[1] < 1050), None)
+        if chip is not None:
+            break
+        D.sh("input swipe 270 800 270 560 300")
+        time.sleep(1)
+    else:
         D.note("no choice of groups")
         D.shot("lost-groups")
         return False
-    D.sh("input tap %d %d" % D.middle(max(chips, key=lambda n: D.middle(n)[1])))
+    D.sh("input tap %d %d" % D.middle(chip))
     time.sleep(2)
     return D.seek(SCENE) is not None and D.tap(SCENE, wait=10)
 
@@ -107,6 +109,11 @@ def call(watch, name, who, tts, said, at=None):
     watch.stage = name
     seen, last = 0, time.time()
     while seen < TURNS and time.time() - last < 300:
+        if "a ligação falhou" in D.log()[before:]:
+            D.note(name, "THE CALL FELL:", re.findall(r"a ligação falhou: (.*)", D.log()[before:])[:1])
+            D.shot(f"{name}-fell")
+            D.tap("Voltar", wait=20)
+            return {"ended well": False}
         n = D.used() - base
         if n > seen:
             seen, last = n, time.time()
@@ -118,7 +125,9 @@ def call(watch, name, who, tts, said, at=None):
         time.sleep(2)
     time.sleep(25)
     D.shot(f"{name}-end")
-    D.tap("Desligar", wait=60)
+    # Whoever has answered everything is said goodbye to, and then there is nothing left to end.
+    if D.find("Objetivos", "Que conversa", "Ritmo e melodia") is None:
+        D.tap("Desligar", wait=60)
     watch.stage = name + ", report"
     end = time.time() + 600
     while time.time() < end and D.find("Objetivos", "Que conversa", "Ritmo e melodia") is None:

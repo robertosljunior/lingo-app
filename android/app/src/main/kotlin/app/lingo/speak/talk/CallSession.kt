@@ -454,7 +454,14 @@ class CallSession(
         val ideas = Ledger().also { decided = it }
         // The language model plays an own beginning each time; what is written may go on from the last time.
         val past = if (directs && !minded && Settings.Lively.REMEMBER in lively) study.agreement(who, people, scene.situation.id) else null
-        fun directed(p: Partner, talk: GroupTalk): Partner = if (directs) DirectedPartner(p, director(scene, ideas), scenario, talk::alone) else p
+        // It is something to try out: whatever may be wrong with it, the call itself goes on as it always did.
+        fun directed(p: Partner, talk: GroupTalk): Partner = if (!directs) p else runCatching { DirectedPartner(p, director(scene, ideas), scenario, talk::alone) }.getOrElse { e ->
+            BlackBox.note("sem a conversa viva, sigo o que está escrito", e)
+            talk.alone()
+            view.update { it.copy(lively = null) }
+            directed = null
+            p
+        }
         fun written(): Partner = GroupTalk(scene, people, who.name, luck, engines.knowledge.meaning, ideas, directs).let { directed(GroupPartner(it, past), it) }
         if (!minded) return written()
         return awaken { mind ->

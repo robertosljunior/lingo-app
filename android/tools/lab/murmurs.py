@@ -23,6 +23,8 @@ LAUGHS = {"Ha ha!": ("haha", "hahaha", "hahahaha", "ha", "heh", "hehe", "huhhuh"
 # How long each kind may last, in seconds: a sign lies in a pause, a cheer stands by itself.
 LONGEST = {"LISTEN": .62, "LAUGH": 1.1, "CHEER": .9, "SUPPORT": 1.2, "DOUBT": .7, "SURPRISE": .7}
 KINDS = {"LISTEN": 3, "LAUGH": 2, "CHEER": 2, "SUPPORT": 1, "DOUBT": 1, "SURPRISE": 1}
+# What the rules of the talk have a moment for (core/floor). The others wait until somebody has found theirs.
+USED = ("LISTEN", "LAUGH", "CHEER")
 PLAIN = ("Right.", "I see.", "Okay.", "Nice!", "Oh, I'm sorry.")
 RATE, LOUD = 24000, -24.
 
@@ -100,13 +102,15 @@ def take(folder, approved, assets):
     os.makedirs(assets, exist_ok=True)
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(folder, "all.tsv"), encoding="utf8")]
     assert names <= {r[2] for r in rows}, names - {r[2] for r in rows}
+    left = [r[2] for r in rows if r[2] in names and r[1] not in USED]
+    names -= set(left)
     with open(os.path.join(assets, "list.tsv"), "w", encoding="utf8", newline="\n") as f:
         for r in rows:
             if r[2] in names:
                 shutil.copy(os.path.join(folder, r[2] + ".ogg"), assets)
                 # Its words as well: they stand under the face, and nobody opens the mouth for a hum.
                 f.write("\t".join(r[:5]) + "\n")
-    print(len(names), "sounds in the app")
+    print(len(names), "sounds in the app;", len(left), "that it has no moment for stay out")
 
 
 if __name__ == "__main__":

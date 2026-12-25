@@ -2,7 +2,7 @@
 
 [Instalação e comandos](../../android/README.md) · [Decisão do motor nativo](adr/0001-motor-novo.md) · [Parecer da 0.5](evidence/V05-41.md) · [Provas](evidence/README.md) · [Plano da 0.5](v0.5-beta/README.md)
 
-Este mapa começou na [0.3.0, commit 38bfaef](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5), em 24/12/2026. O que a 0.4 e a 0.5 mudaram está na [revisão da linha da 0.5](#revisão-da-linha-da-05), que vale quando as duas discordarem.
+Este mapa começou na [0.3.0, commit 38bfaef](https://github.com/robertosljunior/lingo-app/tree/38bfaef19518bd2fa58602f92ed399aaac407bd5), em 24/12/2026. O que a 0.4 e a 0.5 mudaram está na [revisão da linha da 0.5](#revisão-da-linha-da-05), e o que veio depois na [revisão da linha depois da 0.5](#revisão-da-linha-depois-da-05). Quando discordarem, vale a mais nova.
 
 ## Componentes e responsabilidades
 
@@ -123,6 +123,40 @@ flowchart LR
 **Voltar atrás.** Desligar “Usar as vozes novas” ou “Usar voz Qwen (beta)” vale na próxima fala e não precisa de internet. “Apagar do celular” tira os arquivos. Nenhuma das duas mexe no banco: a 0.5 usa o mesmo banco 2 da 0.3 e da 0.4. Para voltar o código, publicar uma versão com número maior a partir do ramo anterior; o Android não instala por cima com número menor, e desinstalar apaga os dados.
 
 Decisões desta linha: [quem escolhe a voz](adr/0002-um-lugar-decide-quem-fala.md), [vozes em pacotes opcionais](adr/0003-vozes-em-pacotes-opcionais.md), [rostos recortados](adr/0004-rostos-recortados.md), [relógio do som](adr/0005-relogio-do-som.md), [calar sobre a tônica do aluno](adr/0006-calar-sobre-a-tonica-do-aluno.md), [não treinar voz própria](adr/0007-sem-treinar-voz-propria.md). O que sai do celular e as licenças novas: [privacidade e licenças](privacidade-e-licencas.md).
+
+## Revisão da linha depois da 0.5
+
+Conferida em 25/12/2026 nos ramos `pos05/*`, que partem da 0.5.0-beta. **Nada disto está publicado.** O banco continua na versão 2, sem migração. O que muda o que se ouve ou o que se corrige nasce desligado. O estado e a prova de cada tarefa: [as 40 tarefas](pos-0.5/evidence/README.md).
+
+```mermaid
+flowchart LR
+  W["Quem escreve as falas: a cena ou o Gemma"] --> D["Director: quem fala, o que ainda vale, o que cabe numa pausa"]
+  A["O que o aluno disse"] --> D
+  D --> S["Stage: uma voz por pessoa e um canal baixinho"]
+  S --> C["CallClock: o que já se ouviu"]
+  C --> S
+  S --> R["Rosto, boca e legenda de cada um"]
+  S --> M["Microfone do aluno"]
+```
+
+| Onde | O que mudou | O que testar se mudar |
+|---|---|---|
+| [core/floor](../../android/core/src/main/kotlin/app/lingo/core/floor) | A conversa em grupo, em Kotlin puro. `Floor` recebe eventos e diz quem tem a vez. `Ledger` guarda cada ideia: de quem é, se é sim ou não, o que já se decidiu. `Repartee` propõe o que cada pessoa diria, só do que está escrito. `Director` fica entre quem escreve e o palco. `Breaths` descobre qual silêncio do som é qual ponto do texto. `Temper` é o jeito de cada um, `Agreement` o que o aluno decidiu, `Retold` o que o modelo de linguagem ainda disse da ideia | `DirectorTest`, `FloorTest`, `BreathsTest`, `RetoldTest` |
+| [assets/groups.txt](../../android/app/src/main/assets/groups.txt) | Linhas com `%`: uma ideia, quem a apoia, quem duvida e a resposta, o que perguntar. `[if party]` e `[if not party]` são dois caminhos. O formato está no alto do arquivo | `GroupTest`, `DirectorTest.aRefusalInEveryScene` |
+| [core/talk](../../android/core/src/main/kotlin/app/lingo/core/talk) | `CallClock` sabe quando cada fala foi pedida, feita, **ouvida** e terminada; `OutputClock` quanto cada saída atrasa. `Lips` e `Follower` fecham os lábios pelo texto (`lips.tsv`). `CaptionLines` dá a cada pessoa a sua linha | `CallClockTest`, `FollowerTest`, `CaptionLinesTest` |
+| [app/talk](../../android/app/src/main/kotlin/app/lingo/speak/talk) | `DirectedPartner` põe o diretor na ligação. `Stage` tem três sons por pessoa: voz, risada e sinal. `Murmurs` lê os sons aprovados, e hoje não há nenhum. `GoingOn` continua uma ligação interrompida. O microfone ignora a última sílaba dos outros, que ainda está no alto-falante | `LivelyCallTest`, `AsideTest`, `StageTest`, `GoingOnTest`, `EarTest` |
+| [core/voice](../../android/core/src/main/kotlin/app/lingo/core/voice) e [app/speech](../../android/app/src/main/kotlin/app/lingo/speak/speech) | `Ability.intents`: jeitos que uma voz tem gravados (`Throat.Mood`, Grace e Marcus). `Ability.breathes` e `rests`: pausas da fala lenta, com `Phrasing`. As linhas com `=` em `voice-blocks.txt` dizem qual som de cada voz foi examinado | `MoodTableTest`, `MoodsTest`, `SpeakingTest`, `VoiceDeskTest`, `StrongWordsTest` |
+| [app/avatar](../../android/app/src/main/kotlin/app/lingo/speak/avatar) | `limits` em `rig.json`: até onde a boca de cada pessoa abre. Uma boca aberta de cada vez | `FacesTest` |
+| [core/speech](../../android/core/src/main/kotlin/app/lingo/core/speech) | `Meeting`: onde dois sons do inglês se encontram e os dois servem. `InnerEar` e `InnerHead`: um segundo juiz que só conta, desligado | `FrozenJudgeTest`, `InnerHeadTest`, `SecondJudgeTest` |
+| [core/learning](../../android/core/src/main/kotlin/app/lingo/core/learning) | `Approved`: toda correção de som passa por uma lista (`approved.json`), uma para leitura e outra para conversa. `OneHint`: uma dica por vez. `Elsewhere`: o som que saiu volta em outra frase. `NextUp`: o que aparece primeiro no início. `DayGoal`: a meta do dia | `ApprovedTest`, `OnlyWhatPassedTest`, `OneHintTest`, `HintTest`, `LessonFlowTest` |
+| [app/data](../../android/app/src/main/kotlin/app/lingo/speak/data) | Uma aula ou revisão pela metade é uma sessão aberta com `LessonDraft` nas notas; é gravada depois de cada resposta. O que o aluno decidiu numa cena mora na tabela de lembranças, marcado, por 60 dias | `GoOnTest`, `GoingOnTest`, `CyclesTest`, `LivelyCallTest` |
+| [app/ui](../../android/app/src/main/kotlin/app/lingo/speak/ui) | `Moving`: um só tempo e sentido para mudar de tela. `LivelyOptions`: as seis escolhas do grupo, por perfil | `MovingTest`, `QuickTapsTest`, `CallPageTest` |
+| [tools/lab](../../android/tools/lab) | Vozes: `voice_lips`, `voice_phrasing`, `acted`, `murmurs`, `phonon_moods`. Rostos: `avatars/watch`. Sons: `judge`, `marks`, `inner`, `rights`, `thinking`, `beside`. Conversa: `moments`, `lively`, `eval_ideas`, `listen_page`. [tools/pilot](../../android/tools/pilot): o piloto com brasileiros | cada fluxo `android-lab-*.yml` diz o que não prova |
+| [Telefone virtual](../../android/tools/lab/phone) | `cycles.py`: dedo nervoso. `group.py`: a conversa em grupo, com tudo desligado e ligado. `beside.py`: os dois juízes | um celular virtual não é um celular |
+
+**Diagnosticar uma ligação.** No registro técnico, sem nenhuma palavra: `relógio A, PIPER quente: 9 falas; som pronto em…; espera…; emenda…` diz o que foi lento e em quem; `conversa viva: CASUAL, 7 sinais previstos, 6 numa pausa, 0 com som; BUILD 2, HOLD 1` diz o que o grupo fez; no fim da linha `voz:` aparece o jeito, quando houve um.
+
+**Voltar atrás.** Na ligação, “Modo normal”. Em Opções, cada escolha por si. A lista `approved.json` anterior devolve as correções de antes, sem refazer histórico. A 0.5.0-beta lê o banco deste código.
 
 ## Histórico e manutenção
 
