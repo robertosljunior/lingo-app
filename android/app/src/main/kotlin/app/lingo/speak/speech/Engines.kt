@@ -174,7 +174,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
     private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
     private val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads, { knowledge.homographs }) { knowledge.lexicon } }
-    private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(store.file(NEW_VOICES)) }
+    private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(net, store.file(NEW_VOICES)) }
 
     /** Everything that is said goes through here. */
     val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> e != Engine.PHONON || store.ready(NEW_VOICES) })

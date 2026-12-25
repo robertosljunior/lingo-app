@@ -3,6 +3,7 @@ package app.lingo.speak
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Line
+import app.lingo.core.voice.Maker
 import app.lingo.core.voice.Purpose
 import app.lingo.core.voice.Reason
 import app.lingo.speak.speech.Phonons
@@ -32,10 +33,12 @@ class VoiceDeskTest {
     private var opened = 0
     private val line = Line("grace", "It's good to see you.", owner = 1)
 
-    /** The new voices of this phone have damaged files: they never open. */
-    private fun desk() = VoiceDesk(
-        Slot("vozes") { Voices(Networks(kit.app.assets) { File(kit.app.filesDir, "nowhere/$it").apply { parentFile!!.mkdirs() } }, File(kit.app.filesDir, "voices"), kit.app.cacheDir.apply { mkdirs() }, 2, { kit.knowledge.homographs }) { kit.knowledge.lexicon } },
-        Slot("vozes novas") { opened++; Phonons(File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here },
+    private val networks by lazy { Networks(kit.app.assets) { File(kit.app.filesDir, "nowhere/$it").apply { parentFile!!.mkdirs() } } }
+
+    /** The new voices of this phone have damaged files: they never open, unless [others] stand in for them. */
+    private fun desk(others: Map<Engine, Maker> = emptyMap(), clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
+        Slot("vozes") { Voices(networks, File(kit.app.filesDir, "voices"), kit.app.cacheDir.apply { mkdirs() }, 2, { kit.knowledge.homographs }) { kit.knowledge.lexicon } },
+        Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock,
     )
 
     private fun VoiceDesk.said(l: Line) = runBlocking { val chunks = ArrayList<Chunk>(); say(l) { chunks += it; true } to chunks }
@@ -111,5 +114,55 @@ class VoiceDeskTest {
         assertTrue("a breath before the second sentence", chunks[1].pcm.size > chunks[0].pcm.size && chunks[1].pcm.take(100).all { it == 0f })
         val (_, slow) = d.said(line.copy(pace = 0.8f))
         assertTrue("the voices that read letters leave it to the player", slow.all { it.stretch == 0.8f })
+    }
+
+    /** A phone where each kind of voice takes its own time for a second of sound. Each line lasts two seconds and comes in ten pieces. */
+    private inner class SlowPhone(vararg speeds: Pair<Engine, Float>) {
+        private var now = 0L
+        val speed = mutableMapOf(*speeds)
+        private var n = 0
+        val desk = desk(Engine.entries.associateWith { e -> Maker { _, _, _, wanted, onChunk ->
+            repeat(10) {
+                now += (speed.getValue(e) * 200).toLong()
+                if (!wanted() || !onChunk(Chunk(FloatArray(4800) { 0.1f }, 24_000))) return@Maker
+            }
+        } }) { now }
+
+        /** Who says the next [lines] of [who], and when the first of the last one is heard, in milliseconds. */
+        fun talk(who: String, lines: Int = 1): List<Engine> = List(lines) { n++; desk.said(Line(who, "It is good to see you $n.", owner = 1)).first.spoke }
+        fun call(vararg who: String) = runBlocking { desk.prepare(who.map { Line(it, "") }, "Ana") }
+        fun waited(who: String): Long = runBlocking { val began = now; var first = -1L; desk.say(Line(who, "It is good to see you ${n++}.", owner = 1)) { if (first < 0) first = now - began; true }; first }
+    }
+
+    @Test
+    fun aVoiceThatIsTooSlowGivesWayOnlyToAQuickerOne() {
+        val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 0.5f, Engine.POCKET to 3f)
+        p.call("olivia")
+        assertEquals(listOf(Engine.PHONON, Engine.PHONON, Engine.PHONON, Engine.PIPER, Engine.PIPER, Engine.PIPER, Engine.PIPER), p.talk("olivia", 7))
+        // The other voice of Grace is heavier than the new one on every machine that was measured.
+        assertEquals(Engine.PHONON, p.talk("grace").single())
+        assertEquals(Reason.TOO_SLOW, p.desk.choose(line.copy(person = "olivia")).because)
+        p.call("olivia")
+        assertEquals("the next call remembers it", Engine.PIPER, p.talk("olivia").single())
+    }
+
+    @Test
+    fun onAPhoneWhereEverythingIsSlowTheNewVoicesComeBackWithTheNextCall() {
+        val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 2.5f, Engine.POCKET to 5f)
+        p.call("olivia")
+        assertEquals("within a call nobody changes the voice twice", List(3) { Engine.PHONON } + List(5) { Engine.PIPER }, p.talk("olivia", 8))
+        p.call("olivia")
+        assertEquals(List(4) { Engine.PHONON }, p.talk("olivia", 4))
+    }
+
+    @Test
+    fun aSlowVoiceThinksLongerInsteadOfStumbling() {
+        val p = SlowPhone(Engine.PHONON to 1.4f, Engine.PIPER to 0.5f, Engine.POCKET to 3f)
+        assertEquals("nothing is known of this phone yet", 280, p.waited("marcus"))
+        repeat(2) { p.waited("marcus") }
+        assertTrue("some pieces are kept back", p.waited("marcus") > 800)
+        p.speed[Engine.PHONON] = 0.4f
+        repeat(3) { p.waited("marcus") }
+        assertEquals("a quick one begins at once", 80, p.waited("marcus"))
     }
 }

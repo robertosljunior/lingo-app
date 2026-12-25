@@ -7,26 +7,33 @@ import app.lingo.core.voice.Phonon
 import app.lingo.core.voice.PhononText
 import app.lingo.core.voice.Pieces
 import app.lingo.core.voice.Timbre
+import app.lingo.speak.diagnostics.BlackBox
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Random
 
-/** The voices of Phonon on this phone: two networks for everybody and a small file for each person. */
-class Phonons(private val dir: File) : Closeable {
+/**
+ * The voices of Phonon on this phone: two networks for everybody and a small file for each person. Their weights stay in the files
+ * that were downloaded, as those of the ears do: a talk takes 40 MB of memory of its own instead of 210, for a fifth more work,
+ * and nothing of it can be lost when memory is short. Measured by tools/lab/phonon_memory.py.
+ */
+class Phonons(networks: Networks, private val dir: File) : Closeable {
     private val net: Phonon
 
     init {
         val env = OrtEnvironment.getEnvironment()
-        fun open(name: String) = OrtSession.SessionOptions().use { o ->
+        fun session(file: File, light: Boolean) = OrtSession.SessionOptions().use { o ->
             // Every step is small: shared among four it takes longer than among two.
             o.setIntraOpNumThreads(2)
             o.setInterOpNumThreads(1)
             // What it remembers grows with every step, so a plan of its memory would never fit twice.
             o.setMemoryPatternOptimization(false)
-            env.createSession(File(dir, name).path, o)
+            if (light) o.addConfigEntry("session.disable_prepacking", "1")
+            env.createSession(file.path, o)
         }
+        fun open(name: String) = runCatching { session(networks.small("${dir.name}/$name"), light = true) }.onFailure { BlackBox.note("$name sem leitura direta", it) }.getOrElse { session(File(dir, name), light = false) }
         val flow = open("flow_lm.onnx")
         net = try {
             Phonon(env, flow, open("mimi_decoder.onnx"), PhononText(Pieces.parse(File(dir, "tokenizer.json").readText())), ::voice)

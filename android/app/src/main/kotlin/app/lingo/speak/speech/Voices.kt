@@ -267,7 +267,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
 
         /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
         fun ability(id: String): Ability = when (val t = throatOf(id)) {
-            is Throat.Recording -> Ability(Engine.POCKET, "pocket-${t.number}", streams = true)
+            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true)
             is Throat.Speaker -> Ability(Engine.PIPER, "piper-2-${t.pack}-${t.id}", melts = true, paces = 0.55f..1.5f)
         }
 
@@ -277,7 +277,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording(0, 0.68f), "marcus" to Throat.Recording(1, 0.45f),
+            "grace" to Throat.Recording(0, 0.84f), "marcus" to Throat.Recording(1, 0.75f),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

@@ -19,7 +19,7 @@ class SlimTest {
         val root = TestData.asset("slim")
         val small = root.walk().filter { it.isFile }.toList()
         // The last one stands on its own: it took the place of a large file, see tools/lab/slim_pocket.py.
-        assertEquals(setOf("ears/encoder.int8.slim", "phones/phone-en.int8.slim", "voices/pocket/lm_main.int8.slim", "voices/pocket/people.slim"), small.map { it.relativeTo(root).invariantSeparatorsPath }.toSet())
+        assertEquals(setOf("ears/encoder.int8.slim", "phones/phone-en.int8.slim", "voices/pocket/lm_main.int8.slim", "voices/pocket/people.slim", "new-voices/flow_lm.slim", "new-voices/mimi_decoder.slim"), small.map { it.relativeTo(root).invariantSeparatorsPath }.toSet())
         for (f in small.filter { it.name != "people.slim" }) {
             val path = f.relativeTo(root).invariantSeparatorsPath.replace(".slim", ".onnx")
             val text = GZIPInputStream(f.inputStream()).use { it.readBytes() }.toString(Charsets.ISO_8859_1)

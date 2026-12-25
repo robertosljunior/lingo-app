@@ -5,7 +5,9 @@ import app.lingo.core.people.Person
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Choice
 import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Ending
 import app.lingo.core.voice.Engine
+import app.lingo.core.voice.HeadStart
 import app.lingo.core.voice.Kept
 import app.lingo.core.voice.Line
 import app.lingo.core.voice.Maker
@@ -28,10 +30,29 @@ import java.util.concurrent.ConcurrentHashMap
 class VoiceDesk(
     private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Maker> = emptyMap(),
     private val abilities: (Engine, String) -> Ability? = { _, _ -> null }, private val obstacles: (Engine, Line) -> Reason? = { _, _ -> null }, private val kept: Kept = Kept(),
+    clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
     private val falls = ConcurrentHashMap<Engine, Int>()
     private val late = ConcurrentHashMap<Engine, Int>()
+
+    /** Time for each second of sound, the last lines of each kind; and what of that was known when this call began. */
+    private val ratios = ConcurrentHashMap<Engine, List<Float>>()
+    @Volatile private var known: Map<Engine, Float> = emptyMap()
+
+    /** What a kind of voice usually takes on this phone: one slow line, such as the first one, says nothing. */
+    private fun usually(e: Engine): Float? = ratios[e]?.takeIf { it.size >= MOST_LATE }?.sorted()?.let { it[it.size / 2] }
+
+    /**
+     * Whether anything is won by leaving a voice that is too slow for the [usual] one. What earlier calls have shown decides, and
+     * not this one: nobody changes their voice twice while somebody listens. Pocket took three to six times as long as Phonon on
+     * every machine of the lab (V05-07).
+     */
+    private fun helps(usual: Engine, slow: Engine): Boolean {
+        val a = known[usual]
+        val b = known[slow]
+        return if (a != null && b != null) a < b else usual != Engine.POCKET
+    }
 
     private val facts = object : VoiceFacts {
         override fun wanted(owner: Long) = wishes(owner)
@@ -39,7 +60,7 @@ class VoiceDesk(
         override fun obstacle(engine: Engine, line: Line): Reason? = when {
             !installed(engine) -> Reason.NOT_INSTALLED
             (falls[engine] ?: 0) >= MOST_FALLS -> Reason.RESTING
-            (late[engine] ?: 0) >= MOST_LATE -> Reason.TOO_SLOW
+            (late[engine] ?: 0) >= MOST_LATE && helps(usual(line.person), engine) -> Reason.TOO_SLOW
             else -> obstacles(engine, line)
         }
 
@@ -58,21 +79,30 @@ class VoiceDesk(
 
     private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others
     private val speaking = Speaking(
-        Router(facts), facts::usual, makers, kept,
+        Router(facts), facts::usual, makers, kept, clock = clock,
         failed = { engine, why ->
             if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else late[engine] = MOST_LATE
             BlackBox.note("a voz ${engine.title} falhou: $why")
         },
         note = { said ->
             // Whoever needs longer to make a sentence than it takes to hear it will leave holes in the next ones.
-            if (!said.kept && said.seconds > 1) late.compute(said.spoke) { _, n -> if (said.ratio > 0.95f) (n ?: 0) + 1 else 0 }
+            if (!said.kept && said.seconds > 1 && said.ending == Ending.Whole) {
+                late.compute(said.spoke) { _, n -> if (said.ratio > 0.95f) (n ?: 0) + 1 else 0 }
+                ratios.compute(said.spoke) { _, r -> (r.orEmpty() + said.ratio).takeLast(5) }
+            }
             BlackBox.note(said.toString())
         },
     )
 
     private fun person(line: Line): Person = People.all.first { it.id == line.person }
 
-    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said = speaking.say(line, onChunk)
+    /** On a phone that makes sound more slowly than it is heard, the first pieces wait for the next ones, see [HeadStart]. */
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said {
+        val who = choose(line).ability
+        val ratio = (if (who.streams) usually(who.engine) else null) ?: return speaking.say(line, onChunk)
+        val start = HeadStart(ratio, HeadStart.seconds(line.text, line.pace), onChunk)
+        return speaking.say(line, start::take).also { start.rest(); if (start.needed > 0 && !it.kept) BlackBox.note("a voz esperou por %.1f s de som antes de começar".format(java.util.Locale.ROOT, start.needed)) }
+    }
 
     /** For whoever compares: this kind of voice and no other. It throws when it cannot, and nobody helps out in secret. */
     suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): Said {
@@ -99,6 +129,7 @@ class VoiceDesk(
      */
     suspend fun prepare(lines: List<Line>, name: String) {
         speaking.begin()
+        known = Engine.entries.mapNotNull { e -> usually(e)?.let { e to it } }.toMap()
         val by = lines.groupBy { choose(it).engine }
         val listed = by[Engine.PIPER].orEmpty() + by[Engine.POCKET].orEmpty()
         if (listed.isEmpty()) voices.free() else voices.use { v ->
@@ -121,6 +152,8 @@ class VoiceDesk(
         kept.forget()
         falls.clear()
         late.clear()
+        ratios.clear()
+        known = emptyMap()
         speaking.begin()
     }
 
