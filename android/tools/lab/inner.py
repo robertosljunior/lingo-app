@@ -131,7 +131,7 @@ def gather(folders, clean=True):
             kind, words = item["kind"], row["words"]
             if len(words) != len(item["text"].split()):
                 continue
-            source = {"learner": "teachers", "native": "natives", "swap": "voices", "archive": "natives of the archive" if item.get("home") else "phoneticians"}[kind]
+            source = {"learner": "teachers", "native": "natives", "swap": "voices", "marked": "marked", "archive": "natives of the archive" if item.get("home") else "phoneticians"}[kind]
             who = R.source_of(item)[1]
             # What was really said there. Where the app took another way of saying a word, whoever listened marked other sounds.
             truth = {(c.word, c.spot): c for c in J.cases(item, row, at_home) if c.spot is not None} if kind != "swap" else {}

@@ -59,6 +59,14 @@ class Rights(unittest.TestCase):
         self.assertIn("nobody wrote down where", self.reasons(self.folder("b", [{"id": "made-up-2", "kind": "found on a website", "who": "x", "text": "hello"}])))
         self.assertIn("nobody knows who speaks", self.reasons(self.folder("c", [{"id": "made-up-3", "kind": "learner", "part": "train", "text": "hello"}])))
 
+    def test_what_is_not_for_sale_teaches_and_says_so(self):
+        f = self.folder("a", [learner(1, "0001", "The cat sat down."), {"id": "made-up-2", "kind": "marked", "source": "epadb", "who": "spkr1", "part": "train", "text": "we ran out of shampoo"},
+                              {"id": "made-up-3", "kind": "marked", "source": "l2-arctic", "who": "ABA", "part": "exam", "text": "will we ever forget it"}])
+        may, _ = R.permitted([f])
+        self.assertEqual(["epadb, CC BY-NC 4.0", "l2-arctic, CC BY-NC 4.0"], R.not_for_sale(may))
+        self.assertEqual([], R.not_for_sale([i for i in may if i.source == "speechocean762"]), "what the app has today is bound by nobody")
+        self.assertEqual("epadb spkr1", may[1].person)
+
     def test_nobody_is_on_both_sides(self):
         f = self.folder("a", [learner(1, "0001", "The cat sat down."), learner(2, "0001", "Another one.", part="test")])
         self.assertIn("person “speechocean762 0001” is on both sides", self.reasons(f))

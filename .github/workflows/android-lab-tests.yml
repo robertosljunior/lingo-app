@@ -4,7 +4,7 @@ name: Android lab · tests of the tools
 
 on:
   push:
-    branches: ["pos05/p1-pronunciation"]
+    branches: ["pos05/p1-pronunciation", "pos05/06-marked-errors"]
     paths:
       - ".github/workflows/android-lab-tests.yml"
       - "android/tools/pilot/**"
@@ -12,6 +12,7 @@ on:
       - "android/tools/lab/rights.py"
       - "android/tools/lab/inner.py"
       - "android/tools/lab/judge.py"
+      - "android/tools/lab/marked.py"
       - "android/tools/lab/thinking.py"
       - "android/tools/lab/data/speech_sources.json"
       - "android/tools/lab/data/reserved.txt.gz"
@@ -40,6 +41,8 @@ jobs:
       - run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q numpy onnx onnxruntime onnxscript
+      - name: What is a mistake and what only an accent
+        run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_marked.py'
       - name: Where somebody thinks
         run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_thinking.py'
       - name: The experiment finds what is there, and nothing else

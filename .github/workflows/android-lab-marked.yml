@@ -1,0 +1,145 @@
+# The judge of today before everybody who may teach it: Chinese learners with five teachers, natives, voices with one sound changed on purpose, and the
+# learners of L2-ARCTIC and EpaDB, whose mistakes people marked sound by sound (tools/lab/marked.py). What it said, the signs it goes by and what the seventh
+# layer of its network hears are kept for a week, so that limits can be set and a head can be taught without hearing anybody again.
+# L2-ARCTIC and EpaDB are CC BY-NC 4.0: whatever comes out of here is not for sale (tools/lab/rights.py).
+name: Android lab · marked mistakes
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-marked.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-marked-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ARCTIC: https://huggingface.co/datasets/chikingsley/l2-arctic-manual-v5.0-16k/resolve/b7261545bc4e4a02910e9c85c659eb866e00db7a/data
+  EPA: c697e2994d227e8fd7d48bc014e12777a0292424
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  LAYERS: "7"
+
+jobs:
+  recordings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - id: speech
+        uses: actions/cache@v4
+        with: { path: speech, key: inner-speech-1 }
+      - if: steps.speech.outputs.cache-hit != 'true'
+        run: |
+          get() {
+            for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do
+              curl -fsSL --retry 3 --retry-delay 30 -o part.tar.gz "$m/resources/$1" && echo "$3  part.tar.gz" | $2 -c - && tar -xzf part.tar.gz -C "$4" && rm part.tar.gz && return 0
+              echo "$m did not deliver $1"
+            done
+            return 1
+          }
+          mkdir -p speech dev
+          get 12/dev-clean.tar.gz md5sum 42e2234ba48799c1f50f24a7926300a1 dev
+          get 101/speechocean762.tar.gz sha256sum 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5 .
+          # Only the half that may teach: the people of the exam are not even on these machines.
+          awk '{print $2}' speechocean762/train/wav.scp | cut -d/ -f1,2 | sort -u | sed 's|^|speechocean762/|' > voices.txt
+          tar -cf speech/natives.tar -C dev .
+          tar -cf speech/teachers.tar speechocean762/resource speechocean762/train -T voices.txt
+          ls -la speech
+      - uses: actions/upload-artifact@v4
+        with: { name: teaching-speech, path: speech, retention-days: 1, compression-level: 0 }
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  hear:
+    needs: [bench, recordings]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { part: [arctic-train, arctic-validation, arctic-test, epa-train, epa-test, teachers-0, teachers-1, teachers-2, teachers-3, natives-0, natives-1, natives-2, british-0, british-1, british-2, british-3, american-0, american-1, american-2, american-3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - if: startsWith(matrix.part, 'teachers') || startsWith(matrix.part, 'natives')
+        uses: actions/download-artifact@v4
+        with: { name: teaching-speech, path: speech }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnx soundfile scipy numpy pyarrow
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          H="heard/$PART"; mkdir -p "$H"
+          python $LAB/inner.py open phone.onnx "$H/net.onnx" "$LAYERS"
+          kind=${PART%-*}; n=${PART##*-}
+          case $kind in
+            arctic)
+              curl -fsSL --retry 5 -o marked.parquet "$ARCTIC/$n-00000-of-00001.parquet"
+              python $LAB/marked.py l2arctic "$H" $A/lexicon.bin marked.parquet ;;
+            epa)
+              git clone -q https://github.com/donggangj/EpaDB.git epadb && git -C epadb checkout -q "$EPA"
+              python $LAB/marked.py epadb "$H" $A/lexicon.bin epadb "$n"
+              rm -rf epadb ;;
+            teachers)
+              tar -xf speech/teachers.tar
+              python $LAB/habits.py learners speechocean762 "$H" $n 4 train ;;
+            natives)
+              mkdir libri && tar -xf speech/natives.tar -C libri
+              python $LAB/habits.py natives libri $A/lexicon.bin "$H" 2620 $n 3
+              python $LAB/inner.py thin "$H" .6 ;;
+            british)
+              curl -fsSL --retry 5 "$TTS/vits-piper-en_GB-vctk-medium.tar.bz2" | tar -xj
+              curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
+              python $LAB/habits.py swaps british vits-piper-en_GB-vctk-medium rp.txt $A/lexicon.bin $A/sentences.bin "$H" fit $n 4
+              python $LAB/inner.py thin "$H" .12 ;;
+            american)
+              curl -fsSL --retry 5 "$TTS/vits-piper-en_US-libritts_r-medium.tar.bz2" | tar -xj
+              curl -fsSL --retry 5 -o rp.txt "$REL/voice-british-lexicon.txt"
+              python $LAB/habits.py swaps american vits-piper-en_US-libritts_r-medium rp.txt $A/lexicon.bin $A/sentences.bin "$H" fit $n 4
+              python $LAB/inner.py thin "$H" .12 ;;
+          esac
+          java -Xmx10g -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench "$H/net.onnx" $A/habits.json "$H/list.jsonl" "$H/heard.jsonl" "$H"
+          rm "$H"/*.wav "$H/net.onnx"
+          mkdir -p "told/$PART" && cp "$H/list.jsonl" "$H/heard.jsonl" "told/$PART/"
+          ls -la "$H"
+      - uses: actions/upload-artifact@v4
+        with: { name: "told-${{ matrix.part }}", path: told, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "inner-${{ matrix.part }}", path: heard, retention-days: 7, compression-level: 0 }
+
+  # Nobody and nothing on both sides, and the licences that travel with what is taught, by name.
+  rights:
+    needs: hear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "told-*", path: heard, merge-multiple: true }
+      - run: |
+          python3 -c "import sys; sys.path.insert(0, '$LAB'); import rights as R, glob; a, n = R.permitted(sorted(glob.glob('heard/*')), clean=True); print(len(a), 'recordings may teach,', n, 'were left out'); R.proof(a); print('not for sale:', R.not_for_sale(a))" | tee rights.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: rights, path: rights.txt }

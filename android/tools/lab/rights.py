@@ -5,7 +5,7 @@ usage: python rights.py check <folder with list.jsonl...>          the proof: wh
        python rights.py items <out.tsv> <folder...>                the list itself: one line for each recording, with origin, licence and place
 
 The sources, their licences and whether they may teach are in data/speech_sources.json. What is not there does not exist, and what may not teach is
-refused as soon as it stands anywhere but in an exam. inner.py asks this file before it learns anything, and learns nothing when the answer is no.
+refused as soon as it stands anywhere but in an exam. Some may teach only what is not for sale: then the network says so, see [not_for_sale]. inner.py asks this file before it learns anything, and learns nothing when the answer is no.
 
 Four things may never cross from the recordings that teach to those that judge: a person, a session, a sentence of the exam, and anything of the pilot
 with Brazilians (docs/android-next/piloto-pt-br.md), which is an exam from its first day to its last and may not even be in the same folder.
@@ -84,6 +84,8 @@ def source_of(row):
         return "piper-libritts", f"librivox {READERS[int(who)] if who.isdigit() and int(who) < len(READERS) else '?'}", None
     if kind == "archive":
         return "speech-accent-archive", f"archive {who}", f"archive {who}"
+    if kind == "marked":
+        return row.get("source"), f"{row.get('source')} {who}", None
     return row.get("source"), who, row.get("session")
 
 
@@ -105,6 +107,12 @@ def reserved():
         return set()
     with gzip.open(RESERVED) as f:
         return set(f.read().decode().split())
+
+
+def not_for_sale(all_):
+    """The sources whose licence travels with whatever they teach. A network that heard one of them is no part of anything with a price, and it is not published
+    without the owner saying so; an empty list binds nobody."""
+    return sorted({f"{i.source}, {SOURCES[i.source]['licence']}" for i in all_ if i.side == "dev" and SOURCES.get(i.source, {}).get("only what is not for sale")})
 
 
 def wrong(all_, exam_sentences=None):

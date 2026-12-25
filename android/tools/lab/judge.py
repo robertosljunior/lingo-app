@@ -304,6 +304,8 @@ def group_of(item):
         g = "natives of the archive" if item["home"] else "Brazilians"
     elif k == "native":
         g = "natives, voice of a child" if item["style"] == "small" else "natives"
+    elif k == "marked":
+        g = "marked, " + item["source"]
     else:
         g = "voices"
     return g + (", in a room" if item.get("style") == "room" and k != "swap" else "") + (", words of the recogniser" if item.get("heard") else "")
@@ -363,9 +365,10 @@ def cases(item, row, at_home):
             else:
                 _, real, marks, more = truth[k][i]
                 half = {"Z": VOICELESS, "V": VOICELESS, "S": VOICED}.get(real, [])
-                rare = at_home.get(((item["piece"], k, i), real), 0) <= .05
+                # In marked.py what is only an accent has no answer already; in the archive the natives tell.
+                rare = item["kind"] == "marked" or at_home.get(((item["piece"], k, i), real), 0) <= .05
                 extra = [v for v in more if v in ("IY", "IH", "EH", "AH")] and (i == len(meant) - 1 and p not in H.VOWELS or i == 0 and p == "S")
-                wrong = None if any(m in half for m in marks.split()) or real == "?" else bool(real != p and rare or extra)
+                wrong = None if any(m in half for m in marks.split()) or real in ("?", None) else bool(real != p and rare or extra)
                 mark = None
             yield Case(g, who, item["id"], k, i, j, p, q is not None, wrong, mark, alarm, sure, alarm and real is not None and told == real, told, real, q is not None and j is None, False, grew)
     if item.get("heard") and judged is not None:
