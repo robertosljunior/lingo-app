@@ -14,7 +14,16 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 2. Na primeira vez o app baixa as partes essenciais (cerca de 1,4 GB), de preferência no Wi-Fi. Numa atualização, só o que mudou.
 3. A parte **Conversa livre** (2,5 GB) é opcional. O catálogo da 0.3 indica um celular com 6 GB de memória ou mais. A ativação depende também da memória livre e das condições do aparelho. Sem ela as ligações seguem um roteiro que reage ao que você diz.
 
-O teste do Qwen aparece no planejamento da 0.5 beta. A versão documentada aqui usa Pocket TTS e Piper.
+## O que há de novo na 0.5 beta
+
+- As pessoas falam com mais calma, respiram entre as frases e dizem o seu nome como em casa.
+- Toque numa palavra para ver onde cai a sílaba forte, em português, e ouvir na frase.
+- Os rostos olham com os dois olhos, a parede fica parada, e a boca segue o som que sai do alto-falante.
+- **Opções → Vozes**: um pacote opcional de 166 MB com outra voz para 16 das 20 pessoas. Compare e escolha. Desligado por padrão.
+- **Opções → Voz Qwen (beta)**: um experimento de 812 MB para seis pessoas. O app mede se o seu celular dá conta e só então deixa ligar.
+- **Opções → Rosto acompanha a cena (teste)**: desligado por padrão.
+
+O que ainda não foi provado, e por quê, está no [parecer da beta](../docs/android-next/evidence/V05-41.md).
 
 ## Como é por dentro
 
@@ -28,7 +37,7 @@ O teste do Qwen aparece no planejamento da 0.5 beta. A versão documentada aqui 
 O caminho de uma fala:
 
 ```
-microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma ou roteiro) → voz (Pocket ou Piper) → rosto
+microfone → fim da fala (Silero) → palavras (Parakeet) → resposta (Gemma ou roteiro) → voz (Pocket, Piper, Phonon ou Qwen) → rosto
                                  ↘ sons (wav2vec2 + segundo ouvido) → nota, erros, aulas
                                  ↘ gramática (T5 + regras de brasileiro) → frase certa e a regra
 ```

@@ -89,18 +89,38 @@ cd android
 
 ## Revisão da linha da 0.5
 
-Conferida em 24/12/2026 no commit 7e1c59a, ramo `android-next/v05-c-new-voices`. O texto acima continua valendo para a 0.3.0. As três trilhas, de Opções à voz, da nota à evidência e do rosto a quem o fez, estão na [V05-37](evidence/V05-37.md).
+Conferida em 24/12/2026 na 0.5.0-beta (código 6), ramo `android-next/v05-c-new-voices`, que contém a 0.4.0. O texto acima continua valendo para a 0.3.0. As três trilhas, de Opções à voz, da nota à evidência e do rosto a quem o fez, estão na [V05-37](evidence/V05-37.md).
+
+```mermaid
+flowchart LR
+  A["Ligação, grupo, aula, revisão, palavra, prévia"] --> L["Line: pessoa, texto, ritmo, intenção, finalidade, perfil"]
+  L --> D["VoiceDesk e Router"]
+  D -->|"pedido, arquivos, celular, pessoa, finalidade"| Q["Qwen"]
+  D --> N["Phonon"]
+  D --> P["Pocket"]
+  D --> V["Piper"]
+  Q & N & P & V --> H["HeadStart e Kept"]
+  H --> S["Stage ou Booth, Speaker, rosto"]
+```
 
 | Onde | O que mudou | O que testar se mudar |
 |---|---|---|
-| [core/voice](../../android/core/src/main/kotlin/app/lingo/core/voice) | Novo. `Line` é o pedido, `Ability` o que uma voz sabe fazer, `Router` escolhe, `Speaking` fala e ajuda uma vez se falhar, `Kept` guarda. `Phonon` e `Pieces` são o primeiro motor escrito em Kotlin. **O app ainda não usa nada disto** | `SpeakingTest`, `PhononTest` |
-| [core/build.gradle.kts](../../android/core/build.gradle.kts) | O núcleo compila contra a interface do ONNX Runtime; o app traz a do Android e os testes a do computador. O mesmo código fala nos dois | versão igual nas três |
-| [core/speech](../../android/core/src/main/kotlin/app/lingo/core/speech) | `Homographs` e `WordStress` dizem qual sílaba é forte, ou calam. Na 0.4, `Linking` tem limites para fala rápida e para lenta | `HomographsTest`, `WordStressTest`, `StrongSyllableTest`, `LinkingTest` |
+| [core/voice](../../android/core/src/main/kotlin/app/lingo/core/voice) | `Line` é o pedido, `Ability` o que uma voz sabe fazer, `Router` escolhe, `Speaking` fala e recorre à próxima voz se falhar antes do primeiro som, `Kept` guarda o que foi dito. `HeadStart` segura os primeiros pedaços de uma voz lenta. `Direction` transforma o que aconteceu na ligação em intenção. `Phonon`, `Pieces` e `Qwen` são motores escritos em Kotlin | `SpeakingTest`, `HeadStartTest`, `DirectionTest`, `PhononTest`, `QwenTest` |
+| [app/speech/VoiceDesk](../../android/app/src/main/kotlin/app/lingo/speak/speech/VoiceDesk.kt) | O único lugar por onde se pede uma fala. Junta o desejo do perfil, os arquivos, o que este celular mostrou e a voz da pessoa. Um motor novo entra como `Studio` | `VoiceDeskTest` |
+| [app/speech/Phonons](../../android/app/src/main/kotlin/app/lingo/speak/speech/Phonons.kt), [Qwens](../../android/app/src/main/kotlin/app/lingo/speak/speech/Qwens.kt) | Os dois pacotes opcionais. Os pesos do Phonon ficam no arquivo (`assets/slim/new-voices`). O Qwen tem guarda, medida e memória próprios (`QwenMemo`) | `SlimTest`, `QwenOptionTest`, celular virtual com `--qwen` |
+| [app/speech/Voices](../../android/app/src/main/kotlin/app/lingo/speak/speech/Voices.kt) | Frase por frase, no ritmo de conversa (`Pack.calm`), com respiração entre elas e metade do acaso. `WordList` dá nome próprio às palavras que mudam de som com a frase e ao nome do aluno | `WordListTest`, `OwnNameTest`, `voice_audit.py` |
+| [core/speech](../../android/core/src/main/kotlin/app/lingo/core/speech) | `Homographs` e `WordStress` dizem qual sílaba é forte, ou calam. `StressTip` explica em português. `SentencePlan` marca blocos, foco e palavras fracas. `VoiceBlocks` sabe que voz erra que palavra. Na 0.4, `Linking` tem limites para fala rápida e para lenta | `HomographsTest`, `WordStressTest`, `SayingTest`, `StrongWordsTest`, `LinkingTest` |
 | [core/talk](../../android/core/src/main/kotlin/app/lingo/core/talk) | `Actor` recebe o que acontece numa fila e não dá trancos. `FaceMix` mistura bocas e olhos. `LipTrack` tem o relógio do som, o compasso dos quadros e a regularidade deles | `FaceTest` |
 | [app/avatar](../../android/app/src/main/kotlin/app/lingo/speak/avatar) | Pessoa e parede em imagens separadas (`Avatar`), quadros no compasso da tela (`FaceView`), foto e rosto no mesmo lugar (`Photo`, `Framing`). Falha da placa de vídeo leva à foto | `FacesTest`, celulares virtuais filmados |
 | [app/audio](../../android/app/src/main/kotlin/app/lingo/speak/audio/Audio.kt) | `Speaker.mouth` pergunta ao sistema o que já saiu do alto-falante | medir num celular |
-| [tools/lab](../../android/tools/lab) | `voice_audit`, `voice_rivals`, `voice_cast` e `phonon` para vozes; `avatars/film` e `avatars/settle` para rostos | textos congelados, ver [V05-02](evidence/V05-02.md) |
-| [Telefone virtual](../../.github/workflows/android-lab-phone.yml) | Compara com a 0.3.0 e ganhou um aparelho que filma os rostos. Os outros mostram fotos, porque emuladores de teste desligam as animações | `drive.py`, `update.py` |
+| [app/models](../../android/app/src/main/kotlin/app/lingo/speak/models/ModelStore.kt) | Um pacote `manual` não aparece na instalação nem é baixado ou consertado sozinho | `PackTest` |
+| [app/ui](../../android/app/src/main/kotlin/app/lingo/speak/ui) | `VoiceOptions` e `QwenOption` comparam, ligam e apagam vozes. `Strong` explica a sílaba forte | `QwenOptionTest`, `StrongWordsTest`, letras grandes |
+| [tools/lab](../../android/tools/lab) | Vozes: `voice_audit`, `voice_rivals`, `voice_cast`, `voice_listen`, `voice_large`, `phonon`, `phonon_memory`, `qwen`, `pocket_refs`, `names_spelled`, `voice_check`. Rostos: `avatars/film`, `avatars/settle` | textos congelados, ver [V05-02](evidence/V05-02.md) |
+| [Telefone virtual](../../.github/workflows/android-lab-phone.yml) | `drive.py` usa o app, também com rostos, vozes novas e Qwen baixado pelo próprio app. `update.py` instala por cima da 0.3.0 e da 0.4.0 com dois perfis. `compare.py` mede 0.4 e 0.5 na mesma máquina | cada um diz o que não prova |
+
+**Diagnosticar uma voz.** Opções diz quem fala e por quê. No registro técnico, cada fala tem uma linha: `voz: pedida PHONON, falou PIPER (TOO_SLOW), nova, começou em 420 ms, 2,1 s em 900 ms, Whole`. O motivo está em `Reason`. `a voz esperou por 1,2 s de som` é o `HeadStart`; `voz Qwen medida neste celular` é a prova do Qwen.
+
+**Voltar atrás.** Desligar “Usar as vozes novas” ou “Usar voz Qwen (beta)” vale na próxima fala e não precisa de internet. “Apagar do celular” tira os arquivos. Nenhuma das duas mexe no banco: a 0.5 usa o mesmo banco 2 da 0.3 e da 0.4. Para voltar o código, publicar uma versão com número maior a partir do ramo anterior; o Android não instala por cima com número menor, e desinstalar apaga os dados.
 
 Decisões desta linha: [quem escolhe a voz](adr/0002-um-lugar-decide-quem-fala.md), [vozes em pacotes opcionais](adr/0003-vozes-em-pacotes-opcionais.md), [rostos recortados](adr/0004-rostos-recortados.md), [relógio do som](adr/0005-relogio-do-som.md), [calar sobre a tônica do aluno](adr/0006-calar-sobre-a-tonica-do-aluno.md), [não treinar voz própria](adr/0007-sem-treinar-voz-propria.md). O que sai do celular e as licenças novas: [privacidade e licenças](privacidade-e-licencas.md).
 
