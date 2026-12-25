@@ -236,6 +236,37 @@ class AnswersInCallsTest {
         assertTrue(twice.joinToString("\n"), twice.isEmpty())
     }
 
+    /** The app will misunderstand somebody again. Whoever says so is heard, and does not have to answer the wrong question first. */
+    @Test
+    fun whoeverIsMisunderstoodSaysSo() {
+        for (heard in listOf("No, I said Saturday.", "No, Saturday!", "Sorry, I meant on Saturday.", "Hey, I said Saturday, not Friday.")) for (seed in 1..4) {
+            val c = at("Quatro dias livres", "The lake, please.", "On Friday.", seed = seed)
+            val said = c.hears(heard).words()
+            assertTrue("$heard: $said", "Oh, on Saturday! Sorry, Caio. Caio, what can you bring?" in said && said.lines().size == 1)
+            assertEquals("on Saturday", c.ideas["cabin"]!!.details["day"]!!.value)
+            assertTrue("What do we do if it rains?" in c.hears("I can bring some games.").words())
+        }
+        val five = at("Cinco minutos para decidir", "Yes, let's go ahead.")
+        val no = five.hears("No, I said no!").words()
+        assertTrue(no, "Oh, so it's a no! Sorry, Caio." in no && !five.ideas["launch"]!!.yes)
+        // An answer to what they are asking now is no correction, and neither is what holds already.
+        for (heard in listOf("No, nothing.", "No, but on Saturday I can cook for everybody.", "No, I work on Saturday.", "Friday, I said Friday.", "I can bring the coffee.")) {
+            val c = at("Quatro dias livres", "The lake, please.", "On Friday.")
+            val said = c.hears(heard).words()
+            assertFalse("$heard: $said", "Sorry" in said)
+            assertEquals("on Friday", c.ideas["cabin"]!!.details["day"]!!.value)
+        }
+        // The plain talk hears it as well.
+        val people = scene("Quatro dias livres").casts.first().map { People[it] }
+        val t = app.lingo.core.talk.GroupTalk(scene("Quatro dias livres"), people, "Caio", Random(3), TestData.meaning)
+        t.open()
+        t.answer("The lake, please.")
+        t.answer("On Friday.")
+        assertTrue(t.answer("No, I said Saturday.").cues.single().text.startsWith("Oh, on Saturday! Sorry, Caio."))
+        t.answer("Some food.")
+        assertTrue(t.answer("I like reading.").cues.any { "The lake, on Saturday, and nobody forgets the coffee." in it.text })
+    }
+
     /** One word is a little: they would like to hear more. Whoever has just said why is not asked why. */
     @Test
     fun oneWordIsNotMuch() {

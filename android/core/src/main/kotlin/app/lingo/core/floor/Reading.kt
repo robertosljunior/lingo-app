@@ -24,7 +24,7 @@ internal class Choice(words: List<String>, value: String) {
     fun isSaid(text: String, these: Set<String>): Boolean = words.filter { it in these }.let { it.isNotEmpty() && pattern(it).containsMatchIn(text) }
 
     private companion object {
-        const val ALONE = "(?=[^\\w']*(?:$|(?:is|are|has|have|can|could|will|would|should|looks|sounds|seems|works|please|i|for|because|too|also|first|then|than|now|maybe|if|with|in|on|at|near|of|so|but|and|or|very|really)(?!\\w)))"
+        const val ALONE = "(?=[^\\w']*(?:$|(?:is|are|has|have|can|could|will|would|should|looks|sounds|seems|works|please|i|for|because|too|also|first|then|than|now|maybe|if|with|in|on|at|near|of|so|but|and|or|very|really|again)(?!\\w)))"
         const val DESCRIBES = "(?<!(?:i'm|we're|are|is|it's|that's|be|was|were|am|very|so|too|feel|they're|you're) )"
 
         fun pattern(words: List<String>) = Regex("(?<![\\w'])(?:${words.joinToString("|") { if (it.endsWith(".")) DESCRIBES + Regex.escape(it.dropLast(1)) + "(?!\\w)" + ALONE else Regex.escape(it) + "(?!\\w)(?!'(?!s(?!\\w))\\w)" }})", RegexOption.IGNORE_CASE)
@@ -40,7 +40,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
     /** A piece of a sentence with a thought of its own. */
     private class Piece(val raw: String, val from: Int, /** What joins it to the piece before: but, so, because, if, and, or. */ val link: String, /** Something they want to know, and no answer. */ val asks: Boolean, proposes: Boolean) {
         /** Without the little words that people begin with. */
-        val text = raw.lowercase().replace(Regex("[^\\w' ]"), " ").replace(Regex(" +"), " ").trim().replace(filler, "")
+        val text = raw.lowercase().replace(Regex("[^\\w' ]"), " ").replace(Regex(" +"), " ").trim().replace(filler, "").replace(Regex("(?: (?:guys|sorry|folks|my friends))+$"), "")
 
         /** "How about Saturday?" "Yes, but can we leave one day later?" */
         val proposes = proposes || proposal.containsMatchIn(text)
@@ -65,7 +65,9 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
     private val told = Repair.last(heard.replace('’', '\''), keepsWaiting = true)
     private val calm = thinking.replace(told) { " ".repeat(it.value.length) }
     private val pieces = pieces(calm, choices).also { all -> all.zipWithNext { a, b -> if (a.reason && b.link == "so" && purpose.containsMatchIn(b.text) && choices.none { it.places(b.raw).isNotEmpty() }) a.reason = false.also { b.reason = true } } }
-    private val mentions = pieces.flatMapIndexed { i, p -> mentions(i, p, choices.filter { !it.anyYes && !it.anyNo }) }
+        // "Because on Friday and Saturday I have visitors."
+        .also { all -> all.zipWithNext { a, b -> if (a.link == "because" && b.link == "and") b.reason = true } }
+    private val mentions = ArrayList<Mention>().also { all -> pieces.forEachIndexed { i, p -> all += mentions(i, p, choices.filter { !it.anyYes && !it.anyNo }, all.lastOrNull()?.takeIf { it.piece == i - 1 && p.goesOn }?.worth) } }
 
     /** The answer that was named and is wanted; null when nobody can say which. */
     val named: Choice? = chosen()
@@ -83,6 +85,9 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         // "No, it's perfect." "No, that's fine."
         s.yes || s.kind == Kind.WORD && signals.any { it.piece == s.piece + 1 && it.yes && it.kind == Kind.LOOK && pieces[it.piece].link != "but" }
     }
+
+    /** The yes or the no that came after everything that was named. */
+    val lastWord: Boolean? = signals.lastOrNull { it.kind != Kind.LOOK && it.kind != Kind.PLAN }?.takeIf { s -> mentions.none { it.worth > 0 && it.piece >= s.piece } }?.yes
 
     /** How they find it, when they say neither yes nor no: "it's hard", "that would be perfect". */
     val looks: Boolean? = signals.lastOrNull { it.kind == Kind.LOOK }?.yes
@@ -108,7 +113,8 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         val again = pieces.indexOfLast { it.text == "wait" && it.link != "" || it.text == "no wait" }.takeIf { w -> mentions.any { it.piece > w && it.worth > 0 } } ?: -1
         val open = mentions.filter { it.worth > 0 && it.piece > again }.ifEmpty {
             // "Everything in the corner store is simple, so I'd start there."
-            mentions.filter { m -> m.worth == 0 && pieces[m.piece].reason && pieces.getOrNull(m.piece + 1)?.text?.let { wants.containsMatchIn(it) && there.containsMatchIn(it) } == true }.map { Mention(it.piece, it.at, it.choice, CHOSEN) }
+            val k = pieces.indexOfLast { it.link == "so" && wants.containsMatchIn(it.text) && there.containsMatchIn(it.text) }
+            mentions.filter { it.worth == 0 && it.piece in k - 2 until k && !pieces[it.piece].asks }.let { all -> all.filter { it.piece == all.last().piece } }.map { Mention(it.piece, it.at, it.choice, CHOSEN) }
         }
         val best = open.filter { m -> m.worth == open.maxOf { it.worth } }
         // Among equals the last word counts; within one piece the first, "a hotel near the airport".
@@ -118,7 +124,8 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         return m.choice.takeIf { !list }
     }
 
-    private fun mentions(i: Int, p: Piece, choices: List<Choice>): List<Mention> {
+    /** @param before what became of the one that this piece only adds another one to */
+    private fun mentions(i: Int, p: Piece, choices: List<Choice>, before: Int?): List<Mention> {
         val found = choices.flatMap { c -> c.places(p.raw).map { it to c } }.sortedByDescending { (r, _) -> r.last - r.first }
         val apart = ArrayList<Pair<IntRange, Choice>>()
         for (f in found) if (apart.none { (r, _) -> r.first <= f.first.last && f.first.first <= r.last }) apart += f
@@ -127,11 +134,12 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         apart.sortBy { it.first.first }
         // "Not the lake, the beach" without its comma.
         val turned = p.denied && apart.size > 1 && Regex("^(?:it's |but |and )?not (?:\\w+ ){0,2}$").containsMatchIn(p.raw.substring(0, apart[0].first.first).lowercase())
-        // "I don't like the beach or the mountains": the second one goes with the first.
+        // "I don't like the beach or the mountains", "I had a cat and a dog": the second one goes with the first.
         val first = pieces.getOrNull(i - 1)?.takeIf { p.goesOn }
+        val most = before?.takeIf { it <= 0 } ?: CHOSEN
         return apart.mapIndexed { k, (r, c) ->
             val own = if (turned && k > 0) CHOSEN else worth(p, r, k > 0)
-            Mention(i, p.from + r.first..p.from + r.last, c, if (first == null || first.sure && !first.denied && !first.asks && !first.reason) own else if (first.sure && first.denied) minOf(own, -1) else 0)
+            Mention(i, p.from + r.first..p.from + r.last, c, minOf(most, if (first == null || first.sure && !first.denied && !first.asks && !first.reason) own else if (first.sure && first.denied) minOf(own, -1) else 0))
         }
     }
 
@@ -140,11 +148,13 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         val before = p.raw.substring(0, at.first).lowercase()
         val t = p.text
         // "Nobody." may be an answer itself, and denies nothing then.
-        val denied = p.denied && (!denial.containsMatchIn(p.raw.substring(at).lowercase()) || denial.containsMatchIn(p.raw.removeRange(at).lowercase()))
+        // "At home, without waiters" is at home.
+        val rest = p.raw.substring(at.last + 1).lowercase().replace(Regex("\\b(?:with no|without)\\b.*"), "")
+        val denied = p.denied && (denial.containsMatchIn(before.replace(friendly, " ")) || denial.containsMatchIn(rest.replace(friendly, " "))) && !(p.proposes && asksWhyNot.containsMatchIn(t) && !denial.containsMatchIn(rest))
         return when {
             p.asks || p.reason -> 0
             // "I can't leave before Saturday."
-            notBefore.containsMatchIn(before) -> CHOSEN
+            notBefore.containsMatchIn(before) && "wait" !in before -> CHOSEN
             lost.containsMatchIn(before) || second && "prefer" in t && Regex("\\bto (?:the |a |go |my )*$").containsMatchIn(before) -> 0
             !p.sure -> 0
             denied || !p.proposes && dislike.containsMatchIn(t) -> -1
@@ -160,7 +170,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
 
     private fun signals(i: Int, p: Piece, yes: Choice?, no: Choice?): List<Signal> {
         val t = p.text
-        if (p.asks && !whyNot.matches(t) || p.reason || p.link == "if" || t.isEmpty()) return emptyList()
+        if (p.asks && !whyNot.matches(t) || p.reason || p.link == "if" || t.isEmpty() || !p.verbless && third.containsMatchIn(t)) return emptyList()
         val plain = t.replace(friendly, " ")
         val denied = p.denied
         fun has(c: Choice?) = c != null && c.places(p.raw).isNotEmpty()
@@ -200,19 +210,19 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
 
         /** They sound like a no, and are none. */
         val friendly = Regex("\\b(?:no problems?|not a problem|no doubt|no worries|why not|not only|not bad|don't worry|don't mind|can't wait|cannot wait|no matter|nothing else|no objections?)\\b")
-        val friendlyYes = Regex("^(?:it )?can be$|\\b(?:no problems?|not a problem|no doubt|no worries|why not|no objections?|(?:don't|can't|cannot|never|(?:nobody|no one) (?:can|could)) say no|can't wait|cannot wait|for sure|count me in|i'm in|go ahead|go for it)\\b")
+        val friendlyYes = Regex("^(?:it )?can be$|\\b(?:no problems?|not a problem|no doubt|no worries|why not|no objections?|(?:don't|can't|cannot|never|(?:nobody|no one) (?:can|could)) say no|can't wait|cannot wait|for sure|count me in|go ahead|go for it|in favou?r|favou?rable)\\b|\\bi'm in$")
         val whyNot = Regex("why not")
         val asksWhyNot = Regex("^why (?:not|don't (?:we|you|i))\\b")
-        val filler = Regex("^(?:(?:oh|well|hmm+|hm|mmm*|um+|uh+|ah|eh|er|look|listen|honestly|actually|sorry|hey|guys|please|i think(?: that)?|i guess|i believe|maybe|perhaps|probably|in my opinion|to be honest|and|but|so|then) )+")
-        val doubting = Regex("\\b(?:(?:hard|difficult) to (?:choose|decide|say)|(?:like|love) (?:everything|both|all)|you (?:choose|decide)|up to you|whatever|(?:doesn't|don't) (?:matter|care)|no preference|not sure|don't know|do not know|no idea|who knows|^(?:maybe|perhaps)$|(?:have|need) to (?:see|check|ask|talk|know)|(?:will|'ll) (?:know|tell|answer|let you know|ask|see)|waiting for|tell you (?:later|tomorrow)|can't decide|don't remember|depends?|didn't decide|haven't decided|have to think|need to think)\\b")
+        val filler = Regex("^(?:(?:oh|well|hmm+|hm|mmm*|um+|uh+|ah|eh|er|look|listen|honestly|actually|sorry|hey|guys|please|i think(?: that)?|i consider(?: that)?|i guess|i believe|maybe|perhaps|probably|in my opinion|to be honest|and|but|so|then) )+")
+        val doubting = Regex("\\b(?:in doubt|(?:hard|difficult) to (?:choose|decide|say)|(?:like|love) (?:everything|both|all)|you (?:choose|decide)|up to you|whatever|(?:doesn't|don't) (?:matter|care)|no preference|not sure|don't know|do not know|no idea|who knows|^(?:maybe|perhaps)$|(?:have|need) to (?:see|check|ask|talk|know)|(?:will|'ll) (?:know|tell|answer|let you know|ask|see)|waiting for|tell you (?:later|tomorrow)|can't decide|don't remember|depends?|didn't decide|haven't decided|have to think|need to think)\\b")
         val thinking = Regex("\\b(?:(?:please,? )?(?:wait|give me|i need|just|only)?,? ?(?:just |only )?(?:a|one) (?:moment|minute|second|sec)\\b(?!s)(?:,? please)?|let me (?:think|see)(?: about it)?|hold on|hang on|i'm (?:still )?thinking)\\b", RegexOption.IGNORE_CASE)
 
-        val yesWord = Regex("^(?:yes|yeah|yep|yup|sure|okay|ok|alright|all right|absolutely|definitely|certainly|totally|of course|exactly|correct|right|agreed|deal|perfect|excellent|wonderful|great|good|fine|nice|cool)(?: (?:yes|yeah|sure|of course|please|thanks|thank you|it is|it does|i do|we do|we can|i can|for me|with me|by me|then|absolutely|definitely|exactly|right|too|also))*$|\\b(?:say|says|is|think|guess|hope|suppose|believe) yes$|^(?:i )?(?:think|hope|guess|believe|suppose) so$|^so$|^(?:it is|it does|i do|we do|we can|still is|it still is)$|\\banswer is (?:yes|positive)$|^nothing (?:has )?change[ds]?$|^no changes?$|\\b(?:didn't|haven't|don't|won't) changed?\\b|^(?:still )?the same$")
-        val noWord = Regex("^(?:no|nope|nah)(?: (?:no|nope|thanks|thank you|way|sorry|please|really))*$|^(?:of course|absolutely|certainly|definitely|probably|maybe|perhaps|i'm afraid|i am afraid|better|unfortunately|sadly)? ?(?:not|no)$|^not (?:really|now|yet|today|tonight|at all|for me|this time|this year|possible|any ?more|exactly)\\b|\\b(?:say|says|is|think|guess|prefer|answer is|for me|for us|unfortunately|afraid) no$|\\bdon't think so\\b|^never$|^neither\\b|\\bnone of\\b|\\bdisagree\\b|\\bforget it\\b|\\bno way\\b|^(?:it's |it is |that's |that is |this is |is )?(?:really |totally |absolutely )?(?:impossible|not possible)\\b|^(?:i|we) (?:can't|cannot|can not)$")
+        val yesWord = Regex("^(?:yes|yeah|yep|yup|sure|okay|ok|alright|all right|absolutely|definitely|certainly|totally|of course|exactly|correct|right|agreed|deal|perfect|excellent|wonderful|great|good|fine|nice|cool)(?: (?:yes|yeah|sure|of course|please|thanks|thank you|it is|it does|i do|we do|we can|i can|for me|with me|by me|then|absolutely|definitely|exactly|right|too|also))*$|\\b(?:say|says|said|is|think|guess|hope|suppose|believe) yes$|^(?:i )?(?:think|hope|guess|believe|suppose) so$|^so$|^(?:it is|it does|i do|we do|we can|still is|it still is)$|\\banswer is (?:yes|positive)$|^nothing (?:has )?change[ds]?$|^no changes?$|\\b(?:didn't|haven't|don't|won't) changed?\\b|^(?:still )?the same$|\\b(?:still|continues?|is|it's) the same\\b(?! (?:thing|for|to))")
+        val noWord = Regex("^(?:no|nope|nah)(?: (?:no|nope|thanks|thank you|way|sorry|please|really|can't|i can't))*$|\\bis (?:\\w+ )?(?:impossible|not possible)\\b|^(?:of course|absolutely|certainly|definitely|probably|maybe|perhaps|i'm afraid|i am afraid|better|unfortunately|sadly)? ?(?:not|no)$|^not (?:really|now|yet|today|tonight|at all|for me|this time|this year|possible|any ?more|exactly)\\b|\\b(?:say|says|said|is|think|guess|prefer|answer is|for me|for us|unfortunately|afraid) no(?: for now| this time| now| today| yet)?$|\\bdon't think so\\b|^never$|^neither\\b|\\bnone of\\b|\\bdisagree\\b|\\bforget it\\b|\\bno way\\b|^(?:it's |it is |that's |that is |this is |is )?(?:really |totally |absolutely )?(?:impossible|not possible)\\b|^(?:i|we) (?:can't|cannot|can not)$")
 
         /** They speak for the idea. The other way round, "that's not a good idea", they speak against it. */
         val approves = Regex("\\b(?:good|great|nice|excellent|perfect|fantastic|wonderful|amazing|lovely|best) (?:idea|plan)\\b|\\blet's do (?:it|that|this)\\b|\\blet's (?:go|try|try it|start|begin|go ahead)$|^(?:just )?(?:do it|go)$|\\b(?:you|we) should$|\\bagree\\b|\\b(?:sounds?|looks?|seems?) (?:very |really |so |like )*(?:good|great|nice|perfect|fine|okay|ok|fun)\\b|\\bworks? for (?:me|us)\\b|\\b(?:like|love) (?:it|that|this|(?:the|your|this|that) (?:idea|plan))\\b")
-        val refusal = Regex("\\blet's not\\b|\\blet us not\\b|\\b(?:i'd|i would) rather (?:not|say no|stay(?: at)? home|stay here)\\b|\\bprefer (?:not to|to stay(?: at)? home|staying(?: at)? home)\\b|\\bi want to stay(?: at)? home\\b|\\b(?:i|we) (?:don't|do not) want(?: to)?(?: (?:go|do|start|launch|try|have|change|invite|get|buy|make|build|play|watch|see|travel|say yes))?(?: (?:it|that|this|one|them|there|anything|any of (?:this|them))(?: (?:product|plan|idea|thing|trip|party))?)?(?: (?:now|today|tonight|any ?more|at all|this (?:year|month|week|weekend|time)|yet))*$|\\b(?:i|we) (?:can't|cannot|don't can) (?:go|travel|do it|do that|come|join|make it)(?: (?:with you|now|today|tonight|any ?more|at all|this (?:year|month|week|weekend|time)|yet))*$|\\b(?:we|you) (?:shouldn't|should not)\\b|\\bdon't think (?:we|you|i) should(?! wait)(?: \\w+)?$|\\bnot interested\\b|\\b(?:have to|need to|must|want to|let's|i) cancel\\b|\\bforget me\\b|\\bwithout me\\b|\\b(?:cancel|forget) (?:it|that|this|the)\\b|\\bnowhere\\b|\\bdisagree\\b|\\bdon't (?:like|want|love) (?:it|that|this|the idea|this idea|that idea)$")
+        val refusal = Regex("^never$|^(?:sorry )?can't(?: any ?more)?$|\\bi'm (?:\\w+ )?against\\b|\\blet's stop\\b|\\blet's not\\b|\\blet us not\\b|\\b(?:i'd|i would) rather (?:not|say no|stay(?: at)? home|stay here)\\b|\\bprefer (?:not to|(?:to )?stay(?:ing)?(?: at)? (?:home|here))\\b|\\bi want to stay(?: at)? home\\b|\\b(?:i|we) (?:don't|do not) want(?: to)?(?: (?:go|do|start|launch|try|have|change|invite|get|buy|make|build|play|watch|see|travel|say yes))?(?: (?:it|that|this|one|them|there|anything|any of (?:this|them))(?: (?:product|plan|idea|thing|trip|party))?)?(?: (?:now|today|tonight|any ?more|at all|this (?:year|month|week|weekend|time)|yet))*$|\\b(?:i|we) (?:\\w+ )?(?:can't|cannot|don't can|won't|will not|don't will)(?: can| be able to)? (?:go|travel|do it|do that|come|join|make it)(?: (?:with you|now|today|tonight|any ?more|at all|this (?:year|month|week|weekend|time)|yet))*$|\\b(?:we|you) (?:shouldn't|should not)\\b|\\bdon't think (?:we|you|i) should(?! wait)(?: \\w+)?$|\\bnot interested\\b|\\b(?:have to|need to|must|want to|let's|i) cancel\\b|\\bforget me\\b|\\bwithout me\\b|\\b(?:cancel|forget) (?:it|that|this|the)\\b|\\bnowhere\\b|\\bdisagree\\b|\\bdon't (?:like|want|love) (?:it|that|this|the idea|this idea|that idea)$")
 
         val badIdea = Regex("\\b(?:bad|terrible|awful|crazy|horrible) (?:idea|plan)\\b")
         val waits = Regex("\\b(?:bad|terrible|awful|crazy|horrible) (?:idea|plan)\\b|\\b(?:we (?:should|must|have to|need to)|you should|i'd|i would|let's|better(?: if)?(?: you| we| to)?) wait\\b|\\bno to (?:it|that|this|the)\\b")
@@ -220,22 +230,23 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         val notBefore = Regex("(?<![\\w'])(?:not|never|cannot|\\w+n't)(?![\\w']).*\\b(?:before|until|till|earlier than) (?:\\w+ ){0,2}$|^\\W*not (?:before|until) (?:\\w+ ){0,2}$")
         val lost = Regex("\\b(?:than|then|not only|not just|instead of|rather than|over|except|without|besides|after|near) (?:(?:the|a|an|my|next|this|that|on|in|at|one|to) )*$|\\b(?:any\\w+|every\\w+|all|nobody|nowhere) but (?:\\w+ ){0,2}$")
         val dislike = Regex("\\b(?:hate|boring|expensive|far|cold|dangerous|noisy|dirty|crowded|full|closed|busy|terrible|horrible|awful|bad|worse|worst|ugly|scary|scared|afraid|hard|difficult|impossible|tired of|problem with)\\b|\\btoo \\w|\\b(?:i|we|he|she|they|wife|husband|mother|father|boss|sister|brother) (?:\\w+ )?(?:have to |has to |must )?(?:work|works|study|studies)\\b(?! (?:well|for me|with me))|\\b(?:busy|exam|doctor|dentist|meeting|appointment)\\b")
-        val wants = Regex("\\b(?:let me|prefer|rather|better|best|favou?rite|please|vote|let's|let us|works for (?:me|us)|suits me)\\b|\\b(?:i|we)(?:'d|'ll| would| will| can| could| want| wanna| need| choose| pick| take| go with| go for| am going| should| must| have to| bring| invite| decide[ds]?)\\b|\\b(?:i'm|we're) going\\b|\\bmy (?:choice|answer|vote|opinion)\\b|\\bsay (?!no\\b)")
+        val wants = Regex("\\bi (?:said|meant|mean)\\b|\\b(?:let me|prefer|rather|better|best|favou?rite|please|vote|let's|let us|works for (?:me|us)|suits me)\\b|\\b(?:i|we)(?:'d|'ll| would| will| can| could| want| wanna| need| choose| pick| take| go with| go for| am going| should| must| have to| bring| invite| decide[ds]?)\\b|\\b(?:i'm|we're|i am|we are) (?:going|staying|taking|choosing|picking|bringing|inviting|voting|leaving)\\b|\\bmy (?:choice|answer|vote|opinion)\\b|\\bsay (?!no\\b)")
 
         /** "Take the small one", "go on Saturday". */
         val orders = Regex("^(?:just |only )?(?:take|go|choose|pick|start|try|put|make|build|bring|invite|call|get|buy|find|do|say|use|leave|open|watch|play|order|give|stay|sleep)\\b")
         val likes = Regex("\\b(?:like|love|enjoy|good|great|nice|fine|okay|ok|perfect|beautiful|lovely|cool|amazing|cheap|cheaper|easy|easier|close|closer|quiet|quieter|calm|fun|interesting|comfortable|free|possible|enough|safe|safer)\\b")
         val others = Regex("^(?:you(?! (?:can|could|should|must) (?:have|get|take|try|go|choose|pick|start|stay|sleep)\\b)|he|she|they|somebody|someone|people|my (?:wife|husband|mother|father|mom|mum|dad|sister|brother|friend|friends|boss|son|daughter|kids|children|family|cousin))\\b(?!'s)")
-        val past = Regex("\\b(?:thought|worked|studied|lost|forgot|bought|met|slept|played|travel+ed|left|got|told|called|started|happened|when i was|went|was|were|had|did|used to|(?<!the )last (?:year|month|week|time|night|summer|weekend)|yesterday|every|always|usually|often|ago|watched|saw|visited|stayed|ate|tried|took|live|lives|lived|birthday|holiday|vacation|i'm (?:at|in|from)|i am (?:at|in|from))\\b")
+        val third = Regex("^(?:he|she|they|somebody|someone|people|my (?:wife|husband|mother|father|mom|mum|dad|sister|brother|friend|friends|boss|son|daughter|kids|children|family|cousin))\\b(?!'s)")
+        val past = Regex("\\b(?:said (?:yes|no) to|thought|worked|studied|lost|forgot|bought|met|slept|played|travel+ed|left|got|told|called|started|happened|when i was|went|was|were|had|did|used to|(?<!the )last (?:year|month|week|time|night|summer|weekend)|yesterday|every|always|usually|often|ago|watched|saw|visited|stayed|ate|tried|took|live|lives|lived|birthday|holiday|vacation|i'm (?:at|in|from)|i am (?:at|in|from))\\b")
 
-        val aboutIt = Regex("^(?:(?:i think|i guess|maybe|for (?:me|us)|yes|no) )*(?:it|it's|it'll|that|that's|this|is|isn't|not|very|too|so|really|quite|a (?:bit|little)|everything|all|perfect|great|possible|realistic|hard|difficult|(?:the|this|that) (?:plan|idea|date|deadline|time|film|movie|place|lake))\\b")
+        val aboutIt = Regex("^(?:(?:i think|i guess|maybe|for (?:me|us)|yes|no) )*(?:it|it's|it'll|that|that's|this|is|isn't|not|very|too|so|really|quite|totally|completely|perfectly|a (?:bit|little)|everything|all|perfect|great|possible|realistic|hard|difficult|(?:the|this|that) (?:plan|idea|date|deadline|time|film|movie|place|lake))\\b")
         val good = Regex("\\b(?:good|great|fine|okay|ok|perfect|nice|excellent|possible|realistic|easy|enough|right|reasonable|beautiful|lovely|cool|amazing|fantastic|interesting|comfortable|cheap|fair)\\b")
         val bad = Regex("\\b(?:bad|hard|difficult|impossible|unrealistic|boring|expensive|far|cold|dangerous|risky|terrible|horrible|awful|wrong|crazy|early|late|soon|short|fast|tight|scary|complicated|tough|sad)\\b")
 
         val unable = Regex("\\b(?:can't|cannot|won't|couldn't|can not|don't can) (?:do|finish|make|manage|deliver)\\b|\\b(?:doesn't give|no|without|don't have) (?:enough )?time\\b")
 
         /** "I can do it", "we have enough time". */
-        val able = Regex("\\b(?:can|will|could|i'll|we'll) (?:do|finish|make|manage) (?:it|that|this|everything|on time|in time)?\\b|\\b(?:enough time|time enough|have (?:the )?time)\\b|\\bi can$")
+        val able = Regex("\\b(?:can|will|could|i'll|we'll) (?:do|finish|make|manage|conclude|complete|deliver)(?: (?:it|that|this|everything|on time|in time))?\\b|\\b(?:enough time|time enough|have (?:the )?time)\\b|\\bi can$")
 
         /** "Yes, I can hear you" and "yes, I understand" say that they listen. */
         val hears = Regex("^i (?:can )?(?:understand|see|know|hear|heard|got it|get it|'m listening)\\b|^i'm (?:here|listening)\\b")
@@ -246,7 +257,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         val there = Regex("\\b(?:there|it|that one|this one)\\b")
 
         val question = Regex("^(?:which|what|when|where|who|whose|how|why|is|are|am|was|were|do|does|did|has|have|had|will|would|can|could|should|may|might|isn't|aren't|don't|doesn't|won't|can't)\\b")
-        val unmarked = Regex("^(?:(?:which|when|where|who|whose|how|why|what)\\b(?! (?:i|we) (?:want|like|need|think|prefer)|(?:ever)? i\\b)|(?:is|are|do|does|did|can|could|will|would) (?:the|a|an|it|there|this|that|you|we|they|he|she|i|any|some|my)\\b|(?:has|have) (?:it|there|you|we|they|he|she|i)\\b)")
+        val unmarked = Regex("^(?:(?:which|when|where|who|whose|how|why|what)\\b(?! (?:i|we) (?:want|like|need|think|prefer)|(?:ever)? i\\b)|(?:do|does|did) (?:you|we|they|he|she|i)\\b|(?:is|are|can|could|will|would) (?:the|a|an|it|there|this|that|you|we|they|he|she|i|any|some|my)\\b|(?:has|have) (?:it|there|you|we|they|he|she|i)\\b)")
         val proposal = Regex("^(?:(?:can|could|may) (?:it )?be|(?:how|what) about|why not|why don't (?:we|you|i)|(?:can|could|may) (?:we|i)|shall we|what if we|would it be (?:good|okay|ok|possible|better)|is it (?:okay|ok|possible|fine) (?:if|for|on|in|at|to)|is .{2,24} (?:okay|ok|possible|fine|alright|good for (?:you|us|everybody|everyone)|too (?:late|early|soon|far) for (?:you|us))\\b|do you like|do you think (?:we|i) (?:can|could))\\b")
 
         val linking = mapOf("but" to "but", "because" to "because", "cause" to "because", "although" to "although", "though" to "although", "unless" to "if", "if" to "if", "when" to "if", "while" to "although", "therefore" to "so", "so" to "so", "and" to "and", "or" to "or", "then" to "and", "since" to "because", "however" to "but", "where" to "because", "which" to "because")
@@ -262,7 +273,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
         val verbs = setOf(
             "am", "is", "are", "was", "were", "be", "been", "i'm", "it's", "that's", "we're", "you're", "they're", "he's", "she's", "there's", "here's", "what's", "i've", "we've", "have", "has", "had", "do", "does", "did", "go", "goes", "went", "going", "come", "came", "see", "saw",
             "watch", "watched", "eat", "ate", "take", "took", "think", "know", "say", "said", "tell", "work", "works", "working", "like", "love", "hate", "want", "need", "prefer", "live", "lives", "stay", "sleep", "bring", "buy", "make", "build", "play", "give", "get", "leave", "travel",
-            "start", "begin", "finish", "find", "wait", "help", "call", "try", "look", "looks", "feel", "can", "could", "will", "would", "should", "must", "let's", "sounds", "seems", "rent", "invite", "choose", "pick", "forget", "remember", "understand", "agree", "launch", "study", "drive", "arrive",
+            "sleeps", "eats", "says", "likes", "wants", "needs", "makes", "gets", "knows", "gives", "costs", "start", "begin", "finish", "find", "wait", "help", "call", "try", "look", "looks", "feel", "can", "could", "will", "would", "should", "must", "let's", "sounds", "seems", "rent", "invite", "choose", "pick", "forget", "remember", "understand", "agree", "launch", "study", "drive", "arrive",
         )
 
         class Token(val word: String, val at: IntRange)
@@ -274,7 +285,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
                 val whole = s.value.lowercase().replace(Regex("[^\\w' ]"), " ").replace(Regex(" +"), " ").trim().replace(filler, "").replace(Regex("^(?:yes|no|okay|ok) (?=(?:how|what|why|can|could|is|do|where|when|which)\\b)"), "")
                 if (whole.isEmpty()) continue
                 val proposes = proposal.containsMatchIn(whole)
-                val asks = !proposes && if (s.value.trimEnd().endsWith('?')) question.containsMatchIn(whole) else unmarked.containsMatchIn(whole)
+                val asks = !proposes && if (s.value.trimEnd().endsWith('?')) question.containsMatchIn(whole) else s.value.trimEnd().last().isLetterOrDigit() && unmarked.containsMatchIn(whole)
                 val tokens = Regex("[\\w']+|[,;:—–]|(?<= )-(?= )").findAll(s.value).map { Token(it.value.lowercase(), it.range.first + s.range.first..it.range.last + s.range.first) }.toList()
                 val phrase = choices.flatMap { c -> c.places(s.value).filter { r -> Regex("\\band\\b", RegexOption.IGNORE_CASE).containsMatchIn(s.value.substring(r)) } }
                 var from = -1
@@ -311,7 +322,7 @@ internal class Reading(heard: String, choices: List<Choice>, /** What the plan i
                     // "The castle, sorry, the tree house", "the tree house, not the castle", "I'm not sure, maybe the castle".
                     if (count > 0 && next != null && !inPhrase && (t.word == "sorry" && last !in setOf("i'm", "am", "so", "very") || t.word == "not" && !verb && last != "why" || t.word in setOf("maybe", "perhaps") && verb)) close("")
                     // A new thought begins where a new subject does: "I don't like the lake I prefer the beach".
-                    if (verb && count >= 3 && t.word in subjects && last !in noNewSubject && !proposes && !asks) close("")
+                    if (verb && count >= 3 && t.word in subjects && last !in noNewSubject && !proposes && !asks || count > 0 && t.word == "let's" || verb && count > 1 && t.word in setOf("can", "could") && next == "we" && last != "think") close("")
                     if (from < 0) from = t.at.first
                     to = t.at.last
                     count++

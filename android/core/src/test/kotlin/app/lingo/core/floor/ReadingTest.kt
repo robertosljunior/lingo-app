@@ -6,7 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What people choose, and what they only name: every sentence that was misread once is in docs/android-next/pos-0.5/respostas.tsv. */
+/**
+ * What people choose, and what they only name. In docs/android-next/pos-0.5/respostas.tsv is every sentence that was misread once, and those of two exams that were
+ * written by somebody who had not seen the code. How well unseen answers are understood was measured when nobody had seen them yet (P3-03), and not here.
+ */
 class ReadingTest {
     private class Row(val scene: String, val about: String, val heard: String, val plan: String, val answer: String)
 
@@ -27,6 +30,7 @@ class ReadingTest {
             "não" -> plan == false
             "aberto" -> plan == null
             "não é sim" -> plan != true
+            "não é não" -> plan != false
             else -> true
         }
         val answerFits = r.answer == "tanto faz" || r.answer == (answer ?: "nenhuma")
@@ -88,7 +92,7 @@ class ReadingTest {
         val rows = rows(File("../../docs/android-next/pos-0.5/respostas.tsv"))
         val (n, bad) = report(rows)
         println("READING: $n of ${rows.size}\n$bad")
-        assertTrue(rows.size > 350)
+        assertTrue(rows.size > 900)
         assertEquals(bad, emptyMap<String, Int>(), n - "right")
     }
 }

@@ -247,6 +247,10 @@ def main():
     else:
         if "still right" not in "\n".join(said[2]):
             wrong.append("nobody remembered what was decided")
+        # What the learner said aloud went through the ear of the app, and they go on with it. The second call is asked "Still on Friday?" in the third.
+        for n, t in zip(names, said):
+            if n in ("written", "lively", "again", "refused") and not any(re.search(r"\bon Friday\b", x) for x in "\n".join(t[3:]).split("\n") if not x.startswith("Ana: ")):
+                wrong.append(f"nobody took up the day in the call {n}")
         # Refused in the fourth call, and still refused in the fifth.
         for n, t in (("refused", "\n".join(said[3]).split("at home", 1)[-1]), ("remembered", "\n".join(said[4]).split("still right for me", 1)[-1])):
             if re.search(r"(?<!no )\b(lake|cabin|train)\b", t, re.I):

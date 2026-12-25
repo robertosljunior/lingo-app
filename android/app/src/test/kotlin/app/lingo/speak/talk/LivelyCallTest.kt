@@ -234,13 +234,15 @@ class LivelyCallTest {
             before += Turn(false, whole.answer("The big one downtown.", 2).all().text())
             before += Turn(true, "Can you repeat that, please?")
             before += Turn(false, whole.answer("Can you repeat that, please?", 3).all().text())
+            before += Turn(true, "No, I said the small one.")
+            before += Turn(false, whole.answer("No, I said the small one.", 4).all().text())
             fun asked(c: List<Cue>) = c.last { "?" in it.text }.let { it.who?.id to it.text }
-            val next = asked(whole.answer("More people go there every day.", 4).all())
+            val next = asked(whole.answer("More people go there every day.", 5).all())
             val same = Ledger()
             val again = written(same, seed)
             assertNull(again.caughtUp(before))
-            assertEquals("$seed", next, asked(again.answer("More people go there every day.", 4).all()))
-            assertEquals("the big one downtown", same["pilot"]!!.details["store"]!!.value)
+            assertEquals("what was put right is right", "the small one", same["pilot"]!!.details["store"]!!.value)
+            assertEquals("$seed", next, asked(again.answer("More people go there every day.", 5).all()))
         }
     }
 

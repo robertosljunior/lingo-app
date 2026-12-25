@@ -7,6 +7,35 @@ O mundo de blocos	house what	A castle. No, a boat!	sim	our boat
 O mundo de blocos	house what	My house in the other world is on fire!	aberto	nenhuma
 O mundo de blocos	house what	A house on the tree!	sim	our tree house
 O mundo de blocos	house what	Not a castle. A tree house!	sim	our tree house
+O mundo de blocos	house what	Let's build a castle with four towers!	não é não	our castle
+O mundo de blocos	house what	A tower is better than a house, because we can see everything.	não é não	our tower
+O mundo de blocos	house what	Wait, how do I walk in this game?	aberto	nenhuma
+O mundo de blocos	house what	we can build a big ship and go to the sea	não é não	our boat
+O mundo de blocos	house what	I like your idea, but a house is more easy.	não é não	our house
+O mundo de blocos	house what	I want a tree house, very high, so nobody can get us.	não é não	our tree house
+O mundo de blocos	house what	I prefer a tower because is more cool	não é não	our tower
+O mundo de blocos	house what	A castle... no, we don't have stone. I prefer a house in a tree.	não é não	our tree house
+O mundo de blocos	house what	I think a wall is more important.	não é não	our wall
+O mundo de blocos	house what	A swimming pool!	não é não	nenhuma
+O mundo de blocos	house what	me too let's go	não é não	tanto faz
+O mundo de blocos	house what	Can we make a boat? There's a lot of water here.	não é não	our boat
+O mundo de blocos	house what	Let's do a very big castle, more big than a mountain.	não é não	our castle
+O mundo de blocos	house what	I don't want to build. I want to look for gold.	não	nenhuma
+O mundo de blocos	house what	If you help me with the wood, a tower.	não é não	our tower
+O mundo de blocos	house what	Good question. How much wood do we have?	aberto	nenhuma
+O mundo de blocos	house what	a castle is good but first we need a wall so let's build a wall	não é não	our wall
+O mundo de blocos	house what	I want to make a school for the animals.	não é não	our school
+O mundo de blocos	house what	Hmm, a house with many windows and a red door.	não é não	our house
+O mundo de blocos	house what	Tower! Super tall!	tanto faz	our tower
+O mundo de blocos	house what	I prefer to build a wall first, because without protection the monsters will enter in the night.	tanto faz	our wall
+O mundo de blocos	house what	Hi, hi! Sorry I'm late, my brother was using the computer. Are we building? I say a castle, with a room only for cats.	tanto faz	our castle
+O mundo de blocos	house what	a ship with cannons	tanto faz	our boat
+O mundo de blocos	house what	We could make a little house of wood with a bed, because in this game we need to sleep.	tanto faz	our house
+O mundo de blocos	house what	Last time we made a tower and it fell on my head, remember? So a house, please, with a normal roof.	tanto faz	our house
+O mundo de blocos	house what	a school would be nice because the people of the village need to learn and I like to teach	tanto faz	our school
+O mundo de blocos	house what	what is that noise is it a cow oh it's a chicken with a hat how funny	aberto	nenhuma
+O mundo de blocos	house what	Wait, my game is slow.	aberto	nenhuma
+O mundo de blocos	house what	A boat! We're next to the river, it's perfect. Oh, but I can't swim in this game... A castle, then, far from the water.	tanto faz	our castle
 Festa surpresa	party place	My house is small, so the park.	sim	in the park
 Festa surpresa	party place	My house is good, but the park is better.	sim	in the park
 Festa surpresa	party place	What about my house?	sim	at your house
@@ -22,6 +51,36 @@ Festa surpresa	party place	No, I don't like it.	não	nenhuma
 Festa surpresa	party place	I don't like it, let's not do it.	não	nenhuma
 Festa surpresa	party place	At the cafe where we go every Friday.	sim	at the cafe
 Festa surpresa	party place	Have a pizzeria near of my work, we can make the party there.	sim	at a restaurant
+Festa surpresa	party place	My place is free on Saturday because my parents are travelling, and the living room is big.	não é não	at your house
+Festa surpresa	party place	I think a restaurant is better. At home somebody has to clean.	não é não	at a restaurant
+Festa surpresa	party place	I have to think. How many people are coming?	aberto	nenhuma
+Festa surpresa	party place	we can do in the beach is more fun	não é não	at the beach
+Festa surpresa	party place	Not at my house, please, it's too small. The cafe on my street is nice.	não é não	at the cafe
+Festa surpresa	party place	Let's go to the park. We take some food and sit on the grass.	não é não	in the park
+Festa surpresa	party place	Nobody in my house knows how to keep a secret.	aberto	nenhuma
+Festa surpresa	party place	I think in my house because there nobody will see us	não é não	at your house
+Festa surpresa	party place	At the beach! Hmm, too much wind for the candles. Let's go to the park.	não é não	in the park
+Festa surpresa	party place	What day exactly is the birthday?	aberto	nenhuma
+Festa surpresa	party place	why don't we do it at home it's cheaper and we can play loud music	não é não	at home
+Festa surpresa	party place	I think a surprise party is not a good idea. Some people hate it.	não	nenhuma
+Festa surpresa	party place	In my house is better, because I have a big kitchen.	não é não	at your house
+Festa surpresa	party place	The park is free, but it can rain. Let's do it in a restaurant.	não é não	at a restaurant
+Festa surpresa	party place	At the school where we study, after the class.	não é não	nenhuma
+Festa surpresa	party place	maybe in a restaurant close to the office so everybody can go after work	não é não	at a restaurant
+Festa surpresa	party place	What about the beach? We can make a fire at night.	não é não	at the beach
+Festa surpresa	party place	If it doesn't rain, in the garden. It's pretty at night with lights.	não é não	in the garden
+Festa surpresa	party place	My place.	tanto faz	at your house
+Festa surpresa	party place	I suggest a restaurant, because we don't need to wash the dishes and each one pays his part.	tanto faz	at a restaurant
+Festa surpresa	party place	I'm so bad with secrets, I already told my dentist! Okay, the cafe on the corner, the owner is my friend and he can close it for us.	tanto faz	at the cafe
+Festa surpresa	party place	The park, it's free.	tanto faz	in the park
+Festa surpresa	party place	We could do in the garden, because it has space for a big table and for the children to run.	tanto faz	in the garden
+Festa surpresa	party place	At the park, with balloons in the trees... oh, but this month it rains every afternoon. A restaurant then, with a roof!	tanto faz	at a restaurant
+Festa surpresa	party place	at the beach at night	tanto faz	at the beach
+Festa surpresa	party place	I like the idea of the surprise and I offer my house because I live in the first floor and nobody will complain of the noise	não é não	at your house
+Festa surpresa	party place	last year we did it in a restaurant and the waiter told everything before the time so this time let's stay at home with no waiters	tanto faz	at home
+Festa surpresa	party place	Somewhere secret.	aberto	nenhuma
+Festa surpresa	party place	Sorry, but I'm against surprise parties, because not everybody likes to be photographed without to know.	não	nenhuma
+Festa surpresa	party place	A party, a party! What kind of things does our friend like? I only know about the football.	aberto	nenhuma
 Festa surpresa	party bring	You bring the cake and I bring the music.	tanto faz	the music
 Festa surpresa	party bring	Somebody can bring the food and I bring the games.	tanto faz	the games
 Festa surpresa	party bring	What about some music?	tanto faz	the music
@@ -29,6 +88,37 @@ Festa surpresa	party bring	I like cake, but I can bring the drinks.	tanto faz	th
 Festa surpresa	party bring	Nothing, I'm sorry.	tanto faz	nenhuma
 Festa surpresa	party bring	I can't cook, but I can bring music.	tanto faz	the music
 Festa surpresa	party bring	I could bring the food, but I don't cook well. Let me bring some games.	tanto faz	the games
+Festa surpresa	party bring	I'll bring the cake. My mother makes a very good one with chocolate, and she loves to help.	não é não	the cake
+Festa surpresa	party bring	What do we still need?	aberto	nenhuma
+Festa surpresa	party bring	I can bring the drinks. A cake is too difficult for me.	não é não	the drinks
+Festa surpresa	party bring	balloons and a big paper with happy birthday	não é não	the balloons
+Festa surpresa	party bring	Leave the music with me. I have a good speaker.	não é não	the music
+Festa surpresa	party bring	Some sandwiches, I think. They are easy to make.	não é não	the food
+Festa surpresa	party bring	I can't bring nothing, I'm without money this month.	tanto faz	nenhuma
+Festa surpresa	party bring	I can take some snacks and cheese bread for everybody	não é não	the food
+Festa surpresa	party bring	Your cake wasn't so bad, I ate two pieces.	aberto	nenhuma
+Festa surpresa	party bring	Can I bring my guitar?	não é não	the music
+Festa surpresa	party bring	I'll buy the balloons and put them on the walls.	não é não	the balloons
+Festa surpresa	party bring	The cake! Oh no, I burned the last one. It's better I bring juice and soda.	não é não	the drinks
+Festa surpresa	party bring	if you give me a list of songs I do the playlist	não é não	the music
+Festa surpresa	party bring	I don't know to cook, but I can buy a cake in the bakery.	não é não	the cake
+Festa surpresa	party bring	I'm not sure yet. I'll tell you tomorrow.	aberto	nenhuma
+Festa surpresa	party bring	I have many board games at home. I can bring two or three.	não é não	the games
+Festa surpresa	party bring	Just me and my good humor!	tanto faz	nenhuma
+Festa surpresa	party bring	I think I can bring the cake and please don't tell that is from the supermarket	não é não	the cake
+Festa surpresa	party bring	Let me bring something to drink.	não é não	the drinks
+Festa surpresa	party bring	My playlist.	tanto faz	the music
+Festa surpresa	party bring	I can be in charge of the cake, because I made a course of sweets last year.	tanto faz	the cake
+Festa surpresa	party bring	A rock with candles, I'm crying! I still have a photo of it. Don't worry, this year I buy the cake, from a real bakery.	tanto faz	the cake
+Festa surpresa	party bring	Chips and stuff.	tanto faz	the food
+Festa surpresa	party bring	I can bring the refrigerants and the ice, because there is a market in front of my building.	tanto faz	the drinks
+Festa surpresa	party bring	I could do the food... no, listen, the last time I burned the rice. I'll bring cards and that game with the little pieces of wood.	tanto faz	the games
+Festa surpresa	party bring	soda lots of soda	tanto faz	the drinks
+Festa surpresa	party bring	I have a sound box very powerful so I can be responsible for the music	tanto faz	the music
+Festa surpresa	party bring	my car is small but my heart is big and I can put fifty sandwiches in the back no problem	tanto faz	the food
+Festa surpresa	party bring	Can I say later?	aberto	nenhuma
+Festa surpresa	party bring	I will fill the balloons, because I have a machine of my old job and it's very fast.	tanto faz	the balloons
+Festa surpresa	party bring	Is your oven okay after that cake? I'm asking as a friend.	aberto	nenhuma
 Que filme vamos ver?	film pick	We watched dinosaurs last week, so the fridge.	sim	the one about the fridge
 Que filme vamos ver?	film pick	I like action, but the fridge is good.	sim	the one about the fridge
 Que filme vamos ver?	film pick	I love films about space, but the fridge is okay.	sim	the one about the fridge
@@ -54,6 +144,34 @@ Que filme vamos ver?	film pick	My fridge is empty, I need to go to the supermark
 Que filme vamos ver?	film pick	Anything but the fridge!	não é sim	nenhuma
 Que filme vamos ver?	film pick	It's not a bad idea.	sim	the one about the fridge
 Que filme vamos ver?	film pick	It's a bad idea.	não	nenhuma
+Que filme vamos ver?	film pick	Yes, the fridge! I want to know what it says.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	Something else, please. That story is very strange.	não	another one
+Que filme vamos ver?	film pick	How many minutes does it have?	aberto	nenhuma
+Que filme vamos ver?	film pick	I want to see the dinosaurs again I loved that film	não	the one with dinosaurs
+Que filme vamos ver?	film pick	Okay, let's watch it. It looks funny.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	I'd like a film with cars and a lot of action, if it's okay for you.	não	the one with the cars
+Que filme vamos ver?	film pick	The dinosaurs again! Ah, no, you didn't like it. Then the man and his fridge.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	For me is good this one. Put the popcorn here.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	yes but if it's boring we change for other film	não é não	the one about the fridge
+Que filme vamos ver?	film pick	A film about a refrigerator? No, thanks. Let's see a comedy.	não	another one
+Que filme vamos ver?	film pick	The fridge, because we already saw the dinosaurs.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	I prefer see a film of cars because I like velocity	não	the one with the cars
+Que filme vamos ver?	film pick	A talking fridge? Why not?	não é não	the one about the fridge
+Que filme vamos ver?	film pick	no I don't want the fridge I want something of love	não	another one
+Que filme vamos ver?	film pick	Can be, I like strange films.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	Let's watch one about astronauts.	não	the one about space
+Que filme vamos ver?	film pick	Fridge, yeah!	não é não	the one about the fridge
+Que filme vamos ver?	film pick	Yes, it can be this one, because I'm with sleep and a short film is better for me.	não é não	the one about the fridge
+Que filme vamos ver?	film pick	A man and his fridge, that's my uncle, I swear! He says good night to it. Okay, I want to see that, put it on!	não é não	the one about the fridge
+Que filme vamos ver?	film pick	Dinosaurs again!	tanto faz	the one with dinosaurs
+Que filme vamos ver?	film pick	I prefer to not assist this film, because a person who talks with a fridge seems sad for me. Could we see one of space?	não	the one about space
+Que filme vamos ver?	film pick	I was thinking about rockets and stars, all that. But I know me, I will be asleep in ten minutes... So the fridge, it's shorter.	tanto faz	the one about the fridge
+Que filme vamos ver?	film pick	nah another film	não	another one
+Que filme vamos ver?	film pick	I would like more of a film with cars because I work in a garage and I like to see the motors	tanto faz	the one with the cars
+Que filme vamos ver?	film pick	last week the dinosaurs ate everybody and I had bad dreams for three days so no more monsters please let's go with the fridge	tanto faz	the one about the fridge
+Que filme vamos ver?	film pick	Is there popcorn?	aberto	nenhuma
+Que filme vamos ver?	film pick	No, thank you, because I already saw this film with my brother and the final is very bad. We can choose other.	não	another one
+Que filme vamos ver?	film pick	Wait, my phone. It's my mother, she always calls on film night. Sorry, what are we watching?	aberto	nenhuma
 Um bichinho novo	pet kind	I like dogs, but a cat is better.	sim	a cat
 Um bichinho novo	pet kind	A dog is the best friend, but the flat is small, so a cat.	sim	a cat
 Um bichinho novo	pet kind	A dog is big, so a cat.	sim	a cat
@@ -62,6 +180,34 @@ Um bichinho novo	pet kind	Is a dog noisy?	aberto	nenhuma
 Um bichinho novo	pet kind	A dog? No, a cat.	sim	a cat
 Um bichinho novo	pet kind	I think no pet is good for a small home. They need space.	não	nenhuma
 Um bichinho novo	pet kind	You can have a small dog. My neighbour has one in a very small apartment and it's happy.	sim	a dog
+Um bichinho novo	pet kind	A cat, I think. Cats sleep all day.	não é não	a cat
+Um bichinho novo	pet kind	Maybe a fish. It's very quiet and it doesn't need to go out.	não é não	a fish
+Um bichinho novo	pet kind	How many rooms do you have?	aberto	nenhuma
+Um bichinho novo	pet kind	I like very much of dogs but in a flat I think is better a hamster	não é não	a hamster
+Um bichinho novo	pet kind	A dog! Ah, but you live in a flat, I forgot. So a fish.	não é não	a fish
+Um bichinho novo	pet kind	My sister is afraid of dogs.	aberto	nenhuma
+Um bichinho novo	pet kind	For a small home is better a turtle. It doesn't run.	não é não	a turtle
+Um bichinho novo	pet kind	I prefer a cat because you don't need to walk with him in the street	não é não	a cat
+Um bichinho novo	pet kind	What about a rabbit? They are cute and clean.	não é não	a rabbit
+Um bichinho novo	pet kind	A bird! It sings and it makes the house happy.	não é não	a bird
+Um bichinho novo	pet kind	Not a pony, please! A cat is the right size.	não é não	a cat
+Um bichinho novo	pet kind	if you have time to walk every day a little dog is perfect	não é não	a dog
+Um bichinho novo	pet kind	I don't know, I never had a pet.	aberto	nenhuma
+Um bichinho novo	pet kind	A parrot. You can teach him to speak English.	não é não	a bird
+Um bichinho novo	pet kind	I think a hamster is perfect, because it only needs a little box.	não é não	a hamster
+Um bichinho novo	pet kind	the best is a goldfish because it's cheap and it doesn't eat much	não é não	a fish
+Um bichinho novo	pet kind	A cat is easier than a dog.	não é não	a cat
+Um bichinho novo	pet kind	Something small that doesn't make noise.	tanto faz	nenhuma
+Um bichinho novo	pet kind	Hamster. So cute.	tanto faz	a hamster
+Um bichinho novo	pet kind	I recommend a turtle, because it lives many years and it doesn't need of much attention.	tanto faz	a turtle
+Um bichinho novo	pet kind	We had a bird when I was little, and it only sang at five in the morning! So no birds. A cat, they sleep until late, like me.	tanto faz	a cat
+Um bichinho novo	pet kind	A little bird, maybe.	tanto faz	a bird
+Um bichinho novo	pet kind	A dog of small size is a good option, because it makes company for you in the night.	tanto faz	a dog
+Um bichinho novo	pet kind	A pony in a flat, I love this family! Okay, be serious. A little dog... hmm, but who walks it in the rain? A hamster, much easier.	tanto faz	a hamster
+Um bichinho novo	pet kind	cats are the best	tanto faz	a cat
+Um bichinho novo	pet kind	the rabbit is very calm and it eats carrots so I think it combines with a small apartment	tanto faz	a rabbit
+Um bichinho novo	pet kind	No clue. I only have plants.	aberto	nenhuma
+Um bichinho novo	pet kind	I advise a fish, because it doesn't make dirt and it's not necessary to go down with it three times in the day.	tanto faz	a fish
 Um bichinho novo	pet yes	Yes, no problem!	sim	yes
 Um bichinho novo	pet yes	Yes, why not?	sim	yes
 Um bichinho novo	pet yes	Yes, but not a pony.	sim	yes
@@ -81,6 +227,34 @@ Um bichinho novo	pet yes	Is better you wait some months.	não	no
 Um bichinho novo	pet yes	You should.	sim	yes
 Um bichinho novo	pet yes	You shouldn't.	não	no
 Um bichinho novo	pet yes	I prefer no.	não	no
+Um bichinho novo	pet yes	No, I don't think so. Nobody is at home during the day, and a pet gets sad alone.	não	no
+Um bichinho novo	pet yes	I think yes but start with a small one	não é não	yes
+Um bichinho novo	pet yes	It's your house, you have to decide.	aberto	nenhuma
+Um bichinho novo	pet yes	Of course!	não é não	yes
+Um bichinho novo	pet yes	Say yes, but write the rules on the fridge.	não é não	yes
+Um bichinho novo	pet yes	I think you shouldn't. The plants died, remember?	não	no
+Um bichinho novo	pet yes	no please don't do this a pet is a lot of work and money	não	no
+Um bichinho novo	pet yes	My mother always said no when I asked for a dog.	aberto	nenhuma
+Um bichinho novo	pet yes	Yes, you should. A pet makes a home happy.	não é não	yes
+Um bichinho novo	pet yes	I wanted to say no, but okay, yes.	não é não	yes
+Um bichinho novo	pet yes	No, sorry.	não	no
+Um bichinho novo	pet yes	I'm not sure do you have time to take care of it	aberto	nenhuma
+Um bichinho novo	pet yes	Yes, please! I want to visit you and play with it.	não é não	yes
+Um bichinho novo	pet yes	Not this year. Maybe when you have a bigger house.	não	no
+Um bichinho novo	pet yes	I'm agree you can say yes it's good for everybody	não é não	yes
+Um bichinho novo	pet yes	Why are you asking me?	aberto	nenhuma
+Um bichinho novo	pet yes	I think that no. It's a lot of responsibility.	não	no
+Um bichinho novo	pet yes	Yes, but with one condition. You two share the work.	não é não	yes
+Um bichinho novo	pet yes	Yeah, come on!	não é não	yes
+Um bichinho novo	pet yes	Yes, because who has an animal learns to be more responsible.	não é não	yes
+Um bichinho novo	pet yes	Look at those eyes, they're bigger than the moon! I was against it five minutes ago, but my heart is soft. Say yes!	não é não	yes
+Um bichinho novo	pet yes	Nope.	não	no
+Um bichinho novo	pet yes	I love animals, I really do, I cry in all the dog films. But remember the plants, my friends, the poor plants! So no, please, no.	não	no
+Um bichinho novo	pet yes	do it	não é não	yes
+Um bichinho novo	pet yes	that reminds me I have to buy food for my cat today what time does the pet shop close	aberto	nenhuma
+Um bichinho novo	pet yes	Up to you.	aberto	nenhuma
+Um bichinho novo	pet yes	I would say no for now, because the summer is coming and nobody will stay with the animal when you travel.	não	no
+Um bichinho novo	pet yes	No, no, no. Well... who takes care of it when you travel? If it's me, then yes, I would love that!	não é não	yes
 O projeto atrasado	date when	Yes, no problem.	sim	the end of the month
 O projeto atrasado	date when	No problem.	sim	the end of the month
 O projeto atrasado	date when	No problem for me.	sim	the end of the month
@@ -116,6 +290,34 @@ O projeto atrasado	date when	No, it's impossible. Or... wait, with one more pers
 O projeto atrasado	date when	Sorry, but it doesn't give time. I still have a lot of pages to fix.	tanto faz	two weeks more
 O projeto atrasado	date when	I can't finish it.	tanto faz	two weeks more
 O projeto atrasado	date when	I think we can.	sim	the end of the month
+O projeto atrasado	date when	Yes, I think it's possible.	não é não	the end of the month
+O projeto atrasado	date when	Honestly, no. I need more time.	tanto faz	two weeks more
+O projeto atrasado	date when	yes it's realistic for me I only need the photos this week	não é não	the end of the month
+O projeto atrasado	date when	Can you repeat the date, please?	aberto	nenhuma
+O projeto atrasado	date when	I need more two weeks to do a good job.	tanto faz	two weeks more
+O projeto atrasado	date when	Well, the design is ready and the texts are almost ready, so yes, no problem.	não é não	the end of the month
+O projeto atrasado	date when	It's very little time for me. Can we say the middle of next month?	tanto faz	two weeks more
+O projeto atrasado	date when	I'm agree. We can do it until the end of the month.	não é não	the end of the month
+O projeto atrasado	date when	Last month was terrible, I worked every weekend.	aberto	nenhuma
+O projeto atrasado	date when	no I'm sorry I think we need fifteen days more	tanto faz	two weeks more
+O projeto atrasado	date when	Not really. The tests take a long time.	tanto faz	two weeks more
+O projeto atrasado	date when	Yes, if nobody changes the design again.	não é não	the end of the month
+O projeto atrasado	date when	Hmm, no.	tanto faz	two weeks more
+O projeto atrasado	date when	I think is good for me the end of the month	não é não	the end of the month
+O projeto atrasado	date when	Let me talk to the designer first, then I can answer.	aberto	nenhuma
+O projeto atrasado	date when	the end of the month is too early for me I prefer the middle of the next month	tanto faz	two weeks more
+O projeto atrasado	date when	The end of the month is okay. I can work on Saturday if necessary.	não é não	the end of the month
+O projeto atrasado	date when	Yep.	não é não	the end of the month
+O projeto atrasado	date when	I consider that is possible, because the most difficult part is already finished and the rest are small corrections.	não é não	the end of the month
+O projeto atrasado	date when	Be honest, you say? Okay. I told everybody I would finish it last month, and my mother laughed. So no, give me a little more time.	tanto faz	two weeks more
+O projeto atrasado	date when	No way.	tanto faz	two weeks more
+O projeto atrasado	date when	With sincerity, I need a bigger deadline, because the client still didn't send the texts.	tanto faz	two weeks more
+O projeto atrasado	date when	At this moment I have ten windows open and only one brain. But yes, the end of the month, let's do it!	não é não	the end of the month
+O projeto atrasado	date when	totally possible	não é não	the end of the month
+O projeto atrasado	date when	I can conclude until this date if the team helps me with the tests	não é não	the end of the month
+O projeto atrasado	date when	well I was going to say no because I'm always the slow one here but the new computer is so fast so yes you can write it down	não é não	the end of the month
+O projeto atrasado	date when	Sorry, what does realistic mean?	aberto	nenhuma
+O projeto atrasado	date when	It's missing the photos, the prices and the English version, so for this month is impossible.	tanto faz	two weeks more
 Uma pizza para todos	big count	For three people, one is enough.	sim	one big pizza
 Uma pizza para todos	big count	We are three, so one big pizza.	sim	one big pizza
 Uma pizza para todos	big count	One pizza is small for three people, so two.	tanto faz	two pizzas
@@ -131,6 +333,34 @@ Uma pizza para todos	big count	Two, please.	tanto faz	two pizzas
 Uma pizza para todos	big count	I prefer one than two. I don't want to take pizza home.	sim	one big pizza
 Uma pizza para todos	big count	I don't want pizza today. Can we order pasta?	não	nenhuma
 Uma pizza para todos	big count	Two small ones, so everybody can choose.	tanto faz	two pizzas
+Uma pizza para todos	big count	One big one is enough. We are only three.	não é não	one big pizza
+Uma pizza para todos	big count	Two, I think. One is not enough for this table.	tanto faz	two pizzas
+Uma pizza para todos	big count	How big is it?	aberto	nenhuma
+Uma pizza para todos	big count	just one big pizza and some water for me	não é não	one big pizza
+Uma pizza para todos	big count	One... actually, two. I can see you are really hungry.	tanto faz	two pizzas
+Uma pizza para todos	big count	I ate pizza two times this week.	aberto	nenhuma
+Uma pizza para todos	big count	Let's get one and share.	não é não	one big pizza
+Uma pizza para todos	big count	can we get two but one without cheese	tanto faz	two pizzas
+Uma pizza para todos	big count	Only one, please. I'm in a diet.	não é não	one big pizza
+Uma pizza para todos	big count	If you pay, two!	tanto faz	two pizzas
+Uma pizza para todos	big count	we are in three people so I prefer one very big	não é não	one big pizza
+Uma pizza para todos	big count	For me is the same thing. You decide.	aberto	nenhuma
+Uma pizza para todos	big count	Just one. If we are still hungry after that, we can ask for dessert.	não é não	one big pizza
+Uma pizza para todos	big count	Two! I didn't have lunch today.	tanto faz	two pizzas
+Uma pizza para todos	big count	No, two pizzas is a lot of food. We can share the big one.	não é não	one big pizza
+Uma pizza para todos	big count	I want two because one finishes very fast and I'm with hungry	tanto faz	two pizzas
+Uma pizza para todos	big count	Two, easy.	tanto faz	two pizzas
+Uma pizza para todos	big count	I suggest two, because the half of us likes pineapple and the other half hates.	tanto faz	two pizzas
+Uma pizza para todos	big count	Careful, the last time I said two, we ate cold pizza for three days! It was good, to be honest. Okay, two again!	tanto faz	two pizzas
+Uma pizza para todos	big count	One's enough.	tanto faz	one big pizza
+Uma pizza para todos	big count	One is sufficient, because in the night I don't eat much, if not I can't sleep.	tanto faz	one big pizza
+Uma pizza para todos	big count	Two, because somebody here can eat a table... but then who pays? Me, always me. One, one is fine!	tanto faz	one big pizza
+Uma pizza para todos	big count	one but really big	tanto faz	one big pizza
+Uma pizza para todos	big count	I agree with the idea of one for everybody because to share is more cheap	não é não	one big pizza
+Uma pizza para todos	big count	oh look at that dessert over there with the ice cream on top can somebody ask what it is	aberto	nenhuma
+Uma pizza para todos	big count	Pizza again? No. Burgers!	não	nenhuma
+Uma pizza para todos	big count	I'm in doubt, because I don't know the size of the pizzas of this restaurant.	aberto	nenhuma
+Uma pizza para todos	big count	My grandmother makes pizza every Sunday, you have to come one day. But here, I think we need two.	tanto faz	two pizzas
 Voo atrasado	hotel plan	I would stay in a hotel.	sim	find a hotel
 Voo atrasado	hotel plan	I'd stay at a hotel near the airport.	sim	find a hotel
 Voo atrasado	hotel plan	I'd stay with my friend.	tanto faz	sleep at somebody's house
@@ -146,6 +376,34 @@ Voo atrasado	hotel plan	I'd find a hotel near here.	sim	find a hotel
 Voo atrasado	hotel plan	I'd call my sister and sleep at her house.	tanto faz	sleep at somebody's house
 Voo atrasado	hotel plan	A hotel... but wait, I have a friend here! We can sleep at her place.	tanto faz	sleep at somebody's house
 Voo atrasado	hotel plan	No hotel for me, thanks. I'd rather sleep in my own bed.	tanto faz	go home
+Voo atrasado	hotel plan	A hotel, please. I can't sleep on the floor.	não é não	find a hotel
+Voo atrasado	hotel plan	I think I'd go home, see my dog and come back tomorrow morning.	tanto faz	go home
+Voo atrasado	hotel plan	Does the airline pay the hotel?	aberto	nenhuma
+Voo atrasado	hotel plan	We can sleep at my aunt's house. She lives in this city and she loves visitors.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	let's find a hotel all together and in the morning we come back	não é não	find a hotel
+Voo atrasado	hotel plan	My house is near here, so I would back home.	tanto faz	go home
+Voo atrasado	hotel plan	Once I slept in a hotel with no windows.	aberto	nenhuma
+Voo atrasado	hotel plan	I'm agree with the hotel. We need to rest.	não é não	find a hotel
+Voo atrasado	hotel plan	I would take a taxi and go home it's only forty minutes	tanto faz	go home
+Voo atrasado	hotel plan	We should look for a hotel before the other people do.	não é não	find a hotel
+Voo atrasado	hotel plan	I have no idea. This never happened to me.	aberto	nenhuma
+Voo atrasado	hotel plan	Hotel or home? Home. My bed is free.	tanto faz	go home
+Voo atrasado	hotel plan	why don't we stay here and wait maybe they find another plane	tanto faz	sleep on this floor
+Voo atrasado	hotel plan	If the company pays, I'd go to a hotel.	não é não	find a hotel
+Voo atrasado	hotel plan	Well, first I would ask for my money back.	aberto	nenhuma
+Voo atrasado	hotel plan	I prefer to go to a hotel because I'm with pain in my back	não é não	find a hotel
+Voo atrasado	hotel plan	Well, I would stay here. We have food, toilets and wifi.	tanto faz	sleep on this floor
+Voo atrasado	hotel plan	Hotel. With a pool.	tanto faz	find a hotel
+Voo atrasado	hotel plan	I would search a hotel with a good price, because nobody rests well in these chairs.	tanto faz	find a hotel
+Voo atrasado	hotel plan	Don't say that word, please, it brings bad luck! But if it happens, I agree with you, a hotel, and I want the bed near the window.	não é não	find a hotel
+Voo atrasado	hotel plan	just sleep here	tanto faz	sleep on this floor
+Voo atrasado	hotel plan	I would return to my home, because there I have food, a shower and my pillow, and tomorrow we can come again.	tanto faz	go home
+Voo atrasado	hotel plan	A hotel would be nice. But you know what, I have my jacket and my music, and that man over there looks very happy on the floor. I'm staying here.	tanto faz	sleep on this floor
+Voo atrasado	hotel plan	Go home. I'm tired.	tanto faz	go home
+Voo atrasado	hotel plan	my sister in law lives near of the airport and she has two free rooms so we could ask to sleep there	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	one time I slept in an airport with my shoes as a pillow and I said never again so home it is and tomorrow we try again	tanto faz	go home
+Voo atrasado	hotel plan	Cry, probably.	aberto	nenhuma
+Voo atrasado	hotel plan	First I would make a question to the company, because they have the obligation to explain what happens with us.	aberto	nenhuma
 Praia ou montanha?	trip place	I like the beach, but I prefer the mountains.	tanto faz	the mountains
 Praia ou montanha?	trip place	The beach is good, but the mountains are better.	tanto faz	the mountains
 Praia ou montanha?	trip place	I live near the beach, so the mountains.	tanto faz	the mountains
@@ -168,6 +426,36 @@ Praia ou montanha?	trip place	I lost my glasses on the beach last year.	aberto	n
 Praia ou montanha?	trip place	To be honest, I don't want to travel this year. I'm saving money.	não	nenhuma
 Praia ou montanha?	trip place	I don't like the beach or the mountains.	tanto faz	nenhuma
 Praia ou montanha?	trip place	I can't decide between the beach and the mountains.	tanto faz	nenhuma
+Praia ou montanha?	trip place	The beach, of course. I want to be in the water all day.	não é não	the beach
+Praia ou montanha?	trip place	I like the mountains more than the beach, because I can't sleep when it's hot.	tanto faz	the mountains
+Praia ou montanha?	trip place	Hmm, which one is cheaper?	aberto	nenhuma
+Praia ou montanha?	trip place	I vote in the beach. The sun is good for everybody.	não é não	the beach
+Praia ou montanha?	trip place	for me the mountain is better I like to walk and see the animals	tanto faz	the mountains
+Praia ou montanha?	trip place	Mountains! Ah, but I don't have warm clothes. Okay, the beach.	não é não	the beach
+Praia ou montanha?	trip place	I work in front of a computer all year, so I need to walk and breathe. The mountains, please.	tanto faz	the mountains
+Praia ou montanha?	trip place	Beach! Sorry, my friend, you can choose next year.	não é não	the beach
+Praia ou montanha?	trip place	it's difficult I like the two and I don't want to fight with my friends	aberto	nenhuma
+Praia ou montanha?	trip place	If we can swim in a river there, the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	Well, I think the beach. The children can play in the sand.	não é não	the beach
+Praia ou montanha?	trip place	I prefer more the mountains, because is more quiet.	tanto faz	the mountains
+Praia ou montanha?	trip place	What about a big city? I'm tired of sand.	tanto faz	nenhuma
+Praia ou montanha?	trip place	I think the beach because I want to rest and eat fish	não é não	the beach
+Praia ou montanha?	trip place	The sea. Always the sea.	não é não	the beach
+Praia ou montanha?	trip place	The beach is beautiful, but it's always full of people. So, the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	Can we go to the beach this time, please?	não é não	the beach
+Praia ou montanha?	trip place	I love the sea but this time I want to go to the mountains	tanto faz	the mountains
+Praia ou montanha?	trip place	Beach, please!	tanto faz	the beach
+Praia ou montanha?	trip place	I have preference for the beach, because I like to wake up with the noise of the sea.	tanto faz	the beach
+Praia ou montanha?	trip place	Calm? Me? You didn't see me this morning in the traffic! I'd say mountains... no, what am I saying, the beach!	tanto faz	the beach
+Praia ou montanha?	trip place	mountains way better	tanto faz	the mountains
+Praia ou montanha?	trip place	I prefer the mountains, because in the beach it has many persons and the music is too loud.	tanto faz	the mountains
+Praia ou montanha?	trip place	Last summer I got so red at the beach that my own dog didn't know me. This year, mountains, and a big hat.	tanto faz	the mountains
+Praia ou montanha?	trip place	Snow! So, mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	in this year I don't will travel with you because I need to reform my kitchen and it's expensive	não	nenhuma
+Praia ou montanha?	trip place	you always fight about this it's so funny I should record you one day	aberto	nenhuma
+Praia ou montanha?	trip place	Both are okay.	aberto	nenhuma
+Praia ou montanha?	trip place	I would choose the beach, if the hotel is near of the water, because I have a problem in the knee.	tanto faz	the beach
+Praia ou montanha?	trip place	I just bought new sunglasses, they're yellow, you will love them. So, guess! Beach, beach, beach!	tanto faz	the beach
 Uma loja primeiro	pilot store	The small one is cheaper, but I prefer the big one.	sim	the big one downtown
 Uma loja primeiro	pilot store	The big one is good, but the small one is cheaper, so the small one.	sim	the small one
 Uma loja primeiro	pilot store	I like the new one, but the small one is better.	sim	the small one
@@ -201,6 +489,34 @@ Uma loja primeiro	pilot store	I don't like the idea.	não	nenhuma
 Uma loja primeiro	pilot store	I worked in a small store when I was a student.	aberto	nenhuma
 Uma loja primeiro	pilot store	Well, everything in the corner store is simple, so I'd start there.	sim	the small one
 Uma loja primeiro	pilot store	Honestly, I would wait. The machines are very expensive now.	não	nenhuma
+Uma loja primeiro	pilot store	The small one. The big one is always full, and the people there don't have time.	não é não	the small one
+Uma loja primeiro	pilot store	Downtown, I think. A lot of people work there and everybody drinks coffee.	não é não	the big one downtown
+Uma loja primeiro	pilot store	I prefer the one in the shopping, because people are relaxed there.	não é não	the new one
+Uma loja primeiro	pilot store	Which one sells more coffee?	aberto	nenhuma
+Uma loja primeiro	pilot store	I was thinking of the big one, but if the machine stops there, we lose a lot of money. So the one on the corner.	não é não	the small one
+Uma loja primeiro	pilot store	I stay with the big store because we can see the result more fast	não é não	the big one downtown
+Uma loja primeiro	pilot store	Let's begin with the new one. The team there is young and learns fast.	não é não	the new one
+Uma loja primeiro	pilot store	Is good start with the little one. We can control everything there.	não é não	the small one
+Uma loja primeiro	pilot store	the small one is cheaper but nobody goes there so I choose the one in the center	não é não	the big one downtown
+Uma loja primeiro	pilot store	The corner store, but only if somebody from here goes there to help.	não é não	the small one
+Uma loja primeiro	pilot store	I'm in doubt between the small and the new. Okay, the new.	não é não	the new one
+Uma loja primeiro	pilot store	can we do the test in the smallest store first and then in the others	não é não	the small one
+Uma loja primeiro	pilot store	I'm not sure. I never visited the three stores.	aberto	nenhuma
+Uma loja primeiro	pilot store	Definitely the big one. If it works there, it works everywhere.	não é não	the big one downtown
+Uma loja primeiro	pilot store	I think the new store is the best option because everything is clean and modern there	não é não	the new one
+Uma loja primeiro	pilot store	I think we shouldn't choose only one. Let's put the machines in all the stores.	não	nenhuma
+Uma loja primeiro	pilot store	Why not the one at the mall? It's open on Sundays too.	não é não	the new one
+Uma loja primeiro	pilot store	The mall one.	tanto faz	the new one
+Uma loja primeiro	pilot store	Ah, coffee! I already had four today, don't tell my doctor. Okay, seriously now, the big one, because if the people downtown like it, everybody will.	tanto faz	the big one downtown
+Uma loja primeiro	pilot store	Small. Less people, less problems.	tanto faz	the small one
+Uma loja primeiro	pilot store	In the big store it has many customers, and this is good for to receive opinions, so my vote goes to it.	tanto faz	the big one downtown
+Uma loja primeiro	pilot store	I was going to say the new one, it's so pretty. But pretty doesn't pay the bills, right? Let's take the little shop on the corner.	tanto faz	the small one
+Uma loja primeiro	pilot store	downtown obviously	tanto faz	the big one downtown
+Uma loja primeiro	pilot store	I agree to begin with only one and for me the better is the store of the corner because the manager is very organized	não é não	the small one
+Uma loja primeiro	pilot store	my sister works at that mall and she says it's empty all day so not there let's do downtown	tanto faz	the big one downtown
+Uma loja primeiro	pilot store	Hmm, hard question.	aberto	nenhuma
+Uma loja primeiro	pilot store	With respect, I don't agree to test in only one store, because the result will not be true for the others.	não	nenhuma
+Uma loja primeiro	pilot store	Do these machines also make tea? My mother only drinks tea. Sorry, go on, I'm listening.	aberto	nenhuma
 Uma loja primeiro	pilot date	Next Monday is a holiday, so Tuesday.	sim	nenhuma
 Uma loja primeiro	pilot date	Next week I'm on vacation, so next month.	sim	next month
 Uma loja primeiro	pilot date	This week is very short. Next month.	sim	next month
@@ -218,6 +534,35 @@ Uma loja primeiro	pilot date	Let's start next Monday.	tanto faz	on Monday
 Uma loja primeiro	pilot date	The first of March works for me.	tanto faz	next month
 Uma loja primeiro	pilot date	two weeks from now is good so we can train the people of the store	tanto faz	in two weeks
 Uma loja primeiro	pilot date	After two weeks.	tanto faz	in two weeks
+Uma loja primeiro	pilot date	On Monday. Next month is too far.	não é não	on Monday
+Uma loja primeiro	pilot date	In two weeks. The team needs some training before, and I need to call the company of the machines.	não é não	in two weeks
+Uma loja primeiro	pilot date	When will the machines arrive?	aberto	nenhuma
+Uma loja primeiro	pilot date	I can to start next week no problem	não é não	next week
+Uma loja primeiro	pilot date	I think next month is more realistic.	não é não	next month
+Uma loja primeiro	pilot date	On Monday... ah, no, on Monday I'm travelling. In two weeks, when I'm back.	não é não	in two weeks
+Uma loja primeiro	pilot date	Let's start next week. We have no time to lose.	não é não	next week
+Uma loja primeiro	pilot date	I don't think we should start. We don't know anything about these machines.	não	nenhuma
+Uma loja primeiro	pilot date	In fifteen days, maybe. We need to organize the store.	não é não	in two weeks
+Uma loja primeiro	pilot date	we can start on Monday morning before the store opens	não é não	on Monday
+Uma loja primeiro	pilot date	I was on holiday last week, so I'm a little lost.	aberto	nenhuma
+Uma loja primeiro	pilot date	Next week is too soon for me. What about next month?	não é não	next month
+Uma loja primeiro	pilot date	If the machines are already here, Monday.	não é não	on Monday
+Uma loja primeiro	pilot date	two weeks is too fast for the team so I prefer next month	não é não	next month
+Uma loja primeiro	pilot date	Sometime next week, after we talk to the people there.	não é não	next week
+Uma loja primeiro	pilot date	Sorry, can you repeat? My internet is bad.	aberto	nenhuma
+Uma loja primeiro	pilot date	Can we start on Monday? I'm free all day.	não é não	on Monday
+Uma loja primeiro	pilot date	Not now, please. Let's talk about this after the holidays.	tanto faz	nenhuma
+Uma loja primeiro	pilot date	I prefer in the beginning of the next month.	não é não	next month
+Uma loja primeiro	pilot date	Monday. Why wait?	tanto faz	on Monday
+Uma loja primeiro	pilot date	I suggest to start in the next week, because in this week the electrician will come to change the installation.	tanto faz	next week
+Uma loja primeiro	pilot date	Finally, the date! I had a dream about this meeting, can you believe? Anyway, Monday, first thing in the morning.	tanto faz	on Monday
+Uma loja primeiro	pilot date	next month is cool	tanto faz	next month
+Uma loja primeiro	pilot date	We need to buy the cups, to receive the machines and to make a training, and this takes around two weeks, so we can begin after that.	tanto faz	in two weeks
+Uma loja primeiro	pilot date	Never. Too expensive.	não	nenhuma
+Uma loja primeiro	pilot date	for me the ideal is the next month because until there we will have more money in the budget	tanto faz	next month
+Uma loja primeiro	pilot date	Whenever you want.	aberto	nenhuma
+Uma loja primeiro	pilot date	If the machines arrive until Friday, we can already begin on Monday, because I don't like to lose time.	tanto faz	on Monday
+Uma loja primeiro	pilot date	The last time we tested something, it was the orange juice machine, and it took a month to clean the floor! Good times.	aberto	nenhuma
 O bolo na festa errada	party who	I would invite all my friends.	tanto faz	only friends and family
 O bolo na festa errada	party who	I'd invite all my family.	tanto faz	only friends and family
 O bolo na festa errada	party who	What about the tall man?	tanto faz	the tall man
@@ -228,6 +573,31 @@ O bolo na festa errada	party who	All of them, not only the tall man.	sim	all of 
 O bolo na festa errada	party who	My brother is a very tall man too.	aberto	nenhuma
 O bolo na festa errada	party who	Anybody but the tall man.	tanto faz	nenhuma
 O bolo na festa errada	party who	I'd invite them all, they are funny.	sim	all of them
+O bolo na festa errada	party who	Everybody! More people, more fun.	não é não	all of them
+O bolo na festa errada	party who	Well, if he found you, he is a nice person. Let's invite him.	não é não	the tall man
+O bolo na festa errada	party who	How many people were there?	aberto	nenhuma
+O bolo na festa errada	party who	I would call everyone that was there because they were friendly with you	não é não	all of them
+O bolo na festa errada	party who	Only my friends and my family. I don't know the others.	tanto faz	only friends and family
+O bolo na festa errada	party who	For me, all the world!	não é não	all of them
+O bolo na festa errada	party who	the tall man is nice but I prefer my friends and my cousins	tanto faz	only friends and family
+O bolo na festa errada	party who	I'd invite all of them, because they were so happy with the cake and they sang with you.	não é não	all of them
+O bolo na festa errada	party who	the tall guy because he wants to say thank you	não é não	the tall man
+O bolo na festa errada	party who	First I thought everybody, but it's too expensive. Only our friends.	tanto faz	only friends and family
+O bolo na festa errada	party who	I would invite just the tall man. One new friend is enough.	tanto faz	the tall man
+O bolo na festa errada	party who	If the place is big, everybody.	não é não	all of them
+O bolo na festa errada	party who	are they nice people I never met them	aberto	nenhuma
+O bolo na festa errada	party who	Only the people of my family. My house is very small.	tanto faz	only friends and family
+O bolo na festa errada	party who	The tall man, of course. He looked for you!	não é não	the tall man
+O bolo na festa errada	party who	Everyone. Big party!	tanto faz	all of them
+O bolo na festa errada	party who	For me, only the tall man, because he had the education to thank.	tanto faz	the tall man
+O bolo na festa errada	party who	He found you with a plate? That's like a film! I want to meet this man. Him, only him, and he brings the cake.	tanto faz	the tall man
+O bolo na festa errada	party who	Nobody. Too weird.	não	nobody
+O bolo na festa errada	party who	Just the family, because my mother cooks and she... hmm, no, she always makes food for thirty. Call everybody!	tanto faz	all of them
+O bolo na festa errada	party who	just my friends	tanto faz	only friends and family
+O bolo na festa errada	party who	yes it's a good idea to invite all because the persons who sing together become friends	não é não	all of them
+O bolo na festa errada	party who	how tall is he exactly my door is very low and my uncle already hit his head twice	aberto	nenhuma
+O bolo na festa errada	party who	Hmm, next question.	aberto	nenhuma
+O bolo na festa errada	party who	For me, nobody, because they ate your cake and they didn't say nothing. I wouldn't invite strange people.	não	nobody
 Quatro dias livres	cabin day	I have English class on Friday, so Saturday.	sim	on Saturday
 Quatro dias livres	cabin day	Friday is my birthday, so Saturday.	sim	on Saturday
 Quatro dias livres	cabin day	My wife works on Friday, so Saturday is better.	sim	on Saturday
@@ -275,6 +645,36 @@ Quatro dias livres	cabin day	Is Saturday too late for you? On Friday I have to g
 Quatro dias livres	cabin day	I don't can on Friday. Can be Saturday?	tanto faz	on Saturday
 Quatro dias livres	cabin day	Is Saturday good for you?	tanto faz	on Saturday
 Quatro dias livres	cabin day	Do you think we can go on Saturday?	tanto faz	on Saturday
+Quatro dias livres	cabin day	I'd say Friday. I finish work at noon.	não é não	on Friday
+Quatro dias livres	cabin day	Same as you, Thursday evening. We can meet at the station.	não é não	on Thursday
+Quatro dias livres	cabin day	Fridays are always terrible at my work.	aberto	nenhuma
+Quatro dias livres	cabin day	Let me see... On Thursday I have a meeting at five and it always finishes late, so I can only leave on Friday, after breakfast.	não é não	on Friday
+Quatro dias livres	cabin day	Sunday is good for me I work on Saturday until late	não é não	on Sunday
+Quatro dias livres	cabin day	Saturday morning, very early, so we don't lose the day.	não é não	on Saturday
+Quatro dias livres	cabin day	Do we all have to go on the same day?	aberto	nenhuma
+Quatro dias livres	cabin day	For me is better in the Friday, after the lunch.	não é não	on Friday
+Quatro dias livres	cabin day	Any day is okay. I'm on holiday this month.	tanto faz	nenhuma
+Quatro dias livres	cabin day	on Thursday but first I need to go home and take my bag	não é não	on Thursday
+Quatro dias livres	cabin day	Thursday! Oh no, sorry, Thursday is my mother's birthday. Let's say Friday.	não é não	on Friday
+Quatro dias livres	cabin day	Only on Sunday, I'm sorry. Before that I have to work.	não é não	on Sunday
+Quatro dias livres	cabin day	I can go from Saturday because on Friday I have a party of my work	não é não	on Saturday
+Quatro dias livres	cabin day	If I finish my project in time, Thursday.	não é não	on Thursday
+Quatro dias livres	cabin day	Actually, I can't go with you. I forgot that I have a wedding this weekend.	não	nenhuma
+Quatro dias livres	cabin day	I still have to ask my boss.	aberto	nenhuma
+Quatro dias livres	cabin day	I think Thursday night is the best because the train is empty	não é não	on Thursday
+Quatro dias livres	cabin day	Friday, please, if it's not a problem for you. Thursday is too early.	não é não	on Friday
+Quatro dias livres	cabin day	Friday, after school.	tanto faz	on Friday
+Quatro dias livres	cabin day	On Friday I arrive from a travel, very tired, so for me would be better on Saturday, around ten hours.	tanto faz	on Saturday
+Quatro dias livres	cabin day	The last train at seven? I always lose the train, it's my talent. So not Thursday, please. Friday, in the morning, with a big coffee.	tanto faz	on Friday
+Quatro dias livres	cabin day	can't this week maybe another day	tanto faz	nenhuma
+Quatro dias livres	cabin day	I must to deliver a report until Friday at noon, so I can leave in the same day, in the afternoon.	tanto faz	on Friday
+Quatro dias livres	cabin day	Let me think, on Saturday I have a barbecue... no, that's next week. So I'm free! Saturday it is.	tanto faz	on Saturday
+Quatro dias livres	cabin day	Thursday's fine.	tanto faz	on Thursday
+Quatro dias livres	cabin day	unfortunately these four days are very complicated for me because my company is closing the year could we mark another day	tanto faz	nenhuma
+Quatro dias livres	cabin day	wait is it this week oh my God I thought it was next month I really can't go this time guys	não	nenhuma
+Quatro dias livres	cabin day	Depends. My mom decides.	aberto	nenhuma
+Quatro dias livres	cabin day	I prefer to leave on Sunday, because on Saturday I have to help my brother to move of house.	tanto faz	on Sunday
+Quatro dias livres	cabin day	You work until Thursday? Poor you! My boss is the same, he calls me even on Sundays.	aberto	nenhuma
 Quatro dias livres	cabin place	I like the lake, but I prefer the beach.	sim	the beach
 Quatro dias livres	cabin place	The lake is good, but the beach is better.	sim	the beach
 Quatro dias livres	cabin place	The lake is beautiful, but I prefer the mountains.	sim	the mountains
@@ -349,6 +749,35 @@ Quatro dias livres	cabin place	My grandfather fishes in a lake every Sunday.	abe
 Quatro dias livres	cabin place	Sorry, I can't travel now. I have a lot of exams.	não	nenhuma
 Quatro dias livres	cabin place	I don't like the lake or the beach.	aberto	nenhuma
 Quatro dias livres	cabin place	I don't like the lake and the beach is far.	aberto	nenhuma
+Quatro dias livres	cabin place	Yes, the lake is perfect. I need some quiet days.	não é não	the lake
+Quatro dias livres	cabin place	The beach! The lake is full of mosquitoes.	não é não	the beach
+Quatro dias livres	cabin place	I like the mountains and I like the lake too, but you said there's a boat, so the lake wins.	não é não	the lake
+Quatro dias livres	cabin place	How far is it from here?	aberto	nenhuma
+Quatro dias livres	cabin place	I don't like very much the nature. I prefer a city with museums and good restaurants.	não é não	the city
+Quatro dias livres	cabin place	yes sounds good I can bring my fishing things	não é não	the lake
+Quatro dias livres	cabin place	Hmm, the mountains, please. It's cold there at night, and I love to sleep in the cold.	não é não	the mountains
+Quatro dias livres	cabin place	What about the beach? In this time of the year is cheap.	não é não	the beach
+Quatro dias livres	cabin place	Sure, why not? I've never slept in a cabin.	não é não	the lake
+Quatro dias livres	cabin place	I prefer more the beach because I love the sun and I want to swim every day	não é não	the beach
+Quatro dias livres	cabin place	Something different, please. I went to a lake last month.	tanto faz	nenhuma
+Quatro dias livres	cabin place	The city... no, wait, we already live in a city. The lake is better.	não é não	the lake
+Quatro dias livres	cabin place	For me is okay the lake. I always wanted to go out in a boat.	não é não	the lake
+Quatro dias livres	cabin place	no the lake is boring for me why don't we go to the mountains	não é não	the mountains
+Quatro dias livres	cabin place	Let me think a little. I can't decide now.	aberto	nenhuma
+Quatro dias livres	cabin place	Well, I'd love to see a big city, with shows and people in the streets at night.	não é não	the city
+Quatro dias livres	cabin place	thank you but I think I want to stay at home and sleep these four days	não	nenhuma
+Quatro dias livres	cabin place	Yes, but only if the cabin has hot water.	não é não	the lake
+Quatro dias livres	cabin place	Yeah, the lake's cool.	não é não	the lake
+Quatro dias livres	cabin place	Yes, I like this idea, because the silence of the lake makes well to me.	não é não	the lake
+Quatro dias livres	cabin place	Oh, I saw a film about a cabin once, and nobody came back home! I'm joking, I'm joking. The lake is great, count me in.	não é não	the lake
+Quatro dias livres	cabin place	Somewhere new.	tanto faz	nenhuma
+Quatro dias livres	cabin place	I would prefer to know a new city, because in the nature I get bored very fast.	tanto faz	the city
+Quatro dias livres	cabin place	My neighbour just came back from the beach and it rained every day, poor thing. So no beach for me! Let's go up to the mountains.	tanto faz	the mountains
+Quatro dias livres	cabin place	mountains for sure	tanto faz	the mountains
+Quatro dias livres	cabin place	in my opinion the beach is more interesting because the water is not so cold and we can walk without shoes	tanto faz	the beach
+Quatro dias livres	cabin place	four days wow but you know what I'm so tired these days that I prefer to stay here in my bed and see nobody sorry	não	nenhuma
+Quatro dias livres	cabin place	Dunno. What can we do there?	aberto	nenhuma
+Quatro dias livres	cabin place	Excuse me, but I have fear of water since I was a child, so I would prefer another place, without boats.	tanto faz	nenhuma
 Cinco minutos para decidir	launch go	No, let's launch in June.	não	tanto faz
 Cinco minutos para decidir	launch go	No, we should launch in September.	não	tanto faz
 Cinco minutos para decidir	launch go	No. First we test, and then we launch.	não	tanto faz
@@ -415,6 +844,36 @@ Cinco minutos para decidir	launch go	Yes, I understand the two sides. It's a dif
 Cinco minutos para decidir	launch go	Hmm, can we do it in June, when everybody is back?	não	not yet
 Cinco minutos para decidir	launch go	Let's do it in May.	sim	yes
 Cinco minutos para decidir	launch go	You have my yes.	tanto faz	tanto faz
+Cinco minutos para decidir	launch go	Yes, let's do it. We worked a lot for this.	não é não	yes
+Cinco minutos para decidir	launch go	No, I'm sorry. We can't launch with half of the team.	não	not yet
+Cinco minutos para decidir	launch go	What happens if we wait one month?	aberto	nenhuma
+Cinco minutos para decidir	launch go	I'm agree with you, May is a good month.	não é não	yes
+Cinco minutos para decidir	launch go	not now because the people are on holiday and nobody can help the customers	não	not yet
+Cinco minutos para decidir	launch go	Okay, we go, but I need two more people for the first week.	não é não	yes
+Cinco minutos para decidir	launch go	I know everybody worked hard, and I know the customers are waiting, but with half of the team on holiday I can't say yes.	não	not yet
+Cinco minutos para decidir	launch go	Let's go! It's never the perfect moment.	não é não	yes
+Cinco minutos para decidir	launch go	No.	não	not yet
+Cinco minutos para decidir	launch go	yes we can go I trust in the team	não é não	yes
+Cinco minutos para decidir	launch go	Can you give me until tomorrow to think about it?	aberto	nenhuma
+Cinco minutos para decidir	launch go	For me, the best is wait a little more.	não	not yet
+Cinco minutos para decidir	launch go	Of course! Everything is ready, you said it.	não é não	yes
+Cinco minutos para decidir	launch go	I don't know it's a big risk but the customers are waiting	aberto	nenhuma
+Cinco minutos para decidir	launch go	For me we go. The other half of the team can make the work.	não é não	yes
+Cinco minutos para decidir	launch go	I was ready to say yes, but now I'm worried about the holidays. Let's wait.	não	not yet
+Cinco minutos para decidir	launch go	if the site is working well then yes we go ahead	não é não	yes
+Cinco minutos para decidir	launch go	Yes. I'm not afraid of a small team.	não é não	yes
+Cinco minutos para decidir	launch go	Yeah, go.	não é não	yes
+Cinco minutos para decidir	launch go	I'm favorable to the launching, because we are preparing this since one year and the customers already know.	não é não	yes
+Cinco minutos para decidir	launch go	Half of the team on holiday, and I'm here with a cold, what a life! Okay, okay. Yes, we go, but somebody brings me a coffee.	não é não	yes
+Cinco minutos para decidir	launch go	Nope. Too early.	não	not yet
+Cinco minutos para decidir	launch go	Unfortunately my answer is negative, because with few persons in the team we will not attend the customers well.	não	not yet
+Cinco minutos para decidir	launch go	Yes! I mean... wait, who answers the phone if they are all at the beach? No, no, let's leave it for later.	não	not yet
+Cinco minutos para decidir	launch go	yeah I'm in	não é não	yes
+Cinco minutos para decidir	launch go	I prefer to postpone because when we do the things in a hurry the quality is not good	não	not yet
+Cinco minutos para decidir	launch go	my first boss always said that a good launch is like a good cake you don't open the oven before the time so no not now	não	not yet
+Cinco minutos para decidir	launch go	Hmm. Fifty-fifty.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Before to decide, I would need to know who will stay here in May and who will travel.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Can I be honest? Yesterday I was against it. But I slept well and now I say yes, let's do it.	não é não	yes
 Cinco minutos para decidir	launch date	In May I'm on vacation, so June.	sim	in June
 Cinco minutos para decidir	launch date	We may be ready in June.	sim	in June
 Cinco minutos para decidir	launch date	May is good, but June is better.	sim	in June
@@ -423,3 +882,33 @@ Cinco minutos para decidir	launch date	I don't want to wait too long.	sim	nenhum
 Cinco minutos para decidir	launch date	May. No, June.	sim	in June
 Cinco minutos para decidir	launch date	The last week of May. It's possible.	tanto faz	in May
 Cinco minutos para decidir	launch date	After the summer, please. We're not ready.	tanto faz	after the summer
+Cinco minutos para decidir	launch date	June is better. We need time for the tests.	tanto faz	in June
+Cinco minutos para decidir	launch date	I'd like September, because everybody is back from holiday.	tanto faz	after the summer
+Cinco minutos para decidir	launch date	What date is good for the team?	aberto	nenhuma
+Cinco minutos para decidir	launch date	let's launch in May because in June is too late	não é não	in May
+Cinco minutos para decidir	launch date	In the middle of July, I think. The people is at home and has time.	tanto faz	in the summer
+Cinco minutos para decidir	launch date	I wanted to say September, but it's too far. Let's do it in May.	não é não	in May
+Cinco minutos para decidir	launch date	Last summer was very hot, nobody went to the shops.	aberto	nenhuma
+Cinco minutos para decidir	launch date	May is too soon and after the summer is too late so I choose June	tanto faz	in June
+Cinco minutos para decidir	launch date	I prefer in the end of May, if it's possible.	não é não	in May
+Cinco minutos para decidir	launch date	Not in May. In August, with calm.	tanto faz	in the summer
+Cinco minutos para decidir	launch date	We need six weeks and a little more, so... the first of June.	tanto faz	in June
+Cinco minutos para decidir	launch date	I don't want to launch this product any more. It's too expensive.	não	nenhuma
+Cinco minutos para decidir	launch date	I think in the summer because the people buy more	tanto faz	in the summer
+Cinco minutos para decidir	launch date	Can we wait until October?	tanto faz	after the summer
+Cinco minutos para decidir	launch date	In May, but with a small launch, only for some customers.	não é não	in May
+Cinco minutos para decidir	launch date	Sorry, I can't give you a date today.	aberto	nenhuma
+Cinco minutos para decidir	launch date	after the vacations is better maybe in September	tanto faz	after the summer
+Cinco minutos para decidir	launch date	May or June? June, I think.	tanto faz	in June
+Cinco minutos para decidir	launch date	June.	tanto faz	in June
+Cinco minutos para decidir	launch date	I would choose the second half of June, because in this time the team already came back of the vacations.	tanto faz	in June
+Cinco minutos para decidir	launch date	Somebody has to say it, I love that! Then I say it too. I talked to five customers, and nobody wants this product, so let's stop here.	não	nenhuma
+Cinco minutos para decidir	launch date	May. I agree with you.	não é não	in May
+Cinco minutos para decidir	launch date	In my opinion we must to wait the autumn, because in the summer the persons travel and they don't buy.	tanto faz	after the summer
+Cinco minutos para decidir	launch date	I said September to my team, but then I looked at the numbers last night, and it's a lot of money to lose. June, final answer.	tanto faz	in June
+Cinco minutos para decidir	launch date	in August I think	tanto faz	in the summer
+Cinco minutos para decidir	launch date	the month of May is better for me because in June another company will launch a similar product	tanto faz	in May
+Cinco minutos para decidir	launch date	is it hot in here or is it just me sorry what was the question	aberto	nenhuma
+Cinco minutos para decidir	launch date	No idea, sorry.	aberto	nenhuma
+Cinco minutos para decidir	launch date	I would choose the vacations of July, because the students are free and they have more time to buy.	tanto faz	in the summer
+Cinco minutos para decidir	launch date	My birthday is in May, so I'm not going to be here, I'm going to be dancing. What about after the summer, with the team rested?	tanto faz	after the summer

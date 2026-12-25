@@ -66,6 +66,9 @@ class Question(/** Empty when it settles nothing. */ val matter: String, /** "st
     /** "Not on Friday", "another day": [value] is not wanted any more, and nobody has said what comes instead. */
     fun drops(heard: String, value: String): Boolean = reading(heard).let { r -> r.named?.other == true || r.named == null && r.against.any { it.value == value } }
 
+    /** The last word was a yes or a no, and came after whatever was named: "I start on Friday, so I have to say no." */
+    fun lastWord(heard: String): Boolean? = reading(heard).lastWord
+
     /** The yes or the no, where it takes one of them in any words; null for everything else. */
     fun yes(heard: String): Boolean? = answer(reading(heard)).first?.let { if (it.anyYes) true else if (it.anyNo) false else null }
 
