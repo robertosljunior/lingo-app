@@ -43,19 +43,24 @@ class Question(val matter: String, /** "store" */ val about: String, val text: S
 
     private val all = choices.map { Choice(it.first, it.second) }
 
+    /** It can be answered with a yes or a no. */
+    private val yesOrNo = !open.containsMatchIn(text.substringBeforeLast('?').split(Regex("(?<=[.!?])\\s+")).last())
+
     /** What [heard] settles; empty when it is about something else, and the learner is not pressed to say it in these words. */
     fun read(heard: String): List<Claim> {
         val chosen = all.firstOrNull { it.fits(heard) }
         val words = SpokenText.words(heard).map { it.lowercase() }
         return when {
             chosen != null -> listOfNotNull(chosen.yes?.let { Decides(matter, it) }, Settles(matter, about, chosen.value))
-            against.containsMatchIn(words.joinToString(" ")) || words.firstOrNull() in no && words.getOrNull(1) != "idea" -> listOf(Decides(matter, false))
+            // "No, nobody" says no to "is that okay?". After "which day?" or "what can you bring?" it says nothing about the plan.
+            against.containsMatchIn(words.joinToString(" ")) || yesOrNo && words.firstOrNull() in no && words.getOrNull(1) != "idea" -> listOf(Decides(matter, false))
             words.firstOrNull() in yes && Denial.clauses(heard).none(Denial::of) -> listOf(Decides(matter, true))
             else -> emptyList()
         }
     }
 
     private companion object {
+        val open = Regex("\\b(which|what|when|where|who|how|why)\\b", RegexOption.IGNORE_CASE)
         val yes = setOf("yes", "yeah", "yep", "sure", "okay", "absolutely", "definitely")
         val no = setOf("no", "nope", "never", "neither", "none")
         val against = Regex("\\b(let's not|let us not|i don't (like|think)|(bad|terrible) idea|none of (them|these)|neither|i disagree|not (now|yet|a good idea)|forget it|let's wait|we should wait|i('d| would) (rather )?(wait|say no))\\b")

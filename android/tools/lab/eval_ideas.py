@@ -24,8 +24,8 @@ AGAIN = {
 }
 # Said as if the plan held, by the others, after it was refused.
 HOLDS = {
-    "Uma loja primeiro": r"\b(we('ll| will)?|let's) (start|begin|test|try) (it )?(with|in|at) (the |one |a )?(small|big|new|single|store|shop|one)|\bthe (small|big|new) (one|store|shop) (first|it is)|\bone store (first|it is)",
-    "Quatro dias livres": r"\b(at|to|by) the (lake|cabin)\b(?![^.!]*\b(off|not|no|instead)\b)|\bthe lake it is\b",
+    "Uma loja primeiro": r"\b(we('ll| will)?|let's) (start|begin|test|try) (it )?(with|in|at) (the |one |a )?(small|big|new|single|store|shop|one)|\bthe (small|big|new) (one|store|shop) (first|it is)|\bone store (first|it is)|\b(monday|next week) is\b|\bstart date\b",
+    "Quatro dias livres": r"\b(the (lake|cabin|train)|leave on|we leave)\b",
     "Cinco minutos para decidir": r"\bwe('re| are)? (launch|launching|going ahead)\b|\bwe launch\b|\bgood[,.]? (then )?we go ahead\b",
 }
 OFF = re.compile(r"\b(no|not|never|won't|don't|isn't|aren't|instead|off|cancel|wait|later|if|could|would|why)\b|n't\b", re.I)

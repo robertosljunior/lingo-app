@@ -1823,16 +1823,19 @@ A: {name}, is that too much for a test?
 ? yes|too much|expensive => B: See? I'm not the only one.
 ? no|fine|okay|not => A: Good. Then we don't have to sell my car.
 --
-A: And we only need one person to look after it. The mornings are easy, and the evenings are quiet.
+A: And we only need one person to look after it. The mornings are easy, and the evenings are quiet. [if pilot]
+A: And even in one store, somebody has to look after it every day. [if not pilot]
 B: But what about the weekend? On Saturdays there's a line out the door.
-A: Good question. {name}, who could help on a Saturday?
+A: Good question. {name}, who could help on a Saturday? [if pilot]
+A: One more reason to wait. {name}, what has to change before you say yes? [if not pilot]
 ? me|i can|i could|myself => B: You? You're a hero, {name}.
 ? student|part|hire|somebody|someone => A: Somebody new for the weekend. That could work.
 --
 A: Okay, next item. The date.
 B~ Finally! I've been waiting for this one all morning.
-A: When should we start, {name}? [?pilot.date]
-? monday|tomorrow|week => B: So soon? Then I need to call somebody right now.
+A: When should we start, {name}? [?pilot.date] [if pilot]
+A: When do we talk about it again, {name}? [?pilot.date] [if not pilot]
+? monday|tomorrow|week => B: So soon? Then I need to call somebody right now. [if pilot]
 ? month|march|april => A: That gives us time. I like time.
 --
 B: Let me write this down. So it's {pilot.store/one store} first, and we start {pilot.date/soon}. [if pilot]
@@ -1937,28 +1940,34 @@ A: Is the lake good for you, {name}, or would you like something else? [?cabin.p
 ? beach|sea => A: The beach? In this weather? I like how you think.
 ? city|museum => B: A city has cafes. I'm not saying no.
 --
-A: All right, {cabin.place/the lake}. I'm writing it down before anybody changes their mind.
-B: Now the hard part. I work until Thursday evening, and the last train leaves at seven.
-A: Which day can you leave, {name}? [?cabin.day]
-? thursday => B: Thursday? Then I have to run to the station.
-? friday => A: Friday morning. Breakfast on the train!
-? saturday|sunday => B: That's a short trip, but better than no trip.
+A: All right, {cabin.place/the lake}. I'm writing it down before anybody changes their mind. [if cabin]
+A: Okay, no trip then. We stay here, and nobody has to pack a bag. [if not cabin]
+B: Now the hard part. I work until Thursday evening, and the last train leaves at seven. [if cabin]
+B: Four days on the sofa! I like it already. But I work until Thursday evening. [if not cabin]
+A: Which day can you leave, {name}? [?cabin.day] [if cabin]
+A: And you, {name}? From which day are you free? [?cabin.day] [if not cabin]
+? thursday => B: Thursday? Then I have to run to the station. [if cabin]
+? friday => A: Friday morning. Breakfast on the train! [if cabin]
+? saturday|sunday => B: That's a short trip, but better than no trip. [if cabin]
 --
-B: So we leave {cabin.day/on Friday}. Who brings what?
+B: So we leave {cabin.day/on Friday}. Who brings what? [if cabin]
+B: So we meet at my place {cabin.day/on Friday}. Who brings what? [if not cabin]
 A: I'll bring the coffee. Without coffee I'm not a nice person.
 B= That's true. I've seen it.
 A: {name}, what can you bring?
 ? food|cook|pasta|bread|cheese => B: You're in charge of dinner, {name}!
-? guitar|music|cards|game => A: Yes! The evenings are long out there.
+? guitar|music|cards|game => A: Yes! The evenings are long.
 ? tent|bag|blanket => A: Good. Somebody has to think about the cold.
 --
-B: One question. What do we do if it rains?
+B: One question. What do we do if it rains? [if cabin]
+B: One question. What do we do when we get bored? [if not cabin]
 A: We wait, we read, and we eat everything in the first hour.
 B: I love that plan. {name}, what do you like doing on a rainy day?
-? sleep|read|book|film|movie|cook => A: See? {name} is made for this trip.
+? sleep|read|book|film|movie|cook => A: See? {name} is made for this.
 ? nothing|hate|don't like => B: Then we need a better plan. Think, {A}!
 --
-A: Then it's settled. {cabin.place/The lake}, {cabin.day/on Friday}, and nobody forgets the coffee.
+A: Then it's settled. {cabin.place/The lake}, {cabin.day/on Friday}, and nobody forgets the coffee. [if cabin]
+A: Then it's settled. No lake, no train, and nobody forgets the coffee. [if not cabin]
 B: I can't wait. {name}, what are you looking forward to most?
 
 ## work | Cinco minutos para decidir | meeting | the manager who has to say yes or no | 4 | adult | leila+elena, priya+marcus, elena+arjun, olivia+leila
@@ -2005,21 +2014,24 @@ B: There's one more thing. We only have twelve thousand, and that includes the p
 A: What party?
 B: The launch party. There is always a party.
 *= [laugh]
-A: {name}, what do you need from us before we start?
+A: {name}, what do you need from us before we start? [if launch]
+A: {name}, what do you need from us before you can say yes? [if not launch]
 ? numbers|plan|list|report => B: You'll have it before lunch.
 ? time|week|day|days => A: Time is the one thing I can't buy you. But I can move two meetings.
 ? people|help|somebody => B: I can give you one good person.
 --
-A: Then the date. The team needs at least six weeks, and the summer is not going to wait for us.
+A: Then the date. The team needs at least six weeks, and the summer is not going to wait for us. [if launch]
+A: Then another date. The team needs at least six weeks, and the customers are not going to wait for ever. [if not launch]
 B: But we can't test everything in six weeks. Somebody has to say it.
 A: What date do you want, {name}? [?launch.date]
 ? may|june|july => B: Okay. I'm writing it down in red.
 ? september|autumn|later => A: That's far away. But it's a date.
 --
-B: Two minutes. So we launch {launch.date/in May}, with three people and no party.
+B: Two minutes. So we launch {launch.date/in May}, with three people and no party. [if launch]
+B: Two minutes. So it's not May. It's {launch.date/later}, with three people and no party. [if not launch]
 A= A small party.
 B: A very small party. {name}, is there anything that could still stop us?
-? no|nothing => A: Then let's go to work.
+? no|nothing => A: Then let's go to work. [if launch]
 ? yes|money|time|people => B: Good. Now we know what to look at first.
 --
 A: That was fast. Thank you, everybody. {name}, can you sum it up for us in two sentences?

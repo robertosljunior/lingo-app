@@ -134,7 +134,7 @@ class GroupTalk(
         recalled?.let { a -> if (!lost(heard) && !Talk.leaving(heard)) return after(a, heard) }
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
-        val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
+        val echo = scene.beats.getOrNull(at - 1)?.echoes.orEmpty().filter { holds(it.line) }.let { all -> all.firstOrNull { it.fits(heard) } ?: all.firstOrNull { it.fits(heard, waiting = true) } }
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
         val expected = facts.expected(heard, at) ?: parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {

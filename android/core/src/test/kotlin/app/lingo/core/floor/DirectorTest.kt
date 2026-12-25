@@ -237,6 +237,38 @@ class DirectorTest {
         assertTrue("${took / turns} ns for a turn", took / turns < 3_000_000)
     }
 
+    /** The learner has said no: the scene goes another way, with the director and without, and nobody packs for a trip that is off. */
+    @Test
+    fun afterANoNobodyGoesOnAsIfItWereAYes() {
+        val held = mapOf(
+            "Quatro dias livres" to Regex("(?<!no )\\b(lake|cabin|train)\\b|we leave", RegexOption.IGNORE_CASE), "Uma loja primeiro" to Regex("one store first|small one first|look after it\\. The|When should we start", RegexOption.IGNORE_CASE),
+            "Cinco minutos para decidir" to Regex("we launch|before we start|in May", RegexOption.IGNORE_CASE),
+        )
+        val no = listOf("No, I'd rather say no to that. Let's not do it.", "I'm tired.", "Nobody that I know.", "I don't know yet.", "Maybe next month.", "I like that.", "Thank you.")
+        for ((title, wrong) in held) for (directed in listOf(true, false)) for (seed in 1..4) {
+            val g = TestData.groups.scenes.first { it.situation.title == title }
+            val said = StringBuilder()
+            if (directed) {
+                val c = Call(g, g.casts.first(), seed)
+                c.open()
+                for (a in no) if (!c.over) said.append(c.hears(a).words()).append('\n')
+            } else {
+                val t = GroupTalk(g, g.casts.first().map { People[it] }, "Caio", Random(seed), TestData.meaning)
+                t.open()
+                for (a in no) said.append(t.answer(a).cues.words()).append('\n')
+            }
+            assertFalse("$title, ${if (directed) "directed" else "as written"}:\n$said", wrong.containsMatchIn(said))
+            assertFalse("a hole: $said", '{' in said || "[if" in said)
+        }
+        // "Nobody" after "what can you bring?" is an answer, and no veto.
+        val c = Call(TestData.groups.scenes.first { it.situation.title == "Festa surpresa" }, listOf("grace", "leila"), 2)
+        c.open()
+        c.hears("At my house.")
+        c.hears("Nothing, I'm sorry.")
+        assertTrue("the party is still on", c.ideas["party"]!!.yes)
+        assertEquals("at your house", c.ideas["party"]!!.details["place"]!!.value)
+    }
+
     /** "And then?" is what one says to somebody who tells a story: they go on, and nobody finds it a good question. */
     @Test
     fun whoeverTellsAStoryGoesOn() {
