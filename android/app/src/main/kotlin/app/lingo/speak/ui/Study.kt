@@ -230,7 +230,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             val most = maxOf(days.takeLast(7).maxOfOrNull { it.speakingMs } ?: 0, goal)
             val met = DayGoal.reached(days.associate { it.epochDay to it.speakingMs }, p.minutesPerDay, today)
             Text("Sua meta: ${p.minutesPerDay} minutos por dia, com uns ${DayGoal.speakingMinutes(p.minutesPerDay)} da sua voz.", style = T.strong)
-            Text(if (met == 0) "Nestes 7 dias ela ainda não foi alcançada. Dá para mudar em Opções." else if (met == 1) "Alcançada em 1 dos últimos 7 dias." else "Alcançada em $met dos últimos 7 dias.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+            Text(if (days.none { it.epochDay > today - 7 && it.speakingMs > 0 }) "Ela começa a contar quando você falar." else if (met == 0) "Nestes 7 dias ainda não deu. Se for muito, dá para mudar em Opções." else if (met == 1) "Alcançada em 1 dos últimos 7 dias." else "Alcançada em $met dos últimos 7 dias.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
             Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Streak.week(today).forEach { d ->
                     val row = days.firstOrNull { it.epochDay == d.toEpochDay() }

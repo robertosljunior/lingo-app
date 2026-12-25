@@ -103,7 +103,8 @@ class WeekTest {
         }
         ui.show { ProgressScreen(ana, rememberNavController()) }
         wait("Sua meta: 10 minutos por dia, com uns 4 da sua voz.")
-        assertTrue("one second less is less, and a week ago is not this week", seen("Alcançada em 1 dos últimos 7 dias."))
+        // One second less is less, and a week ago is not this week.
+        wait("Alcançada em 1 dos últimos 7 dias.")
         assertEquals("a sign, not only a height", 1, ui.onAllNodes(hasContentDescription("meta alcançada")).fetchSemanticsNodes().size)
         wait("Melhorou: ${Skills["grm.past"]!!.title}")
         assertTrue(seen("Antes escapou em “I go there yesterday”") && seen("Agora saiu bem: “I went home early.”"))
@@ -119,10 +120,11 @@ class WeekTest {
     /** What went wrong once is no habit; the lesson that is offered next shows the sentence that it is about. */
     @Test
     fun theNextLessonSaysWhy() {
-        runBlocking { kit.dao.insertEvidence(List(3) { past(1, 0.0, "I am teacher", "I am a teacher", skill = "grm.article") }) }
+        val (said, right) = "I am teacher in a school" to "I am a teacher in a school"
+        runBlocking { pretendCall(ana, "culture-clube-do-livro", "isla", "What do you do?" to Said(said, 92, grammar = GrammarResult(said, right, listOf(GrammarIssue("grm.article", said, right, 0, 1))))) }
         ui.show { ProgressScreen(ana, rememberNavController()) }
         wait("Uma aula curta: ${Skills["grm.article"]!!.title}")
-        assertTrue(seen("Porque escapou: “I am teacher” → “I am a teacher”"))
+        assertTrue(seen("Porque escapou: “$said” → “$right”"))
         ui.onNodeWithText("Treinar agora").performScrollTo().assertExists()
     }
 

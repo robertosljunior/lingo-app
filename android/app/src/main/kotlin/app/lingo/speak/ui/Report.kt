@@ -167,7 +167,7 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
             var opening by remember { mutableStateOf<Job?>(null) }
             worth?.let { found ->
                 Section("Para praticar agora")
-                Panel(color = L.c.accentSoft) {
+                Panel {
                     val what = found.firstOrNull()
                     Text(what?.first?.title ?: if (short || silent) "Ainda sei pouco para indicar uma aula" else "Nada escapou nesta conversa", style = T.heading)
                     Text(what?.second ?: "Escolha um som ou uma forma, e eu monto uma aula curta, com frases.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
