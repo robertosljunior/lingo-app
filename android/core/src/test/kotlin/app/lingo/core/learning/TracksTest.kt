@@ -8,8 +8,10 @@ import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.Habit
 import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Pronouncer
 import app.lingo.core.speech.SentencePlanner
+import app.lingo.core.speech.SoundResult
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Spoken
 import app.lingo.core.speech.SpokenText
@@ -187,7 +189,7 @@ class TracksTest {
             }
         }
         for ((text, arpa) in listOf(
-            "She kept the gift at home." to "SH IY | K EH P T | (200) AH M | (260) DH AH | G IH F T | AE T | HH OW M", "She kept the gift at home." to "SH IY | K EH P T | AH | (260) DH AH | G IH F T | AE T | HH OW M", "I bought a big cake." to "AY | B AA T | AH | B IH G | (240) AH M | (240) K EY K",
+            "She kept the gift at home." to "SH IY | K EH P T | (200) AH M | (260) DH AH | G IH F T | AE T | HH OW M", "She kept the gift at home." to "SH IY | K EH P T | AH:300 | (260) DH AH | G IH F T | AE T | HH OW M", "I bought a big cake." to "AY | B AA T | AH | B IH G | (240) AH M | (240) K EY K",
             "I bought a big cake." to "AY | B AA T | AH | (300) AH | B IH G | K EY K", "I want to go home." to "AY | W AA N T | (300) AY | W AA N T | T AH | G OW | HH OW M", "I want to go home." to "AY | (240) AY | W AA N T | T AH | G OW | HH OW M",
             "The school is next to a park." to "DH AH | (300) EH M | (200) S K UW L | IH Z | N EH K S T | T AH | AH | P AA R K", "We live near the beach." to "W IY | L IH | (200) L IH V | N IY R | DH AH | B IY CH", "My sister works at night." to "M AY | S IH S T ER | W ER K S | (300) AH M | (300) AE T | N AY T",
         )) {
@@ -200,6 +202,29 @@ class TracksTest {
         }
         println("$suspected vowels stood where Portuguese could have put one")
         assertTrue("$suspected", suspected >= 2)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * "Plastic-uh … cup" is how Portuguese ends a word, also before a pause, and it is short. The same "uh" held until the next word comes is somebody
+     * thinking. The first of these was taken for the second for a while: it was heard in people who read aloud, and thought of nothing.
+     */
+    @Test
+    fun aShortVowelBeforeAPauseIsNoHesitation() {
+        val wrong = ArrayList<String>()
+        for ((text, arpa) in listOf(
+            "She kept the gift at home." to "SH IY | K EH P T AH:%d | (300) DH AH | G IH F T | AE T | HH OW M", "I like the plastic cup." to "AY | L AY K | DH AH | P L AE S T IH K AH:%d | (400) K AH P", "We like fresh fish." to "W IY | L AY K | F R EH SH AH:%d | (300) F IH SH",
+            "My dog can swim." to "M AY | D AO G AH:%d | (700) K AE N | S W IH M", "Is the train late?" to "IH Z | DH AH | T R EY N AH:%d | (300) L EY T",
+        )) for ((ms, told) in listOf(60 to true, 80 to true, 120 to true, 260 to false, 320 to false, 500 to false)) {
+            val heard = ArrayList<Int>()
+            val a = Spoken(arpa.format(ms)).judged(text, Spoken.gaps(), witness = object : Witness {
+                override fun slip(i: Int, habit: Habit, ratio: Double, ear: FloatArray?) = Unit
+                override fun vowel(i: Int, before: Boolean, ratio: Double) = Unit
+                override fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) { heard += held }
+            }) as SpeechAssessment.Assessed
+            if (a.words.any { w -> w.sounds.any { it.extraVowel == SoundResult.ExtraVowel.AFTER } } != told) wrong += "$text, $ms ms (heard as $heard): ${if (told) "nothing was said" else "somebody thinks, and is told of a vowel"}"
+            for (h in heard) close("$text, how long it was", ms, h, maxOf(40, ms / 6))
+        }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 

@@ -70,6 +70,8 @@ object Bench {
         val us: List<String>? = null, val uk: List<String>? = null,
         /** Sounds with a support vowel, by their place: "0 BEFORE", "3 AFTER". */
         val added: List<String>? = null,
+        /** Vowels that nobody asked for, whether they are told or not: place, vowel, and in milliseconds how near it was, for how long it was held and how far the next sound was. */
+        val lasts: List<String>? = null,
         /** Which accepted way of saying the word was taken, when it was not the one of the dictionary. */
         val form: String? = null,
         /** The difficulty each sound belongs to by its place, whatever became of it. */
@@ -146,6 +148,7 @@ object Bench {
     private fun judge(item: Item, pcm: FloatArray, post: PhonePosteriors, assessor: PronunciationAssessor, inside: List<Inside> = emptyList(), numbers: Numbers? = null, others: Map<String, PronunciationAssessor> = emptyMap()): Row {
         val slips = HashMap<Int, ArrayList<Triple<Habit, Double, FloatArray?>>>()
         val vowels = HashMap<Pair<Int, Boolean>, Double>()
+        val lasting = HashMap<Int, String>()
         val witness = object : Witness {
             override fun slip(i: Int, habit: Habit, ratio: Double, ear: FloatArray?) {
                 slips.getOrPut(i) { ArrayList() } += Triple(habit, ratio, ear)
@@ -153,6 +156,10 @@ object Bench {
 
             override fun vowel(i: Int, before: Boolean, ratio: Double) {
                 vowels[i to before] = ratio
+            }
+
+            override fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) {
+                lasting[i] = "$vowel $near $held $quiet"
             }
         }
         val pitch = PitchTracker.track(pcm)
@@ -180,7 +187,7 @@ object Bench {
                 },
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
                 asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
-                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, word.form?.name, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
+                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
             )
         }
         val kept = numbers?.let { n ->
@@ -214,7 +221,7 @@ object Bench {
         val items = File(list).readLines().filter { it.isNotBlank() }.map { json.decodeFromString<Item>(it) }
         val done = AtomicInteger()
         File(out).bufferedWriter().use { w ->
-            val pool = Executors.newFixedThreadPool(workers)
+            val pool = Executors.newFixedThreadPool(workers) { Thread(it).apply { isDaemon = true } }  // one recording that fails ends it all, and is told
             val jobs = items.map { item ->
                 pool.submit {
                     val pcm = wav(File(folder, item.wav))

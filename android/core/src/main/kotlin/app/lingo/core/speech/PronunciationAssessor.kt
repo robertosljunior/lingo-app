@@ -101,7 +101,7 @@ class PronunciationAssessor(
             if (other != null && slips[i] == null && (other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal))) max(mark, FINE) else mark
         }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
-        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, spans, post) } }
+        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
         // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
         val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
         val judged = seq.indices.filter { counted[it] }
@@ -284,22 +284,39 @@ class PronunciationAssessor(
     }
 
     /**
-     * Whether the vowel that was added stands right at sound [i], as in "eschool" and "bigui". Between the words of somebody who thinks there may be
-     * one as well: the "uh" that comes a moment later, or that a consonant runs into before a pause, "kept-uh … the". That is no support vowel.
+     * Whether the vowel that was added stands right at sound [i] and is as short as Portuguese makes it: "eschool", "plastic-uh … cup". Somebody who
+     * thinks puts one between two words as well: the "uh" that comes a moment later, or that a consonant runs into and that is held until the next
+     * word comes, "kept-uhhh the". That is no support vowel, and no mistake.
      */
-    private fun attached(i: Int, where: SoundResult.ExtraVowel, spans: List<FrameSpan>, post: PhonePosteriors): Boolean {
-        val s = spans[i].takeIf { !it.isEmpty } ?: return true
+    private fun attached(i: Int, where: SoundResult.ExtraVowel, seq: IntArray, ratios: CtcRatios, post: PhonePosteriors, pitch: PitchTrack, witness: Witness?): Boolean {
         val after = where == SoundResult.ExtraVowel.AFTER
-        val other = if (after) spans.drop(i + 1).firstOrNull { !it.isEmpty } else spans.take(i).lastOrNull { !it.isEmpty }
-        val between = if (after) s.end + 1 until (other?.start ?: post.frames) else (other?.end ?: -1) + 1 until s.start
-        fun vowel(f: Int): Phone? = Phone.entries.filter { it.isVowel }.maxBy { post[f, it.ordinal] }.takeIf { post[f, it.ordinal] > post.blank[f] }
-        val heard = between.filter { vowel(it) != null }.ifEmpty { return true }
-        val near = if (after) heard.first() - s.end else s.start - heard.last()
-        if (near * post.frameMs >= PAUSE_MS) return false
-        if (!after || other == null) return true
-        // The first one, as long as it lasts.
-        val last = heard.zipWithNext().firstOrNull { (a, b) -> (b - a) * post.frameMs >= 100 }?.first ?: heard.last()
-        return (other.start - last) * post.frameMs < PAUSE_MS || vowel(heard.first()) !in thinking
+        val at = if (after) i + 1 else i
+        val vowel = Phone.INSERTABLE[Phone.INSERTABLE.indices.maxBy { ratios.ins(at, it) }]
+        // The sentence once more, with the vowel in its place. Without it a long "uh" passes for the vowel of the word that follows, "the" or "can".
+        val spans = CtcScorer.align(post, IntArray(seq.size + 1) { if (it < at) seq[it] else if (it == at) vowel.ordinal else seq[it - 1] }) ?: return true
+        val own = spans[at]
+        val mine = spans[if (after) i else i + 1]
+        val from = spans.getOrNull(at - 1)?.let { it.end + 1 } ?: 0
+        val until = spans.getOrNull(at + 1)?.start ?: post.frames
+        val near = ((if (after) own.start - mine.end else mine.start - own.end) * post.frameMs).toInt()
+        val held = held(own, from, until, pitch, post.frameMs)
+        witness?.lasts(i, vowel, near, held, ((if (after) until - own.end else own.start - from) * post.frameMs).toInt())
+        return near < PAUSE_MS && held < THINKING_MS
+    }
+
+    /**
+     * For how many milliseconds a sound that was heard at [own] goes on, between the frames [from] and [until]: as long as it is nearly as loud as there.
+     * The network marks a sound for a moment, and not for as long as it lasts.
+     */
+    private fun held(own: FrameSpan, from: Int, until: Int, pitch: PitchTrack, frameMs: Double): Int {
+        // Each loudness is that of 40 ms, and stands for their middle.
+        fun hop(f: Int) = (f * frameMs / PitchTrack.HOP_MS).toInt() - 2
+        val room = maxOf(0, hop(from))..minOf(pitch.size - 1, hop(until))
+        val middle = (hop(own.start)..hop(own.end) + 2).filter { it in room }.maxByOrNull { pitch.db[it] } ?: return 0
+        val least = pitch.db[middle] - FADES_DB
+        val first = (middle downTo room.first).takeWhile { pitch.db[it] >= least }.last()
+        val last = (middle..room.last).takeWhile { pitch.db[it] >= least }.last()
+        return maxOf(0, ((last - first + 1) * PitchTrack.HOP_MS).toInt() - 40)
     }
 
     /** @param going the same speech without the pauses in which somebody had only stopped */
@@ -328,9 +345,13 @@ class PronunciationAssessor(
         /** What a support vowel leaves of the sound it leans on, when the word is marked. */
         private const val EXTRA_VOWEL = 0.8
         internal const val HARDER = 1.5
+        /** The vowel that Portuguese puts in is short. From here on it is somebody thinking. */
+        private const val THINKING_MS = 200
+
+        /** A vowel is over when it is this much softer than it was. */
+        private const val FADES_DB = 12f
+
         /** Sounds that end where a support vowel would begin. */
-        /** What "uh" and "eh" are made of. The vowel that Portuguese puts in is that of "see" or of "sit". */
-        private val thinking = setOf(Phone.AH, Phone.EH, Phone.ER, Phone.AA, Phone.AE)
         private val gliding = setOf(Phone.IY, Phone.IH, Phone.EY, Phone.AY, Phone.OY, Phone.EH)
         private const val VARIANT_COST = 0.4
 
