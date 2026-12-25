@@ -50,6 +50,9 @@ interface Witness {
 
     /** A vowel that nobody asked for at sound [i]: which one, how far from that sound it began, for how long it was held, and how far it was to the sound on its other side; in milliseconds. */
     fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) = Unit
+
+    /** How word [w] would do if it had been read letter by letter, see [Misreadings]: how much better that explains the recording, and what the second ear heard at the sound that gives it away. */
+    fun read(w: Int, how: Misread, right: List<Phone>, gain: Double, ear: FloatArray) = Unit
 }
 
 /**

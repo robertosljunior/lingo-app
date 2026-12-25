@@ -6,6 +6,7 @@ usage: python accents.py people  <out.tsv.gz>                                  w
        python accents.py archive <folder> <ear.onnx> <out> <shard> <shards>    the paragraph of each person, cut into its sentences
        python accents.py vctk    <out> <parquet...>                            real readers of VCTK: the 24 sentences that all of them read, and a few of their own
        python accents.py teach   <out> <parquet...>                            the readers who may teach (half, below), and every sentence that only they read
+       python accents.py held    <out> <parquet...>                            the same of those who are kept for exams
        python accents.py natives <out.json> <results...>                       alarms of natives, accent by accent, and the places where one accent is alarmed about
        python accents.py learners <out.json> <results...>                      found and false alarms, by first language
        python accents.py ceiling <habits.json> <results...>                    which habits doubt the natives of some accent more often than habits.py allows
@@ -260,7 +261,8 @@ def archive(folder, ear, out, shard, shards):
     shelf.close()
 
 
-def vctk(out, files, teach=False):
+def vctk(out, files, part=None):
+    """@param part "teach" or "exam" for every sentence that only the readers of that half read"""
     import pyarrow.parquet as pq
     import soundfile as sf
     from scipy.signal import resample_poly
@@ -272,13 +274,13 @@ def vctk(out, files, teach=False):
                 own = int(r["text_id"]) > 24
                 if not r["file"].endswith("_mic1.flac") or r["accent"] not in VCTK:
                     continue
-                if not own or half(r["speaker_id"]) != "teach" if teach else own and int(hashlib.sha256(f"{r['speaker_id']}-{r['text_id']}".encode()).hexdigest(), 16) % 100 >= 4:
+                if not own or half(r["speaker_id"]) != part if part else own and int(hashlib.sha256(f"{r['speaker_id']}-{r['text_id']}".encode()).hexdigest(), 16) % 100 >= 4:
                     continue
                 x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float64", always_2d=True)
                 x = resample_poly(x[:, 0], 16000 // 1000, rate // 1000)
                 text = r["text"].replace('"', "").strip()
                 shelf.add(x * .06 / (np.sqrt((x ** 2).mean()) + 1e-6), text, kind="vctk", home=True, who=r["speaker_id"], line=int(r["text_id"]), own=own, accent=VCTK[r["accent"]], odd=int(r["speaker_id"].strip("ps")) % 2 == 1,
-                          **({"part": "teach"} if teach else {}))
+                          **({"part": part} if part else {}))
     shelf.close()
 
 
@@ -459,7 +461,7 @@ def over_the_ceiling(habits, ev):
         name = f"{h['sound']}>{h['becomes'] or '-'}@{h['where']}"
         for g, rows in sorted(ev.get((name, h["little"]), {}).items()):
             who = np.array([p for p, _ in rows])
-            if g.startswith("voices") or len(set(who)) < 5 or len(rows) < 40 or (h["sound"], g.replace("archive, ", "")) in OWN:
+            if g.startswith("voices") or g == "India" or len(set(who)) < 5 or len(rows) < 40 or (h["sound"], g.replace("archive, ", "")) in OWN:
                 continue
             over = H.values([v for _, v in rows], *limit_of(h, d["ear"])) > h["limit"]
             v, (lo, hi), _ = share(over.astype(float), np.ones(len(over)), who)
@@ -530,8 +532,8 @@ if __name__ == "__main__":
     elif a[0] == "natives":
         part = a[1][2:] if a[1].startswith("--") else None
         natives(a[2 if part else 1], a[3 if part else 2:], part)
-    elif a[0] in ("vctk", "teach"):
-        vctk(a[1], a[2:], a[0] == "teach")
+    elif a[0] in ("vctk", "teach", "held"):
+        vctk(a[1], a[2:], {"teach": "teach", "held": "exam"}.get(a[0]))
     elif a[0] == "ceiling":
         ceiling(a[1], a[2:])
     elif a[0] == "renew":

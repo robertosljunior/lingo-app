@@ -17,6 +17,8 @@ import app.lingo.core.speech.InnerHead
 import app.lingo.core.speech.Inside
 import app.lingo.core.speech.Linking
 import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.Misread
+import app.lingo.core.speech.Misreadings
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.PhonePosteriors
 import app.lingo.core.speech.PitchTracker
@@ -85,6 +87,8 @@ object Bench {
         val kin: List<String> = emptyList(),
         /** Where it could touch the word before it: whether it did. Null where the app says nothing. */
         val link: String? = null,
+        /** How it would do read letter by letter: trap, sound, how much better that explains the recording, and what the second ear gave to that sound and to what should be there. */
+        val read: List<String>? = null,
     )
 
     @Serializable
@@ -161,6 +165,7 @@ object Bench {
         val slips = HashMap<Int, ArrayList<Triple<Habit, Double, FloatArray?>>>()
         val vowels = HashMap<Pair<Int, Boolean>, Double>()
         val lasting = HashMap<Int, String>()
+        val reading = HashMap<Int, ArrayList<String>>()
         val witness = object : Witness {
             override fun slip(i: Int, habit: Habit, ratio: Double, ear: FloatArray?) {
                 slips.getOrPut(i) { ArrayList() } += Triple(habit, ratio, ear)
@@ -172,6 +177,10 @@ object Bench {
 
             override fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) {
                 lasting[i] = "$vowel $near $held $quiet"
+            }
+
+            override fun read(w: Int, how: Misread, right: List<Phone>, gain: Double, ear: FloatArray) {
+                reading.getOrPut(w) { ArrayList() } += "${how.trap.replace(' ', '_')} ${how.sound} ${r3(maxOf(gain, -99.0))} ${r3(ear[how.sound.ordinal].toDouble())} ${r3(how.instead(right).maxOf { ear[it.ordinal] }.toDouble())}"
             }
         }
         val pitch = PitchTracker.track(pcm)
@@ -200,7 +209,7 @@ object Bench {
                 },
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
                 asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
-                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, at.mapNotNull { i -> other?.get(i)?.let { "${i - start} ${if (it) "marked" else "fine"}" } }.ifEmpty { null }, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name,
+                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, at.mapNotNull { i -> other?.get(i)?.let { "${i - start} ${if (it) "marked" else "fine"}" } }.ifEmpty { null }, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name, reading[w],
             )
         }
         val second = head?.marks(a, inside)
@@ -228,7 +237,8 @@ object Bench {
         val linking = Linking(checkNotNull(TestData.links), TestData.asset("links.json").readText())
         val calibration = Calibration.parse(TestData.asset("calibration.json").readText())
         val rules = Habits.parse(File(habits).readText())
-        val assessor = PronunciationAssessor(TestData.lexicon, calibration, rules, "bench", linking, TestData.homographs)
+        val misreadings = Misreadings(TestData.asset("misread.txt").readLines().asSequence(), TestData.asset("misread.json").readText())
+        val assessor = PronunciationAssessor(TestData.lexicon, calibration, rules, "bench", linking, TestData.homographs, misreadings = misreadings)
         val others = if (System.getProperty("lingo.pauses") == null) emptyMap() else mapOf("none" to emptySet(), "ideas" to setOf(Breaths.Stop.IDEA), "all" to Breaths.Stop.entries.toSet())
             .mapValues { (_, f) -> PronunciationAssessor(TestData.lexicon, calibration, rules, "bench", null, TestData.homographs, f) }
         checkNotNull(TestData.ear)

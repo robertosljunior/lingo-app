@@ -1,0 +1,114 @@
+# Does the app hear that a word was read letter by letter, "walk" with its L? Here the limits are set, by voices that misread one word on purpose and by natives
+# who misread nothing. The rules stand in tools/lab/misread.py; whether it holds for others is asked once, in android-lab-misread-check.yml.
+# The learners of L2-ARCTIC and EpaDB (CC BY-NC 4.0) set nothing: afterwards one looks what would have been said to them.
+name: Android lab · read letter by letter
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-misread.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-misread-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VCTK: https://huggingface.co/datasets/sanchit-gandhi/vctk
+  AT: 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de
+  ARCTIC: https://huggingface.co/datasets/chikingsley/l2-arctic-manual-v5.0-16k/resolve/b7261545bc4e4a02910e9c85c659eb866e00db7a/data
+  EPA: c697e2994d227e8fd7d48bc014e12777a0292424
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  hear:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { part: [voices-0, voices-1, voices-2, voices-3, readers-0, readers-1, readers-2, readers-3, readers-4, readers-5, readers-6, readers-7, readers-8, natives-0, natives-1, natives-2, arctic-train, arctic-validation, arctic-test, epa-train, epa-test] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      # Fetched and checked by android-lab-marked.yml: the mirrors are not asked again.
+      - if: startsWith(matrix.part, 'natives')
+        uses: actions/cache/restore@v4
+        with: { path: speech, key: inner-speech-1, fail-on-cache-miss: true }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime soundfile scipy numpy pyarrow
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          H="heard/$PART"; mkdir -p "$H"
+          kind=${PART%-*}; n=${PART##*-}
+          case $kind in
+            voices)
+              curl -fsSL --retry 5 "$TTS/vits-piper-en_US-libritts_r-medium.tar.bz2" | tar -xj
+              python $LAB/misread.py voices vits-piper-en_US-libritts_r-medium $A/lexicon.bin $A/sentences.bin $A/misread.txt "$H" fit $n 4 ;;
+            readers)
+              mkdir parts
+              curl -fsSL --retry 5 "https://huggingface.co/api/datasets/${VCTK##*/datasets/}/tree/$AT/data" | python -c "import json,sys; print('\n'.join(sorted(f['path'] for f in json.load(sys.stdin))[$n::9]))" > names.txt
+              while read -r f; do curl -fsSL --retry 5 -o "parts/${f##*/}" "$VCTK/resolve/$AT/$f"; done < names.txt
+              python $LAB/accents.py teach "$H" parts/*.parquet
+              rm -r parts ;;
+            natives)
+              mkdir libri && tar -xf speech/natives.tar -C libri
+              python $LAB/habits.py natives libri $A/lexicon.bin "$H" 2620 $n 3 ;;
+            arctic)
+              curl -fsSL --retry 5 -o marked.parquet "$ARCTIC/$n-00000-of-00001.parquet"
+              python $LAB/marked.py l2arctic "$H" $A/lexicon.bin marked.parquet ;;
+            epa)
+              git clone -q https://github.com/donggangj/EpaDB.git epadb && git -C epadb checkout -q "$EPA"
+              python $LAB/marked.py epadb "$H" $A/lexicon.bin epadb "$n"
+              rm -rf epadb ;;
+          esac
+          java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "$H/list.jsonl" "$H/heard.jsonl"
+          rm "$H"/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "read-${{ matrix.part }}", path: heard, retention-days: 30 }
+
+  decide:
+    needs: hear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "read-*", path: heard, merge-multiple: true }
+      - shell: bash -eo pipefail {0}
+        run: |
+          pip install -q numpy
+          mkdir report
+          python $LAB/misread.py decide report/misread.json heard/voices-* heard/readers-* heard/natives-* | tee report/decide.txt
+          python $LAB/misread.py marked report/misread.json heard/arctic-* heard/epa-* | tee report/marked.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: misread-report, path: report }

@@ -62,6 +62,8 @@ data class WordResult(
     val touch: Touch? = null,
     /** Which accepted way of saying it was heard, when it was not the one of the dictionary: linked, reduced, weak... */
     val form: Variant.Origin? = null,
+    /** It was read letter by letter, "walk" with its L, see [Misreadings]. */
+    val readAs: ReadAsWritten? = null,
 ) {
     /**
      * The same word on the normal ruler. What the app remembers about a learner always comes from it:

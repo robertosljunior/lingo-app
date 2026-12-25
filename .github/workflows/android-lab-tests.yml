@@ -15,6 +15,7 @@ on:
       - "android/tools/lab/marked.py"
       - "android/tools/lab/taught.py"
       - "android/tools/lab/accents.py"
+      - "android/tools/lab/misread.py"
       - "android/tools/lab/thinking.py"
       - "android/tools/lab/data/speech_sources.json"
       - "android/tools/lab/data/reserved.txt.gz"
@@ -45,6 +46,10 @@ jobs:
           pip install -q numpy onnx onnxruntime onnxscript
       - name: What is a mistake and what only an accent
         run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_marked.py'
+      - name: Every accent under the same ceiling
+        run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_accents.py'
+      - name: Read letter by letter
+        run: python -W ignore::ResourceWarning -m unittest discover -v -s android/tools/lab/tests -p 'test_misread.py'
       - name: Where somebody thinks
         run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_thinking.py'
       - name: The experiment finds what is there, and nothing else

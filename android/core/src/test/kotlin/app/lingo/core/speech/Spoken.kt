@@ -75,13 +75,13 @@ class Spoken(script: String, /** Milliseconds of a sound together with what foll
         }
     }
 
-    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null, second: Spoken = this): SpeechAssessment = assessed(text, links, child, accent, witness, second).result
+    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null, second: Spoken = this, misreadings: Misreadings? = null): SpeechAssessment = assessed(text, links, child, accent, witness, second, misreadings).result
 
     /** @param second what the second ear hears, when it is something else: the first one knows how words are written, and hears what it expects */
-    fun assessed(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null, second: Spoken = this): AssessedSpeech {
+    fun assessed(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null, second: Spoken = this, misreadings: Misreadings? = null): AssessedSpeech {
         require(second.frames == frames) { "both ears hear the same recording: $frames and ${second.frames}" }
         val linking = links?.let { Linking(it, TestData.asset("links.json").readText()) }
-        val judge = PronunciationAssessor(TestData.lexicon, calibration, habits, "test", linking, TestData.homographs)
+        val judge = PronunciationAssessor(TestData.lexicon, calibration, habits, "test", linking, TestData.homographs, misreadings = misreadings)
         return judge.assess(text, second.pcm, posteriors, ear = ear, isChild = child, accent = accent, witness = witness)
     }
 

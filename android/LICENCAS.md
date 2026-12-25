@@ -42,7 +42,8 @@
 Na hora de medir, e só nela, também foram usados: Gemma 4 E4B (leu as frases do banco), UTMOS (naturalidade das vozes),
 ECAPA do SpeechBrain (sotaque e semelhança entre vozes), um modelo de idade da audEERING (CC BY-NC-SA, por isso só no
 laboratório), o CLAP da LAION (que som é este), as reuniões do AMI Meeting Corpus (quanto dura um “uh”, CC BY 4.0) e o Speech Accent Archive (brasileiros de verdade, CC BY-NC-SA 4.0: só
-como prova, nunca para treinar). Nada disso vai no app.
+como prova, nunca para treinar). Leitores do VCTK (CC BY 4.0) dizem até onde vai o sotaque de um nativo. O L2-ARCTIC e o
+EpaDB (alunos com cada som marcado, CC BY-NC 4.0) só ensinam no laboratório: nenhuma rede do app aprendeu com eles. Nada disso vai no app.
 
 O pacote `arctic` traz outros falantes, alguns sem licença declarada. O app só usa o `ksp`.
 
