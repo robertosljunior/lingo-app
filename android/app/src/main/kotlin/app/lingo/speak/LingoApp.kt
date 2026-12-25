@@ -69,7 +69,10 @@ class Kit(val app: Application) {
         Voices.ability(person).engine, Engine.PHONON.takeIf { newVoices.value && person in Timbre.CAST && store.ready(Engines.NEW_VOICES) }, Engine.QWEN.takeIf { qwenFor.value.isNotEmpty() && person in Qwens.CAST },
     )
     val saying = Saying(app, knowledge, ::heardWith)
-    val study = Study(dao, settings, knowledge, recordings, together)
+
+    /** What time it is for whoever studies. Tests bring their own. */
+    @Volatile var clock: () -> Long = System::currentTimeMillis
+    val study = Study(dao, settings, knowledge, recordings, together) { clock() }
 
     init {
         // Another choice, or files that have just come: what was made with the old voices is not played again.

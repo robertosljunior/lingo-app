@@ -108,11 +108,11 @@ val kit: Kit get() = ApplicationProvider.getApplicationContext<LingoApp>().kit
 suspend fun newProfile(name: String = "Ana", child: Boolean = false, level: Double = 2.5): Profile =
     Profile(name = name, isChild = child, level = level, createdAt = 1).let { p -> p.copy(id = kit.dao.insert(p)) }.also { kit.settings.setCurrentProfile(it.id) }
 
-/** As on a phone where everything was fetched: the files are not here, and nobody opens them. */
-fun everythingIsHere() {
+/** As on a phone where everything was fetched, and the packs [more] too: the files are not here, and nobody opens them. */
+fun everythingIsHere(vararg more: String) {
     val states = ModelStore::class.java.getDeclaredField("states").apply { isAccessible = true }
     @Suppress("UNCHECKED_CAST")
-    (states.get(kit.store) as MutableStateFlow<Map<String, PackState>>).value = kit.store.catalog.packs.associate { it.id to if (it.required) PackState.Ready else PackState.Missing }
+    (states.get(kit.store) as MutableStateFlow<Map<String, PackState>>).value = kit.store.catalog.packs.associate { it.id to if (it.required || it.id in more) PackState.Ready else PackState.Missing }
 }
 
 fun allowMicrophone() = shadowOf(ApplicationProvider.getApplicationContext<LingoApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO)

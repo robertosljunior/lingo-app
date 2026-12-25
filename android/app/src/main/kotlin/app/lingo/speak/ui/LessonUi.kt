@@ -75,6 +75,7 @@ import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.EvidenceMaker
 import app.lingo.core.learning.KeyWord
 import app.lingo.core.learning.LearningModule
+import app.lingo.core.learning.LessonEnd
 import app.lingo.core.learning.LessonFlow
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Step
@@ -138,7 +139,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     val scope = rememberCoroutineScope()
     val booth = remember { Booth(kit, p) }
     val flow = remember { LessonFlow(m, kit.knowledge.connected, from = from) }
-    val began = remember { System.currentTimeMillis() }
+    val began = remember { kit.clock() }
     val teacher = remember { teacherOf(p) }
     val evidence = remember { ArrayList<Evidence>() }
     val scores = remember { ArrayList<Int>() }
@@ -185,7 +186,7 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
         }
         val s = step
         if (s == null) {
-            LessonDone(m, scores, points) { nav.back() }
+            LessonDone(m, scores, points, remember { LessonEnd(flow.owed.toList(), flow.unheard.size) }) { nav.back() }
             return@Column
         }
         AnimatedContent(count to s, Modifier.weight(1f), transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(120)) }, label = "step") { (_, now) ->
@@ -203,13 +204,18 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
     }
 }
 
+/** How it went, and what comes back, sentence by sentence. The button stays below, also when the letters are large. */
 @Composable
-private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, onClose: () -> Unit) {
-    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-        ScoreRing(scores.takeIf { it.isNotEmpty() }?.average()?.toInt(), size = 168.dp)
-        Text(m.title, style = T.title, color = L.c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
-        Text("O que ainda escapou volta outro dia, em frases novas.", style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
-        BigButton(if (points == null) "Guardando…" else "Fechar  (+$points)", Modifier.fillMaxWidth(), enabled = points != null, onClick = onClose)
+private fun LessonDone(m: LearningModule, scores: List<Int>, points: Int?, end: LessonEnd, onClose: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center, Alignment.CenterHorizontally) {
+            ScoreRing(scores.takeIf { it.isNotEmpty() }?.average()?.toInt(), size = 168.dp)
+            Text(m.title, style = T.title, color = L.c.ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
+            Text(end.line, style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            if (end.back.isNotEmpty()) Panel(Modifier.padding(top = 12.dp), pad = 16.dp) { end.back.forEachIndexed { i, s -> Text("“$s”", style = T.strong, modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp)) } }
+            end.note?.let { Text(it, style = T.body, color = L.c.soft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp)) }
+        }
+        BigButton(if (points == null) "Guardando…" else "Fechar  (+$points)", Modifier.fillMaxWidth().padding(vertical = 14.dp), enabled = points != null, onClick = onClose)
     }
 }
 
@@ -281,7 +287,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     }
     /** What all the tries at this step say together: the sounds of each one, and whether the form asked for was found. */
     fun evidence(): List<Evidence> {
-        val now = System.currentTimeMillis()
+        val now = kit.clock()
         val keys = takes.mapIndexed { i, t -> EvidenceMaker.fromKey(m.skillId, t.key, t.heard, s.text, setting, now, confirmed && i == takes.lastIndex) }
         return EvidenceMaker.occasion(takes.map { booth.evidence(it, setting) }.filter { it.isNotEmpty() }) + EvidenceMaker.occasion(keys.filter { it.isNotEmpty() })
     }
@@ -386,7 +392,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
         when (s.kind) {
             StepKind.LEARN -> BigButton("Entendi", Modifier.fillMaxWidth().padding(vertical = 14.dp)) { go(StepResult(), emptyList()) }
             StepKind.LISTEN_PICK -> BigButton("Continuar", Modifier.fillMaxWidth().padding(vertical = 14.dp), enabled = picked != null) {
-                go(StepResult(), listOf(Evidence(m.skillId, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, System.currentTimeMillis(), sentence = s.answer)))
+                go(StepResult(), listOf(Evidence(m.skillId, if (picked == s.answer) 1.0 else 0.0, 0.4, Setting.LISTENING, kit.clock(), sentence = s.answer)))
             }
             StepKind.MINI_CALL -> Column(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(8.dp)) {
                 BigButton("Ligar agora", Modifier.fillMaxWidth(), Icons.Call, onClick = onCall)
@@ -394,7 +400,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             }
             else -> SayBar(state, hearing.level, take != null, problem, onMic = ::listen, onNext = {
                 val t = takes.lastOrNull()
-                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, read = hidden && (gaveUp || told != null && (told.score ?: 0) < LessonFlow.CLOSE)), evidence())
+                if (t == null) go(StepResult(skipped = true), emptyList()) else go(StepResult(t.score, t.weak, t.grammar?.model, t.heard, key = t.key, apart = t.links(kit.knowledge.connected)?.apart.orEmpty().map { it.first to it.second }, read = hidden && (gaveUp || told != null && (told.score ?: 0) < LessonFlow.CLOSE), other = t.score == null && t.tells), evidence())
             })
         }
     }

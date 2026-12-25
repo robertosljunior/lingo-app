@@ -292,7 +292,7 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
-        val at = System.currentTimeMillis()
+        val at = kit.clock()
         return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty() +
             t.links(kit.knowledge.connected)?.let { EvidenceMaker.fromLinks(it, t.assessed!!.text, setting, at) }.orEmpty()
     }
