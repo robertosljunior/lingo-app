@@ -39,7 +39,7 @@ jobs:
       - if: steps.again.outputs.cache-hit != 'true'
         run: |
           pip install -q numpy scipy
-          python $LAB/accents.py fetch people 5
+          python $LAB/accents.py fetch people
           PYTHONIOENCODING=utf8 python $LAB/accents.py letters people
           du -sh people
       - if: steps.again.outputs.cache-hit != 'true'

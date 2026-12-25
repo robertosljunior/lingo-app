@@ -1,7 +1,7 @@
 """Does the judge of the sounds treat every accent of natives alike, and what does it find in people of other first languages? An exam: nothing is taught here.
 
 usage: python accents.py people  <out.tsv.gz>                                  who is in the Speech Accent Archive, with the address and the hash of each file. Asks api.osf.io
-       python accents.py fetch   <folder> [<threads>]                          their recordings and transcriptions, 0.8 GB; whatever is there already stays
+       python accents.py fetch   <folder>                                      their recordings and transcriptions, 0.8 GB
        python accents.py letters <folder with transcriptions>                  can every transcription be read? Ends with 1 when one cannot
        python accents.py archive <folder> <ear.onnx> <out> <shard> <shards>    the paragraph of each person, cut into its sentences
        python accents.py vctk    <out> <parquet...>                            real readers of VCTK: the 24 sentences that all of them read, and a few of their own
@@ -28,10 +28,10 @@ The rules, written before the first result
 from __future__ import annotations
 
 import collections
-import concurrent.futures
 import gzip
 import hashlib
 import html
+import http.client
 import io
 import json
 import os
@@ -52,6 +52,7 @@ import judge as J  # noqa: E402
 
 PEOPLE = os.path.join(HERE, "data", "accents.tsv.gz")
 OSF = "https://api.osf.io/v2/nodes/yh23d/files/osfstorage/"
+FOLDERS = {"mp3_files": "698a8f0a9a43a780c6c72b76", "transcription_texts": "6a7dfe089137a29d1100226a"}
 AGENT = {"User-Agent": "python-urllib"}
 UK = {"scotland": "Scotland", "wales": "Wales", "northern ireland": "Northern Ireland"}
 COUNTRY = {"usa": "United States", "uk": "England", "australia": "Australia", "canada": "Canada", "ireland": "Ireland", "new zealand": "New Zealand", "south africa": "South Africa", "india": "India",
@@ -136,28 +137,37 @@ def odd(name):
     return int(re.search(r"\d+$", name).group()) % 2 == 1 and name not in {l.split()[0] for l in B.FILES.split("\n")}
 
 
-def fetch(folder, threads=6):
+def fetch(folder):
+    """Both folders of the archive as they are, in one request each: whoever asks for 3,000 files one by one is sent away, and rightly so."""
     os.makedirs(folder, exist_ok=True)
-    jobs = [(p.name + end, at, code) for p in everybody() for end, at, code in ((".txt", p.txt, p.txt_code), (".mp3", p.mp3, p.mp3_code)) if at != "-"]
-
-    def one(job):
-        name, at, code = job
-        path = os.path.join(folder, name)
-        same = lambda b: hashlib.sha256(b).hexdigest()[:16] == code  # noqa: E731
-        if os.path.exists(path) and same(open(path, "rb").read()):
-            return None
-        b = ask(f"https://osf.io/download/{at}/", raw=True)
-        with open(path + ".part", "wb") as f:
-            f.write(b)
-        os.replace(path + ".part", path)
-        return None if same(b) else name
-    with concurrent.futures.ThreadPoolExecutor(threads) as pool:
-        other = []
-        for n, r in enumerate(pool.map(one, jobs), 1):
-            other += [r] if r else []
-            if n % 200 == 0:
-                print(n, "of", len(jobs), "files", flush=True)
-    print(len(jobs), "files; not the ones of the list:", other or "none")
+    who = everybody()
+    for end, at, code in ((".txt", FOLDERS["transcription_texts"], lambda p: p.txt_code), (".mp3", FOLDERS["mp3_files"], lambda p: p.mp3_code)):
+        want = {p.name: code(p) for p in who if code(p) != "-"}
+        have = lambda n: os.path.exists(os.path.join(folder, n + end))  # noqa: E731
+        whole = os.path.join(folder, "whole.zip")
+        for n in range(4):
+            if all(map(have, want)):
+                break
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"https://files.osf.io/v1/resources/yh23d/providers/osfstorage/{at}/?zip=", headers=AGENT), timeout=900) as r, open(whole, "wb") as f:
+                    while b := r.read(1 << 20):
+                        f.write(b)
+                with zipfile.ZipFile(whole) as z:
+                    for i in z.infolist():
+                        name = os.path.basename(i.filename)
+                        if name.endswith(end) and name[:-len(end)].strip() in want:
+                            with open(os.path.join(folder, name[:-len(end)].strip() + end), "wb") as f:
+                                f.write(z.read(i))
+            except (OSError, http.client.HTTPException, zipfile.BadZipFile) as e:
+                print("once more:", e, flush=True)
+                time.sleep(60 * 2 ** n)
+        if os.path.exists(whole):
+            os.remove(whole)
+        gone = [n for n in want if not have(n)]
+        other = [n for n, c in want.items() if have(n) and hashlib.sha256(open(os.path.join(folder, n + end), "rb").read()).hexdigest()[:16] != c]
+        print(f"{len(want)} files {end}; missing: {gone or 'none'}; not the ones of the list: {other or 'none'}", flush=True)
+        if gone:
+            raise SystemExit(1)
 
 
 # ---------------------------------------------------------------------------------- recordings
@@ -394,4 +404,4 @@ if __name__ == "__main__":
     elif a[0] == "learners":
         learners(a[1], a[2:])
     else:
-        {"people": people, "fetch": lambda f, t="6": fetch(f, int(t)), "letters": letters}[a[0]](*a[1:])
+        {"people": people, "fetch": fetch, "letters": letters}[a[0]](*a[1:])
