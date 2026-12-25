@@ -1,6 +1,6 @@
 {
- "judge": "0.5.0-beta com as trilhas da P1-05, a fala ligada e os sotaques (C1)",
- "commit": "c6cd7e9c193f1c6cb1ed56c75207176523ccf736",
+ "judge": "0.5.0-beta com as trilhas da P1-05, a fala ligada, os sotaques e a leitura pela escrita (C1, C3)",
+ "commit": "2ccb0cde040c382772081d9de7a62006d56687b6",
  "phonetic network": {
   "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
   "bytes": 355019830,
@@ -25,7 +25,7 @@
   "android/core/src/main/kotlin/app/lingo/core/speech/Calibration.kt": "a8858ea9079e32732d053994d5e49bdf9eec26703d27cbb2067cbb19c75cad83",
   "android/core/src/main/kotlin/app/lingo/core/speech/ConnectedSpeech.kt": "dfe7b860cbb9bf4c51d27cc9f7bc7c6aaa4c3e96eeb76cd5f4f638c3769bab4d",
   "android/core/src/main/kotlin/app/lingo/core/speech/CtcScorer.kt": "bb90819e7b0e2823651205c69e6ec92b9c88dfc96b5642c78c527ad99a98ed91",
-  "android/core/src/main/kotlin/app/lingo/core/speech/Habits.kt": "51d4cd3acc06f7389134f636fe6ca3345eee77546739a5388eb468d192d466cd",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Habits.kt": "dc6fc0439e7b28df4fc30d4f89e525b48ad40a7021cd51ca4837e2aae5315117",
   "android/core/src/main/kotlin/app/lingo/core/speech/Homographs.kt": "761858de363922738771377794b60634395b34f3c7d9285842f00f2d657aab67",
   "android/core/src/main/kotlin/app/lingo/core/speech/LetterToSound.kt": "7ef43473ccc79a85d15bd6c77ac1cf06830f7a9810a4abc2e557c16b6822881e",
   "android/core/src/main/kotlin/app/lingo/core/speech/Lexicon.kt": "f842f995ac29b18c19d1fefe6badcb01879ebe5991236ebbfbb689a549778f2a",
@@ -35,21 +35,21 @@
   "android/core/src/main/kotlin/app/lingo/core/speech/Phone.kt": "349af0dcc48fcd8cce06d515d3a1994d65d4e801354862bb32f96e14276fb61b",
   "android/core/src/main/kotlin/app/lingo/core/speech/PitchTracker.kt": "b66db12f0b74026f6dfef291d397e63bc00d33cd021ce46770029347659579cd",
   "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "a40f12aa214f5cf0518aa47328b085f18f8ba82ad71ade4b1b6a1a6d81db4355",
-  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "8261b54b7d6ae96ee59ffefbc6b88606420f23da761a803f5c9f7c4f8641c445",
+  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "ec9ee9d2ba2196068093c5ae3e1bb8e5e6ea1687a1daac4c59ef0caef4d013f7",
   "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt": "80d4484eae2286d586c993cd64453ff252db46d1cc3f8a961e632f3600f4a3fc",
   "android/core/src/main/kotlin/app/lingo/core/speech/ScoringFeatures.kt": "c531dbfb2a4ae74b45292a950f4e30ff31f5d1850fb64b1384cd2a24cf01c5df",
   "android/core/src/main/kotlin/app/lingo/core/speech/ShipAndSheep.kt": "bf3fff6cef4bde036bd15fc7f0d41d4d8fe86a173e0a3c302c423a09fc768b5b",
-  "android/core/src/main/kotlin/app/lingo/core/speech/SpeechAssessment.kt": "583162562d5700cb2941c8efd087e329805d1aaa494c3af23dd9d36cc2fb3c8c",
+  "android/core/src/main/kotlin/app/lingo/core/speech/SpeechAssessment.kt": "ba3a9c644d9420245ad5bd9f45faef92407951479d15c737e94b28094aa25c6c",
   "android/core/src/main/kotlin/app/lingo/core/speech/SpokenText.kt": "c8c6fd68f31fe40d8223951fee0fa351b7c128f766082597640bbd533c8c602f",
   "android/core/src/main/kotlin/app/lingo/core/speech/Tongue.kt": "5de27327311982198d6c521a33ef29fd5d1caa67b2ecc0f3e2ac31c0199b3da1",
   "android/core/src/main/kotlin/app/lingo/core/learning/SoundDiagnosis.kt": "1ebcd3bc9debb213fc9d887ae0842c5f3ecbe811da937baccc0cbbec73ad0eaf",
-  "android/core/src/main/kotlin/app/lingo/core/learning/Skill.kt": "ce62f27f1feb9faa8e5b4e149c69e8d341662d54cf37299b787868b264fad8b5"
+  "android/core/src/main/kotlin/app/lingo/core/learning/Skill.kt": "0bf9c9a5b8e00c0dd0a8a4136db7e24d4670643a5de743ac92c2984b8db5d430"
  },
  "exam": {
   "android/tools/lab/brazilians.py": "6cc595589c1f56089d6ef64ce43b406b065f6cdd71a971d969a5e3dbc8f1b9be",
   "android/tools/lab/ctc_gop.py": "2837ba53b6ca76e9c6ac1bc01357756039057252cfd194854666aa9064f43776",
   "android/tools/lab/habits.py": "76d5cf8ea2ba22d65ec1de8a0faf43bf29b3c3f965430d031f1c0ff21b1f2fed",
-  "android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt": "78efc75d6db953ee082c11a98f322549b28d60ddab5a26c242984a38d6ae1ef5"
+  "android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt": "fbfa66d15c3ace8bf7679e87f0f3fb79103376ffc71b0671c4113683e3acba49"
  },
  "exams": {
   "learners": "speechocean762, test half: 2500 sentences of 125 people. https://www.openslr.org/101, sha256 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5, CC BY 4.0",
