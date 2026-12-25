@@ -41,14 +41,14 @@ object SpokenAnswer {
     }
 
     /**
-     * What was said without the sounds of somebody who looks for a word, and without a beginning said twice, "I want, I want to go": they make
-     * no other sentence of it. What the sentence itself has twice stays.
+     * What was said without the sounds of somebody who looks for a word, and without what was said twice in a row, "I want, I want to go", be it
+     * the whole sentence: that makes no other sentence of it. What the sentence itself has twice stays.
      */
     private fun meant(heard: List<String>, said: List<String>): List<String> {
         val low = said.map { it.lowercase() }
         fun twice(w: List<String>) = (0..low.size - 2 * w.size).any { low.subList(it, it + w.size) == w && low.subList(it + w.size, it + 2 * w.size) == w }
         val out = heard.filterTo(ArrayList()) { !Hesitation.isOne(it) || it.lowercase() in low }
-        for (n in 3 downTo 1) {
+        for (n in out.size / 2 downTo 1) {
             var i = 0
             while (i + 2 * n <= out.size) {
                 val w = out.subList(i, i + n).map { it.lowercase() }

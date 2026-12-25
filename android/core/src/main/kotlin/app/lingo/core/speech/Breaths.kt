@@ -13,13 +13,16 @@ object Breaths {
     private val sometimes = "and or so then that who which where before after since than".split(' ').toSet()
     private val somebody = "i you he she it we they there i'm you're he's she's it's we're they're i'll you'll he'll she'll we'll they'll i've you've we've they've i'd you'd he'd she'd we'd they'd".split(' ').toSet()
 
+    /** "Even if", "as if" and "what if" are one word in all but writing. */
+    private val bound = setOf("even", "as", "what", "only")
+
     /** Fewer words than this on one side are no idea of their own. */
     private const val LEAST = 3
 
     /** Indexes of the words after which a pause is natural although nothing is written there. */
     fun of(words: List<String>): Set<Int> {
         val w = words.map(ConnectedSpeech::plain)
-        return (LEAST - 1 until w.size - LEAST).filter { i -> w[i + 1] in always || w[i + 1] in sometimes && w.getOrNull(i + 2) in somebody }.toSet()
+        return (LEAST - 1 until w.size - LEAST).filter { i -> w[i + 1] in always && w[i] !in bound || w[i + 1] in sometimes && w.getOrNull(i + 2) in somebody }.toSet()
     }
 
     // What the app shows as a place to breathe is one thing, and what it holds against somebody who stopped is another: there it has to be sure.
@@ -46,8 +49,7 @@ object Breaths {
         val before = w[i - 1]
         val next = w.getOrNull(i + 1)
         return when (w[i]) {
-            // "Even if" and "as if" are one word in all but writing.
-            in always -> before !in setOf("even", "as", "what", "only")
+            in always -> before !in bound
             "and", "or", "then" -> next != null
             // "I know | that he left" and "the problem is | that he left", but "of that" and "do that".
             in sometimes -> next in somebody && (before !in leaning || w[i] == "that" && (before == "is" || before == "was"))

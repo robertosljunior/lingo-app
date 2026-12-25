@@ -5,6 +5,7 @@ import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Habit
 import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.Pronouncer
@@ -14,6 +15,7 @@ import app.lingo.core.speech.Spoken
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
 import app.lingo.core.speech.Stress
+import app.lingo.core.speech.Witness
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,6 +166,7 @@ class TracksTest {
         assertEquals(1.0, matched("I think so.", "Um, I think so."), 0.0)
         assertEquals(1.0, matched("I want to go home.", "I, I want to go go home"), 0.0)
         assertEquals(1.0, matched("I want to go home.", "I want, uh, I want to go home"), 0.0)
+        assertEquals(1.0, matched("I want to go home.", "I want to go home, I want to go home"), 0.0)
         assertEquals(1.0, matched("I want to go home.", "I wanna go home"), 0.0)
         assertEquals("what the sentence has twice is said twice", 1.0, matched("Knock knock, who is there?", "Knock knock who is there"), 0.0)
         assertTrue("and once is not twice", matched("Knock knock, who is there?", "Knock who is there") < 1.0)
@@ -171,6 +174,35 @@ class TracksTest {
         assertEquals(true, SpokenAnswer.arrived("I want to go home.", "I want to go home, um"))
         val c = SpokenAnswer.compare("She works here every single day.", "Um, she she works here every single day", "works")
         assertTrue(c.hasKey && c.keyAt == 1 && c.extra.isEmpty())
+    }
+
+    /** Read aloud with an "um" or a second start in the middle, where the sentence on the screen has none: that is no vowel after a T, and no sound of another word. */
+    @Test
+    fun thinkingInTheMiddleOfASentenceThatIsRead() {
+        val wrong = ArrayList<String>()
+        var suspected = 0
+        // What the judge would say, if it did not ask where the vowel stands.
+        val witness = object : Witness {
+            override fun slip(i: Int, habit: Habit, ratio: Double, ear: FloatArray?) = Unit
+            override fun vowel(i: Int, before: Boolean, ratio: Double) {
+                if (ratio > (if (before) Spoken.habits.vowelBefore else Spoken.habits.vowelAfter).sure) suspected++
+            }
+        }
+        for ((text, arpa) in listOf(
+            "She kept the gift at home." to "SH IY | K EH P T | (200) AH M | (260) DH AH | G IH F T | AE T | HH OW M", "She kept the gift at home." to "SH IY | K EH P T | AH | (260) DH AH | G IH F T | AE T | HH OW M", "I bought a big cake." to "AY | B AA T | AH | B IH G | (240) AH M | (240) K EY K",
+            "I bought a big cake." to "AY | B AA T | AH | (300) AH | B IH G | K EY K", "I want to go home." to "AY | W AA N T | (300) AY | W AA N T | T AH | G OW | HH OW M", "I want to go home." to "AY | (240) AY | W AA N T | T AH | G OW | HH OW M",
+            "The school is next to a park." to "DH AH | (300) EH M | (200) S K UW L | IH Z | N EH K S T | T AH | AH | P AA R K", "We live near the beach." to "W IY | L IH | (200) L IH V | N IY R | DH AH | B IY CH", "My sister works at night." to "M AY | S IH S T ER | W ER K S | (300) AH M | (300) AE T | N AY T",
+        )) {
+            val a = Spoken(arpa).judged(text, Spoken.gaps(), witness = witness)
+            println("$text as $arpa: " + when (a) {
+                is SpeechAssessment.NotAssessed -> a.reason.name
+                is SpeechAssessment.Assessed -> "${a.scores.pronunciation}, " + a.words.flatMap { w -> SoundDiagnosis.issues(w).map { it.message } + listOfNotNull(w.score?.takeIf { it < 75 }?.let { "${w.word} $it" }) }
+            })
+            if (a is SpeechAssessment.Assessed) debts(a).let { d -> if (d.any { it != "mel.pauses" }) wrong += "$text as $arpa: $d" }
+        }
+        println("$suspected vowels stood where Portuguese could have put one")
+        assertTrue("$suspected", suspected >= 2)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
     // -- reductions, and other people's English -------------------------------------------------------

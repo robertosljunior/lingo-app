@@ -89,7 +89,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
-        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known }) }
+        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { beside(i, it, spans, post) } }
         // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
         val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
         val judged = seq.indices.filter { counted[it] }
@@ -269,6 +269,25 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         return null
     }
 
+    /**
+     * Whether the vowel that was added stands right at sound [i], as in "eschool" and "bigui". Between the words of somebody who thinks there may be
+     * one as well: the "uh" that comes a moment later, or that a consonant runs into before a pause, "kept-uh … the". That is no support vowel.
+     */
+    private fun beside(i: Int, where: SoundResult.ExtraVowel, spans: List<FrameSpan>, post: PhonePosteriors): Boolean {
+        val s = spans[i].takeIf { !it.isEmpty } ?: return true
+        val after = where == SoundResult.ExtraVowel.AFTER
+        val other = if (after) spans.drop(i + 1).firstOrNull { !it.isEmpty } else spans.take(i).lastOrNull { !it.isEmpty }
+        val between = if (after) s.end + 1 until (other?.start ?: post.frames) else (other?.end ?: -1) + 1 until s.start
+        fun vowel(f: Int): Phone? = Phone.entries.filter { it.isVowel }.maxBy { post[f, it.ordinal] }.takeIf { post[f, it.ordinal] > post.blank[f] }
+        val heard = between.filter { vowel(it) != null }.ifEmpty { return true }
+        val near = if (after) heard.first() - s.end else s.start - heard.last()
+        if (near * post.frameMs >= PAUSE_MS) return false
+        if (!after || other == null) return true
+        // The first one, as long as it lasts.
+        val last = heard.zipWithNext().firstOrNull { (a, b) -> (b - a) * post.frameMs >= 100 }?.first ?: heard.last()
+        return (other.start - last) * post.frameMs < PAUSE_MS || vowel(heard.first()) !in thinking
+    }
+
     /** @param going the same speech without the pauses in which somebody had only stopped */
     private fun fluency(t: ScoringFeatures.Timing, going: ScoringFeatures.Timing, words: Int, strictness: Strictness): FluencyResult {
         val rate = t.vowels / t.spanS
@@ -296,6 +315,8 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         private const val EXTRA_VOWEL = 0.8
         internal const val HARDER = 1.5
         /** Sounds that end where a support vowel would begin. */
+        /** What "uh" and "eh" are made of. The vowel that Portuguese puts in is that of "see" or of "sit". */
+        private val thinking = setOf(Phone.AH, Phone.EH, Phone.ER, Phone.AA, Phone.AE)
         private val gliding = setOf(Phone.IY, Phone.IH, Phone.EY, Phone.AY, Phone.OY, Phone.EH)
         private const val VARIANT_COST = 0.4
 

@@ -75,16 +75,16 @@ class Spoken(script: String, /** Milliseconds of a sound together with what foll
         }
     }
 
-    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY): SpeechAssessment {
+    fun judged(text: String, links: LinkEar? = null, child: Boolean = false, accent: AccentTarget = AccentTarget.ANY, witness: Witness? = null): SpeechAssessment {
         val linking = links?.let { Linking(it, TestData.asset("links.json").readText()) }
         val judge = PronunciationAssessor(TestData.lexicon, calibration, habits, "test", linking, TestData.homographs)
-        return judge.assess(text, pcm, posteriors, ear = ear, isChild = child, accent = accent).result
+        return judge.assess(text, pcm, posteriors, ear = ear, isChild = child, accent = accent, witness = witness).result
     }
 
     companion object {
         private const val KEY = 0.4f
         private val calibration by lazy { Calibration.parse(TestData.asset("calibration.json").readText()) }
-        private val habits by lazy { Habits.parse(TestData.asset("habits.json").readText()) }
+        val habits by lazy { Habits.parse(TestData.asset("habits.json").readText()) }
 
         /** The sentence as the dictionary says it, word by word. @param pauses milliseconds of silence before a word, by its number */
         fun plainly(text: String, pauses: Map<Int, Int> = emptyMap(), pace: Int = 80, peak: Int? = null): Spoken = Spoken(
