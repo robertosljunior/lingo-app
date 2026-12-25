@@ -336,6 +336,11 @@ KNOWN = ["hold", "sign", "their sign", "their words", "had it before", "inform",
 
 def numbers(q, listener, db, f0):
     """@return (20 tenths of a second × [SEEN], [KNOWN]), all of it known at q["at"]: nothing of what comes after is looked at."""
+    x, silent = seen(q, db, f0)
+    return x, known(q, listener, silent)
+
+
+def seen(q, db, f0):
     at = int(round(q["at"] * 100))
     lo = max(0, at - 1000)
     d, f = db[lo:at], f0[lo:at]
@@ -359,10 +364,13 @@ def numbers(q, listener, db, f0):
         # Tenths of a second in which somebody else was making a sound, up to where this pause begins.
         begin, end = q["at"] - (FRAMES - k) * HOP, q["at"] - (FRAMES - k - 1) * HOP
         x[k, 4] = 1. if any(b[0] < end and b[1] > begin for b in q["busy"]) else 0.
+    return x, len(heard) == 0
+
+
+def known(q, listener, silent):
     l = q["listeners"][listener]
     last = min(o["sign"] for o in q["listeners"].values())
-    y = np.array([long(q["hold"]), long(last), long(l["sign"]), long(l["spoke"]), float(l["last"]), *[float(q["act"] == i) for i in range(5)], float(len(heard) == 0)], np.float32)
-    return x, y
+    return np.array([long(q["hold"]), long(last), long(l["sign"]), long(l["spoke"]), float(l["last"]), *[float(q["act"] == i) for i in range(5)], float(silent)], np.float32)
 
 
 def long(seconds):
@@ -372,30 +380,36 @@ def long(seconds):
 
 def table(out, part, without=()):
     """Everything of one part: one row for each listener of each pause."""
-    ms = {}
-    snd = np.load(os.path.join(out, "sound.npz"))
-    names = json.load(open(os.path.join(out, "people.json"), encoding="utf8"))
-    rows = [json.loads(l) for l in open(os.path.join(out, "pauses.jsonl"), encoding="utf8")]
-    X, Y, C, S, G, qs = [], [], [], [], [], []
-    for q in rows:
-        if q["part"] != part:
-            continue
-        key = f"{q['meeting']} {names[q['meeting']][q['speaker']]}"
-        if key not in ms:
-            ms.clear()
-            ms[key] = snd[key].astype(np.float32) if key in snd.files else np.stack([np.full(100, -100, np.float32), np.zeros(100, np.float32)])
-        db, f0 = ms[key]
-        for a in sorted(q["listeners"]):
-            x, y = numbers(q, a, db, f0)
-            X.append(x), Y.append(y), C.append(q["listeners"][a]["did"]), S.append(q["safe"]), G.append(len(qs))
-        qs.append(q)
-    X, Y = np.stack(X), np.stack(Y)
+    kept = os.path.join(out, f"{part}.npz")
+    rows = [q for l in open(os.path.join(out, "pauses.jsonl"), encoding="utf8") for q in [json.loads(l)] if q["part"] == part]
+    if not os.path.exists(kept):
+        gather(out, rows, kept)
+    X, Y, C, S, G = [np.load(kept)[k] for k in "XYCSG"]
+    X, Y = X.copy(), Y.copy()
     if "sound" in without:
         X[:, :, 1:4] = 0
     if "talk" in without:
         Y[:] = 0
         X[:, :, 4] = 0
-    return X, Y, np.array(C), np.array(S), np.array(G), qs
+    return X, Y, C, S, G, rows
+
+
+def gather(out, rows, kept):
+    ms, now = {}, None
+    snd = np.load(os.path.join(out, "sound.npz"))
+    names = json.load(open(os.path.join(out, "people.json"), encoding="utf8"))
+    X, Y, C, S, G = [], [], [], [], []
+    for i, q in enumerate(rows):
+        if q["meeting"] != now:
+            now = q["meeting"]
+            ms.clear()
+        key = f"{now} {names[now][q['speaker']]}"
+        if key not in ms:
+            ms[key] = snd[key].astype(np.float32) if key in snd.files else np.stack([np.full(100, -100, np.float32), np.zeros(100, np.float32)])
+        x, silent = seen(q, *ms[key])
+        for a in sorted(q["listeners"]):
+            X.append(x), Y.append(known(q, a, silent)), C.append(q["listeners"][a]["did"]), S.append(q["safe"]), G.append(i)
+    np.savez(kept, X=np.stack(X), Y=np.stack(Y), C=np.array(C), S=np.array(S), G=np.array(G))
 
 
 # ---------------------------------------------------------------------------------------------------- rules, line, network
