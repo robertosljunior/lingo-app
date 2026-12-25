@@ -2,7 +2,7 @@
 
 usage: python inner.py open <phone-en.int8.onnx> <out.onnx> <layer,layer,...>    the same network with one more answer for each of these layers
        python inner.py thin <folder> <share>                                      keep the numbers of only so many sounds of a list
-       python inner.py plan                                                       the names of all trials, one in each line
+       python inner.py plan [again]                                               the names of all trials, one in each line; or those of the second round
        python inner.py try <out.json> <trial,trial,...> <folders...>              trials, each with five groups of people taking turns and three seeds
        python inner.py board <out.json> <try.json...>                             all trials next to each other
        python inner.py best <board.json>                                          the name of the one to go on with
@@ -234,6 +234,17 @@ def trials():
     return t
 
 
+# The second round, thought of after the first one was read (P1-04.md says why): by itself a head gives up what the habits of Brazilians find. So the same
+# heads stand in the place of today's marks, and the habits stay beside them: taught by everybody, or by the learners alone, as today's marks were.
+AGAIN = [f"{b}{how}" for b in ("signs", "6+signs", "8+signs", "12+signs", "15+signs", "18+signs", "6-18+signs", "6-12-18+signs") for how in (" as marks", " beside habits")]
+
+
+def made(name):
+    """(layers, around, signs) of a trial, whether only learners teach it, and whether the habits of today stay beside it."""
+    base = name.replace(" as marks", "").replace(" beside habits", "")
+    return (*trials()[base], name.endswith(" as marks"), base != name)
+
+
 def head(layers, signs, width=96):
     import torch
     nn = torch.nn
@@ -264,7 +275,9 @@ def head(layers, signs, width=96):
 def learn(d, X, trial, use, seed, steps=STEPS, size=1024):
     """[use]: which sounds may teach. Learners, natives and voices come in fixed shares, whatever their number."""
     import torch
-    layers, _, signs = trials()[trial]
+    layers, _, signs, alone, _ = made(trial)
+    if alone:
+        use = use[d.source[use] == "teachers"]
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     net = head(len(layers), signs)
@@ -300,7 +313,7 @@ def ask(net, d, X, which):
 
 def in_turns(d, trial, seed, turn):
     """The mark of every sound by a head that never heard the person, nor that sentence."""
-    layers, around, _ = trials()[trial]
+    layers, around, *_ = made(trial)
     X = d.inner(layers, around) if layers else None
     z = np.zeros(d.n, np.float32)
     for k in range(FOLDS):
@@ -318,12 +331,18 @@ def share(a, w):
     return float(np.average(a, weights=w)) if len(a) else 0.0
 
 
-def limit_for(z, w, most):
-    """The highest limit at which no more than [most] of these calm sounds are under it."""
+def limit_for(z, w, most, habit=None):
+    """The highest limit at which no more than [most] of these calm sounds are under it, or are blamed for a habit anyway."""
     if not len(z):
         return np.inf
+    whole = w.sum()
+    if habit is not None:
+        most -= w[habit].sum() / whole
+        if most < 0:
+            return -np.inf
+        z, w = z[~habit], w[~habit]
     o = np.argsort(z)
-    c = np.cumsum(w[o]) / w.sum()
+    c = np.cumsum(w[o]) / whole
     n = int(np.searchsorted(c, most + 1e-12, side="right"))  # so many may be under it
     return float(z[o][n]) if n < len(z) else np.inf
 
@@ -333,7 +352,7 @@ def groups(d):
     return ((False, ~d.child), (True, d.child))
 
 
-def limits(d, z, today, use):
+def limits(d, z, today, use, habit=None):
     """One limit for each family and age, at the price of today: in the fine sounds of learners, and in those of natives and voices."""
     out = {}
     for f in d.families:
@@ -341,23 +360,23 @@ def limits(d, z, today, use):
             m = use & g & (d.family == f) & ~d.wrong
             each = [(m & (d.source == s), least) for s, least in PRICES]
             # Where nobody spoke well there is no price, and nothing is said.
-            out[f, young] = min(limit_for(z[i], d.weight[i], max(least, share(today[i], d.weight[i]))) for i, least in each) if m.any() else -np.inf
+            out[f, young] = min(limit_for(z[i], d.weight[i], max(least, share(today[i], d.weight[i])), None if habit is None else habit[i]) for i, least in each) if m.any() else -np.inf
     return out
 
 
-def under(d, z, lim):
+def under(d, z, lim, habit=None):
     t = np.empty(d.n)
     for f in d.families:
         for young, g in groups(d):
             t[g & (d.family == f)] = lim[f, young]
-    return z < t
+    return z < t if habit is None else (z < t) | habit
 
 
-def fair(d, z, today, turn):
+def fair(d, z, today, turn, habit=None):
     """The alarms of a mark, each person with limits that were set by others."""
     out = np.zeros(d.n, bool)
     for k in range(FOLDS):
-        out[turn == k] = under(d, z, limits(d, z, today, turn != k))[turn == k]
+        out[turn == k] = under(d, z, limits(d, z, today, turn != k, habit), habit)[turn == k]
     return out
 
 
@@ -379,14 +398,14 @@ def tell(d, alarm):
 def try_(out, names, folders):
     d = Data(folders)
     turn, res = d.turns(), {}
-    res["today"] = {"seeds": [tell(d, d.alarm)]}
+    res["today, by heart"], res["today"] = {"seeds": [tell(d, d.alarm)]}, {"seeds": [tell(d, d.today)]}
     for name in names.split(","):
         t0 = time.time()
         seeds = []
         for seed in range(SEEDS):
             z = in_turns(d, name, seed, turn)
-            seeds.append({**tell(d, fair(d, z, d.alarm, turn)), "agrees with teachers": round(float(np.corrcoef(z[d.source == "teachers"], d.target[d.source == "teachers"])[0, 1]), 4)})
-        res[name] = {"numbers": sum(p.numel() for p in head(len(trials()[name][0]), trials()[name][2]).parameters()), "seeds": seeds}
+            seeds.append({**tell(d, fair(d, z, d.today, turn, d.over > 0 if made(name)[4] else None)), "agrees with teachers": round(float(np.corrcoef(z[d.source == "teachers"], d.target[d.source == "teachers"])[0, 1]), 4)})
+        res[name] = {"numbers": sum(p.numel() for p in head(len(made(name)[0]), made(name)[2]).parameters()), "seeds": seeds}
         print(f"{name:22s} {time.time() - t0:5.0f} s", seeds, flush=True)
         json.dump(res, open(out, "w"), indent=1)
 
@@ -408,7 +427,7 @@ def board(out, files):
 
 def best(path):
     """The rule of the head of this file: most found, and the smaller one when it is no more than a point behind."""
-    res = {k: (float(np.mean([s["both"] for s in r["seeds"]])), r["numbers"]) for k, r in json.load(open(path)).items() if k != "today"}
+    res = {k: (float(np.mean([s["both"] for s in r["seeds"]])), r["numbers"]) for k, r in json.load(open(path)).items() if not k.startswith("today")}
     top = max(v for v, _ in res.values())
     return min((n, -v, k) for k, (v, n) in res.items() if v > top - 1)[2]
 
@@ -505,12 +524,13 @@ def families(out, trial, folders):
     d = Data(folders)
     turn = d.turns()
     base = d.today
+    habit = d.over > 0 if made(trial)[4] else None
     marks = [in_turns(d, trial, s, turn) for s in range(SEEDS)]
-    new = [fair(d, z, base, turn) for z in marks]
+    new = [fair(d, z, base, turn, habit) for z in marks]
     old = anew(d, turn)
     res = {"trial": trial, "today, knowing the learners": tell(d, d.alarm.astype(bool)), "today": tell(d, base), "limits set anew": tell(d, old), "head, each seed": [tell(d, a) for a in new], "families": {}}
     ens = np.mean(marks, 0)
-    together = fair(d, ens, base, turn)
+    together = fair(d, ens, base, turn, habit)
     res["three heads together"] = tell(d, together)
     print("today, by heart   ", res["today, knowing the learners"])
     print("today             ", res["today"])
@@ -528,14 +548,14 @@ def families(out, trial, folders):
               f"together {h.get('together, points')} seeds {h.get('each seed')} | false {r['false alarms %']} | {'GOES ON' if h['goes on'] else 'stays: ' + h['why']}{' (limits alone: ' + ('would go on' if l['goes on'] else l['why']) + ')'}", flush=True)
     # Precision against coverage, learners with teachers, for today's marks and for the head.
     t = np.empty(d.n)
-    lim = limits(d, ens, base, np.ones(d.n, bool))
+    lim = limits(d, ens, base, np.ones(d.n, bool), habit)
     for f in d.families:
         for young, g in groups(d):
             t[g & (d.family == f)] = lim[f, young]
     for name, m in (("adults", (d.source == "teachers") & ~d.child), ("children", (d.source == "teachers") & d.child), ("voices", d.source == "voices")):
         # Today's judge says how sure it is by the larger of two leads: of the mark over its limit, and of a habit over its own.
         s = -np.maximum((d.normal - d.mark) / .3, d.over)
-        res.setdefault("precision against coverage", {})[name] = {"today": silence(d, s, np.zeros(d.n), m), "head": silence(d, ens, np.where(np.isfinite(t), t, -9), m)}
+        res.setdefault("precision against coverage", {})[name] = {"today": silence(d, s, np.zeros(d.n), m), "head": silence(d, ens, np.where(np.isfinite(t), t, -9), m) if habit is None else silence(d, -np.maximum((np.where(np.isfinite(t), t, -9) - ens) / .3, d.over), np.zeros(d.n), m)}
         for k, v in res["precision against coverage"][name].items():
             print(f"{name:9s} {k:6s}", " | ".join(f"{r['coverage %']}%: precision {r['precision %']}, found {r['found %']}, false {r['false alarms %']}" for r in v))
     res["goes on"] = [f for f, r in res["families"].items() if r["head"]["goes on"]]
@@ -550,10 +570,11 @@ def teach(out, trial, chosen, folders):
     import onnx
     import torch
     d = Data(folders)
-    layers, around, signs = trials()[trial]
+    layers, around, signs, _, beside = made(trial)
+    habit = d.over > 0 if beside else None
     turn, base = d.turns(), d.today
     ens = np.mean([in_turns(d, trial, s, turn) for s in range(SEEDS)], 0)
-    lim = limits(d, ens, base, np.ones(d.n, bool))
+    lim = limits(d, ens, base, np.ones(d.n, bool), habit)
     X = d.inner(layers, around) if layers else None
     nets = [learn(d, X, trial, np.arange(d.n), s) for s in range(SEEDS)]
 
@@ -572,7 +593,7 @@ def teach(out, trial, chosen, folders):
     m = onnx.load(path)
     assert not any(t.data_location == onnx.TensorProto.EXTERNAL for t in m.graph.initializer)
     go = json.load(open(chosen))["goes on"]
-    rule = {"version": 1, "trial": trial, "layers": layers, "reach": 4 if around else 0, "families": {f: {"adult": round(lim[f, False], 4), "child": round(lim[f, True], 4)} for f in d.families if np.isfinite(lim[f, False]) and np.isfinite(lim[f, True])}, "goes on": go}
+    rule = {"version": 1, "trial": trial, "layers": layers, "reach": 4 if around else 0, "beside habits": beside, "families": {f: {"adult": round(lim[f, False], 4), "child": round(lim[f, True], 4)} for f in d.families if np.isfinite(lim[f, False]) and np.isfinite(lim[f, True])}, "goes on": go}
     json.dump(rule, open(os.path.join(out, "inner.json"), "w"), indent=1)
     import onnxruntime as ort
     s = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
@@ -592,7 +613,7 @@ def exam(out, folder, folders):
     z = np.concatenate([s.run(None, {"inner": X[a:a + 4096], "signs": d.signs[a:a + 4096], "phone": d.phone[a:a + 4096].astype(np.int64)})[0] for a in range(0, d.n, 4096)])
     base = d.today
     lim = {(f, y): rule["families"].get(f, {}).get("child" if y else "adult", -np.inf) for f in d.families for y in (False, True)}
-    new = under(d, z, lim)
+    new = under(d, z, lim, d.over > 0 if rule.get("beside habits") else None)
     # What would happen with the head only where it won, and today's judge everywhere else.
     mixed = np.where(np.isin(d.family, rule["goes on"]), new, base)
     res = {"trial": rule["trial"], "today": tell(d, base), "head everywhere": tell(d, new), "head where it won": tell(d, mixed), "families": {}}
@@ -643,7 +664,7 @@ def cost(whole, opened, small):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "plan":
-        print("\n".join(trials()))
+        print("\n".join(AGAIN if "again" in a else trials()))
     elif a[0] == "best":
         print(best(a[1]))
     else:

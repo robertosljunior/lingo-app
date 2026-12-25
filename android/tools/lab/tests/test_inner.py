@@ -108,6 +108,23 @@ class Inner(unittest.TestCase):
         for f in d.families:
             self.assertFalse(I.verdict(d, f, [new.astype(float)] * 3, d.alarm)["goes on"], f)
 
+    def test_habits_beside_a_head_are_paid_from_the_same_purse(self):
+        """What the habits cost is taken off first, and the head gets what is left."""
+        z, w = np.arange(100.0), np.ones(100)
+        habit = np.zeros(100, bool)
+        habit[90:94] = True
+        self.assertEqual(10.0, I.limit_for(z, w, .10))
+        self.assertEqual(6.0, I.limit_for(z, w, .10, habit), "four of the ten are spent")
+        self.assertEqual(-np.inf, I.limit_for(z, w, .03, habit), "the habits alone cost more: the head says nothing")
+        d = self.world(1.0)
+        turn = d.turns()
+        habit = np.zeros(d.n, bool)
+        habit[np.flatnonzero(d.wrong)[::3]] = True
+        z = I.in_turns(d, "6 as marks" if "6 as marks" in I.AGAIN else "6+signs as marks", 0, turn)
+        new = I.fair(d, z, d.today, turn, habit)
+        self.assertTrue(new[habit].all())
+        self.assertGreater(I.tell(d, new)["teachers, adults"], 80)
+
     def test_the_price_is_never_more_than_today(self):
         z, w = np.array([.1, .2, .3, .4, .5]), np.ones(5)
         for most, under in ((0, 0), (.19, 0), (.2, 1), (.5, 2), (1, 5)):
