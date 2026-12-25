@@ -110,7 +110,10 @@ class Rehearsal(unittest.TestCase):
                     s.append(f"{P.MERGE.get(p, p)} {30 if marked else 95} {'WRONG!' if marked else 'GOOD'} -")
                 touch = border.get(str(k))
                 said.append({"w": w, "sounds": s, "added": added, "link": None if touch is None else "APART" if rng.random() < (.9 if touch == "pausa" else .01) else "JOINED"})
-            rows.append({"id": t["code"], "words": said} if rng.random() > .02 else {"id": t["code"], "why": "NOISY"})
+            # At one border of each sentence the words cannot touch: the app says nothing there, and nobody may blame it.
+            mute = rng.choice(links)
+            said[mute]["link"] = None
+            rows.append({"id": t["code"], "links": [k for k in links if k != mute], **({"words": said} if rng.random() > .02 else {"why": "NOISY"})})
         # The third one knows the truth.
         for t, s, l, *_ in P.disputes(self.pilot):
             real, border = self.truth[t["code"]]
@@ -160,8 +163,10 @@ class Rehearsal(unittest.TestCase):
         with self.assertRaisesRegex(P.Stop, "Nada mais entra"):
             P.bring(self.again(), "P01", "B09", os.path.join(self.dir.name, "x.wav"), "one more")
 
-        # Somebody leaves: the wrong code opens nothing, the right one takes everything.
+        # Somebody leaves: the wrong code opens nothing, the right one takes everything, also what was laid out for the app.
         p = self.again()
+        copies, _ = quietly(P.export, p, "exam")
+        self.assertEqual(250 + 2, len(os.listdir(copies)))
         mine = {x["code"] for x in p.pieces if x["person"] == "P03"}
         with self.assertRaisesRegex(P.Stop, "código"):
             P.remove(p, "P03", "AAAAAAAA")
@@ -171,6 +176,7 @@ class Rehearsal(unittest.TestCase):
         self.assertFalse(any(os.path.exists(os.path.join(self.home, "som", c + ".wav")) for c in mine))
         self.assertEqual({"removed": "2027-03-01"}, self.again().people["P03"])
         self.assertEqual(13 * 25, len(os.listdir(os.path.join(self.home, "som"))), "the others stay")
+        self.assertFalse(os.path.exists(copies))
 
         # Ninety days after the report everything goes, and nothing else may be done before.
         p = self.again()
@@ -180,6 +186,7 @@ class Rehearsal(unittest.TestCase):
         self.day = datetime.date(2027, 5, 30)
         with self.assertRaisesRegex(P.Stop, "O prazo venceu"):
             self.again().in_time()
+        quietly(P.export, self.again(), "exam")
         quietly(P.expire, self.again())
         self.assertEqual([], os.listdir(os.path.join(self.home, "som")))
         left = [f for d, _, fs in os.walk(self.home) for f in fs]
@@ -317,8 +324,8 @@ class Rehearsal(unittest.TestCase):
 
     def test_what_teaches_stops_at_this_door(self):
         self.cast(exam=1, tune=0)
-        out = os.path.join(self.dir.name, "for the bench")
-        P.export(self.pilot, "exam", out)
+        out, _ = quietly(P.export, self.pilot, "exam")
+        self.assertEqual(self.home, os.path.commonpath([self.home, out]), "the copy does not leave the pilot")
         self.assertEqual(25, len(open_lines(os.path.join(out, "list.jsonl"))))
         self.assertTrue(R.pilot_above(self.home) and R.pilot_above(os.path.join(self.home, "som")) and R.pilot_above(out))
         with self.assertRaisesRegex(R.Refused, "never teaches"):

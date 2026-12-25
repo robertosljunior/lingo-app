@@ -6,10 +6,10 @@ usage: python pilot.py new <folder> --judge <judge.json>                       m
        python pilot.py bring <folder> P01 B03 <file.wav> --text "what was said"
        python pilot.py mark <folder> 1|2                                       the page of one of the two who listen
        python pilot.py decide <folder>                                         the page of the third, only where the two disagree
-       python pilot.py list <folder> exam|tune <out folder>                    list.jsonl and the sound for the bench of the app (core/…/bench/Bench.kt)
+       python pilot.py list <folder> exam|tune                                 list.jsonl and the sound for the bench of the app (core/…/bench/Bench.kt)
        python pilot.py agree <folder>                                          how far the two agree, sound by sound (Cohen's kappa)
-       python pilot.py tune <folder> <heard.jsonl>                             the table for the four people of the adjustment, as often as wanted
-       python pilot.py exam <folder> <heard.jsonl>                             the table for the people of the exam. Once
+       python pilot.py tune <folder> [heard.jsonl]                             the table for the four people of the adjustment, as often as wanted
+       python pilot.py exam <folder> [heard.jsonl]                             the table for the people of the exam. Once
        python pilot.py remove <folder> P03 <code>                              somebody changed their mind: everything of theirs goes today
        python pilot.py expire <folder>                                         ninety days after the report every recording and every mark goes
        python pilot.py status <folder>                                         who, how much, what is missing, how many days are left
@@ -47,7 +47,7 @@ import wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 LEXICON = os.path.join(ROOT, "android", "app", "src", "main", "assets", "lexicon.bin")
-MARKER, DAYS = "PILOTO.json", 90
+MARKER, COPIES, DAYS = "PILOTO.json", "app", 90
 CLOUDS = ("onedrive", "dropbox", "google drive", "googledrive", "meu drive", "my drive", "icloud", "creative cloud", "box sync")
 
 # The order of the letters in lexicon.bin, see tools/content/build_lexicon.py and Lexicon.kt.
@@ -516,11 +516,12 @@ def serve(p, who):
 
 # ---------------------------------------------------------------------------------- what the app said
 
-def export(p, part, out):
-    """What the bench of the app reads. The sound is copied, because Java wants a folder: it is deleted by whoever asked for it."""
-    why = unsafe(out)
-    if why:
-        raise Stop(f"Aqui não: {why}.")
+def export(p, part):
+    """What the bench of the app reads, and where its answer goes. The sound is copied, because Java wants a folder; it stays inside of the pilot, where
+    whoever leaves takes the copy along."""
+    if part not in ("exam", "tune"):
+        raise Stop("A lista é do exame (exam) ou do ajuste (tune).")
+    out = p.path(COPIES, part)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, MARKER), "w", encoding="utf8") as f:
         json.dump(p.about, f)
@@ -529,6 +530,8 @@ def export(p, part, out):
             shutil.copyfile(p.path("som", t["code"] + ".wav"), os.path.join(out, t["code"] + ".wav"))
             f.write(json.dumps({"id": t["code"], "wav": t["code"] + ".wav", "text": t["text"], "kind": "pilot"}, ensure_ascii=False) + "\n")
     p.note(f"lista do {'exame' if part == 'exam' else 'ajuste'} feita para o app")
+    print(f"{len(p.of(part))} trechos em {out}. A resposta do app fica na mesma pasta, em heard.jsonl.")
+    return out
 
 
 def told(p, file, part):
@@ -555,7 +558,8 @@ def told(p, file, part):
             s[q["id"]] = {"judged": bool(got), "marked": spot is not None and not got[spot][2].startswith("GOOD"), "grew": spot is not None and spot in added}
         for k in links:
             v = said[k].get("link") if said else None
-            l[str(k)] = {"judged": v is not None, "apart": v == "APART"}
+            # Where two words cannot touch, as in "big house", the app has nothing to say, and nothing is held against it.
+            l[str(k)] = {"asked": k in r["links"], "judged": v is not None, "apart": v == "APART"}
         out[t["code"]] = {"sounds": s, "links": l}
     return out
 
@@ -644,7 +648,7 @@ def cases(p, file, part):
                     yield "snd.extra_vowel", t["track"], t["person"], a == "vogal", x["judged"], x["grew"]
         for k in links:
             a, x = v["links"][str(k)], app[t["code"]]["links"][str(k)]
-            if a != "duvida":
+            if a != "duvida" and x["asked"]:
                 # A stop between two ideas is good English: whoever calls it a missed link is wrong.
                 yield "mel.link", t["track"], t["person"], a == "pausa", x["judged"], x["apart"]
 
@@ -770,6 +774,14 @@ def wipe(path):
         os.remove(path)
 
 
+def wipe_copies(p):
+    """What was laid out for the app is made again in a minute, and is the easiest thing to forget."""
+    for d, _, files in os.walk(p.path(COPIES)):
+        for f in files:
+            wipe(os.path.join(d, f))
+    shutil.rmtree(p.path(COPIES), ignore_errors=True)
+
+
 def remove(p, who, code):
     about = p.people.get(who)
     if about is None or "removed" in about:
@@ -779,6 +791,7 @@ def remove(p, who, code):
     mine = {t["code"] for t in p.pieces if t["person"] == who}
     for c in mine:
         wipe(p.path("som", c + ".wav"))
+    wipe_copies(p)
     p.pieces = [t for t in p.pieces if t["person"] != who]
     p.people[who] = {"removed": today().isoformat()}
     for w in (1, 2, 3):
@@ -790,7 +803,7 @@ def remove(p, who, code):
     left = traces(p, mine | {f"{who}-"})
     if left:
         raise Stop("Ainda há rastros em: " + ", ".join(left))
-    print(f"{who}: {len(mine)} gravações apagadas, com tudo o que se escreveu sobre elas. Cópias feitas com “pilot.py list” são de quem as fez: apague a pasta.")
+    print(f"{who}: {len(mine)} gravações apagadas, com tudo o que se escreveu sobre elas. A lista para o app, se havia uma, tem de ser feita de novo: pilot.py list")
     return mine
 
 
@@ -821,6 +834,7 @@ def expire(p):
         wipe(p.path("som", t["code"] + ".wav"))
     for w in (1, 2, 3):
         wipe(p.path("marcas", f"{w}.jsonl"))
+    wipe_copies(p)
     names = {t["code"] for t in p.pieces}
     p.pieces = []
     p.people = {k: {"removed": today().isoformat()} for k in p.people}
@@ -848,6 +862,11 @@ def agree(p):
     for part, title in (("exam", "Exame"), ("tune", "Ajuste")):
         for (f, track), (k, n) in sorted(agreement(p, part).items()):
             print(f"{title:7s} {f:18s} {'leitura' if track == 'A' else 'livre':8s} {n:5d} casos, kappa {'—' if k is None else f'{k:.2f}'}{'' if k is not None and k >= KAPPA else '  abaixo de 0,60: sai da conta'}")
+
+
+def answer(p, part, given):
+    """What the app made of the recordings: beside the list, if nobody says otherwise."""
+    return given[0] if given else p.path(COPIES, part, "heard.jsonl")
 
 
 def main():
@@ -883,8 +902,8 @@ def main():
     if a.what == "agree":
         return agree(p)
     if a.what == "tune":
-        return show(table(p, a.rest[0], "tune"))
-    return exam(p, a.rest[0], a.judge)
+        return show(table(p, answer(p, "tune", a.rest), "tune"))
+    return exam(p, answer(p, "exam", a.rest), a.judge)
 
 
 if __name__ == "__main__":
