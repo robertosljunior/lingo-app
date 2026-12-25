@@ -1,5 +1,6 @@
 package app.lingo.speak
 
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -25,6 +26,7 @@ import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewRow
 import app.lingo.speak.ui.Shell
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -42,7 +44,8 @@ import org.robolectric.RuntimeEnvironment
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class WayInTest(private val name: String, private val letters: Float) {
-    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    /** Whatever waits for the database goes on where the screen lives, as on a phone: only there may another screen be opened. */
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
     private lateinit var who: Profile
     private var taps = 0
     private var scrolls = 0
@@ -66,9 +69,9 @@ class WayInTest(private val name: String, private val letters: Float) {
     private fun seen(text: String) = ui.onAllNodes(about(text)).fetchSemanticsNodes().isNotEmpty()
     private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
 
-    /** All of it, and not under the bar at the bottom. */
-    private fun SemanticsNodeInteraction.inSight(): Boolean = fetchSemanticsNode().let { n -> n.boundsInRoot.height >= n.size.height - 1 && n.boundsInRoot.bottom <= ui.onRoot().fetchSemanticsNode().size.height - if (seenBar()) 80 * ui.density.density else 0f }
-    private fun seenBar() = ui.onAllNodes(hasText("Conversar") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+    /** All of it, and not under the bar at the bottom, unless it belongs there. */
+    private fun SemanticsNodeInteraction.inSight(): Boolean = fetchSemanticsNode().let { n -> n.config.contains(SemanticsProperties.Selected) || n.boundsInRoot.height >= n.size.height - 1 && n.boundsInRoot.bottom <= floor() }
+    private fun floor(): Float = ui.onAllNodes(hasText("Conversar") and hasClickAction()).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y ?: ui.onRoot().fetchSemanticsNode().size.height.toFloat()
 
     private fun tap(text: String, thing: SemanticsMatcher = about(text) and hasClickAction()) {
         ui.waitUntil(20_000) { ui.onAllNodes(thing).fetchSemanticsNodes().isNotEmpty() }
@@ -128,6 +131,8 @@ class WayInTest(private val name: String, private val letters: Float) {
     @Test
     fun nothingIsWaiting() {
         talkedBefore()
+        // A face that moves asks for the next picture for ever, and whoever waits for quiet would wait as long.
+        Settings.Global.putFloat(ui.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         ui.show { Shell() }
         wait("Atender")
         ui.shot("caminho-hoje-novo-$name")
