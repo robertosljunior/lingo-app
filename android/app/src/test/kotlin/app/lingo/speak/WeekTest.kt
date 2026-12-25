@@ -37,7 +37,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,7 +50,7 @@ import org.robolectric.RobolectricTestRunner
 /** The goal, the week and the reviews, told with what was really said; and what may never change them (P2-07). */
 @RunWith(RobolectricTestRunner::class)
 class WeekTest {
-    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private lateinit var ana: Profile
     private val home = TimeZone.getDefault()
     private var zone = ZoneId.of("America/Sao_Paulo")

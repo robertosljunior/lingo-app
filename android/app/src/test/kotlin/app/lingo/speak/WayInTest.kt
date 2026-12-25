@@ -2,6 +2,7 @@ package app.lingo.speak
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,7 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Step
@@ -80,7 +81,11 @@ class WayInTest(private val name: String, private val letters: Float) {
         val n = ui.onAllNodes(thing).onFirst()
         if (!n.inSight()) {
             scrolls++
-            n.performScrollTo()
+            // The ready-made performScrollTo never ends where coroutines wait for the clock.
+            val y = n.fetchSemanticsNode().positionInRoot.y
+            ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y - ui.onRoot().fetchSemanticsNode().size.height / 2f) }
+            ui.mainClock.advanceTimeBy(500)
+            ui.waitForIdle()
         }
         taps++
         n.performClick()

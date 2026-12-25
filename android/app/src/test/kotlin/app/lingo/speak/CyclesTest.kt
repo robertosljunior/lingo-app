@@ -2,6 +2,7 @@ package app.lingo.speak
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,7 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import app.lingo.core.learning.Evidence
@@ -62,13 +63,21 @@ private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.Andr
 
     private fun look() = there(hasClickAction()).map { it.id to it.positionInRoot }
 
+    /** Into sight. The ready-made performScrollTo never ends where coroutines wait for the clock, and fills the memory meanwhile. */
+    private fun bring(what: SemanticsMatcher) = repeat(20) {
+        val n = ui.onAllNodes(what).onFirst().fetchSemanticsNode()
+        if (n.boundsInRoot.height >= n.size.height - 1) return
+        val page = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, n.positionInRoot.y - ui.onRoot().fetchSemanticsNode().size.height / 2f) }
+        ui.mainClock.advanceTimeBy(500)
+        ui.waitForIdle()
+    }
+
     fun tapsTwice(what: SemanticsMatcher) {
         wait(what)
         ui.waitForIdle()
-        val button = ui.onAllNodes(what).onFirst()
-        runCatching { button.performScrollTo() }
-        ui.waitForIdle()
-        val at = button.fetchSemanticsNode().boundsInRoot.center
+        bring(what)
+        val at = ui.onAllNodes(what).onFirst().fetchSemanticsNode().boundsInRoot.center
         val before = look()
         ui.mainClock.autoAdvance = false
         ui.onRoot().performTouchInput { click(at) }

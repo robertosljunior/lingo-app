@@ -3,6 +3,8 @@ package app.lingo.speak
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -84,6 +86,8 @@ class MovingTest {
         ui.waitForIdle()
     }
 
+    private fun texts() = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString(" ") { it.text }.take(40) }
+
     private fun skip() = ui.onNode(touchable("Pular")).performClick()
 
     /** Picture by picture, until something is so. Returns how many milliseconds it took. */
@@ -139,7 +143,9 @@ class MovingTest {
         fun all() = ui.onAllNodes(touchable("Pular")).fetchSemanticsNodes().map { it.boundsInRoot.center }.forEach { at -> ui.onRoot().performTouchInput { click(at) } }
         all()
         pictures("the next sentence") { all(); place(2) != null }
-        repeat(16) { all(); ui.mainClock.advanceTimeByFrame() }
+        // Until a third of a second after it appeared: from then on a tap may well be meant for it.
+        val from = ui.mainClock.currentTime
+        while (ui.mainClock.currentTime - from < 330) { all(); ui.mainClock.advanceTimeByFrame() }
         assertEquals(listOf(2), drafts())
         ui.mainClock.autoAdvance = true
         ui.waitForIdle()
@@ -182,7 +188,7 @@ class MovingTest {
         ui.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         ui.mainClock.autoAdvance = true
         ui.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        ui.waitUntil(20_000) { place(2) != null && place(1) == null }
+        runCatching { ui.waitUntil(20_000) { place(2) != null && place(1) == null } }.onFailure { error("the screen shows ${texts()}, ${place(1)}, ${place(2)}") }
         assertEquals(listOf(2), drafts())
         ui.waitForIdle()
         ui.mainClock.advanceTimeBy(500)
@@ -223,18 +229,17 @@ class MovingTest {
         ui.waitUntil(20_000) { ui.onAllNodes(touchable("Continuar a aula")).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()
         ui.mainClock.autoAdvance = false
-        repeat(3) {
-            // The tap itself, without a picture between it and the way back.
-            ui.runOnUiThread {
-                ui.onNode(touchable("Continuar a aula")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!()
-                ui.activity.onBackPressedDispatcher.onBackPressed()
-            }
+        for (after in 1..3) {
+            ui.onNode(touchable("Continuar a aula")).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!.let { tap -> ui.runOnUiThread { tap() } }
+            // From the next picture on somebody listens for the way back; the lesson itself is still being read.
+            repeat(after) { ui.mainClock.advanceTimeByFrame() }
+            ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            assertEquals("the app is still there", false, ui.activity.isFinishing)
             // Half a second for the pages, and as long as the database needs to tell again what waits.
             ui.mainClock.advanceTimeBy(500)
             pictures("the first screen is whole again") { ui.onAllNodes(touchable("Continuar a aula")).fetchSemanticsNodes().isNotEmpty() }
         }
         ui.mainClock.autoAdvance = true
-        assertEquals("the app is still there", false, ui.activity.isFinishing)
         begin()
         assertTrue(runBlocking { kit.dao.openSittings() }.isEmpty())
         assertEquals(0, ui.onAllNodes(hasContentDescription("Perfil e opções")).fetchSemanticsNodes().size)

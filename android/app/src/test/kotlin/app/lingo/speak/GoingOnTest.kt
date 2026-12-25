@@ -49,6 +49,7 @@ class GoingOnTest {
     @Before
     fun someone() {
         allowMicrophone()
+        World.enter()
         everythingIsHere()
         ana = runBlocking { newProfile() }
     }
@@ -117,7 +118,6 @@ class GoingOnTest {
     /** The real session: the same row, the same goals, the next number, and one report at the end. */
     @Test
     fun theCallGoesOn() {
-        World.enter()
         val id = cutOff()
         val c = RealCall(ana, flight(), id)
         fun turns() = runBlocking { kit.dao.turns(id) }
@@ -145,7 +145,6 @@ class GoingOnTest {
     /** Taken up again and left before anybody has said a word: nothing of what was there is lost. */
     @Test
     fun hangingUpAtOnceLosesNothing() {
-        World.enter()
         val id = cutOff()
         repeat(3) {
             val c = RealCall(ana, flight(), id)
@@ -161,7 +160,6 @@ class GoingOnTest {
     /** From the first screen, with a finger. */
     @Test
     fun theFirstScreenOffersIt() {
-        World.enter()
         Settings.Global.putFloat(ui.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         val id = cutOff()
         fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -176,6 +174,7 @@ class GoingOnTest {
         ui.onNodeWithText("Continuar a ligação").performClick()
         ui.waitUntil(30_000) { seen("Marcus e Zoe") && ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() }
         ui.waitUntil(30_000) { kit.calling.value == id }
+        ui.waitForIdle()
         // Back while it still rings: nothing is lost, and it waits as before.
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.waitForIdle()
