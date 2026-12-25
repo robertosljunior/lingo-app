@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import app.lingo.core.TestData
+import app.lingo.core.content.Decency
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.AccentTarget
 import app.lingo.core.speech.Calibration
@@ -36,8 +37,9 @@ import kotlin.math.sqrt
  * usage: java -Dlingo.assets=<assets> -cp "bench/&#42;" app.lingo.core.bench.Bench <phone model> <habits.json> <list.jsonl> <out.jsonl>
  */
 object Bench {
+    /** @param heard the text is what the recogniser wrote, as on a call, and goes through the same hands as there */
     @Serializable
-    private class Item(val id: String, val wav: String, val text: String, val child: Boolean = false, val kind: String = "", val good: Boolean = false)
+    private class Item(val id: String, val wav: String, val text: String, val child: Boolean = false, val kind: String = "", val good: Boolean = false, val heard: Boolean = false)
 
     @Serializable
     private class Word(
@@ -51,6 +53,10 @@ object Bench {
         val before: Double? = null, val after: Double? = null,
         /** What would be said to somebody who asked to be judged as an American, or as a Briton. Only for good English. */
         val us: List<String>? = null, val uk: List<String>? = null,
+        /** Sounds with a support vowel, by their place: "0 BEFORE", "3 AFTER". */
+        val added: List<String>? = null,
+        /** Which accepted way of saying the word was taken, when it was not the one of the dictionary. */
+        val form: String? = null,
     )
 
     @Serializable
@@ -93,10 +99,11 @@ object Bench {
             }
         }
         val pitch = PitchTracker.track(pcm)
-        val a = assessor.assess(item.text, pcm, post, pitch, isChild = item.child, ear = TestData.ear, witness = witness)
+        val text = if (item.heard) Decency.meant(item.text) else item.text
+        val a = assessor.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear, witness = witness)
         val r = a.result as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name)
-        val hard = assessor.assess(item.text, pcm, post, pitch, strictness = Strictness.ADVANCED, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed
-        val asked = if (item.kind == "native" || item.good) listOf(AccentTarget.AMERICAN, AccentTarget.BRITISH).map { t -> assessor.assess(item.text, pcm, post, pitch, accent = t, isChild = item.child, ear = TestData.ear).result as? SpeechAssessment.Assessed } else emptyList()
+        val hard = assessor.assess(text, pcm, post, pitch, strictness = Strictness.ADVANCED, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed
+        val asked = if (item.kind == "native" || item.good) listOf(AccentTarget.AMERICAN, AccentTarget.BRITISH).map { t -> assessor.assess(text, pcm, post, pitch, accent = t, isChild = item.child, ear = TestData.ear).result as? SpeechAssessment.Assessed } else emptyList()
         val line = a.alignment!!
         fun said(x: SpeechAssessment.Assessed, w: Int) = SoundDiagnosis.issues(x.words[w]).map { it.skill.id + if (it.sound.certain) "!" else "" }
         val words = r.words.mapIndexed { w, word ->
@@ -114,6 +121,7 @@ object Bench {
                 },
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
                 asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
+                word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, word.form?.name,
             )
         }
         return Row(item.id, overall = r.scores.overall, pronunciation = r.scores.pronunciation, fluency = r.scores.fluency, melody = r.scores.rhythmAndMelody, words = words)
