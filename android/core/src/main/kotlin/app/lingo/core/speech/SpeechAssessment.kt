@@ -64,6 +64,8 @@ data class WordResult(
     val form: Variant.Origin? = null,
     /** It was read letter by letter, "walk" with its L, see [Misreadings]. */
     val readAs: ReadAsWritten? = null,
+    /** Its letters mislead, the app would have heard that, and whoever said it was not misled. */
+    val readWell: Boolean = false,
 ) {
     /**
      * The same word on the normal ruler. What the app remembers about a learner always comes from it:

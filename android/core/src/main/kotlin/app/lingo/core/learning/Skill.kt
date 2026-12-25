@@ -148,7 +148,7 @@ object Skills {
             "É o nosso “é” de “pé”, curto.", "bed friend ten said better", listOf(EH), "AE_EH", 0.9),
     )
 
-    /** Not one sound but what the letters say of many, see [app.lingo.core.speech.SpellingTraps]. It is taught, and nobody is judged by it. */
+    /** Not one sound but what the letters say of many, see [app.lingo.core.speech.SpellingTraps]. It is heard only where the lab has measured it, see [app.lingo.core.speech.Misreadings]. */
     val letters = Skill(
         "snd.letters", SkillArea.SOUNDS, "O que a escrita esconde", "“Walk” sai com L, “author” com “au” e “basic” com Z.", "Primeiro ouça, depois olhe. Em inglês a letra engana: confie no ouvido.",
         "walk author basic country private".split(' '), 1, "words that are not said as they are written, such as walk, author, country and private", impact = 1.4,

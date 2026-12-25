@@ -23,6 +23,7 @@ import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.InnerHead
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Linking
+import app.lingo.core.speech.Misreadings
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SideBySide
@@ -97,7 +98,7 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
     val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs, misreadings = Misreadings(text("misread.txt").lineSequence(), text("misread.json"))) }
 
     /** Which corrections may be told, see [Approved]. A file that cannot be read changes nothing: then it is what the app corrected before there was a list. */
     var approved: Approved

@@ -21,7 +21,12 @@ class Misread(val trap: String, val added: Boolean, val at: Int, val sound: Phon
 
 /** A word that was read letter by letter. @param certain clear enough to say so; otherwise it is only worth a look */
 @Serializable
-data class ReadAsWritten(val trap: String, val sound: Phone, val certain: Boolean)
+data class ReadAsWritten(val trap: String, val sound: Phone, val certain: Boolean) {
+    /** In Portuguese, about the word as it stands in the sentence. */
+    fun message(written: String): String = if (certain) "“$written” saiu como se escreve." else "“$written” pode ter saído como se escreve."
+
+    fun tip(written: String): String = SpellingTraps[trap].tip(written)
+}
 
 /**
  * The words that the letters mislead about, how each is misread, and from which evidence on that counts as heard. After the strong syllable nothing costs
@@ -43,6 +48,9 @@ class Misreadings(table: Sequence<String>, limits: String) {
     private val limits: Map<Pair<String, Phone>, Limit> = Json { ignoreUnknownKeys = true }.decodeFromString<List<Limit>>(limits).associateBy { it.trap to it.sound }
 
     fun of(word: String): List<Misread> = words[word.lowercase().replace('’', '\'')].orEmpty()
+
+    /** Whether the lab has measured this way of misreading: about the others the app knows nothing, neither good nor bad. */
+    fun measured(m: Misread): Boolean = (m.trap to m.sound) in limits
 
     /**
      * @param gain how much better the misread word explains the recording than the right one, in nats

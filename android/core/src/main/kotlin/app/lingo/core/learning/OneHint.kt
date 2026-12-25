@@ -12,7 +12,8 @@ import app.lingo.core.speech.WordResult
  * told as a mistake, and about a sentence that came out well there is nothing to say.
  *
  * Of several sounds that went wrong, the one that is told is the one the lesson is about; then the one that made another word of it ("three" that sounds like
- * "tree"); then the one that hurts understanding most, see [Skill.impact]; and only then the one with the worst mark.
+ * "tree"); then a word that was read letter by letter, "walk" with its L; then the one that hurts understanding most, see [Skill.impact]; and only then the
+ * one with the worst mark.
  *
  * @param say what happened, and [todo] what to do about it; both in Portuguese
  * @param piece the words to listen to by themselves, as they stand in the sentence; null when that would be nearly all of it
@@ -41,14 +42,17 @@ class OneHint(val say: String, val todo: String?, val piece: String?, val words:
             }
             if (linking && apart != null) return apart
             val worst = a.words.withIndex().filter { it.value.score != null }.sortedBy { it.value.score }
-            worst.flatMap { (i, w) -> w.sounds.indices.mapNotNull { k -> told(w, i, k, another) } }
+            val sound = worst.flatMap { (i, w) -> w.sounds.indices.mapNotNull { k -> told(w, i, k, another) } }
                 .sortedWith(compareByDescending<Told> { it.issue.skill.id == about }.thenByDescending { it.other != null }.thenByDescending { it.hurts }).firstOrNull()
-                ?.let { t ->
-                    val (skill, written) = t.issue.skill to a.words[t.word].written
-                    // Nobody has to lose an accent. Whoever came to this lesson for that very sound knows already.
-                    val todo = if (t.other == null && skill.isAccent && skill.id != about) "É sotaque, e quem ouve entende. Se quiser mudar: ${skill.howTo.replaceFirstChar(Char::lowercase)}" else skill.howTo
-                    return about(text, a, written, t.other?.let { "“$written” soou como “$it”, que é outra palavra." } ?: t.issue.message, todo, t.word, t.issue)
-                }
+            a.words.withIndex().firstOrNull { it.value.score != null && it.value.readAs?.certain == true }
+                ?.takeIf { about == Skills.letters.id || sound == null || sound.issue.skill.id != about && sound.other == null }
+                ?.let { (i, w) -> return about(text, a, w.written, w.readAs!!.message(w.written), w.readAs.tip(w.written), i) }
+            sound?.let { t ->
+                val (skill, written) = t.issue.skill to a.words[t.word].written
+                // Nobody has to lose an accent. Whoever came to this lesson for that very sound knows already.
+                val todo = if (t.other == null && skill.isAccent && skill.id != about) "É sotaque, e quem ouve entende. Se quiser mudar: ${skill.howTo.replaceFirstChar(Char::lowercase)}" else skill.howTo
+                return about(text, a, written, t.other?.let { "“$written” soou como “$it”, que é outra palavra." } ?: t.issue.message, todo, t.word, t.issue)
+            }
             if (apart != null) return apart
             // Something is not right, and nobody can say what: that is no reason to blame a sound.
             return worst.firstOrNull()?.takeIf { it.value.score!! < UNCLEAR }?.let { (i, w) -> about(text, a, w.written, "“${w.written}” ainda não ficou claro para mim.", SpellingTraps.of(w.word)?.let { "Pode ser a escrita. ${it.tip(w.written)}" } ?: "Ouça este pedaço e diga de novo, com calma.", i) }

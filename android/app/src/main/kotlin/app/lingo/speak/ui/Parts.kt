@@ -340,13 +340,17 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
         if (word.score == null) {
             // An "um", a "we" in passing, or a difficulty that is not told (P1-05, P1-08): the app knows the word very well, and only says nothing about it.
             Text(if (word.sounds.isNotEmpty() || Hesitation.isOne(word.word)) "Nesta palavra eu não avaliei o som." else "Não conheço essa palavra bem o bastante para avaliar o som.", style = T.body, color = c.soft, modifier = Modifier.padding(top = 8.dp))
-        } else if (issues.isEmpty()) {
+        } else if (issues.isEmpty() && word.readAs == null) {
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Check, null, Modifier.size(20.dp), c.good)
                 Text("Saiu bem.", style = T.body, modifier = Modifier.padding(start = 8.dp))
             }
         } else {
-            issues.take(3).forEach { (i, other) ->
+            word.readAs?.let {
+                Text(it.message(word.written), style = T.strong, modifier = Modifier.padding(top = 12.dp))
+                Text(it.tip(word.written), style = T.body, color = c.soft, modifier = Modifier.padding(top = 3.dp))
+            }
+            issues.take(if (word.readAs == null) 3 else 2).forEach { (i, other) ->
                 Text(i.message, style = T.strong, modifier = Modifier.padding(top = 12.dp))
                 if (other != null) Text("Quem ouve entende “$other”.", style = T.body, modifier = Modifier.padding(top = 3.dp))
                 else if (i.skill.isAccent) Text("É sotaque: quem ouve entende.", style = T.body, modifier = Modifier.padding(top = 3.dp))

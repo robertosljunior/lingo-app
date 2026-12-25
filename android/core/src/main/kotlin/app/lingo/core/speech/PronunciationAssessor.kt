@@ -113,8 +113,9 @@ class PronunciationAssessor(
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
         val read = asWritten(units, post, pcm, ratios.canonicalLogLik, ear, witness)
         val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
-        // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
-        val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
+        // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S. So does "walk" with its L.
+        val spelled = read.mapNotNull { (w, r) -> r.first.takeIf { r.second?.certain == true }?.let { byWord[w][min(it, byWord[w].lastIndex)] } }.toSet()
+        val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null && i !in spelled) v else min(v, EXTRA_VOWEL) }
         val judged = seq.indices.filter { counted[it] }
         val mean = judged.map { weighed[it] }.average()
         val wordScores = byWord.map { idx ->
@@ -137,7 +138,7 @@ class PronunciationAssessor(
 
         val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions).copy(readAs = read[w]) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions).copy(readAs = read[w]?.second, readWell = w in read && read[w]?.second == null) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
             overall = percent(calibration.spread.overall.at(h.overall.run(flowing)), s),
@@ -161,8 +162,11 @@ class PronunciationAssessor(
         return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows, BooleanArray(seq.size) { slips[it] != null }, excused)
     }
 
-    /** The words that were read letter by letter, by their number: the sentence is heard once more with each way of misreading a word in its place. */
-    private fun asWritten(units: List<Unit>, post: PhonePosteriors, pcm: FloatArray, canonical: Double, ear: SecondEar?, witness: Witness?): Map<Int, ReadAsWritten> {
+    /**
+     * The words whose letters mislead, by their number: where among its sounds the word was read letter by letter, and how; nothing when it was read well.
+     * The sentence is heard once more with each way of misreading a word in its place.
+     */
+    private fun asWritten(units: List<Unit>, post: PhonePosteriors, pcm: FloatArray, canonical: Double, ear: SecondEar?, witness: Witness?): Map<Int, Pair<Int, ReadAsWritten?>> {
         class Way(val w: Int, val how: Misread, val right: List<Phone>, val gain: Double, val span: FrameSpan)
         if (misreadings == null || ear == null) return emptyMap()
         val ways = units.withIndex().filter { it.value.known }.flatMap { (w, u) ->
@@ -181,8 +185,8 @@ class PronunciationAssessor(
         val heard = ear.listen(SecondEar.windows(pcm, ways.map { it.span }))
         return ways.withIndex().mapNotNull { (i, x) ->
             witness?.read(x.w, x.how, x.right, x.gain, heard[i])
-            misreadings.judged(x.how, x.right, x.gain, heard[i])?.let { x.w to it }
-        }.groupBy({ it.first }, { it.second }).mapValues { (_, all) -> all.firstOrNull { it.certain } ?: all.first() }
+            if (misreadings.measured(x.how)) x.w to (x.how.at to misreadings.judged(x.how, x.right, x.gain, heard[i])) else null
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, all) -> all.firstOrNull { it.second?.certain == true } ?: all.firstOrNull { it.second != null } ?: all.first() }
     }
 
     /** Keeps, for every word, the accepted pronunciation that fits the audio best. */

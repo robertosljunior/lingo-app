@@ -3,7 +3,7 @@ package app.lingo.core.speech
 /**
  * Letters that mislead whoever learned to read in Portuguese, where every letter says one thing. After the strong syllable nothing costs listeners more
  * words of Brazilians: 46 of 52 readings of "walked" and "talked" had their L, "author" began with the "au" of "autor" in 15 of 17, and "basic" had a Z in 15 of 16
- * (docs/android-next/pos-0.5/erros-de-brasileiros.md). The app does not hear whether a letter was said that should not be: it tells what to look out for.
+ * (docs/android-next/pos-0.5/erros-de-brasileiros.md). The lessons tell what to look out for; whether it was heard is for [Misreadings].
  */
 object SpellingTraps {
     /**
@@ -82,6 +82,8 @@ object SpellingTraps {
     )
 
     private val byWord: Map<String, Trap> by lazy { all.asReversed().flatMap { t -> t.words.map { it to t } }.toMap() }
+
+    operator fun get(id: String): Trap = all.first { it.id == id }
 
     /** What the letters of this word hide, null when nothing that is known to mislead. */
     fun of(word: String): Trap? = byWord[word.lowercase().replace('’', '\'')]

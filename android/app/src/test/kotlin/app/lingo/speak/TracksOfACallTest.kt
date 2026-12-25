@@ -16,6 +16,7 @@ import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.Phone
+import app.lingo.core.speech.ReadAsWritten
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Touch
@@ -172,6 +173,21 @@ class TracksOfACallTest {
         ui.onNodeWithText("Quem ouve entende “head”.").assertExists()
         shown = with("really", Phone.R, Phone.HH)
         assertEquals("no other word, and no accent either", 0, ui.onAllNodes(hasText("Quem ouve", substring = true)).fetchSemanticsNodes().size + ui.onAllNodes(hasText("É sotaque", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    /** "Walk" with its L: every sound of it may be good, and the word did not come out well. */
+    @Test
+    fun aWordThatWasReadLetterByLetterSaysSo() {
+        val walk = assessed(kit, "We walk to work.", 70).words.single { it.word == "walk" }
+        var shown by mutableStateOf(walk.copy(readAs = ReadAsWritten("l", Phone.L, true)))
+        ui.show { WordDetail(shown) }
+        ui.onNodeWithText("“walk” saiu como se escreve.").assertExists()
+        ui.onNodeWithText("O L de “walk” não se fala.").assertExists()
+        ui.onNodeWithText("Saiu bem.").assertDoesNotExist()
+        shown = walk.copy(readAs = ReadAsWritten("l", Phone.L, false))
+        ui.onNodeWithText("“walk” pode ter saído como se escreve.").assertExists()
+        shown = walk.copy(readWell = true)
+        ui.onNodeWithText("Saiu bem.").assertExists()
     }
 
     /** Neither the strong syllable nor a letter that is only on paper is judged, so no slip asks for them: their lessons are in the plan all the same, in turns. */
