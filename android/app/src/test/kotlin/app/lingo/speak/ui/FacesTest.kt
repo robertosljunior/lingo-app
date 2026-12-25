@@ -2,6 +2,7 @@ package app.lingo.speak.ui
 
 import android.content.Context
 import android.graphics.Color
+import android.opengl.GLES20
 import androidx.test.core.app.ApplicationProvider
 import app.lingo.core.people.People
 import app.lingo.core.talk.FaceMix
@@ -22,6 +23,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+/** A graphics chip that understands nothing. */
+@Implements(GLES20::class)
+class NoShaders {
+    companion object {
+        @JvmStatic
+        @Implementation
+        fun glGetShaderiv(shader: Int, name: Int, answer: IntArray, at: Int) {
+            answer[at] = 0
+        }
+    }
+}
 
 /** Every face of the app as the call uses it: whole files, nothing cut off, and a photo that stands exactly where the face will be. */
 @RunWith(RobolectricTestRunner::class)
@@ -101,8 +116,9 @@ class FacesTest {
         println("alone, the lips reach down to ${lowest * 100}% of the picture")
     }
 
-    /** The graphics chip refuses the shader, as here, where there is none: the call is told once and shows photos, and nothing falls. */
+    /** The graphics chip refuses the shader: the call is told once and shows photos, and nothing falls. */
     @Test
+    @Config(sdk = [35], shadows = [NoShaders::class])
     fun aPhoneThatCannotDrawFacesIsNoReasonToHangUp() {
         val told = ArrayList<Throwable>()
         var acted = 0
