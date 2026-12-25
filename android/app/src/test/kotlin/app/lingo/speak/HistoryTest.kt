@@ -249,6 +249,24 @@ class HistoryTest {
         }
     }
 
+    /** Recordings leave the phone by themselves after thirty days. What was learned from them stays. */
+    @Test
+    fun recordingsLeaveAfterThirtyDays() {
+        val id = runBlocking { pretendCall(ana, "culture-clube-do-livro", "isla", "What's it about?" to Said("It is about a man on the moon", 85)) }
+        val began = runBlocking { kit.dao.session(id)!!.startedAt }
+        fun files() = kit.recordings.listFiles().orEmpty().filter { it.name.startsWith("$id-") }
+        fun after(days: Double) = runBlocking { Study(kit.dao, kit.settings, kit.knowledge, kit.recordings, { it() }) { began + (days * 86_400_000).toLong() }.tidy() }
+        val before = runBlocking { kit.dao.turns(id) to kit.dao.evidenceOf(id).size }
+        after(29.9)
+        assertEquals(1, files().size)
+        after(30.1)
+        assertEquals("the sound is gone", 0, files().size)
+        val now = runBlocking { kit.dao.turns(id) to kit.dao.evidenceOf(id).size }
+        assertTrue(now.first.all { it.audio == null })
+        assertEquals("the words and their marks stay", before.first.map { it.text to it.assessmentJson }, now.first.map { it.text to it.assessmentJson })
+        assertEquals(before.second, now.second)
+    }
+
     /** 29. Tom knows what Tom was told, and what friends heard together they all know. */
     @Test
     fun peopleKnowWhatTheyWereTold() = runBlocking {

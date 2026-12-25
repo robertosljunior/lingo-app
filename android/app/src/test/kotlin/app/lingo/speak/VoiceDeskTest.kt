@@ -14,6 +14,8 @@ import app.lingo.speak.speech.Studio
 import app.lingo.speak.speech.VoiceDesk
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.speech.Networks
+import app.lingo.speak.talk.Booth
+import app.lingo.speak.talk.Senses
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -91,6 +93,24 @@ class VoiceDeskTest {
         assertNull("a new choice in the options is a new chance", d.choose(line).because)
         // Whoever compares is told, and is not given another voice in secret.
         assertTrue(runBlocking { runCatching { d.preview(Engine.PHONON, line) { true } } }.isFailure)
+    }
+
+    /** Hearing oneself is playing a recording: no voice of any kind is asked for it. */
+    @Test
+    fun nobodyImitatesTheLearner() = runBlocking {
+        val asked = ArrayList<String>()
+        kit.senses = object : Senses by kit.senses {
+            override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): app.lingo.core.voice.Said { asked += line.text; error("nobody was to speak") }
+            override suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): app.lingo.core.voice.Said { asked += line.text; error("nobody was to speak") }
+        }
+        val booth = Booth(kit, newProfile())
+        booth.playMine(FloatArray(16_000) { 0.1f }, 100, 600)
+        assertNull(booth.problem.value)
+        assertEquals(emptyList<String>(), asked)
+        // The same booth does ask when somebody else is to speak.
+        booth.say(app.lingo.core.people.People["olivia"], "Hello there.")
+        assertEquals(listOf("Hello there."), asked)
+        booth.close()
     }
 
     @Test
