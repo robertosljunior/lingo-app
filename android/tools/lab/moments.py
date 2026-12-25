@@ -568,14 +568,20 @@ def measure(chosen, qs, picks=None):
 
 def between(a, b, qs, what, times=2000, seed=5):
     """Difference of two ways of choosing, with 95 of 100 draws of whole meetings."""
-    ms = sorted({q["meeting"] for q in qs})
+    ms = {m: i for i, m in enumerate(sorted({q["meeting"] for q in qs}))}
+    of = np.array([ms[q["meeting"]] for q in qs])
+    lab = np.array([label(q) for q in qs])
+    signed = np.array([any(l["did"] == SIGN for l in q["listeners"].values()) for q in qs])
+    good = {"right": signed & (lab != TAKE), "in the way": np.array([not q["safe"] for q in qs])}[what]
+    # Everything is counted once for each meeting; a draw only adds those numbers up.
+    count = [(np.bincount(of[g], minlength=len(ms)), np.bincount(of[g & good], minlength=len(ms))) for c in (a, b) for g in [np.array([x is not None for x in c])]]
     rnd = np.random.default_rng(seed)
     out = []
     for _ in range(times):
-        c = collections.Counter(rnd.choice(ms, len(ms)))
-        x, y = measure(a, qs, c)[what], measure(b, qs, c)[what]
-        if x is not None and y is not None:
-            out.append(x - y)
+        d = np.bincount(rnd.integers(0, len(ms), len(ms)), minlength=len(ms))
+        (n, k), (m, l) = [(d @ x, d @ y) for x, y in count]
+        if n and m:
+            out.append(k / n - l / m)
     return [round(float(np.percentile(out, p)), 4) for p in (2.5, 50, 97.5)]
 
 
