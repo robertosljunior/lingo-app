@@ -5,8 +5,11 @@ usage: python accents.py people  <out.tsv.gz>                                  w
        python accents.py letters <folder with transcriptions>                  can every transcription be read? Ends with 1 when one cannot
        python accents.py archive <folder> <ear.onnx> <out> <shard> <shards>    the paragraph of each person, cut into its sentences
        python accents.py vctk    <out> <parquet...>                            real readers of VCTK: the 24 sentences that all of them read, and a few of their own
+       python accents.py teach   <out> <parquet...>                            the readers who may teach (half, below), and every sentence that only they read
        python accents.py natives <out.json> <results...>                       alarms of natives, accent by accent, and the places where one accent is alarmed about
        python accents.py learners <out.json> <results...>                      found and false alarms, by first language
+       python accents.py ceiling <habits.json> <results...>                    which habits doubt the natives of some accent more often than habits.py allows
+       python accents.py renew   <habits.json> <out.json> <results...>         sets the two of rule 5 again, with every accent under that ceiling
 
 All of it at once, on GitHub: gh workflow run android-lab-accents.yml --ref <branch>
 
@@ -24,6 +27,13 @@ The rules, written before the first result
   3. A place (a sound in a word) belongs to an accent when a fifth of its people or more, and at least three of them, are alarmed about there, and at most
      a third of that share of the Americans. What is mended there is taken from the books on accents, not from these recordings.
   4. People whose number is odd may be looked at to find out what is wrong. Those with an even number, and the 40 of judge.py, are counted once, at the end.
+  5. (Written after the first count, before the new limits.) habits.py lets no sound of real natives be doubted more often than in 3 of 100 sayings, but its
+     natives were Americans reading books, and a sound with fewer than 40 examples among them was not held to it. So the ceiling holds for every accent by
+     itself. The odd half of the archive says which habits break it, the interval above 3 of 100: the vowel of "her" and "were", heard as another by the
+     second ear in more than half of the English and Australian sayings, and the S of "snow", 11 of 100 whatever the accent. The new limits come from the
+     readers of VCTK who may teach, from LibriSpeech and from the voices, never from the archive. For the S of "snow" the ceiling is 1 of 100: in the
+     studio of VCTK natives are doubted a third as often as in the recordings that people make themselves. The vowel of "look" breaks it too, among Scots
+     alone: for them "look" and "Luke" are one, as the books say, and nobody learns that accent here. It stays.
 """
 from __future__ import annotations
 
@@ -247,7 +257,7 @@ def archive(folder, ear, out, shard, shards):
     shelf.close()
 
 
-def vctk(out, files):
+def vctk(out, files, teach=False):
     import pyarrow.parquet as pq
     import soundfile as sf
     from scipy.signal import resample_poly
@@ -257,12 +267,15 @@ def vctk(out, files):
         for batch in table.iter_batches(64, columns=["speaker_id", "text_id", "file", "text", "accent", "audio"]):
             for r in batch.to_pylist():
                 own = int(r["text_id"]) > 24
-                if not r["file"].endswith("_mic1.flac") or r["accent"] not in VCTK or own and int(hashlib.sha256(f"{r['speaker_id']}-{r['text_id']}".encode()).hexdigest(), 16) % 100 >= 4:
+                if not r["file"].endswith("_mic1.flac") or r["accent"] not in VCTK:
+                    continue
+                if not own or half(r["speaker_id"]) != "teach" if teach else own and int(hashlib.sha256(f"{r['speaker_id']}-{r['text_id']}".encode()).hexdigest(), 16) % 100 >= 4:
                     continue
                 x, rate = sf.read(io.BytesIO(r["audio"]["bytes"]), dtype="float64", always_2d=True)
                 x = resample_poly(x[:, 0], 16000 // 1000, rate // 1000)
                 text = r["text"].replace('"', "").strip()
-                shelf.add(x * .06 / (np.sqrt((x ** 2).mean()) + 1e-6), text, kind="vctk", home=True, who=r["speaker_id"], line=int(r["text_id"]), own=own, accent=VCTK[r["accent"]], odd=int(r["speaker_id"].strip("ps")) % 2 == 1)
+                shelf.add(x * .06 / (np.sqrt((x ** 2).mean()) + 1e-6), text, kind="vctk", home=True, who=r["speaker_id"], line=int(r["text_id"]), own=own, accent=VCTK[r["accent"]], odd=int(r["speaker_id"].strip("ps")) % 2 == 1,
+                          **({"part": "teach"} if teach else {}))
     shelf.close()
 
 
@@ -404,6 +417,83 @@ def learners(out, folders):
     json.dump(R, open(out, "w", encoding="utf8"), indent=1, ensure_ascii=False)
 
 
+# ---------------------------------------------------------------------------------- limits
+
+AGAIN = {("ER", "STRESS", True): (H.OFTEN, H.OFTEN_SURE), ("S", "HUMMING", False): (H.OFTEN_SURE, None)}  # the ceilings of what is worth trying again, and of what is sure
+
+
+def evidence(folders, everybody=True):
+    """(habit, in a little word) -> who spoke -> (person, evidence) of natives by accent, of the right words of voices and of their slips."""
+    ev = collections.defaultdict(lambda: collections.defaultdict(list))
+    for item, row in H.results(folders):
+        k = item["kind"]
+        if row.get("why") or k == "native" and item["style"] != "clean" or k == "archive" and not (item["home"] and item["odd"]) or k == "vctk" and not item["odd"] or k not in ("native", "vctk", "archive", "swap"):
+            continue
+        assert everybody or k != "archive", "the archive is an exam: it sets no limit"
+        if len(row["words"]) != len(item["text"].split()):
+            continue
+        g = {"native": "LibriSpeech", "swap": "voices, right" if item.get("good") else "voices, slips"}.get(k) or item["accent"]
+        for n, w in enumerate(row["words"]):
+            for s in w["slips"]:
+                p, name, before, *v = s.split()
+                if p == "0" and name.startswith("DH") and before in H.MELTING or g == "voices, slips" and (n != item["word"] or name != item["habit"]):
+                    continue
+                ev[name, w["little"]][g].append((f"{k} {item['who']}", [float(x) for x in v]))
+    return ev
+
+
+def limit_of(h, ear):
+    e = h.get("ear") or ear
+    return (e["weight"], e["floor"]) if h["becomes"] else (0, 1)
+
+
+def ceiling(habits, folders):
+    d = json.load(open(habits, encoding="utf8"))
+    ev = evidence(folders)
+    for h in d["habits"]:
+        name = f"{h['sound']}>{h['becomes'] or '-'}@{h['where']}"
+        for g, rows in sorted(ev.get((name, h["little"]), {}).items()):
+            who = np.array([p for p, _ in rows])
+            if g.startswith("voices") or len(set(who)) < 5 or len(rows) < 40:
+                continue
+            over = H.values([v for _, v in rows], *limit_of(h, d["ear"])) > h["limit"]
+            v, (lo, hi), _ = share(over.astype(float), np.ones(len(over)), who)
+            if v > 100 * H.OFTEN:
+                print(f"{name:14s} {'little' if h['little'] else 'other':6s} {g:24s}{len(set(who)):4d} people {len(rows):5d} sayings {v:5.1f}% [{lo:.1f} {hi:.1f}]{'  BREAKS IT' if lo > 100 * H.OFTEN else ''}")
+
+
+def renew(today, out, folders):
+    R.permitted(folders, clean=False)  # nobody sets a limit who sits an exam
+    d = json.load(open(today, encoding="utf8"))
+    ev = evidence(folders, everybody=False)
+    for (sound, where, little), ceilings in AGAIN.items():
+        mine = [h for h in d["habits"] if (h["sound"], h["where"], h["little"]) == (sound, where, little)]
+        for h in mine:
+            rows = ev[f"{sound}>{h['becomes']}@{where}", little]
+            slips = [v for _, v in rows["voices, slips"]]
+            homes = {g: [v for _, v in r] for g, r in rows.items() if not g.startswith("voices")}
+            all_ = [v for r in homes.values() for v in r]
+            each = {g: r for g, r in homes.items() if len(r) >= 40}
+
+            def lowest(w, f, most):
+                """The lowest limit under which every accent, and all of them together, stay below the ceiling, counted on the safe side as habits.py does."""
+                t = np.unique(np.r_[H.values(slips, w, f), H.values(all_, w, f)])
+                t = np.r_[t, t[-1] + 2, t[-1] + 5]
+                worst = np.max([H.smooth(H.values(r, w, f), t) for r in (*each.values(), all_)], 0)
+                return float(t[np.flatnonzero(worst <= most)[0]])
+            most = ceilings[0] / len(mine)  # all the habits of a sound share it
+            # Limits alone where they are enough; the balance of the two ears is chosen again only where one of them is wrong about an accent.
+            ways = [limit_of(h, d["ear"])] if ceilings[1] is None else [(w, f) for w in (0, .25, .5, 1, 2, 4, 8, 16) for f in (.0005, .002, .005, .02, .05)]
+            w, f = max(ways, key=lambda x: float(H.smooth(H.values(slips, *x), lowest(*x, most))[0]))
+            old = {g: round(100 * float((H.values(r, *limit_of(h, d["ear"])) > h["limit"]).mean()), 1) for g, r in {**each, "slips": slips}.items()}
+            h.update({"limit": round(lowest(w, f, most), 2), "ear": {"weight": w, "floor": f}})
+            h["sure"] = max(h["limit"], h["sure"] if ceilings[1] is None else round(lowest(w, f, ceilings[1] / len(mine)), 2))
+            h["found"] = round(float(H.smooth(H.values(slips, w, f), h["limit"])[0]), 3)
+            new = {g: round(100 * float((H.values(r, w, f) > h["limit"]).mean()), 1) for g, r in {**each, "slips": slips}.items()}
+            print(f"{sound}>{h['becomes']}@{where} {'little' if little else 'other'}: {len(slips)} slips, {({g: len(r) for g, r in each.items()})}\n   doubted before {old}\n   and now        {new}\n   {h}")
+    json.dump(d, open(out, "w", encoding="utf8"), indent=1)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "archive":
@@ -411,8 +501,12 @@ if __name__ == "__main__":
     elif a[0] == "natives":
         part = a[1][2:] if a[1].startswith("--") else None
         natives(a[2 if part else 1], a[3 if part else 2:], part)
-    elif a[0] == "vctk":
-        vctk(a[1], a[2:])
+    elif a[0] in ("vctk", "teach"):
+        vctk(a[1], a[2:], a[0] == "teach")
+    elif a[0] == "ceiling":
+        ceiling(a[1], a[2:])
+    elif a[0] == "renew":
+        renew(a[1], a[2], a[3:])
     elif a[0] == "learners":
         learners(a[1], a[2:])
     else:
