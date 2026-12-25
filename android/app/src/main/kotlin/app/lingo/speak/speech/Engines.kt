@@ -106,11 +106,12 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Null while the rule did not pass its exam (tools/lab/turns.py): then only the silence is counted. */
     val turns: TurnRule? by lazy { runCatching { TurnRule(text("turns.json")) }.getOrNull() }
 
+    /** Null until the limits of [Habits] are measured with it. */
+    val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
+
     /** The judge that stands beside the one that decides (P1-06). Null while its network is not in the app. */
     val head: InnerHead? by lazy { runCatching { InnerHead(HeadModel(open("inner/head.onnx").use { it.readBytes() }), text("inner/head.json")) }.onFailure { BlackBox.note("segundo juiz", it) }.getOrNull() }
 
-    /** Null until the limits of [Habits] are measured with it. */
-    val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
     @Volatile private var intent: IntentionNet? = null
 
     /** Null until its network has come, after the app itself and only if somebody put it in models.json: goals then follow the words alone. */

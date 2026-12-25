@@ -53,18 +53,18 @@ class InnerHeadTest {
         for (l in InnerHead({ _, _, _ -> FloatArray(0) }, rules).layers) assertTrue("it tells what layer $l hears", "inner_$l" in text)
     }
 
-    /** "Near" with the vowel of "sit" is English, and the one that decides says so. Asked whether it hears better, the other is not asked about that. */
+    /** "Thing" with the vowel of "see" is English, and the one that decides says so. Asked whether it hears better, the other is not asked about that. */
     @Test
     fun whatIsExcusedIsExcusedByBoth() {
         fun both(arpa: String): List<SideBySide.Both> {
-            val a = Spoken(arpa).assessed("We live near the sea.")
+            val a = Spoken(arpa).assessed("We see a big thing.")
             val head = InnerHead({ inner, _, _ -> FloatArray(inner.size) }, rules)  // whatever it hears is wrong
             return head.beside(a, head.layers.map { Inside(FloatArray(a.alignment!!.spans.maxOf { it.end } * 1024 + 1024), 1024) }, isChild = false).filter { it.family == "snd.ih_iy" }
         }
-        val said = both("W IY | L IH V | N IY R | DH AH | S IY")
-        val other = both("W IY | L IH V | N IH R | DH AH | S IY")
-        assertEquals("we, live, near, sea", 4, said.count { it.new })
-        assertEquals("near is excused", 3, other.count { it.new })
+        val said = both("W IY | S IY | AH | B IH G | TH IH NG")
+        val other = both("W IY | S IY | AH | B IH G | TH IY NG")
+        assertEquals("we, see, big, thing", 4, said.count { it.new })
+        assertEquals("thing is excused", 3, other.count { it.new })
         assertTrue("and by the judge as well", other.none { it.today })
     }
 

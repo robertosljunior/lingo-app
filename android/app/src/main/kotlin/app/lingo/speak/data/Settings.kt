@@ -88,6 +88,10 @@ class Settings(private val context: Context) {
     fun expressive(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("expressive-$profile")] == "on" }.distinctUntilChanged()
     suspend fun setExpressive(profile: Long, on: Boolean) = write(stringPreferencesKey("expressive-$profile"), if (on) "on" else "off")
 
+    /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
+    val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
+    suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
+
     /** Whether another judge of the sounds is asked beside the one that decides (P1-06). It changes nothing that anybody sees, and is off until somebody turns it on. */
     val secondJudge: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("second-judge")] == true }.distinctUntilChanged()
     suspend fun setSecondJudge(on: Boolean) = write(booleanPreferencesKey("second-judge"), on)
@@ -97,10 +101,6 @@ class Settings(private val context: Context) {
     suspend fun compared(some: List<SideBySide.Both>) {
         if (some.isNotEmpty()) context.store.edit { it[SIDE] = (SideBySide.read(it[SIDE]) + some).write() }
     }
-
-    /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
-    val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
-    suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
 
     /** How much longer than usual people wait for this learner before they answer. */
     fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()

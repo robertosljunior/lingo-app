@@ -20,7 +20,7 @@ fun interface HeadNet {
  * its own for each difficulty, set so that it raises no more false alarms than the judge of today, and has a say only where it found more than that one.
  *
  * It decides nothing in the app: it stands beside the judge and is compared with it, see [SideBySide]. What the judge excuses is excused here as well:
- * the question is which of them hears better, and not whether "near" may be said with the vowel of "sit".
+ * the question is which of them hears better, and not whether "thing" may be said with the vowel of "see".
  */
 class InnerHead(private val net: HeadNet, rules: String) {
     @Serializable
