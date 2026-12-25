@@ -74,6 +74,9 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
         }
         homographs.settled(word)?.let { ways -> return certain(word, ways, StressSource.BOOK) }
         val all = lexicon.find(plain(word))?.pronunciations ?: return StressReading.Unsure(word, StressReading.Why.UNKNOWN_WORD)
+        // "It'd", "that'll": a little word with another one leaning on it. The dictionary makes "IT-ud" of it, and nobody says it so.
+        val before = leaning.find(plain(word))?.groupValues?.get(1)?.let { lexicon.find(it)?.pronunciations?.first() }
+        if (before?.syllables == 1) return StressReading.OneSyllable(word, all.first())
         return certain(word, all, StressSource.DICTIONARY)
     }
 
@@ -116,6 +119,7 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
 
     companion object {
         private val marks = Regex("\\p{Mn}+")
+        private val leaning = Regex("^([a-z]+)'(?:d|ll|ve|re)$")
 
         /** "Café" as "cafe", also when its accent is a letter of its own, and a typographic apostrophe as a plain one. */
         internal fun plain(w: String): String = if (w.all { it.code < 128 }) w.lowercase() else marks.replace(Normalizer.normalize(w, Normalizer.Form.NFD), "").lowercase().replace('’', '\'')

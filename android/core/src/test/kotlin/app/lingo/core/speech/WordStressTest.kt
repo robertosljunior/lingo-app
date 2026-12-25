@@ -42,6 +42,8 @@ class WordStressTest {
         assertTrue("written with two vowels, said with one", stress.of("great") is StressReading.OneSyllable)
         assertTrue(of("I found your book.", "book") is StressReading.OneSyllable)
         assertTrue("a sound changes, and it still has one syllable", stress.of("use") is StressReading.OneSyllable)
+        for (w in listOf("it'd", "That’ll", "there'd", "what'll")) assertTrue("$w: nobody leans on it", stress.of(w) is StressReading.OneSyllable)
+        assertTrue("I thought it'd be worth it.", stress.inSentence("I thought it'd be worth it.").none { it is StressReading.Known })
     }
 
     @Test
