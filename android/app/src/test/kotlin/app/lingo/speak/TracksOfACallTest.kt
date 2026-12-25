@@ -1,5 +1,11 @@
 package app.lingo.speak
 
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.Setting
@@ -10,12 +16,14 @@ import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study
 import app.lingo.speak.talk.Booth
+import app.lingo.speak.ui.WordDetail
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 /** What stays of a whole call or a lesson (P1-05): an "um", a stop, and words that nobody was sure of leave no debt, nothing to review and no lesson. */
 @RunWith(RobolectricTestRunner::class)
 class TracksOfACallTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private lateinit var ana: Profile
     private val four = listOf("I bought a red cup at the market yesterday morning.", "My friend found a small cat in the old garden.", "She kept the gift at home for her little sister.", "We slept a lot last night because it was cold.")
     private val cut = setOf("cup", "found", "kept", "gift", "slept", "last")
@@ -109,6 +118,19 @@ class TracksOfACallTest {
         kit.study.finishCall(ana, id, s.situation.goals.map { false })
         assertEquals("only of the dog", 1, evidence(id).count { it.outcome < .5 && it.skillId.startsWith("snd.") })
         assertEquals("an answer in their own words is talk", listOf("dog"), told(kit.knowledge.inTalk(blurred)))
+    }
+
+    /** Whoever taps on "have" in the report reads that it was not judged, and not that the app does not know the word. */
+    @Test
+    fun aWordThatWasNotJudgedIsNotUnknown() {
+        val a = kit.knowledge.inTalk(assessed(kit, "We have a zorb.", 60, setOf("have")).let { a -> a.copy(words = a.words.map { w -> w.copy(sounds = w.sounds.map { it.copy(certain = false) }) }) }) as SpeechAssessment.Assessed
+        fun word(w: String) = a.words.single { it.word.lowercase() == w }
+        assertNull(word("have").score)
+        var shown by mutableStateOf(word("have"))
+        ui.show { WordDetail(shown) }
+        ui.onNodeWithText("Nesta palavra eu não avaliei o som.").assertExists()
+        shown = word("zorb").copy(score = null, sounds = emptyList())
+        ui.onNodeWithText("Não conheço essa palavra", substring = true).assertExists()
     }
 
     /** The same in a lesson, where somebody answers in their own words. */

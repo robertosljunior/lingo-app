@@ -57,6 +57,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.StressTip
 import app.lingo.core.speech.WordResult
@@ -295,7 +296,8 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
         }
         val issues = SoundDiagnosis.issues(word)
         if (word.score == null) {
-            Text("Não conheço essa palavra bem o bastante para avaliar o som.", style = T.body, color = c.soft, modifier = Modifier.padding(top = 8.dp))
+            // An "um", a "we" in passing, or a difficulty that is not told (P1-05, P1-08): the app knows the word very well, and only says nothing about it.
+            Text(if (word.sounds.isNotEmpty() || Hesitation.isOne(word.word)) "Nesta palavra eu não avaliei o som." else "Não conheço essa palavra bem o bastante para avaliar o som.", style = T.body, color = c.soft, modifier = Modifier.padding(top = 8.dp))
         } else if (issues.isEmpty()) {
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Check, null, Modifier.size(20.dp), c.good)
