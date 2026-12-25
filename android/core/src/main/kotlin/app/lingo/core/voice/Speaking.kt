@@ -104,7 +104,7 @@ class Speaking(
             val name = Kept.name(line, c.ability)
             kept.find(name)?.let { clip ->
                 val went = onChunk(clip.chunk(c.ability.left(line.pace)).from(Origin(c.engine, kept = true)))
-                return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
+                return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds, c.mood(line)).also(note)
             }
             val last = c.engine == usual(line.person)
             val said = attempt(line, c, name, began, last, onChunk).also(note)
@@ -176,8 +176,10 @@ class Speaking(
         }
         val clip = Clip.of(parts)
         if (ending == Ending.Whole && clip != null) kept.keep(name, clip)
-        return Said(c.asked, c.engine, c.because, c.ability.version, false, ending, first.coerceAtLeast(0), clock() - began, clip?.seconds ?: 0f)
+        return Said(c.asked, c.engine, c.because, c.ability.version, false, ending, first.coerceAtLeast(0), clock() - began, clip?.seconds ?: 0f, c.mood(line))
     }
+
+    private fun Choice.mood(line: Line) = line.intent.takeIf { it in ability.intents }
 
     private companion object {
         const val LATE = "no sound in time"

@@ -80,6 +80,7 @@ class AsideTest {
         assertEquals("only what is said has a caption", listOf(line, "Lovely."), lines)
         assertEquals("nobody waited for it", 3800.0, stage.clock.lines[0].heard, 1.0)
         assertEquals(320.0, stage.seats[1].aside.given, 5.0)
+        assertEquals("1 sinais previstos, 1 numa pausa, 1 com som", stage.signs.toString())
     }
 
     /** Its words are shown while it lasts and a moment longer, and are no line of anybody. */
@@ -100,6 +101,7 @@ class AsideTest {
         val stage = stage(rest = 0)
         play(stage, Cue(mei, line, murmur = mm))
         assertEquals(0.0, stage.seats[1].aside.given, 0.0)
+        assertEquals("1 sinais previstos, 0 numa pausa, 0 com som", stage.signs.toString())
         // The sound was not ready in time: it is not played later over the next words.
         val late = stage(rest = 300, soundAfterMs = 900)
         val (seen, _) = play(late, Cue(mei, line, murmur = mm))

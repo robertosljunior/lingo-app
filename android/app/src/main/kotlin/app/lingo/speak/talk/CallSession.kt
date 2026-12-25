@@ -155,6 +155,10 @@ class CallSession(
     /** The others talk to each other as well, for whoever turned that on: see [DirectedPartner]. */
     private var lively = emptySet<Settings.Lively>()
 
+    /** How often they did what on a lively call, and in which mode: numbers for the technical record. */
+    private val did = java.util.TreeMap<Act, Int>()
+    private var directed: Mode? = null
+
     /** What was proposed and decided in this scene. */
     private var decided: Ledger? = null
 
@@ -466,6 +470,7 @@ class CallSession(
         val can = Can(sounds = Settings.Lively.SIGNS in lively, overlap = Settings.Lively.OVERLAP in lively)
         val floor = Floor(people.map { it.id }, scene.mode, who.isChild, agreed = Settings.Lively.PRESSURE in lively, can = can, ideas = ideas)
         view.update { it.copy(lively = floor.mode) }
+        directed = floor.mode
         return Director(people, who.name, floor, Repartee(people, who.name, scene.matters, if (can.sounds) kit.murmurs.of(people) else emptyList(), Random(luck.nextInt())), can = can, learning = scenario.situation.words, pace = who.voiceSpeed)
     }
 
@@ -744,6 +749,7 @@ class CallSession(
             tapped = false
             stage.perform(script.from(at.coerceAtLeast(0)), if (slow) who.voiceSpeed * 0.82f else who.voiceSpeed, { cut }, natural = everyday && !slow) { c ->
                 val name = c.who!!.name
+                c.act?.let { a -> synchronized(did) { did.merge(a, 1, Int::plus) } }
                 val answers = c.text !in aloud
                 if (answers) awaited = false
                 if (silentSince > 0) {
@@ -814,6 +820,7 @@ class CallSession(
         val roomy = engines.roomy(mind)
         if (mind && spoke >= 3) engines.guard.worked()
         BlackBox.note("ligação terminada com $spoke falas, ${BlackBox.memory()}")
+        directed?.let { BlackBox.note("conversa viva: $it, ${stage.signs}; ${synchronized(did) { did.entries.joinToString { (a, n) -> "$a $n" } }}") }
         waits.sorted().takeIf { it.isNotEmpty() }?.let { w -> BlackBox.note("espera pela resposta: metade em até ${w[w.size / 2]} ms, 95% em até ${w[(w.size * 95 / 100).coerceAtMost(w.lastIndex)]} ms, ${w.size} respostas") }
         if (!roomy) {
             // This phone cannot hold everybody at once: who spoke and who listened leaves before the judges come in.

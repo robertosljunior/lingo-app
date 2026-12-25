@@ -1,0 +1,97 @@
+# A group that talks to each other, in the app itself on a virtual phone: as it is written, with everything turned on, taken up again, refused, and back
+# to normal in the middle. See tools/lab/phone/group.py (P3-16).
+name: Android lab · group, on a phone
+
+on:
+  push:
+    branches: ["pos05/p3-conversation"]
+    paths: ["android/tools/lab/phone/group.py", ".github/workflows/android-lab-group-phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-group-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VOICE: vits-piper-en_GB-vctk-medium-int8
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # Nobody has listened to these sounds yet, and so the app has none. In the one that is made here, and thrown away, they are to be heard by the machine.
+      - name: The short sounds, for this machine only
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pip install -q numpy
+          gh run download 51749976801 -R "$GITHUB_REPOSITORY" -n murmurs -D murmurs
+          F=$(dirname "$(find murmurs -name all.tsv | head -1)")
+          cut -f3 "$F/all.tsv" > all.txt
+          python android/tools/lab/murmurs.py take "$F" all.txt android/app/src/main/assets/murmurs
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :app:assembleDebug --console=plain -q
+      - run: mkdir apk && cp android/app/build/outputs/apk/debug/app-x86_64-debug.apk apk/app.apk && cp android/app/src/main/assets/models.json apk/
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-of-the-lab, path: apk, retention-days: 3, compression-level: 0 }
+
+  group:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Tom plays this scene only with Dorothy: two voices of the quick kind.
+          - { name: usual, who: Tom, how: "" }
+          # Sofia plays it only with Grace, whose voice has moods and is the slow kind.
+          - { name: moods, who: Sofia, how: "" }
+          - { name: new-voices, who: Sofia, how: "--new-voices" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Room for the models and the phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The voice of the learner
+        run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
+      - uses: actions/download-artifact@v4
+        with: { name: apk-of-the-lab }
+      - run: cp -r android/tools/lab/phone drive && ls -la *.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 14000M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/group.py app.apk models.json "$VOICE" words.txt phone-group ${{ matrix.who }} ${{ matrix.how }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "phone-group-${{ matrix.name }}", path: phone-group, retention-days: 30 }

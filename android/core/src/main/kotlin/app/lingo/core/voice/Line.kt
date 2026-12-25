@@ -89,11 +89,11 @@ sealed interface Ending {
 }
 
 /** What became of a line: who was asked, who said it, and how long it took. No text in here, so it may be written down. */
-class Said(val asked: Engine, val spoke: Engine, val because: Reason?, val version: String, val kept: Boolean, val ending: Ending, val firstMs: Long, val wholeMs: Long, val seconds: Float) {
+class Said(val asked: Engine, val spoke: Engine, val because: Reason?, val version: String, val kept: Boolean, val ending: Ending, val firstMs: Long, val wholeMs: Long, val seconds: Float, /** In which mood, when this voice has one of its own for it. */ val mood: Intent? = null) {
     /** Time for each second of sound; meaningless for what was only kept. */
     val ratio: Float get() = if (seconds > 0) wholeMs / 1000f / seconds else 0f
 
-    override fun toString() = "voz: pedida $asked, falou $spoke${because?.let { " ($it)" } ?: ""}, ${if (kept) "guardada" else "nova"}, começou em $firstMs ms, ${"%.1f".format(java.util.Locale.ROOT, seconds)} s em $wholeMs ms, $ending"
+    override fun toString() = "voz: pedida $asked, falou $spoke${because?.let { " ($it)" } ?: ""}, ${if (kept) "guardada" else "nova"}, começou em $firstMs ms, ${"%.1f".format(java.util.Locale.ROOT, seconds)} s em $wholeMs ms, $ending${mood?.let { ", $it" } ?: ""}"
 }
 
 /** Why somebody else spoke than the learner had chosen. Said in the options, in words that help. */

@@ -88,6 +88,14 @@ fun interface Quietly {
     }
 }
 
+/** What became of the signs that somebody who listens was going to give. For the technical record: numbers, and no words. */
+class Signs {
+    internal val planned = AtomicInteger()
+    internal val placed = AtomicInteger()
+    internal val heard = AtomicInteger()
+    override fun toString() = "$planned sinais previstos, $placed numa pausa, $heard com som"
+}
+
 /**
  * Plays what one or several people say. Each line becomes sound while the one before it is heard, so
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
@@ -104,6 +112,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
 
     /** How far [person] is with the line they are saying now, by what was really heard; null when they are not saying any. */
     fun progress(person: String): Progress? = seats.indexOfFirst { it.person.id == person }.takeIf { it >= 0 }?.let(clock::progress)
+
+    val signs = Signs()
 
     /** Told when somebody who listens begins to make a sound, and with null when there was time to read it. */
     @Volatile var murmured: (Person, String?) -> Unit = { _, _ -> }
@@ -339,6 +349,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
      */
     private suspend fun murmur(m: Murmur, breaths: Breaths, speaker: Seat, line: Int, cut: () -> Boolean) = coroutineScope {
         val who = seats.firstOrNull { it.person.id == m.who.id } ?: return@coroutineScope
+        signs.planned.incrementAndGet()
         // Read before it is wanted: one that comes late would lie over the next words.
         val sound = async { m.clip?.let { quiet.sound(it) } }
         while (!cut()) {
@@ -361,6 +372,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                 continue
             }
             val fits = b != null && wait > -b.lasts / 3 && m.lasts <= b.lasts + m.covers && who.person.id !in speakingNow.value
+            if (fits) signs.placed.incrementAndGet()
             aside(who, if (fits && sound.isCompleted) sound.await() else null, SOFTLY, cut)
             break
         }
@@ -373,6 +385,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         if (sound == null || cut()) return
         val pcm = sound.pcm
         seat.hums = sound.hums
+        signs.heard.incrementAndGet()
         val soft = FloatArray(pcm.size) { i -> pcm[i] * gain * minOf(1f, i / FADE, (pcm.size - 1 - i) / FADE) }
         var over = false
         try {
