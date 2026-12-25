@@ -78,7 +78,7 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
         val m = p.mouth
         val free = 1 - m.press
         // The widest state of a rig is a yawn; people talk with much smaller movements, and smaller ones yet with the lips drawn apart.
-        val o = min((m.open * free * 0.72f * limits.open).coerceIn(0f, 1f) * 4, 2.88f - 0.45f * (m.shape * free * limits.wide).coerceIn(0f, 1f))
+        val o = min((m.open * free * 0.72f * limits.open).coerceIn(0f, 1f) * 4, 2.88f - 0.7f * (m.shape * free * limits.wide).coerceIn(0f, 1f))
         // Closed lips are closed: nobody shows the teeth of an "ee" without opening the mouth. And one that is wide open is not round.
         val s = 1 + (m.shape * free * if (m.shape < 0) limits.round * (1 - eased((o - 1.7f) / 0.5f)) else limits.wide).coerceIn(-1f, 1f) * min(1f, o / 0.5f)
         val i = min(3, o.toInt())

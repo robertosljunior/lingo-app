@@ -103,7 +103,7 @@ class Rig:
             turn(plus if q > 0 else minus, abs(q))
         press, shape = p.get("press", 0.0), p.get("shape", 0.0)
         free = 1 - press
-        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - .45 * min(max(shape * free * li["wide"], 0), 1))
+        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - .7 * min(max(shape * free * li["wide"], 0), 1))
         s = 1 + min(max(shape * free * (li["round"] * (1 - eased((o - 1.7) / .5)) if shape < 0 else li["wide"]), -1), 1) * min(1, o / .5)
         i, j = min(3, int(o)), min(1, int(s))
         u, w = o - i, s - j
@@ -202,7 +202,7 @@ class Rig:
             px = torch.stack([box[0] + x * (box[2] - box[0]), box[1] + y * (box[3] - box[1])], -1)
         at = (px - torch.tensor([tx, ty])) / s
         t = ((at[..., 1] - (q["chin"] - 10)) / 140).clamp(0, 1)
-        at[..., 1] += p.get("breath", 0.0) * 1.5 * t * t * (3 - 2 * t)
+        at[..., 1] += 0 if self.limits["still"] else p.get("breath", 0.0) * 1.5 * t * t * (3 - 2 * t)
         head, face, layers = mixed or self.mix(p)
         turned = at + self.field(at, head)
         sway = self.field(turned, face)

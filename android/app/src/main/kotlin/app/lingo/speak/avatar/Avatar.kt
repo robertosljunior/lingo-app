@@ -210,7 +210,7 @@ class AvatarRenderer(
         glUniform2f(at("atlas"), rig.info.atlas[0].toFloat(), rig.info.atlas[1].toFloat())
         glUniform1f(at("frame"), rig.info.frame.toFloat())
         glUniform1f(at("chin"), rig.info.chin)
-        glUniform1f(at("breath"), pose.breath)
+        glUniform1f(at("breath"), if (rig.info.limits.still) 0f else pose.breath)
         glUniform1f(at("time"), (time + n * 7.3f) % 97f)
         glUniform2fv(at("head"), FaceMix.TURNS, mix.head, 0)
         glUniform2fv(at("moves"), FaceMix.MOVES, mix.face, 0)
