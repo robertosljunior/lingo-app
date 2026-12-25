@@ -1,0 +1,67 @@
+# The lips of the faces against the sounds that were said, for every voice of the cast. See tools/lab/voice_lips.py.
+name: Android lab · lips and sounds
+
+on:
+  push:
+    branches: ["pos05/p0-voice-faces"]
+    paths: ["android/tools/lab/voice_lips.py", "android/core/src/main/kotlin/app/lingo/core/talk/LipSync.kt", "android/core/src/main/kotlin/app/lingo/core/talk/Follower.kt",".github/workflows/android-lab-voice-lips.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-voice-lips-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  # The run that made the clips: forty sentences by every voice (android-lab-voice-listen.yml).
+  SAID: "51752128722"
+  # The lips of this commit read the sound as version 0.5 does.
+  BEFORE: d97cd87
+
+jobs:
+  lips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The clips
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download "$SAID" -R "$GITHUB_REPOSITORY" -p "listening-said-*" -D parts
+          gh run download "$SAID" -R "$GITHUB_REPOSITORY" -n listening-texts -D texts
+          # usual/ and new/, each with one list of its clips.
+          for k in usual new; do mkdir -p said/$k; for d in parts/listening-said-$k-*/; do find "$d" -name '*-plain-1.0-0.wav' -exec cp {} said/$k/ \; ; done; { find parts -path "*listening-said-$k-*" -name clips.tsv | head -1 | xargs head -1; find parts -path "*listening-said-$k-*" -name clips.tsv -exec tail -q -n +2 {} \; ; } > said/$k/clips.tsv; done
+          ls said/usual | wc -l; ls said/new | wc -l; rm -rf parts
+      - name: Where each sound is
+        run: |
+          pip install -q onnxruntime==1.32.0 soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/android-models-1/phone-en.int8.onnx"
+          mkdir -p placed lips/now lips/before
+          for k in usual new; do python $LAB/voice_lips.py place said/$k texts phone.onnx $A/lexicon.bin placed/$k.json; done
+      # The table that the app ships was learned here, from every second sentence.
+      - name: Where the numbers of each sound lie
+        run: |
+          python $LAB/voice_lips.py learn placed said learned.tsv
+          diff learned.tsv $A/lips.tsv > /dev/null && echo "the same table as in the app" || { echo "another table than in the app: this one is judged"; cp learned.tsv $A/lips.tsv; }
+      - name: What the faces do, judged by the other sentences
+        run: |
+          (cd android && ./gradlew :core:bench --console=plain -q)
+          for k in usual new; do java -cp "android/core/build/bench/*" app.lingo.core.bench.LipsBench said/$k lips/now/$k.tsv $A texts/plan.tsv; done
+          git worktree add before "$BEFORE"
+          (cd before/android && ./gradlew :core:bench --console=plain -q)
+          for k in usual new; do java -cp "before/android/core/build/bench/*" app.lingo.core.bench.LipsBench said/$k lips/before/$k.tsv; done
+          python $LAB/voice_lips.py table placed 0.5=lips/before agora=lips/now | tee lips.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: lips, path: "lips.txt\nlearned.tsv\nlips\nplaced", retention-days: 60 }
