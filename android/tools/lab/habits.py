@@ -200,7 +200,7 @@ def natives(root, lexpath, out, count, shard, shards):
             continue
         rng = np.random.default_rng(n)
         style = ("clean", "room", "small")[n // shards % 3]
-        shelf.add({"clean": lambda: x, "room": lambda: room(x, rng), "small": lambda: small(x)}[style](), t, kind="native", style=style, child=style == "small")
+        shelf.add({"clean": lambda: x, "room": lambda: room(x, rng), "small": lambda: small(x)}[style](), t, kind="native", style=style, child=style == "small", who=os.path.basename(f).split("-")[0], session=os.path.basename(f).split("-")[1], part=re.search(r"(?:dev|test|train)-[a-z]+(?:-\d+)?", f.replace(os.path.basename(f), ""))[0])
     shelf.close()
 
 
@@ -297,7 +297,7 @@ def swaps(voice, folder, british_lexicon, lexpath, bank, out, part, shard, shard
             x = resample_poly(np.asarray(o.samples, np.float64), 16000 // 50, o.sample_rate // 50)
             if disturbed:
                 x = room(x, np.random.default_rng(n))
-            shelf.add(x, " ".join(w), kind="swap", voice=voice, good=good, habit=name(h), little=little, word=k, place=i, style="room" if disturbed else "clean", **({"short": True} if way else {}))
+            shelf.add(x, " ".join(w), kind="swap", voice=voice, good=good, habit=name(h), little=little, word=k, place=i, style="room" if disturbed else "clean", who=str(sid), part=part, **({"short": True} if way else {}))
     shelf.close()
 
 
@@ -314,7 +314,7 @@ def learners(root, out, shard, shards, part="test"):
         x, sr = sf.read(os.path.join(root, f), dtype="float64")
         s = scores[u]
         assert sr == 16000
-        shelf.add(x, " ".join(w["text"].lower() for w in s["words"]), kind="learner", child=age[spk[u]] <= 15, marks={"overall": s["total"], "pronunciation": s["accuracy"], "fluency": s["fluency"], "melody": s["prosodic"]},
+        shelf.add(x, " ".join(w["text"].lower() for w in s["words"]), kind="learner", who=spk[u], part=part, child=age[spk[u]] <= 15, marks={"overall": s["total"], "pronunciation": s["accuracy"], "fluency": s["fluency"], "melody": s["prosodic"]},
                   truth=[[[re.sub(r"\d", "", p) for p in w["phones"]], w["phones-accuracy"], w["accuracy"]] for w in s["words"]])
     shelf.close()
 

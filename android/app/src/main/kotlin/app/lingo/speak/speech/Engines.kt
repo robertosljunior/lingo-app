@@ -8,6 +8,7 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
+import app.lingo.core.learning.Approved
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
@@ -85,7 +86,15 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
     val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs) }
+
+    /** Which corrections may be told, see [Approved]. A file that cannot be read changes nothing: then it is what the app corrected before there was a list. */
+    var approved: Approved
+        get() = list ?: runCatching { Approved.parse(text("approved.json")) }.onFailure { BlackBox.note("lista do que se corrige", it) }.getOrDefault(Approved.TODAY).also { list = it }
+        internal set(value) {
+            list = value
+        }
+    @Volatile private var list: Approved? = null
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }

@@ -1,0 +1,24 @@
+think_good	NORMAL	adult	i:AY think:TH,IH,NG,K there:DH,EH,R are:AA,R three:TH,R,IY things:TH,IH,NG,Z on:AA,N=ACCENTED[snd.nasal_end] the:DH,AH table:T,EY,B,AH,L
+think_good	NORMAL	child	i:AY think:TH,IH,NG,K there:DH,EH,R are:AA,R three:TH,R,IY things:TH,IH,NG,Z on:AA,N the:DH,AH table:T,EY,B,AH,L
+think_good	ADVANCED	adult	i:AY think:TH,IH,NG,K there:DH,EH,R are:AA,R three:TH,R,IY things:TH,IH,NG,Z on:AA,N=ACCENTED[snd.nasal_end] the:DH,AH table:T,EY,B,AH,L
+think_good	ADVANCED	child	i:AY think:TH,IH,NG,K there:DH,EH,R are:AA,R three:TH,R,IY things:TH,IH,NG,Z on:AA,N the:DH,AH table:T,EY,B,AH,L
+think_bad	NORMAL	adult	i:AY think:TH=WRONG!>S,IH,NG,K[snd.th] there:DH,EH,R are:ER three:TH=WRONG!>S,R,IY[snd.th] things:TH=WRONG!>S,IH,NG,Z[snd.th] on:AA,N the:DH,AH table:T,EY,B,AH,L
+think_bad	NORMAL	child	i:AY think:TH=WRONG!>S,IH,NG,K[snd.th] there:DH,EH,R are:ER three:TH=WRONG!>S,R,IY[snd.th] things:TH=WRONG!>S,IH,NG,Z[snd.th] on:AA,N the:DH,AH table:T,EY,B,AH,L
+think_bad	ADVANCED	adult	i:AY think:TH=WRONG!>S,IH,NG,K[snd.th] there:DH,EH,R are:ER three:TH=WRONG!>S,R,IY[snd.th] things:TH=WRONG!>S,IH,NG,Z[snd.th] on:AA,N the:DH,AH table:T,EY,B,AH,L
+think_bad	ADVANCED	child	i:AY think:TH=WRONG!>S,IH,NG,K[snd.th] there:DH,EH,R are:ER three:TH=WRONG!>S,R,IY[snd.th] things:TH=WRONG!>S,IH,NG,Z[snd.th] on:AA,N the:DH,AH table:T,EY,B,AH,L
+school_good	NORMAL	adult	the:DH,AH school:S,K,UW,L is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G park:P,AA,R,K
+school_good	NORMAL	child	the:DH,AH school:S,K,UW,L is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G park:P,AA,R,K
+school_good	ADVANCED	adult	the:DH,AH school:S,K,UW,L is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G park:P,AA,R,K
+school_good	ADVANCED	child	the:DH,AH school:S,K,UW,L is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G park:P,AA,R,K
+school_bad	NORMAL	adult	the:DH,IY school:S=GOOD+BEFORE,K,UW,L[snd.extra_vowel] is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G=GOOD+AFTER[snd.extra_vowel] park:P,AA,R,K=GOOD+AFTER[snd.extra_vowel]
+school_bad	NORMAL	child	the:DH,IY school:S=GOOD+BEFORE,K,UW,L[snd.extra_vowel] is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G=GOOD+AFTER[snd.extra_vowel] park:P,AA,R,K=GOOD+AFTER[snd.extra_vowel]
+school_bad	ADVANCED	adult	the:DH,IY school:S=GOOD+BEFORE,K,UW,L[snd.extra_vowel] is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G=GOOD+AFTER[snd.extra_vowel] park:P,AA,R,K=GOOD+AFTER[snd.extra_vowel]
+school_bad	ADVANCED	child	the:DH,IY school:S=GOOD+BEFORE,K,UW,L[snd.extra_vowel] is:IH,Z next:N,EH,K,S,T to:T,UW a:AH big:B,IH,G=GOOD+AFTER[snd.extra_vowel] park:P,AA,R,K=GOOD+AFTER[snd.extra_vowel]
+question	NORMAL	adult	are:ER you:Y,UW coming:K,AH,M,IH,NG home:HH,OW,M tonight:T,AH,N,AY,T
+question	NORMAL	child	are:ER you:Y,UW coming:K,AH,M,IH,NG home:HH,OW,M tonight:T,AH,N,AY,T
+question	ADVANCED	adult	are:ER you:Y=ACCENTED,UW=ACCENTED[snd.y][snd.oo] coming:K,AH,M,IH,NG home:HH,OW,M tonight:T,AH,N,AY,T
+question	ADVANCED	child	are:ER you:Y=ACCENTED,UW=ACCENTED[snd.y][snd.oo] coming:K,AH,M,IH,NG home:HH,OW,M tonight:T,AH,N,AY,T
+other_text	NORMAL	adult	DIFFERENT_TEXT
+other_text	NORMAL	child	DIFFERENT_TEXT
+other_text	ADVANCED	adult	DIFFERENT_TEXT
+other_text	ADVANCED	child	DIFFERENT_TEXT

@@ -8,6 +8,7 @@ import app.lingo.core.learning.Setting
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.Person
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
@@ -47,6 +48,9 @@ interface Senses {
     /** One answer, or null when nobody spoke. */
     suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit): FloatArray?
     suspend fun transcribe(pcm: FloatArray): String
+
+    /** The same with how sure the ears are of each word; with none at all nobody knows. */
+    suspend fun hear(pcm: FloatArray): Heard = Heard(transcribe(pcm), emptyList())
     suspend fun check(sentence: String): GrammarResult
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said
@@ -59,6 +63,7 @@ interface Senses {
 class PhoneSenses(private val kit: Kit) : Senses {
     override suspend fun listen(turn: TurnDetector, giveUpMs: Int, finishNow: () -> Boolean, onPause: (Pause) -> Unit, onHear: (Hearing) -> Unit) = kit.listener.listen(turn, giveUpMs, finishNow, onPause, onHear = onHear)
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
+    override suspend fun hear(pcm: FloatArray) = kit.engines.hear(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
     override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = kit.engines.say(line, onChunk)
@@ -73,6 +78,8 @@ class Take(
     val missing: List<String> = emptyList(),
     /** For a sentence with a gap: whether the word that solves it was said, and what was understood there instead. */
     val key: KeyWord.Verdict? = null, val instead: String? = null,
+    /** The ears were sure of the words of a free answer. Otherwise its sounds are shown and teach nothing: they may be those of words nobody said. */
+    val clear: Boolean = true,
 ) {
     val assessed get() = speech as? SpeechAssessment.Assessed
 
@@ -80,7 +87,7 @@ class Take(
     fun links(connected: ConnectedSpeech): LinksHeard? = assessed?.let { LinksHeard.of(connected, it) }
 
     /** The learner said which word it was, when the app could not tell. That settles the words, not the sounds. */
-    fun confirmed(said: Boolean) = Take(pcm, heard, speech, grammar, matched, missing, if (said) KeyWord.Verdict.SAID else KeyWord.Verdict.MISSED, instead)
+    fun confirmed(said: Boolean) = Take(pcm, heard, speech, grammar, matched, missing, if (said) KeyWord.Verdict.SAID else KeyWord.Verdict.MISSED, instead, clear)
 
     /** 0..100, the sounds and how much of the sentence there was; null when it could not be judged fairly. */
     val score: Int? get() = assessed?.let { a -> (a.scores.overall * (0.45 + 0.55 * (matched ?: 1.0))).toInt().coerceIn(0, 100) }
@@ -268,21 +275,22 @@ class Booth(private val kit: Kit, private val who: Profile) {
      */
     suspend fun take(target: String?, key: String? = null, place: Int? = null): Take? = alone(State.LISTENING, NO_EARS) { current ->
         val turn = TurnDetector(who.level, who.isChild, kit.settings.patience(who.id).first())
-        val ahead = Ahead(kit.scope) { kit.senses.transcribe(it) }
+        val ahead = Ahead(kit.scope) { kit.senses.hear(it) }
         val pcm = kit.senses.listen(turn, 8000, { enough || !current() }, { p ->
             val words = ahead.begin(p.answer)
             // Whoever reads has finished when the last words were said, and not before.
-            if (target != null && words != null) kit.scope.launch { words.await().getOrNull()?.let { SpokenAnswer.arrived(target, it) }?.let { turn.opinion(p.number, if (it) 0.5 else 1.6) } }
+            if (target != null && words != null) kit.scope.launch { words.await().getOrNull()?.let { SpokenAnswer.arrived(target, it.text) }?.let { turn.opinion(p.number, if (it) 0.5 else 1.6) } }
             // For an answer in the learner's own words the melody and the words tell, as on a call.
-            if (target == null) kit.scope.launch { kit.engines.wait(p.pcm, { words?.await()?.getOrNull() }) { turn.opinion(p.number, it) } }
+            if (target == null) kit.scope.launch { kit.engines.wait(p.pcm, { words?.await()?.getOrNull()?.text }) { turn.opinion(p.number, it) } }
         }) { if (current()) ear.value = it }
         if (pcm == null || !current()) return@alone null
         spokenMs += pcm.size * 1000L / MIC_RATE
         now.value = State.JUDGING
-        val heard = ahead.of(pcm)
+        val all = ahead.of(pcm)
+        val heard = all.text
         if (target == null) {
             val grammar = if (heard.isBlank()) null else kit.senses.check(heard)
-            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.senses.judge(heard, pcm, who), grammar, null)
+            return@alone Take(pcm, heard, if (heard.isBlank()) null else kit.knowledge.approved.told(kit.senses.judge(heard, pcm, who), Setting.CONVERSATION), grammar, null, clear = all.sure.isEmpty() || all.certainty >= Heard.CLEAR)
         }
         val c = SpokenAnswer.compare(target, heard, key, place)
         if (c.matched < 0.34 && target.contains(' ')) {
@@ -290,12 +298,13 @@ class Booth(private val kit: Kit, private val who: Profile) {
             val why = if (heard.isNotBlank()) NotAssessedReason.DIFFERENT_TEXT else (kit.senses.judge(target, pcm, who) as? SpeechAssessment.NotAssessed)?.reason ?: NotAssessedReason.NOISY
             return@alone Take(pcm, heard, SpeechAssessment.NotAssessed(why), null, c.matched, c.missing)
         }
-        val speech = kit.senses.judge(target, pcm, who)
+        val speech = kit.knowledge.approved.told(kit.senses.judge(target, pcm, who), Setting.READING)
         Take(pcm, heard, speech, null, c.matched, c.missing, key?.let { KeyWord(kit.knowledge.lexicon).judge(it, c, speech) }, c.instead)
     }
 
     fun evidence(t: Take, setting: Setting): List<Evidence> {
         val at = kit.clock()
+        if (!t.clear) return emptyList()
         return EvidenceMaker.fromSpeech(t.speech ?: return emptyList(), setting, at) + t.grammar?.let { EvidenceMaker.fromGrammar(it, setting, at) }.orEmpty() +
             t.links(kit.knowledge.connected)?.let { EvidenceMaker.fromLinks(it, t.assessed!!.text, setting, at) }.orEmpty()
     }

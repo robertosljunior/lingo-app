@@ -47,6 +47,9 @@ interface Witness {
 
     /** Evidence of a support vowel before or after sound [i]. */
     fun vowel(i: Int, before: Boolean, ratio: Double)
+
+    /** A vowel that nobody asked for at sound [i]: which one, how far from that sound it began, for how long it was held, and how far it was to the sound on its other side; in milliseconds. */
+    fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) = Unit
 }
 
 /**
