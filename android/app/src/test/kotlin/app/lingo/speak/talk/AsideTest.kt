@@ -6,6 +6,7 @@ import app.lingo.core.floor.Murmur
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Join
 import app.lingo.core.talk.Cue
+import app.lingo.core.talk.Mouth
 import app.lingo.core.voice.Chunk
 import app.lingo.speak.PretendSpeaker
 import app.lingo.speak.kit
@@ -33,7 +34,7 @@ class AsideTest {
     private val mm = Murmur(1, tom, "tom-mm", 320)
     @Volatile private var cut = false
 
-    private class Moment(val heard: Int, val tom: Float, val speaking: Set<String>)
+    private class Moment(val heard: Int, val tom: Float, val speaking: Set<String>, val line: Int, /** Where Mei looks: to the right when positive, and that is where Tom sits. */ val gaze: Float)
 
     /** A second of voice for each piece of the line, and a pause of [rest] milliseconds between two of them; given away as it is made. */
     private fun stage(rest: Int, soundAfterMs: Long = 0) = Stage(listOf(mei, tom), { cue, _, _, part ->
@@ -54,7 +55,8 @@ class AsideTest {
             withTimeout(20_000) {
                 val watch = launch {
                     while (true) {
-                        Moment(stage.progress("mei")?.heard ?: -1, toms.left(), stage.speaking.value).let { seen += it; each(it) }
+                        val p = stage.progress("mei")
+                        Moment(p?.heard ?: -1, toms.left(), stage.speaking.value, p?.line ?: -1, stage.seats[0].actor.step(0.01f, Mouth.CLOSED).gazeX).let { seen += it; each(it) }
                         delay(10)
                     }
                 }
@@ -78,6 +80,19 @@ class AsideTest {
         assertEquals("only what is said has a caption", listOf(line, "Lovely."), lines)
         assertEquals("nobody waited for it", 3800.0, stage.clock.lines[0].heard, 1.0)
         assertEquals(320.0, stage.seats[1].aside.given, 5.0)
+    }
+
+    /** Its words are shown while it lasts and a moment longer, and are no line of anybody. */
+    @Test
+    fun itsWordsStandBesideTheOthers() {
+        val stage = stage(rest = 400)
+        val told = Collections.synchronizedList(ArrayList<Pair<String, String?>>())
+        stage.murmured = { p, words -> told += p.id to words }
+        val (_, lines) = play(stage, Cue(mei, line, murmur = mm))
+        assertEquals(listOf("tom" to "Mm-hmm.", "tom" to null), told.toList())
+        assertEquals(listOf(line), lines)
+        // Nobody opens the mouth to hum.
+        assertTrue(Small(FloatArray(1), "Mm-hmm.").hums && Small(FloatArray(1), "Hmm.").hums && !Small(FloatArray(1), "Right.").hums)
     }
 
     @Test
@@ -113,7 +128,7 @@ class AsideTest {
     @Test
     fun aDisputeIsHeardInItsOrder() {
         val stage = stage(rest = 200)
-        val (_, lines) = play(
+        val (seen, lines) = play(
             stage, Cue(mei, "We could take a cabin by the lake."), Cue(tom, "But what about—", Join.OVER, act = Act.YIELD), Cue(mei, "One second, Tom.", Join.OVER, act = Act.HOLD),
             Cue(mei, "It has a boat."), Cue(mei, "Okay, Tom, your turn.", act = Act.HAND_OVER), Cue(tom, "But what about the rain?"),
         )
@@ -121,5 +136,10 @@ class AsideTest {
         val (a, b, c) = stage.clock.lines
         assertTrue("Tom begins before Mei has finished", b.audible < a.over)
         assertTrue("and Mei goes on", c.audible > a.audible)
+        // Whoever asks somebody to wait looks at them, and so does whoever gives them the floor. Nobody stares.
+        fun most(line: Int) = seen.filter { it.line == line }.maxOf { it.gaze }
+        assertTrue("one second, Tom: ${most(2)}", most(2) > 0.4f)
+        assertTrue("your turn: ${most(4)}", most(4) > 0.4f)
+        assertTrue("not all the time", seen.count { it.gaze > 0.4f } < seen.size * 0.7)
     }
 }

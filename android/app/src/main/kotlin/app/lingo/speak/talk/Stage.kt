@@ -374,6 +374,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         val pcm = sound.pcm
         seat.hums = sound.hums
         val soft = FloatArray(pcm.size) { i -> pcm[i] * gain * minOf(1f, i / FADE, (pcm.size - 1 - i) / FADE) }
+        var over = false
         try {
             withContext(Dispatchers.IO) {
                 seat.aside.open(Quietly.RATE)
@@ -381,8 +382,11 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             }
             if (sound.says.isNotEmpty()) murmured(seat.person, sound.says)
             if (cut()) seat.aside.close() else seat.aside.finish()
+            over = true
             if (!cut()) delay(TO_READ)
         } finally {
+            // When the turn of the learner begins the microphone hears nobody but the learner.
+            if (!over) seat.aside.close()
             murmured(seat.person, null)
         }
     }

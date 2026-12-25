@@ -10,6 +10,7 @@ import app.lingo.core.floor.LEARNER
 import app.lingo.core.floor.Ledger
 import app.lingo.core.floor.Proposes
 import app.lingo.core.floor.Repartee
+import app.lingo.core.floor.Settles
 import app.lingo.core.people.People
 import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Learner
@@ -195,6 +196,25 @@ class LivelyCallTest {
         val turns = call(ana, listOf("I would take the small one.", "Because it is cheaper.", "Next Monday is fine.")) { it.session.plain() }
         assertEquals(3, turns.count { it.startsWith("me: ") })
         assertTrue("nothing is kept by whoever did not ask for it", runBlocking { kit.dao.allFacts(ana.id) }.none { Agreement.isOne(it.text) })
+    }
+
+    /** Two people on one phone, and a copy that comes back on another: what was decided stays with whoever decided it (C23). */
+    @Test
+    fun whatWasDecidedStaysWithWhoeverDecidedIt() = runBlocking {
+        val ana = newProfile()
+        val bia = newProfile("Bia")
+        fun small(store: String) = Ledger().apply { take(Proposes("pilot", "start with one store"), "marcus", 1); take(Decides("pilot", true), LEARNER, 2); take(Settles("pilot", "store", store), LEARNER, 2) }.let { Agreement.of(scene.situation.id, scene.situation.title, it)!! }
+        kit.study.agree(ana, people, small("the small one"))
+        assertNull("another person of the house", kit.study.agreement(bia, people, scene.situation.id))
+        kit.study.agree(bia, people, small("the new one"))
+        assertEquals("the small one", kit.study.agreement(ana, people, scene.situation.id)!!.ideas.single().details["store"])
+        // Decided anew: only the last word on a scene is kept.
+        kit.study.agree(ana, people, small("the big one downtown"))
+        assertEquals(1, kit.dao.allFacts(ana.id).count { Agreement.isOne(it.text) })
+        val back = kit.backup.restore(kit.backup.save(ana))
+        val same = kit.dao.profileNow(back)!!
+        assertEquals("the big one downtown", kit.study.agreement(same, people, scene.situation.id)!!.ideas.single().details["store"])
+        assertEquals("the new one", kit.study.agreement(bia, people, scene.situation.id)!!.ideas.single().details["store"])
     }
 
     @Test

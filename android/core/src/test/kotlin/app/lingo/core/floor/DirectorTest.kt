@@ -210,6 +210,31 @@ class DirectorTest {
         assertTrue("$doubts doubts", doubts > 30)
     }
 
+    /** Whoever sees to it that people listen to each other never makes the learner wait for it: the first words go straight through. */
+    @Test
+    fun theFirstWordsWaitForNobody() {
+        var held = 0
+        var turns = 0
+        var took = 0L
+        for (g in TestData.groups.scenes) for (cast in g.casts) for (seed in 1..3) {
+            val c = Call(g, cast, seed, temper = Temper(eager = 1f, warm = 1f))
+            var written = c.talk.open()
+            repeat(8) {
+                val lines = written.filter { it.who != null }
+                c.director.begin()
+                val from = System.nanoTime()
+                lines.forEachIndexed { i, l -> if (c.director.add(l).isEmpty() && l.react == null) if (i == 0) assertTrue("${g.situation.title}: ${l.text}", false) else held++ }
+                c.director.end()
+                took += System.nanoTime() - from
+                turns++
+                written = c.talk.moment().ifEmpty { return@repeat }
+            }
+        }
+        println("DIRECTOR: $turns turns, ${took / turns / 1000} µs each, $held lines held back until the next one was written")
+        assertTrue("$held", held > 0)
+        assertTrue("${took / turns} ns for a turn", took / turns < 3_000_000)
+    }
+
     /** "And then?" is what one says to somebody who tells a story: they go on, and nobody finds it a good question. */
     @Test
     fun whoeverTellsAStoryGoesOn() {
