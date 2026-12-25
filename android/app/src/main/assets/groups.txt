@@ -12,6 +12,20 @@
 # ? word|word => A: said only when the learner used one of these words
 # --  the learner speaks here
 # Lines of C are dropped when only two people play.
+#
+# Something the people can talk about beyond their lines, for the talk that is not only read (core/floor):
+# % pilot = start with one store     an idea, in the words that follow "if we"
+# %+ %- %! approve it, doubt it (=> what whoever proposed it says to that), answer any other doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
+# %< how somebody reminds the learner of it the next time: "Last time we decided something. We said we start with the small one."
+# %^ the scene cannot do without it: when the learner says no, whoever proposed it asks once more, and they go on together
+# %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no; "?somewhere else": another one, and they are asked which
+#    among the words "yes" and "no" stand for every way to say it ("no problem", "I'm afraid not"), and "small." counts only where it describes nothing else: "the small, please", not "a small question"
+# {pilot.store/one store}            what was settled, or these words as long as nothing was
+# At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
+# [react pilot] takes it up: the line that is written is one way to do it   [if pilot] [if not pilot] [if pilot.store] only then
+# [if lively] only when somebody sees to it that they answer each other, [if not lively] only in the plain talk: that one stays as it always was
+# [joke] [good news] [hard news]     what the others may answer it with
+# mode: pressure                     somebody asks for a straight answer, of a grown-up who turned that on; for everybody else it is a meeting
 
 ## friends | O mundo de blocos | game | a player on the team | 1 | kid | mei+noah, zoe+noah, marcus+zoe, noah+rohan, noah+camila
 mission: Construir um abrigo com o time antes que a noite chegue.
@@ -25,10 +39,18 @@ words: build, dig, wood, night, careful
 = strange | not normal, a bit funny | estranho
 thing: a castle / a tree house / a tall tower / a house under the water
 find: a cave full of gold / a lost treasure map / a baby dragon / a secret door
+% house = build it together
+%+ house: Yes, {by}! And I make the door.
+%- house: That needs a lot of stone, {by}. => I'm fast. Very fast.
+%~ house: Okay, not that. What do you want to build, {name}?
+%^ house: Aww, {name}! But you're the best at building. We'll make it a small one.
+%^ house: You don't have to build, {name}. You can guard the door!
+%? house what: What do you want to build, {name}? => castle: +our castle ; tree house, treehouse, house on the tree, house in the tree, house in a tree, tree: +our tree house ; tower: +our tower ; house, home: +our house ; wall: +our wall ; boat, ship: +our boat ; school: +our school
+%= house: So it's {house.what/our house}. Let's go!
 A: Okay, we are all in! {name}, can you hear us?
 B~ Hi, {name}! You're on my team!
 ! pop
-B: So, what are we building? I want {thing}!
+B: So, what are we building? I want {thing}! [+house] [?house.what]
 ? castle|house|tower|tree => A: Yes, {name}! Best idea ever.
 ? don't know|not sure => B: That's fine. We can start with a wall.
 --
@@ -60,7 +82,8 @@ B~ Mine! I saw it first!
 A: We share everything, remember? {name}, what should we do with it?
 ? sell|keep|share|open|use => A: Good plan. I'm writing that down.
 --
-A: Look at our house! It's a little bit... strange.
+A: Look at our house! It's a little bit... strange. [if not lively]
+A: Look at {house.what/our house}! It's a little bit... strange. [if lively]
 B= It's beautiful!
 A: [laugh] Okay, okay, it's beautiful. {name}, what do you like most about it?
 --
@@ -329,11 +352,21 @@ words: surprise, cake, invite, hide, keep a secret
 = candles | little lights made of wax, on a cake | velas
 = shout | say something very loudly | gritar
 who: Tom / Priya / Elena / Sofia
+% party = have a surprise party
+%+ party: I love it, {by}. If we have a surprise party, I'll do the music.
+%- party: I don't know, {by}. What if it isn't a surprise any more? => Then it's just a party. Also good.
+%~ party: Okay, no party. What can we do for the birthday, {name}?
+%^ party: Oh, come on, {name}! It's only cake and music. You'll love it.
+%^ party: Too late, {name}! I've already bought the balloons.
+%? party place: Where should we do it, {name}? => my house, my place, my flat, my home: +at your house ; park: +in the park ; beach: +at the beach ; restaurant, pizzeria: +at a restaurant ; garden: +in the garden ; bar, cafe: +at the cafe ; house, home: +at home
+%? party bring: What can you bring, {name}? => cake: the cake ; music, songs, playlist, guitar: the music ; drinks, juice, soda, sodas, refrigerants, coke, water, ice, something to drink: the drinks ; food, snacks, sandwiches, sandwich, chips, bread, cheese, something to eat: the food ; balloons: the balloons ; games, game, cards: the games
+%= party: So the party is {party.place/a secret}. Even from us.
+%< party: We're having a surprise party {party.place/in a secret place}.
 A: Shh, {name}! Can anybody hear us? This is a secret.
-B: It's {who}'s birthday next week, and we're planning a surprise party!
+B: It's {who}'s birthday next week, and we're planning a surprise party! [+party]
 A~ Shh! Not so loud!
 B: Sorry. A surprise party.
-A: {name}, where should we do it?
+A: {name}, where should we do it? [?party.place]
 ? house|home|my place => B: Perfect. Nobody will think of that.
 ? park|beach|restaurant|garden|bar => A: Ooh, I like that. If it doesn't rain.
 --
@@ -342,7 +375,7 @@ A: No!
 B= Why not?
 A: Because last year your cake was a rock with candles.
 B: [laugh] It was a little hard. A little.
-A: {name}, what can you bring?
+A: {name}, what can you bring? [?party.bring]
 ? cake => A: You bring the cake! Thank you. Thank you so much.
 ? music|songs|playlist => B: Yes! We need good music.
 ? drinks|juice|food|snacks|balloons => A: Great, one thing less on my list.
@@ -365,7 +398,8 @@ B: Not a good singing voice.
 *= [laugh]
 A: {name}, what's the best present you've ever got?
 --
-A: So we have a place, a cake that people can eat, and a story.
+A: So we have a place, a cake that people can eat, and a story. [if not lively]
+A: So it's {party.place/a secret place}, you bring {party.bring/something nice}, and we have a story. [if lively]
 B: I'm so excited! I won't sleep!
 A: {name}, one last thing. What do we all shout when the door opens?
 
@@ -435,6 +469,16 @@ words: funny, scary, boring, actor, popcorn
 = fall asleep | start to sleep | pegar no sono
 = moustache | hair between the nose and the mouth | bigode
 = fridge | the cold box for food in the kitchen | geladeira
+% film = watch the one about the fridge
+%+ film: Okay, now I'm curious, {by}. And I'm making popcorn.
+%+ film: Good one, {by}. It can't be worse than last week.
+%+ film: Yes! If we watch that one, I'll bring a blanket.
+%- film: A whole film about a fridge, {by}? => It's short. And the fridge is very funny.
+%- film: I'm not sure, {by}. What if I fall asleep? => You always do. We'll wake you up.
+%~ film: Okay, no fridge tonight. What do you want to watch, {name}?
+%? film pick: Is it the fridge tonight, {name}? => fridge, first one, that one, this one: +the one about the fridge ; dinosaur, dinosaurs: -the one with dinosaurs ; space, astronauts, astronaut, stars, planets: -the one about space ; cars, action: -the one with the cars ; another one, another film, another movie, other one, other film, other., something, comedy, comedies, romance, romantic: -another one
+%= film: Good. So it's {film.pick/the one about the fridge}.
+%< film: We said we'd watch {film.pick/the one about the fridge}.
 A: Okay, film night! What do we want? Something funny?
 B: Something with dinosaurs!
 A~ We watched dinosaurs last week.
@@ -445,13 +489,17 @@ A: {name}, what kind of films do you like?
 ? action|adventure => B: Yes! Cars, jumps, everything!
 ? love|romantic|romance => A: Aww. I'll bring the tissues.
 --
-B: I found one. It's about a man who talks to his fridge.
+B: I found one. It's about a man who talks to his fridge. [+film]
 A: And what does the fridge say?
 B: It's a very cold story.
 *= [laugh]
-A: {name}, tell us about a good film you saw.
+A: Okay, now I'm curious. And I'm making popcorn. [react film] [if lively]
+A: {name}, tell us about a good film you saw. [if not lively]
+A: So, is it the fridge tonight, {name}, or something else? [?film.pick] [if lively]
 --
-A: That sounds good. How long is it? I always fall asleep.
+A: That sounds good. How long is it? I always fall asleep. [if not lively]
+A: Okay, {film.pick/that one}. How long is it? I always fall asleep. [if lively] [if film]
+A: Okay, no fridge. But not a long one, please. I always fall asleep. [if lively] [if not film]
 B= You do! You always do!
 A: I don't sleep. I watch with my eyes closed.
 B: {name}, do you ever fall asleep in front of the TV?
@@ -488,11 +536,22 @@ words: pet, feed, walk, cute, noisy
 = take care of | give it food, water and love | cuidar de
 = flat | a home in a building, with other homes | apartamento
 = pony | a very small horse | pônei
+% pet = get a pet
+%+ pet: Well, {by}, if we get a pet, you clean up after it.
+%+ pet: I like animals too, {by}. A quiet one, maybe.
+%- pet: I'm not sure, {by}. Who gets up at six to feed it? => Me! I get up at six. Sometimes.
+%- pet: It's a small flat, {by}. Where does it sleep? => In my bed, of course!
+%~ pet: Okay, no pet this year. What would you do, {name}?
+%? pet kind: What pet is good for a small home, {name}? => cat, cats, kitten, kittens: +a cat ; dog, dogs, puppy: +a dog ; fish, goldfish: +a fish ; bird, birds, parrot: +a bird ; hamster: +a hamster ; rabbit: +a rabbit ; turtle: +a turtle
+%? pet yes: Should I say yes, {name}? => yes: +yes ; no: -no
+%= pet: So it's {pet.kind/a small one}. I can't believe it.
+%< pet: We said we'd get {pet.kind/a small pet}.
 A: {name}, help me, please. {B} wants a pet.
-B~ I want a pony!
+B~ I want a pony! [+pet]
 A: We live in a flat.
 B: A small pony!
-A: {name}, what pet is good for a small home?
+A: Well, if we get a pet, you clean up after it. [react pet] [if lively]
+A: {name}, what pet is good for a small home? [?pet.kind]
 ? cat => B: A cat is good. But can I ride it?
 ? dog => B: A dog! Yes! Please, please, please!
 ? fish => A: Fish! Quiet and clean. I like it.
@@ -523,11 +582,13 @@ A: You know what? I like that name.
 B= Me too!
 A: Oh. We agree. That never happens.
 B: So is it a yes? Say yes, say yes!
-A: {name}, should I say yes?
+A: {name}, should I say yes? [?pet.yes]
 ? yes|sure|of course|say yes => B: Yay! You're my best friend!
 ? no|not => B: Noooo! {name}, why?
 --
-A: All right. We start with a small one.
+A: All right. We start with a small one. [if not lively]
+A: All right. We get {pet.kind/a small one}. [if lively] [if pet]
+A: Sorry, {B}. Not this year. [if lively] [if not pet]
 B: And next year, the pony.
 A: {name}, please never talk to {B} about elephants. What's your favourite animal, by the way?
 
@@ -643,6 +704,15 @@ words: deadline, delay, finish, priority, on track
 = realistic | something that can really happen | realista
 = sum up | say the important things in a few words | resumir
 = client | the person who pays for the work | cliente
+% date = say the end of the month
+%+ date: That works for me, {by}. If we say the end of the month, I can still sleep.
+%+ date: Good, {by}. Then there's time to test it.
+%- date: This month, {by}? That's nine working days. => Nine days and a lot of coffee. It works.
+%- date: I'm worried, {by}. The client changed their mind three times. => Then we write the date down, and they sign it.
+%~ date: So that date is off. What date is realistic for you, {name}?
+%? date when: Is that realistic for you, {name}? => yes, end of the month, end of this month: +the end of the month ; no, two weeks, two more weeks, 2 weeks, more time, more weeks, more days, another week, one more week, next month, fifteen days, bigger deadline, longer deadline, more deadline: two weeks more
+%= date: Okay, it's {date.when/the end of the month}. Everybody write it down.
+%< date: The new date was {date.when/the end of the month}.
 A: Good morning, everyone. Can you all see my screen?
 B: We can see your holiday photos, {A}.
 A= Oh! Sorry! One second.
@@ -667,16 +737,18 @@ B= Friday? This Friday?
 A: This Friday. {name}, what could we show them?
 ? page|design|part|first|demo|prototype => B: That's a good idea. I can make it look nice by Thursday.
 --
-A: So, a new date. I was thinking of the end of the month.
+A: So, a new date. I was thinking of the end of the month. [+date]
 B: Which month?
 A: This one, {B}!
 *= [laugh]
-A: {name}, is that realistic for you? Be honest.
+B: That works for me. If we say the end of the month, I can still sleep. [react date] [if lively]
+A: {name}, is that realistic for you? Be honest. [?date.when]
 ? yes|sure|ok|think so => A: Excellent. I'm writing it down before you change your mind.
 ? no|not|hard|difficult => A: Thank you for being honest. Then let's say two weeks more.
 --
 A: Great. Let me check if I understood. Who can sum up the plan?
 B~ Not me, I'm eating.
+B: But I know the date. It's {date.when/the end of the month}. [if lively] [if date.when]
 A: {name}, would you do it? Just two or three sentences.
 
 ## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus, arjun+leila
@@ -935,8 +1007,15 @@ words: cheese, slice, without, thirsty, share
 = pineapple | a big yellow fruit with green leaves on top | abacaxi
 = pea | a very small, round, green vegetable | ervilha
 = waiter | the man who brings the food | garçom
+% big = get one big pizza for all of us
+%+ big: Good idea, {by}. If we get one big pizza, we can share.
+%- big: One pizza, {by}? I could eat that alone. => Then we order another one later.
+%~ big: Okay, not a big one. What do we get, {name}?
+%? big count: One or two, {name}? => two pizzas, two please, two., 2 pizzas, 2., two big, two small, both, three pizzas, three., one for me and one for you, one for you and one for me, one big and one small, one each: two pizzas ; one pizza, one., 1 pizza, 1., one please, one big, big one, just one, only one, large one, one's enough, one's fine: +one big pizza
+%= big: So it's {big.count/one big pizza}. I can smell it already.
+%< big: It was {big.count/one big pizza} for all of us.
 ! dishes
-A: I'm so hungry. Let's get one big pizza for all of us.
+A: I'm so hungry. Let's get one big pizza for all of us. [+big]
 B~ With pineapple!
 A: No pineapple. Never pineapple.
 B: You're no fun. {name}, what do you like on your pizza?
@@ -946,13 +1025,13 @@ B: You're no fun. {name}, what do you like on your pizza?
 A: Is there anything you don't eat, {name}? {B} doesn't eat anything green.
 B= That's not true! I ate a pea once.
 A: [laugh] One pea! In your whole life!
+? fish|meat|onion|milk|nuts|mushrooms|don't eat => B: Me neither. We can sit together.
 ? no|nothing|everything => A: Wonderful. The easy one.
-? fish|meat|onion|milk|nuts|mushrooms => B: Me neither. We can sit together.
 --
 B: Can we get two pizzas? One for me, and one for you.
 A: How hungry are you?
 B: I could eat the table.
-A: {name}, one or two?
+A: {name}, one or two? [?big.count]
 ? one => A: One. Let's be reasonable.
 ? two|three => B: Two! The people have spoken!
 --
@@ -961,7 +1040,8 @@ A: And drinks? {name}, something cold?
 --
 A: Here comes the waiter. {name}, your English is great, so you order for us!
 B~ Say please!
-A: Say all of it: the pizza, the drinks, everything.
+A: Say all of it: the pizza, the drinks, everything. [if not lively]
+A: Say all of it: {big.count/the pizza}, the drinks, everything. [if lively]
 --
 ! glass
 B: This is so good. This is the best day of my life.
@@ -983,6 +1063,15 @@ words: delayed, gate, boarding, cancelled, luggage
 @ Why is the flight late? | What is happening? | Why do we have to wait? | What is the problem with the plane? | Why is it late? | Is it because of the weather? | What is the reason? => B: Bad weather, they say. I can see the sun from here.
 @ What did they say? | What did you hear? | What did the lady say? | Did you understand the message? | What did they say about our flight? | Can you repeat what they said? => A: Something about the gate. Or the cake. I'm not sure.
 @ Is our plane here yet? | Where is our plane? | Is that our plane? | Is the plane here? | Has our plane arrived? | Which plane is ours? | Where does that plane go? => A: Not yet. That one is going to Iceland. We're not.
+% hotel = find a hotel if they cancel it
+%+ hotel: Good plan, {by}. In a hotel we all get a bed.
+%+ hotel: Yes, {by}. A hotel with breakfast, please.
+%- hotel: Every hotel here will be full, {by}. => Then we ask for one with a big sofa.
+%- hotel: That's expensive, {by}. => The airline pays. I read it on my ticket.
+%~ hotel: Okay, no hotel. What would you do, {name}?
+%? hotel plan: What would you do, {name}? => hotel, hostel: +find a hotel ; home, bus, train, car, taxi, my own bed, my bed: go home ; stay here, staying here, sleep here, sleeping here, wait here, airport, floor, bench, wait until, wait for: sleep on this floor ; cousin, friend, friends, sister, brother, uncle, aunt, mother, family: sleep at somebody's house
+%= hotel: So if they cancel it, we {hotel.plan/find a hotel}.
+%< hotel: If they cancel it, we {hotel.plan/find a hotel}.
 A: {name}, over here! Did you hear? The flight is delayed.
 B: Again! First one hour, now three!
 A~ Three hours is nothing. I once waited eleven.
@@ -1010,15 +1099,16 @@ A: {name}, can you ask that lady at the desk? What will you say to her?
 ? excuse|could|when|gate|sorry|please => B: That was perfect. So polite!
 --
 B: What if they cancel it?
-A: Then we find a hotel, or we go home and try tomorrow.
+A: Then we find a hotel, or we go home and try tomorrow. [+hotel]
 B~ I'm not going home. I have already said goodbye to my plants.
-A: [laugh] {name}, what would you do?
+A: [laugh] {name}, what would you do? [?hotel.plan]
 ? hotel|home|stay|bus|car|train => A: Agreed. That's the plan, then.
 --
 ! chime
 B: That's us! Gate twelve! Run!
 A: Walk, {B}. They won't leave without the pilot.
 B= Run!
+B: You see? We don't have to {hotel.plan/find a hotel}! [if lively] [if hotel.plan]
 A: {name}, tell us when we land: what's the first thing you want to do there?
 
 ## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia, isla+lindiwe
@@ -1081,14 +1171,27 @@ words: rather, cheaper, crowded, relax, adventure
 = corridor | the long, narrow place between the rooms | corredor
 = settles it | now it is decided | está decidido
 = calm | quiet, not nervous | calmo
+% trip = go to the beach
+%? trip place: What do you prefer, {name}? => beach, sea: +the beach ; mountain, mountains: the mountains
+%~ trip: Okay, no beach. Where would you go, {name}?
+%< trip: You liked {trip.place/the beach} better.
+% both = find a place with both
+%+ both: I love it, {by}. Sand in the morning, fresh air at night.
+%+ both: That's clever, {by}. If we find a place with both, nobody has to be right.
+%- both: Does that exist, {by}? I've never seen sand on a mountain. => It must exist somewhere. I'll look at a map.
+%- both: That sounds expensive, {by}. => Not in May. Nobody goes in May.
+%~ both: Then it's one or the other again. Beach or mountains, {name}?
+%= both: So it's a place with both. Nobody touch it now.
+%< both: We wanted a place with both, sea and mountains.
 A: Right, we need to decide today. Beach or mountains?
-B= Beach!
+B= Beach! [+trip]
 C= Mountains!
-A: [laugh] Every year. Every single year. {name}, you're the only calm person here. What do you prefer?
+A: [laugh] Every year. Every single year. {name}, you're the only calm person here. What do you prefer? [?trip.place]
 ? beach|sea => B: Yes! That's what I'm talking about!
 ? mountain|mountains => C: Thank you! Fresh air, no sand in my sandwich.
 ? both|city|don't => A: Oh no, a third opinion.
 --
+A: So {name} says {trip.place/the beach}. That helps. [if lively] [if trip.place]
 B: Think about it. Sun, sea, and nothing to do.
 A: Nothing to do for a week? I'd go crazy.
 B~ That's called a holiday, {A}.
@@ -1109,8 +1212,8 @@ B= It rains on mountains too!
 A: {name}, help. How can we have a good trip and not spend too much?
 ? camp|friend|cook|cheap|early|bus => C: That's actually smart.
 --
-B: What if we choose a place with both? A mountain next to the sea.
-A: Does that exist?
+B: What if we choose a place with both? A mountain next to the sea. [+both]
+A: Does that exist? [react both]
 B: {name}, you know the world. Is there a place like that in your country?
 ? rio|brazil|yes|santa|florianopolis => A: Brazil! Why didn't we think of Brazil?
 --
@@ -1680,3 +1783,274 @@ A: What will you do with your part, {name}?
 --
 A: Tomorrow it's our turn to hide something for you. Where should we hide it?
 B~ Don't tell us! No, wait. Tell us!
+
+## work | Uma loja primeiro | meeting | the colleague who decides with them | 3 | adult | marcus+elena, tom+priya, arjun+elena, priya+sofia, leila+marcus
+mission: Decidir com os colegas se o teste começa numa loja só, em qual e quando.
+goals: Say which store you would pick | Give a reason for your choice | Say when to start
+1 I'd pick the small one on the corner. | Let's try it in the big store downtown. | The new one would be my choice.
+2 Because it's cheaper if something goes wrong. | Because more people go there every day. | It's close to the office, so we can help.
+3 The first of March works for me. | Let's start next Monday. | Can we begin in two weeks?
+words: store, test, cost, team, weekend
+= pilot | a small test before the real thing | teste piloto
+= downtown | the centre of a big city | centro da cidade
+= expand | grow and open in more places | expandir
+@ What are we testing? | What is the test about? | What is it for? | What do you want to try? => A: The new coffee machines. They make a cup in ten seconds.
+@ How many stores do we have? | How many stores are there? | Which stores do we have? | What are the options? => A: Three. The small one on the corner, the big one downtown, and the new one at the mall.
+@ How much does it cost? | What does a machine cost? | How expensive is it? | What is the price? => B: About three thousand for each machine.
+@ How long is the test? | How long will it take? | How much time do we need? | How many weeks is it? => A: One month. Then we look at the numbers.
+% pilot = start with one store
+%+ pilot: Good idea, {by}. If we start with one store, we can compare costs before we expand.
+%+ pilot: Good call, {by}. We could try the smallest one first.
+%+ pilot: I like that. One store means one team, and we learn fast.
+%- pilot: I see your point, {by}. I'm worried one store won't tell us enough. => That's fair. Then we add a second one after two weeks.
+%- pilot: Maybe, {by}. But what if that one store is just lucky? => Could be. So we look at the numbers every week, not only at the end.
+%- pilot: I'm not so sure. One store is cheap, but we lose a whole month. => True. But if it goes wrong, it goes wrong only once.
+%! pilot: That's fair. But if it goes wrong, it goes wrong only once.
+%~ pilot: Okay, so no test in one store. What would you try instead, {name}?
+%~ pilot: Then that plan is off. What else could we do, {name}?
+%? pilot store: Which store would you pick, {name}? => small one, small store, small shop, small., smallest, smaller one, smaller., corner, little one, little store, little shop: +the small one ; big one, big store, big shop, big., biggest, bigger one, bigger., downtown, centre, center: +the big one downtown ; new one, new store, new shop, new., newest, newer one, newer., mall, shopping: +the new one
+%? pilot date: When should we start, {name}? => monday: on Monday ; next week, tomorrow, this week: next week ; two weeks, after two weeks, 2 weeks, fifteen days, 15 days, fortnight: in two weeks ; next month, a month, one month, after a month, after one month, march, april, first of: next month
+%= pilot: Then it's settled. We start with {pilot.store/one store}.
+%= pilot: So we all agree. It's {pilot.store/one store} first.
+%< pilot: We said we start with {pilot.store/one store}, {pilot.date/soon}.
+A: Okay, thanks for joining, everybody. {name}, can you hear us?
+B= We can hear you, {A}. Very well. Too well.
+A: Good. So, the new coffee machines. We can't put them in every store at once.
+A: Let's start with one store and see what happens. [+pilot]
+B: Good idea, {A}. If we start with one store, we can compare costs before we expand. [react pilot]
+A: There's the small one on the corner, the big one downtown, and the new one at the mall. Which store would you pick, {name}? [?pilot.store]
+? small|corner|little => B: The small one. Nobody gets angry there if a machine breaks.
+? big|downtown|centre => B: Downtown? Brave. That's eight hundred cups a day.
+? new|mall => B: The new one. I like that. No old habits there.
+? wait|later|none => B: Careful, {A}. {name} has a point.
+--
+A: So, {pilot.store/one store}. Tell us why, {name}. [if pilot]
+A: Okay, no test for now. What worries you about it, {name}? [if not pilot]
+B~ And be honest. We can take it.
+? cheap|money|cost|expensive => A: Money. Yes. That's always the short answer.
+? people|customers|busy => B: More people, more coffee. That makes sense.
+? close|near|office => A: True. I could walk there in five minutes.
+--
+B: There's one thing nobody has said yet. Who pays for it?
+A: Don't look at me!
+*= [laugh]
+B: One machine costs about three thousand. That's the real number, I checked it twice.
+A: {name}, is that too much for a test?
+? yes|too much|expensive => B: See? I'm not the only one.
+? no|fine|okay|not => A: Good. Then we don't have to sell my car.
+--
+A: And we only need one person to look after it. The mornings are easy, and the evenings are quiet. [if pilot]
+A: And even in one store, somebody has to look after it every day. [if not pilot]
+B: But what about the weekend? On Saturdays there's a line out the door.
+A: Good question. {name}, who could help on a Saturday? [if pilot]
+A: One more reason to wait. {name}, what has to change before you say yes? [if not pilot]
+? me|i can|i could|myself => B: You? You're a hero, {name}.
+? student|part|hire|somebody|someone => A: Somebody new for the weekend. That could work.
+--
+A: Okay, next item. The date.
+B~ Finally! I've been waiting for this one all morning.
+A: When should we start, {name}? [?pilot.date] [if pilot]
+A: When do we talk about it again, {name}? [?pilot.date] [if not pilot]
+? monday|tomorrow|week => B: So soon? Then I need to call somebody right now. [if pilot]
+? month|march|april => A: That gives us time. I like time.
+--
+B: Let me write this down. So it's {pilot.store/one store} first, and we start {pilot.date/soon}. [if pilot]
+B: Let me write this down. No test for now, and we talk about it again {pilot.date/soon}. [if not pilot]
+A: Perfect. Did we forget anything, {name}?
+
+## friends | O bolo na festa errada | cafe | the friend who hears the story | 2 | all | tom+aoife, grace+sofia, amina+lindiwe, tom+dorothy, isla+aoife, mei+noah
+mission: Ouvir uma história engraçada, reagir na hora certa e contar uma sua.
+goals: Say what you would do | Ask what happened next | Tell them about a mistake of yours
+1 I would say sorry and go home. | I'd stay and eat some cake. | I would ask for the cake back.
+2 And what happened to the cake? | What did they say? | Then what did you do?
+3 Once I went to the wrong house. | I sent a message to the wrong person. | I forgot my best friend's birthday.
+words: cake, party, bell, plate, balloon
+= shy | afraid to talk to people | tímido
+= balloon | a coloured ball of air for parties | balão
+= owe | have to give something back | dever
+@ What kind of cake was it? | What cake did you make? | Was it a chocolate cake? | What was in the cake? => A: Chocolate and orange. My best one ever.
+@ Whose party was it? | Who was the party for? | Whose birthday was it? | Who were those people? => A: I still don't know! Somebody very tall.
+@ Where was the right party? | Where was the real party? | Where did you have to go? => A: One floor up. I was so close!
+@ Did you tell them? | Did you say anything? | Did they know it was a mistake? => A: Not a word. They were all so happy.
+% party = invite them all to the next party
+%+ party: Yes! They owe us a cake, {by}. A big one.
+%+ party: I love that. And this time we write the address on the box.
+%+ party: Good idea, {by}. We already know they can sing.
+%- party: I don't know, {by}. We have six chairs. => Then we sit on the floor. That's how good parties end anyway.
+%- party: Hmm. What if they bring the wrong cake too? => Then we have two cakes. I don't see a problem.
+%~ party: Okay, no strangers at the party. Who should come then, {name}?
+%? party who: Who would you invite, {name}? => all of them, everybody, everyone, them all, all the people, all those people, all the world, the whole world, all., them.: +all of them ; tall man, tall one, tall guy, tall., the man, that man, him., the guy: +the tall man ; family, mother, father, parents, brother, sister, friends, friend, cousins, cousin, brothers, sisters, colleagues, people i know, people we know, persons i know: only friends and family ; nobody., no one., alone: -nobody
+%= party: So it's a party, and we invite {party.who/everybody}.
+%< party: We wanted to invite {party.who/everybody} to the next party.
+cake: chocolate and orange / three kinds of chocolate / lemon with a lot of cream
+A: You won't believe what I did on Saturday. I made a cake for my cousin. Three hours of work!
+B~ Three hours? You can't make toast.
+A: Very funny. So I take the cake, I ring the bell, the door opens, and everybody shouts and claps. And I don't know one single person in that room. [joke]
+B= [laugh] No way!
+A: It was the wrong party! {name}, what would you do?
+? sorry|leave|go home|run => A: That's what a normal person does. I'm not a normal person.
+? stay|eat|cake|dance => B: See, {A}? {name} thinks like you.
+? back|take => A: Take it back? From a child with a spoon? Never.
+--
+A: I was too shy to say anything. So I sang "Happy Birthday" with them.
+B: To whom?
+A: I have no idea. He was very tall. [joke]
+B= [laugh]
+A: {name}, guess what happened to my cake.
+? eat|ate|gone|finished => A: All of it. In four minutes.
+? floor|fell|dropped => A: Almost! A dog was very close.
+--
+A: They cut it before I could say one word. I went home with an empty plate and a red balloon.
+B: Did they at least give you a piece?
+A: A small one. It was really good.
+B: {name}, has something like that ever happened to you?
+? house|door|wrong => A: Yes! Wrong doors are the best doors.
+? message|phone|sent => B: Oh no. I've done that too. To my boss.
+? no|never => B: Never? Then you have to go out more, {name}.
+--
+B: By the way, I have news. The tall man wants to say thank you. He found you! [good news]
+A: What? How?
+B: Your name was on the plate. [joke]
+A: Then let's invite them all to the next party. [+party]
+B: Yes! They owe us a cake, {A}. A big one. [react party]
+A: Who would you invite, {name}? [?party.who]
+? all|everybody|everyone => B: Everybody! I like you, {name}.
+? tall|man|him => A: Only the tall man? Now I'm curious.
+--
+A: Great, a party with {party.who/good people}. I'll make the cake again. {cake}. [if party]
+A: Okay, a small party then. I'll make the cake again. {cake}. [if not party]
+B= Please write the address on your hand this time.
+A: {name}, what will you bring?
+? cake|food|drinks|pizza|music => A: Perfect! You're my favourite guest.
+
+## travel | Quatro dias livres | home | the friend with the calendar | 2 | all | grace+sofia, leila+grace, tom+dorothy, aoife+olivia, isla+lindiwe, priya+rohan
+mission: Combinar uma viagem curta: para onde, quando e quem leva o quê.
+goals: Say where you want to go | Say which day is good for you | Offer to bring something
+1 I'd like to go to the lake. | The beach sounds better to me. | Let's visit the city.
+2 Friday is good for me. | I can't leave before Saturday. | Thursday evening would be perfect.
+3 I can bring the food. | I'll bring my guitar. | I have a big tent.
+words: lake, cabin, train, rain, breakfast
+= cabin | a small house made of wood | cabana
+= tent | a small house of cloth for sleeping outside | barraca
+= in case | because something might happen | caso
+@ How far is the lake? | How long does it take to get there? | Is the lake far away? | How far is it? => A: Two hours by train. There's a nice window seat for you.
+@ How much is the cabin? | What does the cabin cost? | Is the cabin expensive? | What is the price of the cabin? => B: Forty for each of us, for the whole time.
+@ How many beds are there? | How many rooms does it have? | Is there a bed for me? | Where do we sleep? => A: Four beds, and one very old sofa.
+@ What will the weather be like? | Is it going to rain? | How is the weather there? => B: Sunny on Friday, and maybe a little rain on Sunday.
+% cabin = go away for four days
+%+ cabin: Oh yes. A cabin means a fire in the evening, {by}.
+%+ cabin: I like it. We can cook there, so it's cheaper too.
+%+ cabin: Good idea, {by}. And no phones at the table!
+%- cabin: It sounds lovely, {by}, but is there anything to eat out there? => There's a small shop, and it closes at noon. So we bring our own.
+%- cabin: Hmm. The last cabin had more spiders than beds, {by}. => This one is new. I asked about the spiders first.
+%~ cabin: Okay, no cabin. Where would you like to go, {name}?
+%~ cabin: So the lake is off. What sounds better to you, {name}?
+%? cabin day: Which day can you leave, {name}? => thursday: on Thursday ; friday: on Friday ; saturday: on Saturday ; sunday: on Sunday ; another day, other day, different day, one day later, one day before, one day earlier, one day after, the day after, the day before, the next day, the following day, anticipate: ?another day
+%? cabin place: Is the lake good for you, {name}, or would you like something else? => lake, cabin, boat: +the lake ; beach, sea, ocean: +the beach ; something else, somewhere else, another place, other place, different place, change the place, something different, somewhere with, somewhere without, somewhere new: ?somewhere else ; city, museum, town: +the city ; mountain, mountains: +the mountains
+%= cabin: Good. {cabin.place/The lake} it is.
+%< cabin: We said {cabin.place/the lake}, {cabin.day/for four days}.
+A: Four free days! When did that last happen?
+B~ Never. Never in my life.
+A: We could take a cabin by the lake. It's small, it's made of wood, and there's a boat. [+cabin]
+B: Oh yes. A cabin means a fire in the evening, {A}. [react cabin]
+A: Is the lake good for you, {name}, or would you like something else? [?cabin.place]
+? lake|cabin|boat => B: The lake! I can hear the birds already.
+? beach|sea => A: The beach? In this weather? I like how you think.
+? city|museum => B: A city has cafes. I'm not saying no.
+--
+A: All right. {cabin.place/Let's do that}! I'm writing it down before anybody changes their mind. [if cabin]
+A: Okay, no trip then. We stay here, and nobody has to pack a bag. [if not cabin]
+B: Now the hard part. I work until Thursday evening, and the last train leaves at seven. [if cabin]
+B: Four days on the sofa! I like it already. But I work until Thursday evening. [if not cabin]
+A: Which day can you leave, {name}? [?cabin.day] [if cabin]
+A: And you, {name}? From which day are you free? [?cabin.day] [if not cabin]
+? thursday => B: Thursday? Then I have to run to the station. [if cabin]
+? friday => A: Friday morning. Breakfast on the train! [if cabin]
+? saturday|sunday => B: That's a short trip, but better than no trip. [if cabin]
+--
+B: So we leave {cabin.day/then}. Who brings what? [if cabin]
+B: So we meet at my place {cabin.day/then}. Who brings what? [if not cabin]
+A: I'll bring the coffee. Without coffee I'm not a nice person.
+B= That's true. I've seen it.
+A: {name}, what can you bring?
+? food|cook|pasta|bread|cheese => B: You're in charge of dinner, {name}!
+? guitar|music|cards|game => A: Yes! The evenings are long.
+? tent|bag|blanket => A: Good. Somebody has to think about the cold.
+--
+B: One question. What do we do if it rains? [if cabin]
+B: One question. What do we do when we get bored? [if not cabin]
+A: We wait, we read, and we eat everything in the first hour.
+B: I love that plan. {name}, what do you like doing on a rainy day?
+? sleep|read|book|film|movie|cook => A: See? {name} is made for this.
+? nothing|hate|don't like => B: Then we need a better plan. Think, {A}!
+--
+A: Then it's settled. {cabin.place/One place}, {cabin.day/four days}, and nobody forgets the coffee. [if cabin]
+A: Then it's settled. No lake, no train, and nobody forgets the coffee. [if not cabin]
+B: I can't wait. {name}, what are you looking forward to most?
+
+## work | Cinco minutos para decidir | meeting | the manager who has to say yes or no | 4 | adult | leila+elena, priya+marcus, elena+arjun, olivia+leila
+mission: Dar respostas claras numa reunião curta, sem enrolar, e pedir tempo quando precisar.
+goals: Give a clear yes or no | Explain your decision in one sentence | Ask for something you need before you decide
+1 Yes, let's go ahead. | No, we should wait until May. | I say yes, but only with a smaller budget.
+2 Because our customers have been asking for it. | We don't have enough people for it now. | It's a risk, but a small one.
+3 I need to see the numbers first. | Can you send me the plan before lunch? | I'd like to talk to the team first.
+words: decide, budget, launch, risk, deadline
+mode: pressure
+= launch | the day something new goes out to the public | lançamento
+= go ahead | start doing it | ir em frente
+= on hold | stopped for now | em espera
+@ How much would it cost? | What is the budget? | What does it cost? | How much money do we need? => B: Twelve thousand. That's all we have.
+@ When is the launch? | What is the launch date? | When does it start? | When do we launch? => A: The tenth of May, if we decide today.
+@ How many people do we need? | How big is the team? | Who works on it? => B: Three people for six weeks.
+@ What happens if we wait? | Can we do it later? | What if we don't decide today? => A: Then somebody else does it first.
+% launch = launch in May
+%+ launch: I agree with {by}. If we launch in May, we're ready for the summer.
+%+ launch: May works for me. The team is free, and the customers are asking.
+%- launch: I hear you, {by}. But in May half of my team is on holiday. => I know. The other half is enough for the first week.
+%- launch: May is close, {by}. What if we're not ready? => We've been getting ready for a year. It will never feel perfect.
+%~ launch: So May is off. What date would you say yes to, {name}?
+%? launch go: Do we go ahead or not, {name}? => yes, let's launch, we launch, to launch, can launch, should launch, must launch, will launch, launch it, launch in, launch now, we are ready, we're ready, positive: +yes ; no, we wait, to wait, let's wait, should wait, must wait, can wait, have to wait, better wait, wait until, wait for, wait a, wait more, wait., can't say yes, not a good moment, not a good time, not the right time, not the right moment, not ready, negative, too early, too soon, on hold, later, postpone, in june, in july, in august, in september, in october, in november, in december, next month, next year, after the summer: -not yet
+%? launch date: What date do you want, {name}? => in may, may., end of may, beginning of may, middle of may: in May ; june: in June ; july, august, summer: in the summer ; september, october, november, autumn, fall, after the summer, after summer: after the summer
+%= launch: Clear. We launch {launch.date/in May}.
+%< launch: We said we launch {launch.date/this year}.
+A: Thanks for coming so quickly. We have five minutes, and one decision.
+B~ Four minutes, now.
+A: Everything is ready. I want to launch in May. [+launch]
+B: I hear you, {A}. But in May half of my team is on holiday. [react launch]
+A: This one is your decision. Do we go ahead or not, {name}? [?launch.go]
+? yes|go ahead|go for it => A: Good. A clear answer. I like that.
+? no|not|wait => B: Thank you. Somebody had to say it.
+? depends|maybe|perhaps => A: Depends on what?
+--
+A: So you say yes. Tell us why, in one sentence, {name}. [if launch.go]
+A: So we wait. Tell us why, in one sentence, {name}. [if not launch]
+A: We still need a reason to say yes or no. What do you think, {name}? [if launch] [if not launch.go]
+? customers|people|asking => B: That's true. I get three emails a day about it.
+? money|budget|expensive|cost => B: Twelve thousand is not nothing.
+? risk|ready|team => A: Fair. Every launch is a risk.
+--
+B: There's one more thing. We only have twelve thousand, and that includes the party.
+A: What party?
+B: The launch party. There is always a party.
+*= [laugh]
+A: {name}, what do you need from us before we start? [if launch]
+A: {name}, what do you need from us before you can say yes? [if not launch]
+? numbers|plan|list|report => B: You'll have it before lunch.
+? time|week|day|days => A: Time is the one thing I can't buy you. But I can move two meetings.
+? people|help|somebody => B: I can give you one good person.
+--
+A: Then the date. The team needs at least six weeks, and the summer is not going to wait for us. [if launch]
+A: Then another date. The team needs at least six weeks, and the customers are not going to wait for ever. [if not launch]
+B: But we can't test everything in six weeks. Somebody has to say it.
+A: What date do you want, {name}? [?launch.date]
+? may|june|july => B: Okay. I'm writing it down in red.
+? september|autumn|later => A: That's far away. But it's a date.
+--
+B: Two minutes. So we launch {launch.date/on that date}, with three people and no party. [if launch]
+B: Two minutes. So it's not May. It's {launch.date/later}, with three people and no party. [if not launch]
+A= A small party.
+B: A very small party. {name}, is there anything that could still stop us?
+? no|nothing => A: Then let's go to work. [if launch]
+? yes|money|time|people => B: Good. Now we know what to look at first.
+--
+A: That was fast. Thank you, everybody. {name}, can you sum it up for us in two sentences?

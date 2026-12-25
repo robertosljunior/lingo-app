@@ -60,6 +60,8 @@ android.testOptions.unitTests {
         it.maxHeapSize = "3g"
         // Pictures of the screens, to be looked at by people.
         it.systemProperty("lingo.shots", layout.buildDirectory.dir("reports/screens").get().asFile.path)
+        // How often CyclesTest goes each way: -Plingo.cycles=100 in the lab of the cycles.
+        providers.gradleProperty("lingo.cycles").orNull?.let { n -> it.systemProperty("lingo.cycles", n) }
     }
 }
 

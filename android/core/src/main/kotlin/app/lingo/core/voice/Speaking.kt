@@ -66,10 +66,12 @@ class Router(private val facts: VoiceFacts) {
  * @param usual who speaks for a person when everything else fails
  * @param patience how long a voice that somebody asked for may take to its first sound, in milliseconds
  * @param failed told about every failure of such a voice; each has a guard of its own
+ * @param cold whether this kind of voice has to be opened before it can speak
  */
 class Speaking(
     private val router: Router, private val usual: (String) -> Engine, private val makers: Map<Engine, Maker>, private val kept: Kept,
     private val patience: (Engine) -> Long = { 6000 }, private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val failed: (Engine, Reason) -> Unit = { _, _ -> }, private val note: (Said) -> Unit = {},
+    private val cold: (Engine) -> Boolean = { false },
 ) {
     private val tired = HashMap<String, Map<Engine, Reason>>()
 
@@ -101,8 +103,8 @@ class Speaking(
             val c = choose(line)
             val name = Kept.name(line, c.ability)
             kept.find(name)?.let { clip ->
-                val went = onChunk(clip.chunk(c.ability.left(line.pace)))
-                return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds).also(note)
+                val went = onChunk(clip.chunk(c.ability.left(line.pace)).from(Origin(c.engine, kept = true)))
+                return Said(c.asked, c.engine, c.because, c.ability.version, true, if (went) Ending.Whole else Ending.Stopped, clock() - began, clock() - began, clip.seconds, c.mood(line)).also(note)
             }
             val last = c.engine == usual(line.person)
             val said = attempt(line, c, name, began, last, onChunk).also(note)
@@ -118,6 +120,7 @@ class Speaking(
 
     private suspend fun attempt(line: Line, c: Choice, name: Kept.Name, began: Long, last: Boolean, onChunk: (Chunk) -> Boolean): Said {
         val parts = ArrayList<Chunk>()
+        val by = Origin(c.engine, cold = cold(c.engine))
         var first = -1L
         var stopped = false
         var late = false
@@ -146,7 +149,7 @@ class Speaking(
                                     sounded.complete(Unit)
                                 }
                                 parts += chunk
-                                onChunk(chunk).also { if (!it) stopped = true }
+                                onChunk(chunk.from(by)).also { if (!it) stopped = true }
                             }
                         }
                     }
@@ -173,8 +176,10 @@ class Speaking(
         }
         val clip = Clip.of(parts)
         if (ending == Ending.Whole && clip != null) kept.keep(name, clip)
-        return Said(c.asked, c.engine, c.because, c.ability.version, false, ending, first.coerceAtLeast(0), clock() - began, clip?.seconds ?: 0f)
+        return Said(c.asked, c.engine, c.because, c.ability.version, false, ending, first.coerceAtLeast(0), clock() - began, clip?.seconds ?: 0f, c.mood(line))
     }
+
+    private fun Choice.mood(line: Line) = line.intent.takeIf { it in ability.intents }
 
     private companion object {
         const val LATE = "no sound in time"

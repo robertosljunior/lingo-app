@@ -3,12 +3,16 @@ package app.lingo.speak
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Looper
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.speech.Heard
+import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.Spoken
+import app.lingo.core.talk.Spread
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Microphone
@@ -72,11 +76,17 @@ object World : VoiceMeter {
     val making = CopyOnWriteArrayList<String>()
     val made = CopyOnWriteArrayList<String>()
 
+    /** How much of its own pauses the voice was to leave in each sentence. */
+    val pauses = ConcurrentHashMap<String, Float>()
+
     /** When the last sound that a voice was given ends, as System.nanoTime(). */
     @Volatile var quietFrom = 0L
 
     /** Nobody on the call has made a sound for [ms]. */
     fun quietFor(ms: Long) = System.nanoTime() - quietFrom > ms * 1_000_000
+
+    /** The sounds that the lips of somebody were told of, line by line. */
+    val lips = CopyOnWriteArrayList<List<Phone>>()
 
     /** What the language model writes next, each after some milliseconds of thinking. */
     val written = ArrayDeque<Pair<Long, String>>()
@@ -91,6 +101,7 @@ object World : VoiceMeter {
         slowly.clear()
         making.clear()
         made.clear()
+        lips.clear()
         written.clear()
         asked.clear()
     }
@@ -144,6 +155,8 @@ object World : VoiceMeter {
         clear()
         Kit::class.java.getDeclaredField("listener\$delegate").apply { isAccessible = true }.set(kit, lazyOf(Listener(World) { Mic() }))
         File(kit.app.filesDir, "mic").apply { deleteRecursively() }.apply { if (headphones) { mkdirs(); File(this, "headphones").writeText("") } }
+        // Voices made from a recording unpack a part of themselves next to the rest, which is not here.
+        File(kit.app.filesDir, "models/voices/pocket").mkdirs()
         for (l in listOf("british", "american")) File(kit.app.filesDir, "models/voices/$l/lexicon.txt").apply { parentFile!!.mkdirs(); writeText("") }
         memory(low = false)
         kit.senses = PretendSenses(kit)
@@ -160,12 +173,28 @@ object World : VoiceMeter {
     fun withMind() = File(kit.app.filesDir, "models/mind/dev.litertlm").apply { parentFile!!.mkdirs(); writeText("pretended") }
 }
 
+/**
+ * Until a call whose screen is gone has let go of the line. It says goodbye on the thread of the screen, which only gets a turn when
+ * somebody gives it one: a test that ends before that has the call say goodbye in the middle of the next test, on a phone that is no
+ * longer its own.
+ */
+fun untilTheLineIsFree(seconds: Int = 20) {
+    val end = System.nanoTime() + seconds * 1_000_000_000L
+    while (true) {
+        shadowOf(Looper.getMainLooper()).idle()
+        // Set when the call began, before it had a number, and given back with the last thing that it does.
+        if (!kit.engines.busy) return
+        check(System.nanoTime() < end) { "after $seconds s call ${kit.calling.value} is still on the line. ${World.notes()}" }
+        Thread.sleep(10)
+    }
+}
+
 /** A real call in [World]. What the screen does with taps, the test does here. */
-class RealCall(who: Profile, scenario: Scenario) {
+class RealCall(who: Profile, scenario: Scenario, before: Long = 0) {
     /** Everything the screen would do happens on one thread, as on a phone. */
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "screen").apply { isDaemon = true } }.asCoroutineDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + thread)
-    val session = CallSession(kit, who, scenario, Noise.OFF, scope)
+    val session = CallSession(kit, who, scenario, Noise.OFF, scope, before)
     val view: CallView get() = session.state.value
 
     /** @return whether [ready] came true before [seconds] had passed */
@@ -204,7 +233,10 @@ class PretendVoice {
     fun generateWithCallback(text: String, sid: Int, speed: Float, callback: (FloatArray) -> Int): GeneratedAudio = make(text, callback)
 
     @Implementation
-    fun generateWithConfigAndCallback(text: String, config: GenerationConfig, callback: (FloatArray) -> Int): GeneratedAudio = make(text, callback)
+    fun generateWithConfigAndCallback(text: String, config: GenerationConfig, callback: (FloatArray) -> Int): GeneratedAudio {
+        World.pauses[text] = config.silenceScale
+        return make(text, callback)
+    }
 
     @Implementation
     fun generateWithConfig(text: String, config: GenerationConfig): GeneratedAudio = make(text) { 1 }
@@ -244,19 +276,35 @@ class PretendSpeaker {
     @Volatile private var until = 0L
     private var rate = 24_000f
 
+    /** Milliseconds of sound so far, and how many of them were cut off at the end. */
+    @Volatile private var given = 0.0
+    @Volatile private var lost = 0.0
+    private val lips = Spread()
+
+    companion object {
+        /** What happens while any player is being opened, and what is given to it, for whoever wants to know. */
+        @Volatile var opening: () -> Unit = {}
+        @Volatile var writing: (FloatArray) -> Unit = {}
+    }
+
     @Implementation
     fun __constructor__() = Unit
 
     @Implementation
     fun open(sampleRate: Int, speed: Float) {
+        opening()
         rate = sampleRate * speed
         until = System.nanoTime()
+        lost = 0.0
         playing = true
     }
 
     @Implementation
-    fun write(pcm: FloatArray): Boolean {
+    fun write(pcm: FloatArray, says: Spoken?): Boolean {
         if (!playing) return false
+        writing(pcm)
+        says?.let { World.lips += it.sounds.filterNotNull() }
+        given += pcm.size * 1000 / rate
         until = max(until, System.nanoTime()) + (pcm.size / rate * 1e9).toLong()
         World.quietFrom = until
         while (playing && until - System.nanoTime() > 250_000_000L) Thread.sleep(5)
@@ -276,8 +324,30 @@ class PretendSpeaker {
     fun mouth(): Mouth = Mouth.CLOSED
 
     @Implementation
+    fun getGiven(): Double = given
+
+    /** Here every sound is heard at once. */
+    @Implementation
+    fun getHeard(): Double = given - if (playing) max(0L, until - System.nanoTime()) / 1e6 else lost
+
+    @Implementation
+    fun getDelay(): Double = 0.0
+
+    @Implementation
+    fun getSure(): Boolean = true
+
+    @Implementation
+    fun getLips(): Spread = lips
+
+    @Implementation
+    fun getMoves(): Int = 0
+
+    @Implementation
     fun close() {
-        if (playing) World.quietFrom = minOf(World.quietFrom, System.nanoTime())
+        if (playing) {
+            World.quietFrom = minOf(World.quietFrom, System.nanoTime())
+            lost = max(0L, until - System.nanoTime()) / 1e6
+        }
         playing = false
     }
 }

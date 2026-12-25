@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "name": "0.5.0-beta",
+ "held": null,
+ "reading": [
+    "snd.th", "snd.dh", "snd.ih_iy", "snd.ae", "snd.uh", "snd.oo", "snd.r", "snd.h", "snd.final_l", "snd.nasal_end", "snd.ti", "snd.di",
+    "snd.extra_vowel", "snd.final_cons", "snd.er", "snd.z", "snd.snow", "snd.ed", "snd.sh_ch", "snd.w", "snd.y", "snd.glide", "snd.vf", "snd.sk",
+    "snd.aa", "snd.eh", "mel.link", "mel.slow", "mel.fast", "mel.pauses", "mel.expressive", "mel.question", "mel.statement"
+ ],
+ "talk": [
+    "snd.th", "snd.dh", "snd.ih_iy", "snd.ae", "snd.uh", "snd.oo", "snd.r", "snd.h", "snd.final_l", "snd.nasal_end", "snd.ti", "snd.di",
+    "snd.extra_vowel", "snd.final_cons", "snd.er", "snd.z", "snd.snow", "snd.ed", "snd.sh_ch", "snd.w", "snd.y", "snd.glide", "snd.vf", "snd.sk",
+    "snd.aa", "snd.eh", "mel.link", "mel.slow", "mel.fast", "mel.pauses", "mel.expressive", "mel.question"
+ ]
+}

@@ -1,0 +1,68 @@
+# The tools of the laboratory have tests of their own, all with made-up data: the guard of what may teach (rights.py), the experiment with the inner
+# layers (inner.py) and the whole pilot with Brazilians, rehearsed from the first number to the last deleted file (tools/pilot).
+name: Android lab · tests of the tools
+
+on:
+  push:
+    branches: ["pos05/p1-pronunciation"]
+    paths:
+      - ".github/workflows/android-lab-tests.yml"
+      - "android/tools/pilot/**"
+      - "android/tools/lab/tests/**"
+      - "android/tools/lab/rights.py"
+      - "android/tools/lab/inner.py"
+      - "android/tools/lab/judge.py"
+      - "android/tools/lab/thinking.py"
+      - "android/tools/lab/data/speech_sources.json"
+      - "android/tools/lab/data/reserved.txt.gz"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # The pilot runs on the computer of the owner, with nothing installed.
+      - name: The pilot, with people who do not exist
+        run: python -m unittest discover -v -s android/tools/pilot
+      - name: Who may teach
+        run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_rights.py'
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy onnx onnxruntime onnxscript
+      - name: Where somebody thinks
+        run: python -m unittest discover -v -s android/tools/lab/tests -p 'test_thinking.py'
+      - name: The experiment finds what is there, and nothing else
+        env: { STEPS: "200" }
+        run: python -W ignore::ResourceWarning -m unittest discover -v -s android/tools/lab/tests -p 'test_inner.py'
+
+  # The pilot once more, with the judge of the app itself at the end of the way and a synthetic voice at its beginning.
+  with-the-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          (cd android && ./gradlew :core:bench --console=plain)
+          curl -fsSL --retry 5 -o phone-en.int8.onnx https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx
+          gunzip -c android/app/src/main/assets/inner/phone-en.int8.slim > phone-en.int8.inner.slim.onnx
+      - run: export BENCH=$PWD/android/core/build/bench PHONES=$PWD/phone-en.int8.inner.slim.onnx; cd android/tools/pilot && python -m unittest -v -k WithTheApp test_pilot

@@ -1,8 +1,13 @@
 package app.lingo.core.scenario
 
 import app.lingo.core.content.Decency
+import app.lingo.core.floor.Idea
+import app.lingo.core.floor.LEARNER
+import app.lingo.core.floor.Ledger
+import app.lingo.core.floor.Temper
 import app.lingo.core.learning.SpokenAnswer
 import app.lingo.core.people.People
+import app.lingo.core.people.Person
 import app.lingo.core.speech.SpokenText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -77,7 +82,8 @@ object Prompts {
     }
 
     /** One model plays everybody: it writes tagged lines, and the app gives each line its own voice and face. */
-    fun group(s: Scenario, l: Learner): String {
+    /** @param listening the others take up what was said, and somebody keeps the ideas in order: see [app.lingo.core.floor.Director] */
+    fun group(s: Scenario, l: Learner, listening: Boolean = false): String {
         val x = s.situation
         val cast = s.cast
         val level = l.level.toInt().coerceIn(1, 5)
@@ -98,6 +104,7 @@ object Prompts {
             appendLine("Rules:")
             appendLine("- Write ${GROUP_LENGTH[level - 1]} Then stop. Never write a line for ${l.name}.")
             appendLine("- The first line always reacts to what ${l.name} really said, with a detail from it. Then everybody speaks: they also talk to each other and about each other, they joke, disagree and interrupt. They are always kind.")
+            if (listening) appendLine("- They listen to each other: each line takes up something that was just said, and whoever disagrees says why in the same line. Nobody makes the same point twice. ${Temper.told(cast)}".trim())
             appendLine("- The last line is one question for ${l.name}, and the scene moves forward every time.")
             appendLine("- After each line of ${l.name} there may be a note in brackets with what happens next. Play it in your own words, so that it fits what was said. Never read the note aloud.")
             appendLine("- ${LEVEL[level - 1]}")
@@ -116,9 +123,20 @@ object Prompts {
         if (next.isEmpty()) "React to what ${l.name} said, talk about it to each other for a moment, and end with a question for ${l.name}."
         else "React to what ${l.name} said. Then, in your own words: " + next.joinToString(" ") { (who, line) -> "$who: \"$line\"" }
 
+    /** What holds among them, for a model that would otherwise forget it or turn it around. Empty as long as nobody has proposed anything. */
+    fun standing(l: Learner, ideas: Ledger, cast: List<Person>): String = ideas.all.filter { it.stands != Idea.Stands.CLOSED }.takeLast(2).joinToString(" ") { i ->
+        val settled = i.details.values.joinToString(", ") { it.value }.let { if (it.isEmpty()) "" else " ($it)" }
+        when {
+            !i.yes -> "Nobody wants to ${i.what} any more, so nobody talks as if they did."
+            i.stands == Idea.Stands.AGREED -> "It is decided: ${i.what}$settled. Nobody asks about that again."
+            else -> "${if (i.by == LEARNER) l.name else cast.firstOrNull { it.id == i.by }?.name ?: "Somebody"} would like to ${i.what}$settled, and it is not decided yet."
+        }
+    }
+
     fun again(l: Learner) = "${l.name} did not understand. One person says the last thing again with easier words, in one or two short sentences, and asks the same question again. Nothing new happens."
 
-    fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} warmly. No more questions."
+    /** Asked only for a warm goodbye, the real model stepped out of the scene in 8 of 72 calls: "Bye! Keep practicing your English." (P3-03) */
+    fun farewell(l: Learner) = "It is time to finish. React to what ${l.name} said, then everybody says goodbye to ${l.name} the way these people end a call, with a word about what was said here. Nobody talks about learning. No more questions."
 
     /** The same for a talk between two. */
     fun easier(l: Learner) = "(${l.name} did not understand. Say your last idea again with easier words, in one or two short sentences, and ask the same question again. Nothing new.)"
@@ -308,6 +326,8 @@ object Prompts {
     fun clean(raw: String): Pair<String, Boolean> {
         val ended = raw.contains(END_MARK) || Regex("""\[\s*END\s*]?\s*$""", RegexOption.IGNORE_CASE).containsMatchIn(raw)
         val text = raw.replace(Regex("""\[\s*END\s*]?""", RegexOption.IGNORE_CASE), "")
+            // "[Caio looks at his calendar.]" was written once in twenty turns by the real model, and the voice would have read it aloud.
+            .replace(Regex("""\[[^\]\n]{1,120}]"""), "")
             .replace("**", "")
             // "*smiles*" is a stage direction, "*really*" in the middle of a sentence is emphasis.
             .replace(Regex("""(?<![\w,] )\*[^*\n]{1,60}\*|\*[^*\n]* [^*\n]{1,60}\*|\([^)\n]{1,60}\)"""), "")

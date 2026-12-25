@@ -3,6 +3,7 @@ package app.lingo.speak
 import android.app.Application
 import android.content.ComponentCallbacks2
 import androidx.room.withTransaction
+import app.lingo.core.speech.SideBySide
 import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Timbre
 import app.lingo.speak.audio.Ambience
@@ -25,6 +26,7 @@ import app.lingo.speak.speech.Qwens
 import app.lingo.speak.speech.Saying
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Desk
+import app.lingo.speak.talk.Murmurs
 import app.lingo.speak.talk.PhoneSenses
 import app.lingo.speak.talk.Senses
 import java.io.File
@@ -60,7 +62,9 @@ class Kit(val app: Application) {
     /** Known at every moment: somebody who has to speak cannot wait for the disk. */
     private val newVoices = settings.newVoices.stateIn(scope, SharingStarted.Eagerly, false)
     private val qwenFor = settings.qwenFor.stateIn(scope, SharingStarted.Eagerly, emptySet())
-    val engines = Engines(app, store, knowledge, wishes = { owner -> listOfNotNull(Engine.QWEN.takeIf { owner in qwenFor.value }, Engine.PHONON.takeIf { newVoices.value }) }) { pack -> scope.launch { store.verify(pack) } }
+    private val secondJudge = settings.secondJudge.stateIn(scope, SharingStarted.Eagerly, false)
+    private val sideBySide = settings.sideBySide.stateIn(scope, SharingStarted.Eagerly, SideBySide())
+    val engines = Engines(app, store, knowledge, beside = { if (secondJudge.value) ({ some -> scope.launch { settings.compared(some) } }) else null }, wishes = { owner -> listOfNotNull(Engine.QWEN.takeIf { owner in qwenFor.value }, Engine.PHONON.takeIf { newVoices.value }) }) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
 
@@ -69,7 +73,10 @@ class Kit(val app: Application) {
         Voices.ability(person).engine, Engine.PHONON.takeIf { newVoices.value && person in Timbre.CAST && store.ready(Engines.NEW_VOICES) }, Engine.QWEN.takeIf { qwenFor.value.isNotEmpty() && person in Qwens.CAST },
     )
     val saying = Saying(app, knowledge, ::heardWith)
-    val study = Study(dao, settings, knowledge, recordings, together)
+
+    /** What time it is for whoever studies. Tests bring their own. */
+    @Volatile var clock: () -> Long = System::currentTimeMillis
+    val study = Study(dao, settings, knowledge, recordings, together) { clock() }
 
     init {
         // Another choice, or files that have just come: what was made with the old voices is not played again.
@@ -78,6 +85,11 @@ class Kit(val app: Application) {
             // Nobody gets another voice in the middle of a call.
             while (engines.busy) delay(500)
             engines.desk.changed()
+        } }
+        // The network of the sounds is opened again, with or without what its layers hear.
+        scope.launch { settings.secondJudge.drop(1).collectLatest {
+            while (engines.busy) delay(500)
+            engines.phones.free()
         } }
     }
     val backup = Backup(dao, together)
@@ -88,6 +100,7 @@ class Kit(val app: Application) {
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
+    val murmurs = Murmurs(app, sounds)
 
     /** Whether the voice of a learner stays on this phone. A no is a no for what is already there too. */
     suspend fun keepVoice(p: Profile, on: Boolean) {
@@ -105,7 +118,7 @@ class Kit(val app: Application) {
     val desk = Desk(this)
 
     /** What the parts of the app say about themselves, for the technical record. */
-    fun summary(): String = "Arquivos: ${store.summary()}\nLigações esperando notas: ${desk.open.value.size}; conversa livre: ${if (engines.hasMind) "disponível" else if (engines.mindResting) "em repouso" else "não"}, quedas ${engines.guard.falls}; voz Qwen: ${engines.qwen.summary()}; em ligação: ${calling.value != 0L}"
+    fun summary(): String = "Arquivos: ${store.summary()}\nLigações esperando notas: ${desk.open.value.size}; conversa livre: ${if (engines.hasMind) "disponível" else if (engines.mindResting) "em repouso" else "não"}, quedas ${engines.guard.falls}; voz Qwen: ${engines.qwen.summary()}; em ligação: ${calling.value != 0L}" + if (secondJudge.value) "\nSegundo juiz: ${sideBySide.value.line()}" else ""
 
     /** The call the language model is still reading again, 0 when none. */
     val reviewing = MutableStateFlow(0L)
@@ -123,6 +136,7 @@ class LingoApp : Application() {
         super.onCreate()
         BlackBox.open(this)
         kit = Kit(this)
+        kit.scope.launch { kit.study.settleAll() }
         kit.engines.guard.review(BlackBox.lastEnd, BlackBox.failures.value, unseen = BlackBox.endedUnseen)
         kit.engines.qwen.begin(innocent = BlackBox.lastEnd in BlackBox.harmless)
         // The app fell while a model was being opened: a damaged file does that every time, until somebody looks at it.

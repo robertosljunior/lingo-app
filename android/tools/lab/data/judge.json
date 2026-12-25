@@ -1,0 +1,66 @@
+{
+ "judge": "0.5.0-beta com as trilhas da P1-05",
+ "commit": "b716b6be3aab0b808c08ee0acef659e1c9e50eb2",
+ "phonetic network": {
+  "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
+  "bytes": 355019830,
+  "sha256": "3d0e984a32f83428828395804a2b60dc6cf53ae53e5de08fd74c6845ff9e1685"
+ },
+ "networks": {
+  "android/app/src/main/assets/ear.onnx": "13c96b90396d43215fb9312c593d4b1bfe96b5b4dbe56411c781c4c4f96cf6d3",
+  "android/app/src/main/assets/links.onnx": "452e5e1b8aff083a4a9190d041d7b7674157e7a220870803eda15c2bd5221788",
+  "android/app/src/main/assets/tongue.onnx": "07525f09b486581166c11b12e83f4d30311a1e05c3889a3258f72efe6c364f0a",
+  "android/app/src/main/assets/slim/phones/phone-en.int8.slim": "88dfb9ab0a7d0ee5769fe0a201e3dc02625ce8cf8ab2c7b0bcc2c81c92eb9e25"
+ },
+ "limits": {
+  "android/app/src/main/assets/calibration.json": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51",
+  "android/app/src/main/assets/habits.json": "52e247aae7979a1ec1b16b64efb3938753bbf3bafa0239662723e00ce6ec6480",
+  "android/app/src/main/assets/links.json": "fec10a18f888975f6e1482501c454dbd329fefdfdaf411d64f0cb2f133f27a8d",
+  "android/app/src/main/assets/tongue.json": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a",
+  "android/app/src/main/assets/lexicon.bin": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11",
+  "android/app/src/main/assets/homographs.txt": "3c63b8b1e81ae468a244a4ac1d70831ab6935b96d9b97e962a63ad7700bb50be"
+ },
+ "alignment and rules": {
+  "android/core/src/main/kotlin/app/lingo/core/speech/Breaths.kt": "2e549b205a1a3a1db44a31b541f57859d88ee9ee62da55365f892ce77e5e564b",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Calibration.kt": "a8858ea9079e32732d053994d5e49bdf9eec26703d27cbb2067cbb19c75cad83",
+  "android/core/src/main/kotlin/app/lingo/core/speech/ConnectedSpeech.kt": "dfe7b860cbb9bf4c51d27cc9f7bc7c6aaa4c3e96eeb76cd5f4f638c3769bab4d",
+  "android/core/src/main/kotlin/app/lingo/core/speech/CtcScorer.kt": "bb90819e7b0e2823651205c69e6ec92b9c88dfc96b5642c78c527ad99a98ed91",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Habits.kt": "10674dfc35fe1659e3cc01466ea41fb1ba0ef321ce5eed2f9fb75ce2c4fb2ee7",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Homographs.kt": "761858de363922738771377794b60634395b34f3c7d9285842f00f2d657aab67",
+  "android/core/src/main/kotlin/app/lingo/core/speech/LetterToSound.kt": "7ef43473ccc79a85d15bd6c77ac1cf06830f7a9810a4abc2e557c16b6822881e",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Lexicon.kt": "f842f995ac29b18c19d1fefe6badcb01879ebe5991236ebbfbb689a549778f2a",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Linking.kt": "89bc0428ec8deef8aa1a5790525f8511be62f5669f15321e650dac0fba503bd1",
+  "android/core/src/main/kotlin/app/lingo/core/speech/LinksHeard.kt": "b972e12111f71c22faf879bfbb20416e5d907168e2ed009b572ca85b24505dd8",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Meeting.kt": "2465b7ac0f24b341168368e5d0553d39c661fda66469e3c157f10e706652ef4a",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Phone.kt": "349af0dcc48fcd8cce06d515d3a1994d65d4e801354862bb32f96e14276fb61b",
+  "android/core/src/main/kotlin/app/lingo/core/speech/PitchTracker.kt": "b66db12f0b74026f6dfef291d397e63bc00d33cd021ce46770029347659579cd",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "bec797db5f18c39dc2920fa420055a5266b4d495d3ad0cd1afc87c3dff6cd2a8",
+  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "c4a3b1f38f136aa010d1306a56edb1474a9a6c7d90eefd04fd6e358dc5dce1dc",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt": "80d4484eae2286d586c993cd64453ff252db46d1cc3f8a961e632f3600f4a3fc",
+  "android/core/src/main/kotlin/app/lingo/core/speech/ScoringFeatures.kt": "c531dbfb2a4ae74b45292a950f4e30ff31f5d1850fb64b1384cd2a24cf01c5df",
+  "android/core/src/main/kotlin/app/lingo/core/speech/ShipAndSheep.kt": "bf3fff6cef4bde036bd15fc7f0d41d4d8fe86a173e0a3c302c423a09fc768b5b",
+  "android/core/src/main/kotlin/app/lingo/core/speech/SpeechAssessment.kt": "583162562d5700cb2941c8efd087e329805d1aaa494c3af23dd9d36cc2fb3c8c",
+  "android/core/src/main/kotlin/app/lingo/core/speech/SpokenText.kt": "c8c6fd68f31fe40d8223951fee0fa351b7c128f766082597640bbd533c8c602f",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Tongue.kt": "5de27327311982198d6c521a33ef29fd5d1caa67b2ecc0f3e2ac31c0199b3da1",
+  "android/core/src/main/kotlin/app/lingo/core/learning/SoundDiagnosis.kt": "c616564d49d0b328c2057cf0e8e6a464a02aa3ab6fb04780600d99988c484cca",
+  "android/core/src/main/kotlin/app/lingo/core/learning/Skill.kt": "02e3ec511aa71f54b1515d9dca08ec1ddd2ce88dbf47183758c39cce40796b26"
+ },
+ "exam": {
+  "android/tools/lab/brazilians.py": "6cc595589c1f56089d6ef64ce43b406b065f6cdd71a971d969a5e3dbc8f1b9be",
+  "android/tools/lab/ctc_gop.py": "2837ba53b6ca76e9c6ac1bc01357756039057252cfd194854666aa9064f43776",
+  "android/tools/lab/habits.py": "a681ea0ab2089f9ce63650c9c40caa85fcc3de3e138db9938f572cb1b4eed7d0",
+  "android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt": "78efc75d6db953ee082c11a98f322549b28d60ddab5a26c242984a38d6ae1ef5"
+ },
+ "exams": {
+  "learners": "speechocean762, test half: 2500 sentences of 125 people. https://www.openslr.org/101, sha256 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5, CC BY 4.0",
+  "natives": "LibriSpeech test-clean: 40 readers. https://www.openslr.org/12, md5 32fa31d27d2e1cad72775fee3f4849a9, CC BY 4.0",
+  "voices": "vits-piper-en_GB-vctk-medium and vits-piper-en_US-libritts_r-medium, speakers and sentences with odd numbers. https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models, CC BY 4.0",
+  "archive": "Speech Accent Archive, 33 Brazilians and 40 natives; the sha256 of each file is in brazilians.py. https://osf.io/yh23d, CC BY-NC-SA 4.0, only for this exam"
+ },
+ "second judge": {
+  "android/app/src/main/assets/inner/head.onnx": "cc6b43af88cb9d600cd747a96f6a59800950ab95868d19d0eb7a38f6c03b3e95",
+  "android/app/src/main/assets/inner/head.json": "7cf5f8db49af85ffb7ec271e14718dc0d7a0b357f5572e5f8e0acfd9c873b83d",
+  "android/app/src/main/assets/inner/phone-en.int8.slim": "f6ae541d015c6555be1189b4714d5e85149172cd35460c383dab5873e7d39d5e",
+  "android/core/src/main/kotlin/app/lingo/core/speech/InnerHead.kt": "6ea6093745457cb02258a861fae4a9858bff5054dd6030fa652ed19bb4582c67"
+ }
+}

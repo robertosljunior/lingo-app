@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "trial": "7 pressed",
+ "layers": [
+  7
+ ],
+ "reach": 0,
+ "beside habits": true,
+ "families": {
+  "snd.aa": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.ae": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.dh": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.di": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.ed": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.eh": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.er": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.final_cons": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.final_l": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.glide": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.h": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.ih_iy": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.nasal_end": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.oo": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.r": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.sh_ch": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.sk": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.th": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.ti": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.uh": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.vf": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.w": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.y": {
+   "adult": 0.9131,
+   "child": 0.9716
+  },
+  "snd.z": {
+   "adult": 0.9131,
+   "child": 0.9716
+  }
+ },
+ "goes on": [
+  "snd.ih_iy",
+  "snd.r"
+ ]
+}

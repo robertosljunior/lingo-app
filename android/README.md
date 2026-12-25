@@ -26,6 +26,16 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 
 O que ainda não foi provado, e por quê, está no [parecer da beta](../docs/android-next/evidence/V05-41.md).
 
+## Depois da 0.5 beta, ainda não publicado
+
+- **Início.** Uma coisa na frente: a aula que ficou no meio, a revisão que venceu, ou algo novo. Tudo continua de onde parou.
+- **Aula.** Uma dica por vez, no lugar da frase, com o pedaço para ouvir na voz do professor e na sua. Um som que saiu depois da dica volta numa frase nova.
+- **Ligação.** Cada pessoa na sua linha, “Mais tempo” à vista, e lábios que fecham em P, B e M.
+- **Opções → Ligação em grupo (teste):** as pessoas retomam a ideia uma da outra, discordam, pedem para terminar e lembram do que você decidiu. Tudo desligado de fábrica, com “Modo normal” na própria ligação.
+- **Pronúncia:** uma pausa ou um “um” não valem mais como erro. O que o app corrige passa por uma lista, que só muda quando brasileiros gravarem o exame. Em **Opções → Registro de falhas** há um segundo juiz para comparar, desligado: ele só conta, e ocupa 0,7 MB.
+
+O estado de cada parte, com a prova: [as 40 tarefas](../docs/android-next/pos-0.5/evidence/README.md).
+
 ## Como é por dentro
 
 | Pasta | O que tem |
@@ -74,7 +84,7 @@ Opções, *Registro de falhas*, de onde o dono pode enviar. Nunca anota o que fo
 derrubar o app, `MindGuard` tenta de um jeito mais leve na vez seguinte e, se insistir, liga sem ele.
 
 Na versão de desenvolvimento dá para provocar cada tipo de queda e medir partes do app no próprio aparelho, ver
-`diagnostics/Lab.kt`. O fluxo `android-lab-phone.yml` usa o app como uma pessoa usaria, em emuladores de 6 e 8 GB.
+`diagnostics/Lab.kt`. O fluxo `android-lab-phone.yml` usa o app como uma pessoa usaria, em emuladores de 6 e 8 GB; `android-lab-cycles.yml` faz isso com um dedo nervoso, e `android-lab-group-phone.yml` com a conversa em grupo ligada.
 
 ## Montar e testar
 
@@ -83,7 +93,7 @@ Use o Gradle Wrapper do projeto e o SDK indicado pelo módulo (37.2 nesta revis�
 ```
 cd android
 ./gradlew :core:test              # regras de aprendizado, notas e conteúdo
-./gradlew :app:testDebugUnitTest # telas e banco com Robolectric
+./gradlew :app:testDebugUnitTest # telas e banco com Robolectric (-Plingo.cycles=100: cem vezes cada caminho)
 ./gradlew :app:lintDebug         # análise estática
 ./gradlew :app:assembleDebug      # APK de desenvolvimento, um por processador
 ./gradlew :app:assembleRelease    # APK para instalar no celular

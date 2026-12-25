@@ -152,6 +152,28 @@ class SpeakingTest {
         assertNotEquals(Kept.name(line, plain), Kept.name(line, Ability(Engine.PHONON, "2", paces = 0.7f..1.1f)))
     }
 
+    /**
+     * P0-04. Slowly, and only with a voice that gained by it in the exam, there is a pause between two ideas. The screen never shows it,
+     * and at the pace of a conversation nothing changes.
+     */
+    @Test
+    fun slowSpeechPausesBetweenTwoIdeas() {
+        val text = "My cousin is getting married on Saturday and I have nothing to wear."
+        val slow = line.copy(text = text, said = text, pace = 0.72f)
+        val breathing = Ability(Engine.PHONON, "1", melts = true, breathes = 0.85f)
+        assertEquals("My cousin is getting married on Saturday, and I have nothing to wear.", Kept.said(slow, breathing))
+        assertEquals("as people talk", text, Kept.said(slow.copy(pace = 1f), breathing))
+        assertEquals("a voice that lost something by it says it as before", text, Kept.said(slow, usual))
+        assertEquals("a short sentence stays in one piece", "I stayed because it rained.", Kept.said(slow.copy(text = "I stayed because it rained.", said = "I stayed because it rained."), breathing))
+        assertNotEquals("another sound has another name", Kept.name(slow, breathing).said, Kept.name(slow.copy(pace = 0.9f), breathing).said)
+        // The player does the pace of this one: what differs is only how long the voice rests at its commas.
+        val resting = Ability(Engine.POCKET, "1", rests = 0.72f, shortens = true)
+        assertNotEquals("nor is the slow one played as talk", Kept.name(slow, resting), Kept.name(slow.copy(pace = 1f), resting))
+        assertEquals(Kept.name(slow.copy(pace = 0.85f), resting), Kept.name(slow.copy(pace = 1f), resting))
+        // Who does, by the second run of tools/lab/voice_phrasing.py.
+        assertEquals(mapOf("amina" to 0.72f, "noah" to 0.72f, "sofia" to 0.72f, "zoe" to 0.72f), Timbre.CAST.filterValues { it.breathes > 0 }.mapValues { it.value.breathes })
+    }
+
     @Test
     fun itFailsBeforeAnybodyHeardIt() = runTest {
         val told = ArrayList<Said>()
@@ -294,6 +316,20 @@ class SpeakingTest {
         kept.forget()
         assertEquals(0, kept.bytes)
         assertEquals(1, kept.hits)
+    }
+
+    /** Whoever keeps the time knows of every piece who said it, also when somebody else had to help out, and whether that voice was awake (P0-02). */
+    @Test
+    fun everyPieceTellsWhereItComesFrom() = runTest {
+        var asleep = true
+        val (p, q) = Fake(0.2f) to Fake(0.7f, breaksAfter = 0)
+        val s = Speaking(Router(Facts(usual, qwen)), { Engine.PIPER }, mapOf(Engine.PIPER to p, Engine.QWEN to q), Kept(), clock = { 0 }, cold = { it == Engine.PIPER && asleep })
+        suspend fun origins(l: Line) = Heard().also { s.say(l, it::take) }.chunks.map { it.by }.toSet()
+        assertEquals(setOf(Origin(Engine.PIPER, cold = true)), origins(line))
+        asleep = false
+        assertEquals(setOf(Origin(Engine.PIPER)), origins(line.copy(text = "And you?", said = "And you?")))
+        assertEquals("what was made before is nobody's quickness", setOf(Origin(Engine.PIPER, kept = true)), origins(line))
+        assertEquals("as long as it is heard", 125.0, Chunk(FloatArray(2400), 24_000, stretch = 0.8f).ms, 1e-9)
     }
 
     /** What is written down about a line tells who spoke and how fast, and none of its words. */

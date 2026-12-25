@@ -1,0 +1,46 @@
+# Does the language model of the phone keep to what was decided on a call? With what holds told to it, and without: tools/lab/eval_ideas.py (P3-03).
+name: Android lab · ideas
+
+on:
+  push:
+    branches: ["pos05/**", "lab/ideas"]
+    paths: ["android/tools/lab/eval_ideas.py", ".github/workflows/android-lab-ideas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-ideas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  talk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { seed: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: What the app says to the model
+        run: cd android && ./gradlew :core:test --tests '*IdeasDump' --console=plain -q
+      - run: |
+          pip install -q litert-lm-api==0.21.0
+          curl -fsSL --retry 5 -o model.litertlm "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
+          python android/tools/lab/eval_ideas.py play model.litertlm android/core/build/ideas.json ideas-${{ matrix.seed }}.json ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "ideas-${{ matrix.seed }}", path: "ideas-*.json", retention-days: 60 }
+
+  table:
+    needs: talk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: all, merge-multiple: true }
+      - run: python android/tools/lab/eval_ideas.py table all | tee -a "$GITHUB_STEP_SUMMARY"

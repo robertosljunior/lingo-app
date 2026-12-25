@@ -49,6 +49,7 @@ import app.lingo.core.learning.EarTraining
 import app.lingo.core.learning.Fairness
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Listening
+import app.lingo.core.learning.Skill
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Prompts
@@ -57,6 +58,7 @@ import app.lingo.core.scenario.names
 import app.lingo.core.speech.Breaths
 import app.lingo.core.speech.EvenVolume
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.speak.audio.Wav
@@ -74,6 +76,7 @@ import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.message
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -159,6 +162,20 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
         if (d.modules.isNotEmpty()) {
             Section("Para praticar agora")
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { d.modules.take(2).forEach { m -> ModuleCard(m) { nav.go(Lesson(m.id)) } } }
+        } else if (!waiting) {
+            // One thing that was really said, and a few minutes with it in other sentences. Null until it was looked for.
+            val worth by produceState<List<Pair<Skill, String>>?>(null, s.id, d.turns) { value = listOfNotNull(kit.study.worthPractising(p, s.id)) }
+            var opening by remember { mutableStateOf<Job?>(null) }
+            worth?.let { found ->
+                Section("Para praticar agora")
+                Panel {
+                    val what = found.firstOrNull()
+                    Text(what?.first?.title ?: if (short || silent) "Ainda sei pouco para indicar uma aula" else "Nada escapou nesta conversa", style = T.heading)
+                    Text(what?.second ?: "Escolha um som ou uma forma, e eu monto uma aula curta, com frases.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+                    if (what != null) QuietButton("Treinar em frases novas", Modifier.padding(top = 12.dp), Icons.School) { if (opening?.isActive != true) opening = scope.launch { nav.go(Lesson(kit.study.lessonFor(p, what.first))) } }
+                    else QuietButton("Escolher uma aula", Modifier.padding(top = 12.dp), Icons.School) { nav.tab(Practice) }
+                }
+            }
         }
         if (s.wordsPerMinute != null) Pace(mine)
         val connected = kit.knowledge.connected
@@ -407,6 +424,8 @@ private fun TurnCard(t: TurnRow, before: String?, voice: Person, child: Boolean,
             }
             null -> Text(t.text, style = T.speech)
         }
+        // Its marks may be about words that nobody said: they stand there to be looked at, and are counted nowhere.
+        if ((t.sure ?: 1.0) < Heard.CLEAR) Text("Não entendi bem esta fala, então ela não conta: nem na nota, nem nas revisões.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
         if (t.audio != null) QuietButton("Ouvir minha fala", Modifier.padding(top = 10.dp), Icons.Play) { onHearMe(0, Int.MAX_VALUE) }
         if (onPutRight != null) writing.let { w ->
             if (w == null) {
@@ -468,6 +487,6 @@ fun Correction(g: GrammarResult, modifier: Modifier = Modifier, onHear: (() -> U
             Text(i.skill.title, style = T.strong, color = c.ink, modifier = Modifier.padding(top = 8.dp))
             Text(i.skill.howTo, style = T.body, color = c.soft)
         }
-        if (onHear != null) QuietButton("Ouvir a frase certa", Modifier.padding(top = 10.dp), Icons.Sound, onHear)
+        if (onHear != null) QuietButton("Ouvir a frase certa", Modifier.padding(top = 10.dp), Icons.Sound, onClick = onHear)
     }
 }

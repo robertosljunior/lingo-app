@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.lingo.core.scenario.Noise
+import app.lingo.core.speech.SideBySide
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -53,6 +54,10 @@ class Settings(private val context: Context) {
     fun captions(profile: Long): Flow<CaptionMode?> = context.store.data.map { p -> CaptionMode.entries.firstOrNull { it.name == p[stringPreferencesKey("captions-$profile")] } }.distinctUntilChanged()
     suspend fun setCaptions(profile: Long, m: CaptionMode) = write(stringPreferencesKey("captions-$profile"), m.name)
 
+    /** The lesson that this learner left in the middle last, and when. */
+    fun left(profile: Long): Flow<Pair<String, Long>?> = context.store.data.map { p -> p[stringPreferencesKey("left-$profile")]?.split(' ')?.takeIf { it.size == 2 }?.let { (id, at) -> at.toLongOrNull()?.let { id to it } } }.distinctUntilChanged()
+    suspend fun setLeft(profile: Long, lesson: String, at: Long) = write(stringPreferencesKey("left-$profile"), "$lesson $at")
+
     /** Whether lessons also write what melts together: "did you" as "didja". */
     fun melted(profile: Long): Flow<Boolean> = context.store.data.map { it[meltedKey(profile)] != "off" }.distinctUntilChanged()
     suspend fun setMelted(profile: Long, on: Boolean) = write(meltedKey(profile), if (on) "on" else "off")
@@ -87,9 +92,30 @@ class Settings(private val context: Context) {
     fun expressive(profile: Long): Flow<Boolean> = context.store.data.map { it[stringPreferencesKey("expressive-$profile")] == "on" }.distinctUntilChanged()
     suspend fun setExpressive(profile: Long, on: Boolean) = write(stringPreferencesKey("expressive-$profile"), if (on) "on" else "off")
 
+    /**
+     * The talk among the others on a group call, each choice of its own and all of it off until somebody turns it on: whether they take
+     * up ideas, come in and remember ([LIVELY]); whether short sounds like "mm-hmm" are heard ([SIGNS]) or are only nods; whether two may be
+     * heard at once for a moment ([OVERLAP]); whether voices act where they can ([ACTING]); whether they come back to what was decided the
+     * last time ([REMEMBER], never for a child); and whether a meeting may press for an answer
+     * ([PRESSURE]), which is never taken over from another profile and never there for a child.
+     */
+    enum class Lively(val key: String) { LIVELY("lively"), SIGNS("signs"), OVERLAP("overlap"), ACTING("acting"), REMEMBER("remember"), PRESSURE("pressure") }
+    fun lively(profile: Long): Flow<Set<Lively>> = context.store.data.map { p -> Lively.entries.filter { p[stringPreferencesKey("${it.key}-$profile")] == "on" }.toSet() }.distinctUntilChanged()
+    suspend fun setLively(profile: Long, what: Lively, on: Boolean) = write(stringPreferencesKey("${what.key}-$profile"), if (on) "on" else "off")
+
     /** Whether the people on a call are shown as a picture that does not move: easier on the battery, and on some eyes. */
     val still: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("still")] == true }.distinctUntilChanged()
     suspend fun setStill(on: Boolean) = write(booleanPreferencesKey("still"), on)
+
+    /** Whether another judge of the sounds is asked beside the one that decides (P1-06). It changes nothing that anybody sees, and is off until somebody turns it on. */
+    val secondJudge: Flow<Boolean> = context.store.data.map { it[booleanPreferencesKey("second-judge")] == true }.distinctUntilChanged()
+    suspend fun setSecondJudge(on: Boolean) = write(booleanPreferencesKey("second-judge"), on)
+
+    /** How often both agreed so far: numbers for each difficulty, and nothing that anybody said. */
+    val sideBySide: Flow<SideBySide> = context.store.data.map { SideBySide.read(it[SIDE]) }.distinctUntilChanged()
+    suspend fun compared(some: List<SideBySide.Both>) {
+        if (some.isNotEmpty()) context.store.edit { it[SIDE] = (SideBySide.read(it[SIDE]) + some).write() }
+    }
 
     /** How much longer than usual people wait for this learner before they answer. */
     fun patience(profile: Long): Flow<Double> = context.store.data.map { if (it[stringPreferencesKey("time-$profile")] == "more") MORE_TIME else 1.0 }.distinctUntilChanged()
@@ -117,6 +143,7 @@ class Settings(private val context: Context) {
         val KEEP_AUDIO = booleanPreferencesKey("keepRecordings")
         val MOBILE_DATA = booleanPreferencesKey("mobileData")
         val MIND = stringPreferencesKey("mind")
+        val SIDE = stringPreferencesKey("side-by-side")
         val WHOLE_SINCE = longPreferencesKey("wholeSince")
     }
 }

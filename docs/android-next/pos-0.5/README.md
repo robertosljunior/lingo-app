@@ -1,5 +1,7 @@
 # Lingo Android · plano de expansão após a 0.5 beta
 
+> **Situação em 25/12/2026:** o plano foi executado e está em pull requests, à espera do dono. Nada foi juntado nem publicado. O que passou, o que não passou e o que depende de gente ou de um celular: [as 40 tarefas, uma por uma](evidence/README.md).
+
 **25/12/2026 · Planejamento para implementação.** 40 tarefas e 32 cenários de conversa. Prioridades indicam ordem de investimento. Não determinam numeração de versões, lançamento ou aprovação de modelos.
 
 ## Começar aqui

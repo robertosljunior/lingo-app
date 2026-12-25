@@ -59,12 +59,15 @@ class Actor(seed: Int, session: Int = 0) {
     private val often = 0.8f + r.nextFloat() * 0.5f
     private val lid = 0.88f + r.nextFloat() * 0.3f
 
-    private class Told(val mood: Mood? = null, val nod: Boolean = false, val feel: Intent? = null)
+    private class Told(val mood: Mood? = null, val nod: Boolean = false, val feel: Intent? = null, val glance: Pair<Float, Float>? = null)
 
     private val told = java.util.concurrent.ConcurrentLinkedQueue<Told>()
 
     private var time = 0f
     private var mood = Mood.IDLE
+
+    /** What others do has to be noticed first: a change of mood that has not come through yet, and when it will. */
+    private var coming: Pair<Float, Mood>? = null
     private var feel = Intent.PLAIN
     private var nextBlink = 0.4f + r.nextFloat() * 3.6f
     private var blinkAt = -10f
@@ -97,6 +100,11 @@ class Actor(seed: Int, session: Int = 0) {
         told += Told(nod = true)
     }
 
+    /** Looks for a moment at somebody else on the screen, as one does who asks them to wait or gives them the floor. @param y up when positive */
+    fun glance(x: Float, y: Float) {
+        told += Told(glance = x to y)
+    }
+
     /** How the next lines are meant; the face shows a little of it. */
     fun feel(i: Intent) {
         told += Told(feel = i)
@@ -108,7 +116,18 @@ class Actor(seed: Int, session: Int = 0) {
             nodAt = time
             nodSize = 0.62f
         }
+        t.glance?.let {
+            gazeTo = it
+            nextGlance = time + 0.9f + r.nextFloat() * 0.6f
+        }
         val to = t.mood ?: return
+        // What people do themselves begins and ends at once. To what others do everybody reacts in a time of their own: three who hear
+        // the same question do not look up as one.
+        if (to in OWN || mood in OWN) become(to) else coming = time + 0.05f + r.nextFloat() * 0.4f to to
+    }
+
+    private fun become(to: Mood) {
+        coming = null
         if (to == mood) return
         // Whoever has finished a sentence often blinks, but not everybody, and not all at the same moment.
         if (mood == Mood.SPEAKING && r.nextFloat() < 0.6f) nextBlink = min(nextBlink, time + 0.08f + r.nextFloat() * 0.6f)
@@ -127,6 +146,7 @@ class Actor(seed: Int, session: Int = 0) {
     fun step(dt: Float, mouth: Mouth): Pose {
         while (true) hear(told.poll() ?: break)
         time += dt
+        coming?.let { (at, to) -> if (time >= at) become(to) }
         val t = time * tempo
         val laughing = mood == Mood.LAUGHING
         val talking = mood == Mood.SPEAKING || mood == Mood.GREETING || laughing
@@ -221,9 +241,13 @@ class Actor(seed: Int, session: Int = 0) {
         /** Seconds a nod takes, both parts of it. */
         const val NOD = 1.1f
 
+        /** What somebody does, and does not only feel about what others do. */
+        val OWN = setOf(Mood.SPEAKING, Mood.GREETING, Mood.LAUGHING)
+
         val LOOKS = mapOf(
             Intent.PLAIN to Look(), Intent.WELCOME to Look(smile = 0.26f, brow = 0.14f), Intent.CURIOUS to Look(smile = 0.05f, brow = 0.26f, tilt = 0.24f),
             Intent.SURPRISED to Look(smile = 0.04f, brow = 0.55f, pitch = -0.14f), Intent.SUPPORT to Look(smile = 0.1f, brow = 0.1f, tilt = 0.18f, lively = 0.8f), Intent.PLEASED to Look(smile = 0.3f, brow = 0.05f),
+            Intent.GLAD to Look(smile = 0.36f, brow = 0.16f, lively = 1.2f),
             Intent.SERIOUS to Look(smile = -0.32f, brow = -0.14f, lively = 0.85f), Intent.CLEAR to Look(brow = 0.08f, lively = 1.1f), Intent.TELLING to Look(smile = 0.05f, brow = 0.05f, lively = 1.2f),
         )
     }

@@ -333,9 +333,22 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 
 | Nº | O quê | Situação |
 |---|---|---|
-| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | provado em laboratório: com a sexta camada, acha 84,6% dos sons errados de adultos em vez de 77,3%, com os mesmos alarmes falsos ([V05-21](evidence/V05-21.md)) |
-| 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | falta gravar e marcar; sem isso o app não avalia a força da palavra |
+| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | em parte: no exame, ouvir a sétima camada acha mais erros em *ship/sheep* (72 → 85 de 107) e no R (15 → 22 de 35), sem claramente mais alarmes, e em mais nenhum som ([P1-04](pos-0.5/evidence/P1-04.md)). Está no app como segundo juiz, desligado, que só conta ([P1-06](pos-0.5/evidence/P1-06.md)). Os 77,3% que se liam aqui não eram do juiz do app: ele achava 55,8% |
+| 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | as ferramentas do piloto estão prontas ([P1-02](pos-0.5/evidence/P1-02.md)); falta gravar |
 | 206 | As vozes que leem letras dizem muitos verbos como o substantivo (“conTRACT” sai “CONtract”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
+| 207 | Voltar no instante de um toque, antes do primeiro desenho, fechava o app inteiro (antigo) | a volta vale desde o toque ([P2-05](pos-0.5/evidence/P2-05.md)) |
+| 208 | Dois toques em “Pronto” faziam dois perfis; nas outras perguntas, pulavam uma sem ninguém ver (antigo) | um toque, um passo ([P2-08](pos-0.5/evidence/P2-08.md)) |
+| 209 | O microfone abria um instante antes de a última sílaba dos outros sair do alto-falante (antigo) | o app sabe quanto falta, e não toma essa sílaba por resposta ([P3-11](pos-0.5/evidence/P3-11.md)) |
+| 210 | Com o modelo de linguagem, 34 de 2.557 falas vinham com o nome em dobro, e a voz lia: “Elena Elena, good talk” (antigo) | lido uma vez só; também a frase do aluno na boca de outro e as indicações de cena ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 211 | Na despedida, o modelo saía da cena em 8 de 72 ligações: “Keep practicing your English” (antigo) | 0 de 36 ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 212 | “I don't know yet.” ouvia “Hmm, interesting.”, e “A book from my sister” ouvia “I was thinking the same” (antigo) | “Me neither, Caio.” e “I didn't know that about you” ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 213 | Em nativos lendo, 463 de 1.598 frases perdiam 3 pontos ou mais só por causa de pausas (antigo) | 5 de 1.598 ([P1-05](pos-0.5/evidence/P1-05.md)) |
+| 214 | Numa aula, “pick it, open it” pedia para juntar as palavras por cima da vírgula (antigo) | a vírgula é uma pausa ([P1-08](pos-0.5/evidence/P1-08.md)) |
+| 215 | Um toque no instante em que o som de alguém abria não calava ninguém (antigo) | cala ([P3-11](pos-0.5/evidence/P3-11.md)) |
+| 216 | No grupo, a reação pronta ouvia a primeira palavra: “The mountains are cheaper than the beach” ganhava um viva à praia (antigo) | ouve o que foi escolhido ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 217 | “Can you repeat that?” podia repetir o que os outros perguntaram entre si: “Of course. Is it a dog?” (antigo) | repete o que disseram ao aluno ([P3-03](pos-0.5/evidence/P3-03.md)) |
+| 218 | Na página Conversar, “Crie a sua cena” podia sumir, com “Situações” duas vezes no lugar, quando os grupos chegavam com a página já desenhada (antigo; dois testes falharam por isso na nuvem) | cada parte da página tem o seu nome, e há um teste que conta cada uma |
+| 219 | No grupo, o app entendia ao contrário uma em cada cinco respostas a uma pergunta que decide algo: “My wife works on Friday, so Saturday” marcava a sexta | um leitor próprio para respostas; em frases que ninguém do código tinha visto, de 36 em 204 ao contrário para 15 ([P3-03](pos-0.5/evidence/P3-03.md)) |
 
 ## Entregas
 
@@ -470,3 +483,9 @@ não passou está no [parecer](evidence/V05-41.md), e cada tarefa na [matriz](ev
 
 **Provas.** Três pessoas escutaram às cegas; o resto é teste automático, laboratório e celular virtual. **Lacunas.** Celular de verdade, doze
 ouvintes, e brasileiros com a sílaba forte marcada por gente. **Como desfazer.** [V05-38](evidence/V05-38.md): o banco é o mesmo da 0.3.
+
+### Lote 8 · Depois da 0.5 beta, em pull requests
+
+Feito em 25/12/2026 a partir da 0.5.0-beta, em quatro frentes: voz e rostos, pronúncia, experiência, e conversa em grupo com emoção. **Não está na `main` nem publicado.** Cada tarefa, com o que passou e o que não passou: [matriz](pos-0.5/evidence/README.md). O que mudou por dentro: [arquitetura](arquitetura-e-engenharia.md#revisão-da-linha-depois-da-05).
+
+**Provas.** Testes automáticos, laboratórios, o modelo de linguagem de verdade, 139 reuniões públicas e celulares virtuais. **Lacunas.** Ninguém ouviu as emoções nem os sons de quem escuta; nada foi medido num celular de verdade; nenhum brasileiro gravou. **Como desfazer.** Não juntar; ou, depois de junto, desligar cada opção. O banco é o mesmo da 0.3.

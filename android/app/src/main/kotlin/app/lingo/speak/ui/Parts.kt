@@ -10,6 +10,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,22 +30,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,15 +67,38 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.StressTip
 import app.lingo.core.speech.WordResult
 
+/**
+ * Where a keyboard is, seen on any colour: a light ring in a dark one. A finger never sees it.
+ *
+ * @param source the same one that the button itself was given
+ */
+@Composable
+fun Modifier.ringed(source: InteractionSource, shape: Shape): Modifier {
+    val here by source.collectIsFocusedAsState()
+    return if (here) border(4.dp, Color(0xFF070B1E), shape).border(2.dp, Color.White, shape) else this
+}
+
+/** Something that lies over a page: a keyboard comes into it by itself and stays in it until it is closed. */
+@Composable
+fun Modifier.alone(): Modifier {
+    val here = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { here.requestFocus() } }
+    return focusRequester(here).focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+}
+
 /** The one important thing to do on a screen. */
 @Composable
 fun BigButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp), color = if (enabled) L.c.accent else L.c.raised, contentColor = if (enabled) L.c.onAccent else L.c.soft, modifier = modifier.defaultMinSize(minHeight = 58.dp)) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(20.dp)
+    Surface(onClick = onClick, enabled = enabled, shape = shape, color = if (enabled) L.c.accent else L.c.raised, contentColor = if (enabled) L.c.onAccent else L.c.soft, interactionSource = source, modifier = modifier.defaultMinSize(minHeight = 58.dp).ringed(source, shape)) {
         Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), Arrangement.Center, Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, Modifier.size(22.dp))
@@ -76,14 +110,18 @@ fun BigButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = 
 }
 
 @Composable
-fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = L.c.accentSoft, contentColor = if (L.c.dark) L.c.ink else L.c.accent, modifier = modifier.defaultMinSize(minHeight = 50.dp)) {
+fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, oneLine: Boolean = false, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    Surface(onClick = onClick, shape = shape, color = L.c.accentSoft, contentColor = if (L.c.dark) L.c.ink else L.c.accent, interactionSource = source, modifier = modifier.defaultMinSize(minHeight = 50.dp).ringed(source, shape)) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.Center, Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = T.label, textAlign = TextAlign.Center)
+            // One word next to something that needs its room: it gives up a little of its size, and is never cut in two.
+            if (oneLine) Text(text, style = T.label, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(12.sp, T.label.fontSize))
+            else Text(text, style = T.label, textAlign = TextAlign.Center)
         }
     }
 }
@@ -100,7 +138,8 @@ fun Buttons(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
 
 @Composable
 fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, size: Dp = 52.dp, color: Color = L.c.raised, tint: Color = L.c.ink, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = color, contentColor = tint, modifier = modifier.size(size).semantics { contentDescription = label }) {
+    val source = remember { MutableInteractionSource() }
+    Surface(onClick = onClick, shape = CircleShape, color = color, contentColor = tint, interactionSource = source, modifier = modifier.size(size).ringed(source, CircleShape).semantics { contentDescription = label }) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(size * 0.46f)) }
     }
 }
@@ -113,16 +152,19 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: C
     if (onClick == null) {
         Surface(m, shape, color, L.c.ink, border = edge) { Column(Modifier.padding(pad), content = content) }
     } else {
-        Surface(onClick, m, shape = shape, color = color, contentColor = L.c.ink, border = edge) { Column(Modifier.padding(pad), content = content) }
+        val source = remember { MutableInteractionSource() }
+        Surface(onClick, m.ringed(source, shape), shape = shape, color = color, contentColor = L.c.ink, border = edge, interactionSource = source) { Column(Modifier.padding(pad), content = content) }
     }
 }
 
 @Composable
 fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = L.c
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
     Surface(
-        onClick = onClick, modifier = modifier.defaultMinSize(minHeight = 48.dp), shape = RoundedCornerShape(16.dp), color = if (selected) c.accent else c.surface, contentColor = if (selected) c.onAccent else c.ink,
-        border = BorderStroke(1.dp, if (selected) c.accent else c.line),
+        onClick = onClick, modifier = modifier.defaultMinSize(minHeight = 48.dp).ringed(source, shape), shape = shape, color = if (selected) c.accent else c.surface, contentColor = if (selected) c.onAccent else c.ink,
+        border = BorderStroke(1.dp, if (selected) c.accent else c.line), interactionSource = source,
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.Center, Alignment.CenterVertically) {
             if (selected || icon != null) {
@@ -295,7 +337,8 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
         }
         val issues = SoundDiagnosis.issues(word)
         if (word.score == null) {
-            Text("Não conheço essa palavra bem o bastante para avaliar o som.", style = T.body, color = c.soft, modifier = Modifier.padding(top = 8.dp))
+            // An "um", a "we" in passing, or a difficulty that is not told (P1-05, P1-08): the app knows the word very well, and only says nothing about it.
+            Text(if (word.sounds.isNotEmpty() || Hesitation.isOne(word.word)) "Nesta palavra eu não avaliei o som." else "Não conheço essa palavra bem o bastante para avaliar o som.", style = T.body, color = c.soft, modifier = Modifier.padding(top = 8.dp))
         } else if (issues.isEmpty()) {
             Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Check, null, Modifier.size(20.dp), c.good)

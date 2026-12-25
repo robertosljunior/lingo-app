@@ -88,6 +88,18 @@ class EarTest {
         assertEquals((said.first()..said.last()).toList(), said)
     }
 
+    /** The player is done before the loudspeaker is: with 200 ms of sound still on its way, the microphone hears the end of the last word. */
+    @Test
+    fun theLastSyllableOfTheOthersIsNoAnswer() = runBlocking {
+        fun heard(tail: Int, vararg spoken: IntRange) = Counting().let { mic -> runBlocking { Listener(Told(*spoken)) { mic }.listen(turn(), 9000, { false }, tail = { tail }) { } }?.let(::frames) }
+        assertEquals("taken for the beginning of an answer", 0, heard(0, 0..6, 12..60)!!.first())
+        val said = heard(200, 0..6, 12..60)!!
+        assertTrue("from ${said.first()}", said.first() in 7..12)
+        assertEquals("nothing is missing", (said.first()..said.last()).toList(), said)
+        assertTrue("nobody answered", heard(200, 0..6) == null)
+        assertTrue("a phone that tells of a whole minute is not believed", heard(60_000, 20..60)!!.first() < 20)
+    }
+
     @Test
     fun theMicrophoneIsFreeAfterACancelledCall() = runBlocking {
         val mic = Counting { Thread.sleep(1) }

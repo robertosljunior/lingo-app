@@ -7,14 +7,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.speech.FluencyResult
+import app.lingo.core.speech.Heard
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SentenceScores
 import app.lingo.core.speech.SoundResult
@@ -34,11 +39,14 @@ import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ThemeChoice
+import app.lingo.speak.models.ModelStore
+import app.lingo.speak.models.PackState
 import app.lingo.speak.talk.Senses
 import app.lingo.speak.ui.LingoTheme
 import app.lingo.speak.ui.LocalKit
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.Shadows.shadowOf
 
 /** What a pretended learner says, and what the ears of the app make of it. */
@@ -51,6 +59,8 @@ class Said(
     val grammar: GrammarResult? = null,
     /** Words that did not touch the one before them; null when the app cannot tell about any. */
     val alone: Set<String>? = null,
+    /** How sure the ears are of the words; null when they do not say. */
+    val sure: Float? = null,
 )
 
 /** Ears, voices and a microphone made of answers prepared by a test. */
@@ -71,6 +81,7 @@ class PretendSenses(private val kit: Kit, vararg answers: Said) : Senses {
     }
 
     override suspend fun transcribe(pcm: FloatArray) = now!!.heard
+    override suspend fun hear(pcm: FloatArray) = now!!.let { n -> Heard(n.heard, n.sure?.let { s -> SpokenText.words(n.heard).map { s } }.orEmpty()) }
     override suspend fun check(sentence: String) = now!!.grammar ?: GrammarResult(sentence, sentence, emptyList())
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment = now!!.let { n -> n.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, text, n.marks, n.cut, n.alone) }.also { judged++ }
     override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = preview(Engine.PIPER, line, onChunk)
@@ -105,11 +116,34 @@ val kit: Kit get() = ApplicationProvider.getApplicationContext<LingoApp>().kit
 suspend fun newProfile(name: String = "Ana", child: Boolean = false, level: Double = 2.5): Profile =
     Profile(name = name, isChild = child, level = level, createdAt = 1).let { p -> p.copy(id = kit.dao.insert(p)) }.also { kit.settings.setCurrentProfile(it.id) }
 
+/** As on a phone where everything was fetched, and the packs [more] too: the files are not here, and nobody opens them. */
+fun everythingIsHere(vararg more: String) {
+    packs.value = kit.store.catalog.packs.associate { it.id to if (it.required || it.id in more) PackState.Ready else PackState.Missing }
+}
+
+/** What has become of the download of one pack. */
+fun packIs(id: String, state: PackState) {
+    packs.value += id to state
+}
+
+@Suppress("UNCHECKED_CAST")
+private val packs get() = ModelStore::class.java.getDeclaredField("states").apply { isAccessible = true }.get(kit.store) as MutableStateFlow<Map<String, PackState>>
+
 fun allowMicrophone() = shadowOf(ApplicationProvider.getApplicationContext<LingoApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
 
 /** Shows a screen of the app as the phone would. */
 fun AndroidComposeTestRule<*, out ComponentActivity>.show(theme: ThemeChoice = ThemeChoice.LIGHT, content: @Composable () -> Unit) = setContent {
     CompositionLocalProvider(LocalKit provides kit) { LingoTheme(theme, content) }
+}
+
+/** Every text on the screen, for whoever waits in vain. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.texts(): List<String> = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString(" ") { it.text }.take(60) }
+
+/** Until [text] is somewhere on the screen. In vain it says what is there instead. */
+fun AndroidComposeTestRule<*, out ComponentActivity>.waitFor(text: String, seconds: Int = 20) = try {
+    waitUntil(seconds * 1000L) { onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+} catch (e: ComposeTimeoutException) {
+    throw AssertionError("“$text” does not come. The screen says ${texts()}", e)
 }
 
 /** Keeps a picture of the screen for people to look at; tests never compare them. */
@@ -125,7 +159,7 @@ suspend fun pretendCall(who: Profile, situation: String, person: String, vararg 
     val id = kit.study.startCall(who, s)
     turns.forEachIndexed { i, (question, said) ->
         kit.study.addTurn(id, 2 * i, false, question)
-        kit.study.addTurn(id, 2 * i + 1, true, said.heard, FloatArray(16_000))
+        kit.study.addTurn(id, 2 * i + 1, true, said.heard, FloatArray(16_000), sure = said.sure?.toDouble())
         kit.study.saveJudgement(id, 2 * i + 1, said.why?.let { SpeechAssessment.NotAssessed(it) } ?: assessed(kit, said.heard, said.marks, said.cut, said.alone), said.grammar ?: GrammarResult(said.heard, said.heard, emptyList()))
     }
     kit.study.finishCall(who, id, s.situation.goals.map { false })

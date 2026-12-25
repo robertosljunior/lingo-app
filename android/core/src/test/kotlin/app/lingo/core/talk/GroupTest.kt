@@ -27,6 +27,26 @@ import org.junit.Test
 import kotlin.random.Random
 
 class GroupTest {
+    /** Read in the lab, from the real model: a name written twice, the same goodbye twice, and the learner's own words in another mouth. */
+    @Test
+    fun whatTheModelWritesTwiceIsSaidOnce() {
+        fun read(heard: String, raw: String) = GroupLines(listOf(People["marcus"], People["elena"]), "Caio", heard).let { l -> l.add(raw) + l.rest() }.map { it.who!!.name to it.text }
+        assertEquals(listOf("Marcus" to "Okay, Caio.", "Elena" to "Good talk today.", "Marcus" to "Take care."), read("No, thank you.", "Marcus: Okay, Caio.\nElena: Elena: Good talk today.\n**Marcus:** Marcus: Take care."))
+        assertEquals(listOf("Marcus" to "Bye, Caio.", "Elena" to "Talk soon.", "Elena" to "Bye, Caio."), read("Bye!", "Marcus: Bye, Caio.\nElena: Talk soon.\nMarcus: Bye, Caio.\nElena: Bye, Caio."))
+        assertEquals(listOf("Elena" to "Good work, Caio."), read("No, that was everything.", "Marcus: No, that was everything.\nElena: Good work, Caio."))
+        assertEquals("this one goes both ways", listOf("Marcus" to "See you next Monday!"), read("See you next Monday!", "Marcus: See you next Monday!"))
+        assertEquals("a name inside a line is somebody who is spoken to", listOf("Marcus" to "Be nice, Elena: it's a good plan."), read("Yes.", "Marcus: Be nice, Elena: it's a good plan."))
+    }
+
+    /** What people do is not read aloud by their voice; a laugh is a laugh. */
+    @Test
+    fun nobodySaysWhatSomebodyDoes() {
+        val lines = GroupLines(listOf(People["grace"], People["sofia"]), "Caio", "I'm tired")
+        val said = lines.add("Grace: Which day can you leave, Caio? [Caio looks at his calendar, trying to find a slot.]\nSofia: [laughs] Take your time! [She smiles] We can wait.\n") + lines.rest()
+        assertEquals(listOf("Which day can you leave, Caio?", "Take your time!", "We can wait."), said.map { it.text })
+        assertTrue(said[1].laugh)
+    }
+
     private val book = TestData.groups
     private val invites = Regex("[?]|[{]name[}]|\\b([Tt]ell us|[Ss]ay)\\b")
     private val answers = listOf(
@@ -181,6 +201,18 @@ class GroupTest {
         val t = GroupTalk(g, listOf(People["mei"], People["noah"]), "Leo", Random(1), meaning = TestData.meaning)
         t.open()
         assertTrue(t.answer("Can you say that again please?").let { it.slow && it.cues.single().text.contains("pizza") })
+    }
+
+    /** Read in a scene: "The best present you've ever got?" "A book from my sister." "I was thinking the same." */
+    @Test
+    fun whatSomebodyTellsAboutThemselvesIsNoOpinion() {
+        for ((title, said) in listOf("Festa surpresa" to listOf("We can do it at my house.", "I can bring the music.", "Say you are at the dentist.", "She is sleeping now.", "A book from my sister."), "Voo atrasado" to listOf("It says three hours.", "Let's play cards.", "Eight hours, at the hospital."))) for (seed in 1..12) {
+            val g = book.scenes.first { it.situation.title == title }
+            val t = GroupTalk(g, g.casts.first().map { People[it] }, "Leo", Random(seed), meaning = TestData.meaning)
+            t.open()
+            val last = said.map { t.answer(it) }.last().cues.first().text
+            assertFalse("$title: $last", listOf("the same", "agree", "Good answer", "interesting", "got it").any { it in last })
+        }
     }
 
     @Test

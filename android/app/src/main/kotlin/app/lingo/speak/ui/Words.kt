@@ -107,7 +107,7 @@ fun WordSheet(word: String, note: String?, p: Profile, voice: Person, close: Str
     fun say(who: Person, text: String, slow: Boolean = false) {
         scope.launch { booth.say(who, text, slow) }
     }
-    Box(Modifier.fillMaxSize(), Alignment.Center) {
+    Box(Modifier.fillMaxSize().alone(), Alignment.Center) {
         // Touching beside the sheet closes it, and touching a line of it does not. For who listens to the screen this is no button:
         // as one it would swallow the whole sheet, and all of it would be read in one go. There is a real one at the end.
         Box(Modifier.matchParentSize().background(Color(0xB3070B1E)).pointerInput(Unit) { detectTapGestures { leave() } })

@@ -1,5 +1,7 @@
 package app.lingo.core.voice
 
+import app.lingo.core.speech.Phrasing
+
 /** Sound that was made already, half as large as it is played. */
 class Clip(val pcm: ShortArray, val rate: Int, val stretch: Float) {
     val bytes: Int get() = pcm.size * 2
@@ -24,12 +26,12 @@ class Clip(val pcm: ShortArray, val rate: Int, val stretch: Float) {
 /**
  * Lines that were said in this session, for who wants to hear one again. What makes two sounds different is in the name of
  * each: the engine and its revision, the person, the words that were read, how they were meant, the pace that is inside the
- * sound, which reading it was, and whose it is. Nothing is ever written to the disk.
+ * sound, whether its pauses are whole, which reading it was, and whose it is. Nothing is ever written to the disk.
  *
  * @param most bytes, all lines together: ten minutes of talk would otherwise be sixty megabytes
  */
 class Kept(private val most: Int = 12 shl 20) {
-    data class Name(val engine: Engine, val version: String, val person: String, val said: String, val intent: Intent, val pace: Int, val reading: Int, val owner: Long)
+    data class Name(val engine: Engine, val version: String, val person: String, val said: String, val intent: Intent, val pace: Int, val rests: Boolean, val reading: Int, val owner: Long)
 
     private val lines = LinkedHashMap<Name, Clip>(32, 0.75f, true)
 
@@ -67,9 +69,9 @@ class Kept(private val most: Int = 12 shl 20) {
 
     companion object {
         /** The name of what [ability] would make of [line]. Only the pace that is inside the sound counts: the rest is done by the player. */
-        fun name(line: Line, ability: Ability) = Name(ability.engine, ability.version, line.person, said(line, ability), line.intent.takeIf { it in ability.intents } ?: Intent.PLAIN, Math.round(line.pace.coerceIn(ability.paces) * 100), line.reading, line.owner)
+        fun name(line: Line, ability: Ability) = Name(ability.engine, ability.version, line.person, said(line, ability), line.intent.takeIf { it in ability.intents } ?: Intent.PLAIN, Math.round(line.pace.coerceIn(ability.paces) * 100), ability.wholePauses(line), line.reading, line.owner)
 
-        /** What this voice is given to read: melted words only if it can say them. */
-        fun said(line: Line, ability: Ability): String = if (ability.melts) line.said else line.text
+        /** What this voice is given to read: melted words only if it can say them, and slowly with a pause between two ideas if it gains by that. */
+        fun said(line: Line, ability: Ability): String = (if (ability.melts) line.said else line.text).let { if (line.pace <= ability.breathes) Phrasing.paused(it) else it }
     }
 }

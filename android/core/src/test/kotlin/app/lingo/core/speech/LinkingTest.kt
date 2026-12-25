@@ -63,6 +63,15 @@ class LinkingTest {
         assertEquals(listOf(null, Touch.UNSURE, null, Touch.UNSURE, Touch.UNSURE), linking.touches(FloatArray(48_000), phones, intArrayOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 4), slowly))
     }
 
+    /** "Yes." The network was once asked about nothing at all, and that is no question for it. */
+    @Test
+    fun aWordByItselfMeetsNobody() {
+        val linking = Linking({ _, at -> check(at.isNotEmpty()) { "asked about nothing" }; FloatArray(at.size) }, """{"version": 3, "candidate": 1, "slow": 110, "joined": [-1.0, -4.0], "apart": [1.0, 4.0], "report": {}}""")
+        val yes = "Y EH S".split(' ').map(Phone::valueOf)
+        assertEquals(listOf(null), linking.touches(FloatArray(16_000), yes, intArrayOf(0, 0, 0), listOf(FrameSpan(5, 6), FrameSpan(8, 9), FrameSpan(12, 13))))
+        assertEquals("nor two words of which one was not found", listOf(null, null), linking.touches(FloatArray(16_000), yes, intArrayOf(0, 0, 1), listOf(FrameSpan(5, 6), FrameSpan(8, 9), FrameSpan(-1, -1))))
+    }
+
     /** Only an opportunity of the text with an answer of the sound says something about the learner. */
     @Test
     fun opportunitiesMeetWhatWasHeard() {

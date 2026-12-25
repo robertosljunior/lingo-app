@@ -38,6 +38,30 @@ class LessonFlowTest {
         return seen to f
     }
 
+    /** A sound that came out after something was told about it is asked for in a sentence nobody has trained: twice in a lesson, and only when it did come out. */
+    @Test
+    fun whatWasMendedIsAskedForElsewhere() {
+        val new = TestData.bank.sentences.filter { it.words in 5..8 }.take(4)
+        val m = LearningModule("snd.th-1", "snd.th", "TH", "", emptyList(), List(5) { Step(StepKind.SAY_SENTENCE, "This is the sentence number $it here.", sentenceId = 90_000 + it) } + Step(StepKind.MINI_CALL, "call"), 2, 1)
+        for (seed in 0 until 20) {
+            val f = LessonFlow(m, speech, Random(seed))
+            assertTrue("not mended yet", f.next(StepResult(60, listOf("this"), elsewhere = new[0]))!!.text != new[0].english)
+            val g = LessonFlow(m, speech, Random(seed))
+            val asked = ArrayList<Step>()
+            var i = 0
+            while (g.current?.kind == StepKind.SAY_SENTENCE || g.current?.kind == StepKind.LINKED) {
+                val s = g.next(StepResult(92, elsewhere = new[i++ % 4])) ?: break
+                if (s.sentenceId == new[(i - 1) % 4].id) {
+                    asked += s
+                    assertEquals(new[(i - 1) % 4].portuguese, s.translation)
+                    assertTrue("the learner is told why: ${g.remark}", "som" in g.remark!!)
+                }
+            }
+            assertEquals("twice in a lesson", 2, asked.size)
+            assertTrue("and what was said there is no longer new", g.sentencesSaid.containsAll(asked.map { it.sentenceId!! }))
+        }
+    }
+
     @Test
     fun lessonsAreMostlySentencesAndTalk() {
         var words = 0
@@ -245,7 +269,7 @@ class LessonFlowTest {
             while (f.current != null) {
                 val s = f.current!!
                 f.next(StepResult(30 + r.nextInt(60), s.text.lowercase().split(' ').take(1), read = s.veil > 0 && r.nextBoolean()))
-                if (Regex("de novo outro dia|na revisão").containsMatchIn(f.remark.orEmpty())) {
+                if (Regex("outro dia|na revisão|aparece de novo").containsMatchIn(f.remark.orEmpty())) {
                     promises++
                     assertTrue("$seed: ${s.text}", s.text in f.owed)
                 }
@@ -253,6 +277,55 @@ class LessonFlowTest {
             assertTrue("$seed", f.owed.size <= 3)
         }
         assertTrue("$promises", promises > 15)
+    }
+
+    private fun one(step: Step, vararg results: StepResult): LessonFlow {
+        val f = LessonFlow(LearningModule("snd.th-1", "snd.th", "TH", "", emptyList(), listOf(step), 2, 1), speech, Random(1))
+        for (r in results) {
+            assertTrue("it is asked for again", f.current != null)
+            f.next(r)
+        }
+        assertNull("and then the lesson is over", f.current)
+        return f
+    }
+
+    /**
+     * Which answers bring a sentence back (P2-02). A mistake that counts was heard and judged, twice, or was forgotten. Nothing is held
+     * against anybody because of noise, silence or a sentence that the app took for another one.
+     */
+    @Test
+    fun onlyAMistakeThatCountsComesBack() {
+        val read = Step(StepKind.SHADOW, "They walk home together.", sentenceId = 1)
+        val gap = Step(StepKind.GAP, "She works here every day.", options = listOf("She ____ here every day."), answer = "works", sentenceId = 2)
+        val recall = Step(StepKind.RECALL, "I think about it.", sentenceId = 3)
+        val noise = StepResult(null)
+        val other = StepResult(null, other = true)
+        val missed = StepResult(95, key = KeyWord.Verdict.MISSED)
+        fun owed(f: LessonFlow) = f.owed.toList() to f.unheard.size
+        for ((name, f, expected) in listOf(
+            Triple("wrong twice", one(read, StepResult(40), StepResult(45)), listOf(read.text) to 0),
+            Triple("better, and not there yet", one(read, StepResult(40), StepResult(75)), listOf(read.text) to 0),
+            Triple("mended", one(read, StepResult(40), StepResult(90)), emptyList<String>() to 0),
+            Triple("right", one(read, StepResult(90)), emptyList<String>() to 0),
+            Triple("skipped", one(read, StepResult(skipped = true)), emptyList<String>() to 0),
+            Triple("noise twice", one(read, noise, noise), emptyList<String>() to 1),
+            Triple("another sentence twice", one(read, other, other), emptyList<String>() to 1),
+            Triple("noise, and then right", one(read, noise, StepResult(90)), emptyList<String>() to 0),
+            Triple("noise, and then wrong", one(read, noise, StepResult(40)), listOf(read.text) to 0),
+            Triple("the wrong form twice", one(gap, missed, missed), listOf(gap.text) to 0),
+            Triple("the wrong form once", one(gap, missed, StepResult(90, key = KeyWord.Verdict.SAID)), emptyList<String>() to 0),
+            Triple("forgotten", one(recall, StepResult(95, read = true)), listOf(recall.text) to 0),
+            Triple("remembered", one(recall, StepResult(95)), emptyList<String>() to 0),
+        )) assertEquals(name, expected, owed(f))
+    }
+
+    /** The last page tells what was written down, and nothing else. */
+    @Test
+    fun theLastPagePromisesNothingElse() {
+        assertEquals("Nada desta aula ficou para a revisão.", LessonEnd(emptyList(), 0).line)
+        assertNull(LessonEnd(emptyList(), 0).note)
+        assertTrue("amanhã" in LessonEnd(listOf("a"), 0).line && "2 frases" in LessonEnd(listOf("a", "b"), 0).line)
+        assertTrue(LessonEnd(emptyList(), 2).note!!.startsWith("2 frases ficaram sem avaliação"))
     }
 
     /** What went well comes back with less to read, one rung at a time; what was forgotten is not drilled. */

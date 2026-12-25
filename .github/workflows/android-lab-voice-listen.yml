@@ -1,39 +1,138 @@
-# Pairs of clips for people who listen without knowing which is which. See tools/lab/voice_listen.py.
+# Pairs of clips for people who listen without knowing which is which, and what two recognisers hear in every voice. See tools/lab/voice_listen.py.
 name: Android lab · voice listening
 
 on:
   push:
-    branches: ["android-next/**"]
-    paths: ["android/tools/lab/voice_listen.py", ".github/workflows/android-lab-voice-listen.yml"]
+    branches: ["android-next/**", "pos05/p0-voice-faces"]
+    paths: ["android/tools/lab/voice_listen.py", "android/tools/lab/data/listen_lines.tsv", ".github/workflows/android-lab-voice-listen.yml"]
   workflow_dispatch:
+    inputs:
+      said:
+        description: "number of a run whose clips are taken, instead of asking the voices again: only the pairs and the report are made anew"
+        required: false
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-voice-listen-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   REL: https://github.com/robertosljunior/lingo-app/releases/download
   TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
 
 jobs:
-  pairs:
+  # What each voice is given to read, written by the code of the app itself.
+  texts:
+    if: ${{ !inputs.said }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sha256sum $LAB/data/listen_lines.tsv
+          (cd android && ./gradlew :core:bench --console=plain -q)
+          java -cp "android/core/build/bench/*" app.lingo.core.bench.SpokenBench texts $A $LAB/data/listen_lines.tsv texts
+          grep paused texts/spoken.tsv
+          tar -cf bench.tar -C android/core/build bench
+      - uses: actions/upload-artifact@v4
+        with: { name: listening-texts, path: texts, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: listening-bench, path: bench.tar, retention-days: 3 }
+
+  voices:
+    needs: texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        who:
+          - usual olivia,priya,lindiwe
+          - usual amina,lily,rohan
+          - usual tom,dorothy,aoife
+          - usual isla,arjun,mei
+          - usual sofia,leila,elena
+          - usual zoe,noah,camila
+          - usual grace,marcus
+          - new grace,marcus,mei,sofia,leila
+          - new elena,priya,lindiwe,amina,tom
+          - new zoe,camila,noah,lily
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: listening-texts, path: texts }
+      - uses: actions/download-artifact@v4
+        with: { name: listening-bench }
+      - env: { ASKED: "${{ matrix.who }}" }
+        run: |
+          set -- $ASKED
+          KIND=$1 PEOPLE=$2 NAME=$1-${2//,/-}
+          echo "NAME=$NAME" >> $GITHUB_ENV
+          sudo apt-get install -y -q sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
+          tar -xf bench.tar
+          for m in sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 sherpa-onnx-whisper-base.en; do curl -fsSL --retry 5 "$ASR/$m.tar.bz2" | tar -xj; done
+          mkdir -p models/refs models/phonon said/$NAME heard
+          if [ $KIND = new ]; then
+            python -c "import sys; sys.path[:0] = ['$LAB']; import phonon, voice_listen; phonon.fetch('models/phonon', [t['voice'] for w, t in voice_listen.timbres().items() if w in '$PEOPLE'.split(',')])"
+            java -cp "bench/*" app.lingo.core.bench.SpokenBench say models/phonon texts/spoken.tsv $PEOPLE 1.0,0.72 2 said/$NAME
+          else
+            curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+            curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+            take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+            case "$PEOPLE" in
+              grace*)
+                take sherpa-onnx-pocket-tts-int8-2026-01-26
+                for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done ;;
+              *) for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-jenny_dioco en_GB-alba en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done ;;
+            esac
+            python $LAB/voice_listen.py say $PEOPLE models british.txt american.txt texts said/$NAME
+          fi
+          python $LAB/voice_listen.py hear $KIND said/$NAME sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 sherpa-onnx-whisper-base.en heard/$NAME.json
+          # Only the first reading goes to people.
+          rm -f said/$NAME/*-1.wav said/$NAME/a.wav said/$NAME/b.wav said/$NAME/*.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "listening-heard-${{ env.NAME }}", path: heard, retention-days: 90 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "listening-said-${{ env.NAME }}", path: said, retention-days: 30 }
+
+  pairs:
+    needs: voices
+    if: ${{ !cancelled() && (inputs.said || needs.voices.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "listening-said-*", path: said, merge-multiple: true, run-id: "${{ inputs.said || github.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "listening-heard-*", path: heard, merge-multiple: true, run-id: "${{ inputs.said || github.run_id }}", github-token: "${{ github.token }}" }
       - run: |
           sudo apt-get install -y -q ffmpeg sonic > /dev/null
-          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
-          mkdir -p models/refs
-          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
-          for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-alba en_GB-jenny_dioco en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done
-          take sherpa-onnx-pocket-tts-int8-2026-01-26
-          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
-          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
-          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
-          python -c "import sys; sys.path.insert(0, 'android/tools/lab'); import phonon; phonon.fetch('models/phonon')"
-          python android/tools/lab/voice_listen.py models british.txt american.txt pairs
-          ls -la pairs | head -20
+          pip install -q soundfile scipy numpy
+          python $LAB/voice_listen.py report heard | tee listening-report.txt
+          python $LAB/voice_listen.py pairs said pairs
+          ls pairs | wc -l && head -c 600 pairs/pairs.json
+          mkdir key && mv pairs/key.json key/
+      # For the page. Whoever listens does not get the key, so it is apart.
       - uses: actions/upload-artifact@v4
-        with: { name: listening-pairs, path: pairs, retention-days: 60 }
+        with: { name: listening-pairs, path: pairs, retention-days: 90 }
+      - uses: actions/upload-artifact@v4
+        with: { name: listening-key, path: key, retention-days: 90 }
+      - uses: actions/upload-artifact@v4
+        with: { name: listening-report, path: listening-report.txt, retention-days: 90 }

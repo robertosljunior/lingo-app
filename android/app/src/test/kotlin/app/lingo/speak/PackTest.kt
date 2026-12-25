@@ -52,6 +52,9 @@ class PackTest {
     @Volatile private var wrong = false
     @Volatile private var slow = 0L
 
+    /** Nobody answers any more, also in the middle of a file. */
+    @Volatile private var down = false
+
     @Before
     fun serve() {
         File(c.filesDir, "models").deleteRecursively()
@@ -62,12 +65,13 @@ class PackTest {
             asked += path to range
             val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
             val part = bytes.copyOfRange(from, bytes.size).also { if (wrong) it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
-            runCatching {
+            if (!down) runCatching {
                 x.sendResponseHeaders(if (range == null) 200 else 206, part.size.toLong())
                 val until = if (cut > 0 && part.size > 100_000) part.size / 3 else part.size
                 if (until < part.size) cut--
                 for (k in 0 until until step 50_000) {
                     if (slow > 0) Thread.sleep(slow)
+                    if (down) break
                     x.responseBody.write(part, k, minOf(50_000, until - k))
                     x.responseBody.flush()
                 }
@@ -86,6 +90,12 @@ class PackTest {
     private fun wifi(on: Boolean) = shadowOf(c.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(
         ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, if (on) ConnectivityManager.TYPE_WIFI else ConnectivityManager.TYPE_MOBILE, 0, true, NetworkInfo.State.CONNECTED),
     )
+
+    /** The switch with the little aeroplane. */
+    private fun flying(on: Boolean) {
+        shadowOf(c.getSystemService(ConnectivityManager::class.java)).setDefaultNetworkActive(!on)
+        down = on
+    }
 
     private fun file(folder: String, name: String) = body.getValue("/$name").let { b -> ModelFile("$folder/$name", "http://127.0.0.1:${server.address.port}/$name", b.size.toLong(), MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }) }
     private val ears get() = ModelPack("ears", "Ouvido", "", true, "", "", listOf(file("ears", "ears.bin")))
@@ -175,6 +185,51 @@ class PackTest {
         s.download(listOf("trial"), allowMobileData = true)
         assertEquals(PackState.Reason.NO_SPACE, (s.state.value["trial"] as PackState.Failed).reason)
         assertTrue(asked.isEmpty())
+    }
+
+    /** P0-05. In an aeroplane nothing is asked for. Once in the air it stops, says why, and goes on after the landing where it was. */
+    @Test
+    fun anAeroplaneCostsNothingButTime() = runBlocking {
+        flying(true)
+        val s = ModelStore(c, ModelCatalog(2, listOf(ears, trial)), pause = 5)
+        s.download(listOf("trial"), allowMobileData = true)
+        assertEquals(PackState.Reason.NO_NETWORK, (s.state.value["trial"] as PackState.Failed).reason)
+        assertTrue(asked.isEmpty())
+        flying(false)
+        slow = 30
+        val work = launch(Dispatchers.Default) { s.download(listOf("trial"), allowMobileData = false) }
+        while (s.file("trial/a.bin.part").length() < 200_000) delay(10)
+        flying(true)
+        work.join()
+        assertEquals("the server is not to blame", PackState.Reason.NO_NETWORK, (s.state.value["trial"] as PackState.Failed).reason)
+        assertFalse(s.file("trial/a.bin").exists())
+        val begun = s.file("trial/a.bin.part").length()
+        assertTrue("$begun", begun >= 200_000)
+        flying(false)
+        slow = 0
+        s.download(listOf("trial"), allowMobileData = false)
+        whole(s)
+        assertEquals("bytes=$begun-", of("/a.bin").last().second)
+    }
+
+    /** P0-05. There was room when it began, and something else took it. Where a folder lies no file can be written, as on a full phone. */
+    @Test
+    fun aPhoneThatFillsUpOnTheWayIsToldSo() = runBlocking {
+        var full = true
+        val s = ModelStore(c, ModelCatalog(2, listOf(ears, trial)), free = { if (full && File(it, "trial/a.bin").exists()) 1000 else 10L shl 30 }, pause = 5)
+        val folder = s.file("trial/b.bin.part").apply { mkdirs() }
+        s.download(listOf("trial"), allowMobileData = false)
+        assertEquals("the server is not to blame", PackState.Reason.NO_SPACE, (s.state.value["trial"] as PackState.Failed).reason)
+        assertArrayEquals("what has come stays", body.getValue("/a.bin"), s.file("trial/a.bin").readBytes())
+        val before = asked.size
+        s.download(listOf("trial"), allowMobileData = false)
+        assertEquals(PackState.Reason.NO_SPACE, (s.state.value["trial"] as PackState.Failed).reason)
+        assertEquals("nothing is asked for as long as there is no room", before, asked.size)
+        full = false
+        folder.delete()
+        s.download(listOf("trial"), allowMobileData = false)
+        whole(s)
+        assertEquals("only what was missing", listOf("/b.bin"), asked.drop(before).map { it.first })
     }
 
     /** Two taps, or a tap while something else is coming. */

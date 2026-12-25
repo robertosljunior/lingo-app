@@ -1,0 +1,64 @@
+# All twenty faces in one and the same scene, acted by the code of the app and drawn as its shader does, for whoever looks for what is
+# wrong with them. See tools/lab/avatars/watch.py.
+name: Android lab · faces in motion
+
+on:
+  push:
+    branches: ["pos05/p0-voice-faces"]
+    paths: ["android/tools/lab/avatars/watch.py", "android/tools/lab/avatars/film.py", ".github/workflows/android-lab-faces.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-faces-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  # The faces of 0.5.0-beta: the same movement is drawn with them too.
+  BEFORE: 4f060f04c31b4d75103c424e16b2ea0f932586eb
+
+jobs:
+  faces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The voices
+        run: |
+          sudo apt-get install -y -q ffmpeg sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy "numpy<2.4" pillow
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          mkdir -p models/refs
+          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+          for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-alba en_GB-jenny_dioco en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done
+          take sherpa-onnx-pocket-tts-int8-2026-01-26
+          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python android/tools/lab/avatars/watch.py say models british.txt american.txt android/app/src/main/assets/places scene
+      - name: The acting, by the code of the app
+        run: |
+          (cd android && ./gradlew :core:bench --console=plain -q)
+          for d in scene/*/; do w=$(basename "$d"); java -cp "android/core/build/bench/*" app.lingo.core.bench.FaceBench "scene/$w/$w.tsv" "$w" 30 0 "scene/$w/$w.poses" android/app/src/main/assets; done
+      - name: The drawing
+        run: |
+          FILM=1 python android/tools/lab/avatars/watch.py look android/app/src/main/assets/people scene sheets | tee sheets.txt
+          git worktree add before "$BEFORE"
+          python android/tools/lab/avatars/watch.py both before/android/app/src/main/assets/people android/app/src/main/assets/people scene both | tee both.txt
+          mkdir -p films && mv sheets/*.mp4 films/
+      - uses: actions/upload-artifact@v4
+        with: { name: face-sheets, path: "sheets\nsheets.txt\nboth\nboth.txt", retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: face-films, path: films, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: face-scenes, path: scene, retention-days: 60 }

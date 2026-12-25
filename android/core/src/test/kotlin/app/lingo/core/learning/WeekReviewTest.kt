@@ -1,10 +1,34 @@
 package app.lingo.core.learning
 
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeekReviewTest {
+    /** The same seven days as in the columns above it: whole days where the learner lives, also in a week with an hour less and over the new year. */
+    @Test
+    fun aWeekIsSevenDaysOfTheCalendar() {
+        for ((name, now) in listOf("America/Sao_Paulo" to LocalDateTime.of(2027, 3, 10, 0, 5), "Europe/Lisbon" to LocalDateTime.of(2027, 3, 30, 9, 0), "Asia/Tokyo" to LocalDateTime.of(2028, 1, 2, 23, 59))) {
+            val zone = ZoneId.of(name)
+            fun at(daysAgo: Long, hour: Int, minute: Int) = now.toLocalDate().minusDays(daysAgo).atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+            fun said(at: Long, outcome: Double) = Evidence("snd.th", outcome, 0.9, Setting.CONVERSATION, at, "think", sentence = "I think so.")
+            // The last minute of the day before the week, and the first minute of the week.
+            val w = WeekReview.of(List(6) { said(at(7, 23, 59), 0.0) } + List(5) { said(at(6, 0, 0), 1.0) } + said(at(0, 0, 0), 1.0), now.atZone(zone).toInstant().toEpochMilli(), zone)
+            assertEquals(name, listOf(0.0 to 1.0), w.better.map { it.before to it.now })
+        }
+    }
+
+    /** What got better is told twice, in the learner's own words: how it was, and how it is. */
+    @Test
+    fun howItWasStandsNextToHowItIs() {
+        fun week(skill: String, wrong: String, better: String?, sentence: String) =
+            WeekReview.of(seen(skill, 12, 0.0, 6, wrong, better, "We $wrong.") + seen(skill, 1, 1.0, 4, "right", sentence = sentence) + seen(skill, 3, 1.0, 4), now).better.single()
+        week("grm.past", "I go there yesterday", "I went there yesterday", "I went home early.").let { assertEquals("I go there yesterday" to "I went home early.", it.was to it.example) }
+        week("snd.th", "think", null, "I think so.").let { assertEquals("We think." to "I think so.", it.was to it.example) }
+    }
+
     private val day = 86_400_000L
     private val now = 1_800_000_000_000L
     private fun seen(skill: String, daysAgo: Int, outcome: Double, n: Int = 1, said: String? = null, better: String? = null, sentence: String? = null, setting: Setting = Setting.CONVERSATION) =

@@ -1,0 +1,191 @@
+pessoa	voz	ato	nome	ms	texto	semitons do tom da pessoa	parecido com a pessoa (rede)	naturalidade (rede)	origem	restrição	escuta
+amina	nova	CHEER	amina-cheer-1	380	Yes!	+7.5	0.55	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	CHEER	amina-cheer-2	490	Wow!	-0.3	0.52	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	DOUBT	amina-doubt-1	430	Hmm.	+0.0	0.19	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	LAUGH	amina-laugh-1	610	Ha ha!	+0.9	0.36	2.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	LAUGH	amina-laugh-2	240	[chuckle]	+4.7	0.20	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	LISTEN	amina-listen-1	360	Uh-huh.	-0.7	0.35	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	LISTEN	amina-listen-2	500	Right.	+3.7	0.67	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	LISTEN	amina-listen-3	440	Okay.	-1.6	0.62	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	SUPPORT	amina-support-1	520	Aww.	-0.3	0.22	2.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+amina	nova	SURPRISE	amina-surprise-1	490	What?	+0.3	0.61	3.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	CHEER	aoife-cheer-1	540	Yes!	-0.5	0.58	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	CHEER	aoife-cheer-2	650	Nice!	-0.3	0.56	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	DOUBT	aoife-doubt-1	440	Hmm.	-1.6	0.05	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	LAUGH	aoife-laugh-1	640	Ha ha!	-0.9	0.15	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	LISTEN	aoife-listen-1	480	Mm-hmm.	-0.1	0.27	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	LISTEN	aoife-listen-2	480	Uh-huh.	-1.2	0.22	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	LISTEN	aoife-listen-3	540	I see.	-3.4	0.59	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	SUPPORT	aoife-support-1	540	Aww.	-2.4	0.27	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+aoife	de sempre	SURPRISE	aoife-surprise-1	380	Oh!	+0.7	0.31	2.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	CHEER	arjun-cheer-1	500	Yes!		0.51	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	CHEER	arjun-cheer-2	610	Nice!	-0.1	0.47	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	DOUBT	arjun-doubt-1	430	Hmm.	-2.2	0.15	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	LAUGH	arjun-laugh-1	650	Ha ha!	+4.0	0.36	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	LISTEN	arjun-listen-1	540	Uh-huh.	-0.3	0.21	2.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	LISTEN	arjun-listen-2	550	I see.	-2.8	0.56	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	LISTEN	arjun-listen-3	430	Right.	-3.7	0.51	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	SUPPORT	arjun-support-1	400	Aww.	-0.6	0.26	2.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+arjun	de sempre	SURPRISE	arjun-surprise-1	470	What?		0.57	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	CHEER	camila-cheer-1	510	Nice!	-0.3	0.61	3.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	CHEER	camila-cheer-2	210	Yes!		0.52	3.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	DOUBT	camila-doubt-1	400	Hmm.	+0.3	0.08	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	LAUGH	camila-laugh-1	470	[laugh]	+3.1	0.11	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	LISTEN	camila-listen-1	340	Uh-huh.	-0.1	0.12	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	LISTEN	camila-listen-2	500	Mm-hmm.	-0.9	0.09	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	LISTEN	camila-listen-3	270	Right.	+0.1	0.56	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	SUPPORT	camila-support-1	540	Aww.	-1.2	0.13	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+camila	nova	SURPRISE	camila-surprise-1	470	What?	+0.0	0.62	3.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	CHEER	dorothy-cheer-1	560	Yes!	+6.5	0.58	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	CHEER	dorothy-cheer-2	620	Wow!	+5.3	0.59	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	DOUBT	dorothy-doubt-1	450	Hmm.	+0.4	0.07	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	LAUGH	dorothy-laugh-1	530	Ha ha!	+0.8	0.36	2.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	LAUGH	dorothy-laugh-2	250	[chuckle]	-0.7	0.16	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	LISTEN	dorothy-listen-1	450	Uh-huh.	-0.4	0.41	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	LISTEN	dorothy-listen-2	480	Okay.	-1.1	0.66	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	LISTEN	dorothy-listen-3	430	Right.	+5.2	0.61	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	SUPPORT	dorothy-support-1	1110	Oh, I'm sorry.	+0.4	0.74	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+dorothy	de sempre	SURPRISE	dorothy-surprise-1	440	What?	+5.6	0.58	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	CHEER	elena-cheer-1	470	Yes!	+1.3	0.55	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	CHEER	elena-cheer-2	670	Nice!	+9.2	0.52	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	DOUBT	elena-doubt-1	450	Hmm.	-0.0	0.02	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	LAUGH	elena-laugh-1	510	Ha ha!	-0.1	0.25	2.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	LAUGH	elena-laugh-2	290	[chuckle]	+5.2	0.05	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	LISTEN	elena-listen-1	440	Uh-huh.	-1.1	0.04	2.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	LISTEN	elena-listen-2	620	Mm-hmm.	-1.4	0.08	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	LISTEN	elena-listen-3	420	Right.	-5.9	0.53	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	SUPPORT	elena-support-1	490	Aww.	+1.9	0.11	2.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+elena	nova	SURPRISE	elena-surprise-1	480	What?	-1.1	0.45	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	CHEER	grace-cheer-1	420	Yes!		0.63	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	CHEER	grace-cheer-2	540	Nice!	+1.9	0.65	3.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	DOUBT	grace-doubt-1	530	Hmm.	+1.9	0.08	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	LAUGH	grace-laugh-1	680	Ha ha!	-1.9	0.14	2.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	LAUGH	grace-laugh-2	310	[chuckle]	+3.9	0.18	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	LISTEN	grace-listen-1	440	Uh-huh.	-1.3	0.16	1.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	LISTEN	grace-listen-2	500	Okay.	-2.5	0.51	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	LISTEN	grace-listen-3	480	Right.	-1.9	0.50	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	SUPPORT	grace-support-1	510	Aww.	-0.0	0.06	2.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+grace	nova	SURPRISE	grace-surprise-1	480	What?	+0.4	0.54	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	CHEER	isla-cheer-1	580	Nice!	+3.1	0.60	3.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	CHEER	isla-cheer-2	520	Yes!	+3.1	0.48	3.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	DOUBT	isla-doubt-1	390	Hmm.	+0.9	-0.03	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	LAUGH	isla-laugh-1	450	Ha ha!	-1.5	0.03	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	LAUGH	isla-laugh-2	680	[chuckle]	+2.5	0.10	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	LISTEN	isla-listen-1	560	Mm-hmm.	-0.3	0.35	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	LISTEN	isla-listen-2	400	Uh-huh.	+1.1	0.33	2.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	LISTEN	isla-listen-3	610	I see.	-2.1	0.67	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	SUPPORT	isla-support-1	630	Aww.	+0.1	0.17	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+isla	de sempre	SURPRISE	isla-surprise-1	510	What?	-1.5	0.34	3.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	CHEER	leila-cheer-1	670	Nice!	+2.8	0.53	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	CHEER	leila-cheer-2	550	Yes!	+2.6	0.49	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	DOUBT	leila-doubt-1	410	Hmm.	+1.2	0.09	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	LAUGH	leila-laugh-1	790	Ha ha!	+2.7	0.01	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	LISTEN	leila-listen-1	460	Uh-huh.	-0.3	0.06	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	LISTEN	leila-listen-2	420	Mm-hmm.	+2.4	0.04	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	LISTEN	leila-listen-3	460	Right.		0.67	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	SUPPORT	leila-support-1	490	Aww.	-1.9	0.20	2.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+leila	nova	SURPRISE	leila-surprise-1	390	What?	+1.3	0.45	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	CHEER	lily-cheer-1	600	Nice!	+4.1	0.69	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	CHEER	lily-cheer-2	480	Yes!	+4.6	0.62	3.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	DOUBT	lily-doubt-1	430	Hmm.	+0.2	0.15	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	LAUGH	lily-laugh-1	690	[chuckle]	+1.0	0.34	2.3	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	LISTEN	lily-listen-1	390	Uh-huh.	-0.2	0.09	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	LISTEN	lily-listen-2	430	Mm-hmm.	+1.0	0.11	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	LISTEN	lily-listen-3	470	I see.	-2.2	0.70	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	SUPPORT	lily-support-1	470	Aww.	-0.7	0.12	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lily	nova	SURPRISE	lily-surprise-1	560	What?	+0.5	0.58	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	CHEER	lindiwe-cheer-1	390	Nice!	+2.0	0.59	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	CHEER	lindiwe-cheer-2	380	Yes!	+2.6	0.53	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	DOUBT	lindiwe-doubt-1	360	Hmm.	-0.1	0.14	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	LAUGH	lindiwe-laugh-1	430	Ha ha!	+2.5	0.15	2.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	LISTEN	lindiwe-listen-1	470	Uh-huh.	+0.1	0.14	2.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	LISTEN	lindiwe-listen-2	560	Mm-hmm.	-1.2	0.04	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	LISTEN	lindiwe-listen-3	490	Okay.	-2.3	0.61	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	SUPPORT	lindiwe-support-1	400	Aww.	-1.6	0.10	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+lindiwe	nova	SURPRISE	lindiwe-surprise-1	470	What?	-0.5	0.45	3.3	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	CHEER	marcus-cheer-1	450	Nice!	+0.7	0.58	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	CHEER	marcus-cheer-2	400	Wow!		0.52	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	DOUBT	marcus-doubt-1	270	Hmm.	+0.3	0.09	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	LAUGH	marcus-laugh-1	260	[chuckle]	+0.4	0.23	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	LAUGH	marcus-laugh-2	870	Ha ha!	+6.0	0.51	2.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	LISTEN	marcus-listen-1	340	Uh-huh.	+0.8	0.29	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	LISTEN	marcus-listen-2	430	Mm-hmm.	+1.4	0.14	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	LISTEN	marcus-listen-3	350	Okay.		0.66	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	SUPPORT	marcus-support-1	360	Aww.	-0.1	0.12	1.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+marcus	nova	SURPRISE	marcus-surprise-1	320	What?		0.54	3.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	CHEER	mei-cheer-1	390	Yes!	+1.7	0.56	4.3	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	CHEER	mei-cheer-2	480	Nice!	+1.7	0.46	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	DOUBT	mei-doubt-1	410	Hmm.	+0.0	0.06	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	LAUGH	mei-laugh-1	290	[chuckle]	+0.0	0.03	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	LAUGH	mei-laugh-2	360	[laugh]	+5.3	0.07	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	LISTEN	mei-listen-1	450	Uh-huh.	-0.3	0.22	2.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	LISTEN	mei-listen-2	520	Mm-hmm.	-2.8	0.06	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	LISTEN	mei-listen-3	510	I see.	-1.0	0.52	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	SUPPORT	mei-support-1	500	Aww.	-1.8	0.09	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+mei	nova	SURPRISE	mei-surprise-1	380	What?	-1.2	0.45	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	CHEER	noah-cheer-1	540	Nice!	+0.9	0.67	3.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	CHEER	noah-cheer-2	420	Yes!	+0.9	0.56	3.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	DOUBT	noah-doubt-1	570	Hmm.	+1.7	0.22	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	LISTEN	noah-listen-1	450	Uh-huh.	-1.0	0.25	2.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	LISTEN	noah-listen-2	420	Mm-hmm.	+1.7	0.12	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	LISTEN	noah-listen-3	450	Right.		0.58	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	SUPPORT	noah-support-1	520	Aww.	-1.9	0.12	2.3	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+noah	nova	SURPRISE	noah-surprise-1	500	What?	-0.9	0.65	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	CHEER	olivia-cheer-1	510	Yes!	+5.9	0.59	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	CHEER	olivia-cheer-2	690	Nice!	+0.9	0.51	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	DOUBT	olivia-doubt-1	420	Hmm.	+0.4	0.04	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	LAUGH	olivia-laugh-1	450	[laugh]	+3.3	0.18	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	LAUGH	olivia-laugh-2	640	Ha ha!	+2.8	0.16	2.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	LISTEN	olivia-listen-1	450	Uh-huh.	+0.4	0.22	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	LISTEN	olivia-listen-2	600	I see.	-0.2	0.63	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	LISTEN	olivia-listen-3	380	Yeah.	+0.8	0.54	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	SUPPORT	olivia-support-1	550	Aww.	-0.0	0.05	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+olivia	de sempre	SURPRISE	olivia-surprise-1	380	What?	+2.1	0.53	3.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	CHEER	priya-cheer-1	420	Nice!	+2.2	0.67	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	CHEER	priya-cheer-2	490	Yes!	+4.0	0.53	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	DOUBT	priya-doubt-1	480	Hmm.	-0.0	0.05	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	LAUGH	priya-laugh-1	520	[laugh]	+6.1	0.31	1.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	LISTEN	priya-listen-1	460	Uh-huh.	-1.4	0.18	2.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	LISTEN	priya-listen-2	540	I see.	-3.5	0.72	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	LISTEN	priya-listen-3	350	Right.	+1.3	0.58	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	SUPPORT	priya-support-1	700	Oh, I'm sorry.	-4.0	0.63	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+priya	nova	SURPRISE	priya-surprise-1	440	What?	-0.4	0.51	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	CHEER	rohan-cheer-1	380	Yes!	+2.4	0.49	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	CHEER	rohan-cheer-2	630	Nice!	+4.9	0.45	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	DOUBT	rohan-doubt-1	460	Hmm.	-0.1	0.25	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	LAUGH	rohan-laugh-1	440	[chuckle]	+2.9	-0.07	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	LAUGH	rohan-laugh-2	530	Ha ha!	+4.1	-0.02	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	LISTEN	rohan-listen-1	410	Mm-hmm.	-1.2	0.14	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	LISTEN	rohan-listen-2	480	Uh-huh.	+1.2	0.25	1.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	LISTEN	rohan-listen-3	450	Right.	-1.1	0.67	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	SUPPORT	rohan-support-1	530	Aww.	-2.2	0.20	2.3	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+rohan	de sempre	SURPRISE	rohan-surprise-1	450	What?	-1.9	0.47	3.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	CHEER	sofia-cheer-1	550	Nice!	+3.1	0.50	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	CHEER	sofia-cheer-2	320	Yes!	+2.1	0.46	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	DOUBT	sofia-doubt-1	460	Hmm.	+0.5	0.13	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	LAUGH	sofia-laugh-1	370	[chuckle]	+1.3	0.20	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	LAUGH	sofia-laugh-2	800	Ha ha!	+3.6	0.36	2.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	LISTEN	sofia-listen-1	500	Uh-huh.	+3.6	0.14	2.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	LISTEN	sofia-listen-2	360	Right.		0.50	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	LISTEN	sofia-listen-3	600	I see.	-1.5	0.50	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	SUPPORT	sofia-support-1	520	Aww.	-1.7	0.35	2.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+sofia	nova	SURPRISE	sofia-surprise-1	350	What?	-1.1	0.56	3.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	CHEER	tom-cheer-1	600	Nice!	+3.6	0.65	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	CHEER	tom-cheer-2	390	Yes!		0.54	4.1	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	DOUBT	tom-doubt-1	460	Hmm.	+1.7	-0.01	1.5	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	LAUGH	tom-laugh-1	620	Ha ha!	+1.8	0.24	3.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	LISTEN	tom-listen-1	450	Mm-hmm.	+0.9	0.11	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	LISTEN	tom-listen-2	370	Uh-huh.	+1.0	0.13	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	LISTEN	tom-listen-3	450	Right.	+1.2	0.60	4.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	SUPPORT	tom-support-1	540	Oh no.	-0.1	0.58	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+tom	nova	SURPRISE	tom-surprise-1	430	What?	+0.2	0.36	3.9	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	CHEER	zoe-cheer-1	600	Nice!	+0.4	0.62	3.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	CHEER	zoe-cheer-2	470	Yes!	-1.2	0.52	2.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	DOUBT	zoe-doubt-1	390	Hmm.	-0.1	0.04	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	LAUGH	zoe-laugh-1	730	[laugh]	+2.8	0.21	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	LAUGH	zoe-laugh-2	1000	Ha ha!	-1.6	0.11	2.2	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	LISTEN	zoe-listen-1	450	Uh-huh.	+1.1	0.01	1.7	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	LISTEN	zoe-listen-2	520	Mm-hmm.	-1.8	0.00	1.4	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	LISTEN	zoe-listen-3	400	Right.		0.68	3.6	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	SUPPORT	zoe-support-1	470	Aww.	-2.6	0.15	2.8	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente
+zoe	nova	SURPRISE	zoe-surprise-1	450	What?	-2.4	0.62	4.0	Chatterbox Turbo, MIT	sintético; não imita ninguém	pendente

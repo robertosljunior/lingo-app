@@ -1,5 +1,6 @@
 package app.lingo.core.learning
 
+import app.lingo.core.content.BankSentence
 import app.lingo.core.speech.ConnectedSpeech
 import java.util.IdentityHashMap
 import kotlin.random.Random
@@ -20,6 +21,10 @@ data class StepResult(
     val apart: List<Pair<String, String>> = emptyList(),
     /** It had to be remembered and was not: what [score] marks was read from the screen after the first try. */
     val read: Boolean = false,
+    /** Something was heard well, and it was another sentence. */
+    val other: Boolean = false,
+    /** Something was told about a sound, and then it came out: a sentence with the same sound that this learner has not met, see [Elsewhere]. */
+    val elsewhere: BankSentence? = null,
 )
 
 /**
@@ -36,6 +41,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private val used = HashSet<String>()
     private var added = 0
     private var climbed = false
+    private var moved = 0
     private var finished = 0
     private val practised = LinkedHashSet<Int>()
 
@@ -58,18 +64,28 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     /** Shorter steps that stand for a planned one. Who leaves before them has not done it. */
     private val instead = IdentityHashMap<Step, Step>()
 
-    /** Sentences that were forgotten or did not come out: what the lesson promises to bring back is to come back. */
+    /**
+     * Sentences that were forgotten, did not come out, or came out in the wrong form, each time after a second try: what the lesson
+     * promises to bring back is to come back. What was mended here is not among them, and neither is what nobody could judge.
+     */
     val owed: Set<String> get() = promised
     private val promised = LinkedHashSet<String>()
 
     private fun owe(s: Step): Boolean = s.text in promised || promised.size < MOST_OWED && promised.add(s.text)
+
+    /** Sentences that were said and could not be judged, not even when they were asked for again. That says nothing about the learner. */
+    val unheard: Set<String> get() = lost
+    private val lost = LinkedHashSet<String>()
 
     fun next(r: StepResult): Step? {
         val s = current ?: return null
         finished++
         remark = null
         if (!r.skipped) {
-            if (r.score != null || r.key != null) s.sentenceId?.let { practised += it }
+            if (r.score != null || r.key != null) {
+                s.sentenceId?.let { practised += it }
+                lost -= s.text
+            }
             react(s, r)
         }
         current = ahead.removeFirstOrNull()
@@ -92,7 +108,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
     private fun missedKey(s: Step) {
         wins = 0
         if (tries.merge(s.text, 1, Int::plus)!! >= MAX_TRIES || !room()) {
-            remark = pick("Essa forma volta outro dia, em outra frase.", "Guarda essa: ela aparece de novo.")
+            remark = if (owe(s)) pick("Essa volta outro dia, na revisão.", "Guarda essa: ela volta na revisão.") else null
             return
         }
         add(s)
@@ -109,7 +125,9 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
             wins = 0
             if (n <= 1 && room()) {
                 add(s)
-                remark = pick("Não ouvi bem. Pode dizer de novo?", "O som não chegou direito. Tenta outra vez?")
+                remark = if (r.other) pick("Entendi outra frase. Vamos de novo, com calma?", "Acho que saiu outra coisa. Mais uma vez?") else pick("Não ouvi bem. Pode dizer de novo?", "O som não chegou direito. Tenta outra vez?")
+            } else {
+                lost += s.text
             }
             return
         }
@@ -117,7 +135,7 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         val open = r.apart.firstOrNull()
         if (open != null && s.kind == StepKind.LINKED && score >= CLOSE && n < MAX_TRIES && room()) {
             wins = 0
-            val piece = between(s.text, open)
+            val piece = Chunks.pair(s.text, open.first, open.second)
             add(s)
             if (piece != null) add(Step(StepKind.CHUNK, piece, spoken = speech.of(piece).marked))
             remark = "“${open.first}” e “${open.second}” saíram separadas. " + if (piece == null) "Mais uma vez, sem parar no meio." else "Primeiro só este pedaço."
@@ -126,6 +144,13 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         if (score >= GOOD) {
             wins++
             struggles = 0
+            // What only comes out in the sentence it was trained with was not learned: the same sound once more, where nobody has trained it.
+            r.elsewhere?.takeIf { moved < MOST_MOVED && room() }?.let { e ->
+                moved++
+                add(Step(StepKind.SAY_SENTENCE, e.english, translation = e.portuguese, focus = s.focus, sentenceId = e.id))
+                remark = pick("Esse som saiu! Agora numa frase nova.", "Saiu! O mesmo som, em outra frase.")
+                return
+            }
             // Going well: skip the small steps that were planned as help.
             if (wins >= 2) {
                 val easy = ahead.firstOrNull()?.takeIf { it.kind == StepKind.WORDS || it.kind == StepKind.CHUNK }
@@ -210,17 +235,6 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         }
     }
 
-    /** The two words that did not touch with one neighbour on each side, cut out of the sentence; null when that is the whole sentence. */
-    private fun between(text: String, pair: Pair<String, String>): String? {
-        val at = ConnectedSpeech.word.findAll(text).toList()
-        val i = (0 until at.size - 1).firstOrNull { at[it].value.equals(pair.first, true) && at[it + 1].value.equals(pair.second, true) } ?: return null
-        val (a, b) = maxOf(0, i - 1) to minOf(at.lastIndex, i + 2)
-        // Punctuation is a pause: the piece does not reach over it.
-        val from = if (a < i && text.substring(at[a].range.last + 1, at[i].range.first).isNotBlank()) i else a
-        val to = if (b > i + 1 && text.substring(at[i + 1].range.last + 1, at[b].range.first).isNotBlank()) i + 1 else b
-        return if (to - from >= at.size - 1) null else text.substring(at[from].range.first, at[to].range.last + 1)
-    }
-
     /** Too hard today: shorten what comes next instead of insisting. */
     private fun ease() {
         struggles = 0
@@ -249,8 +263,32 @@ class LessonFlow(module: LearningModule, private val speech: ConnectedSpeech, pr
         private const val MAX_TRIES = 2
         private const val MAX_EXTRA = 9
 
+        /** So many times in a lesson a sound that was mended is asked for in another sentence. */
+        private const val MOST_MOVED = 2
+
         /** More of them would turn another day into homework. */
         private const val MOST_OWED = 3
+    }
+}
+
+/**
+ * What a finished lesson leaves for another day, told as it is: only what was written down is promised.
+ *
+ * @param back the sentences of the review of tomorrow; @param unheard how many could not be judged at all
+ */
+class LessonEnd(val back: List<String>, private val unheard: Int) {
+    /** In Portuguese. The sentences themselves stand below it. */
+    val line: String get() = when (back.size) {
+        0 -> "Nada desta aula ficou para a revisão."
+        1 -> "Esta frase volta amanhã, na revisão:"
+        else -> "Estas ${back.size} frases voltam amanhã, na revisão:"
+    }
+
+    /** Nothing is known about them, so nothing is said about the learner; they are still new, and another lesson may bring them. */
+    val note: String? get() = when (unheard) {
+        0 -> null
+        1 -> "Uma frase ficou sem avaliação. Não conta como erro, e ela pode aparecer em outra aula."
+        else -> "$unheard frases ficaram sem avaliação. Não contam como erro, e podem aparecer em outra aula."
     }
 }
 
@@ -296,6 +334,17 @@ object Chunks {
             }
         }
         return w.slice(best.first, best.second)
+    }
+
+    /** Two neighbours that did not touch, with one more word on each side; null when that is the whole sentence. */
+    fun pair(text: String, first: String, second: String): String? {
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val i = (0 until at.size - 1).firstOrNull { at[it].value.equals(first, true) && at[it + 1].value.equals(second, true) } ?: return null
+        val (a, b) = maxOf(0, i - 1) to minOf(at.lastIndex, i + 2)
+        // Punctuation is a pause: the piece does not reach over it.
+        val from = if (a < i && text.substring(at[a].range.last + 1, at[i].range.first).isNotBlank()) i else a
+        val to = if (b > i + 1 && text.substring(at[i + 1].range.last + 1, at[b].range.first).isNotBlank()) i + 1 else b
+        return if (to - from >= at.size - 1) null else text.substring(at[from].range.first, at[to].range.last + 1)
     }
 
     /** Two or three thought groups; the whole sentence when it is short. */

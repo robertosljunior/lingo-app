@@ -5,11 +5,12 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.lingo.speak.ui.KeepAwake
 import app.lingo.speak.ui.Review
+import app.lingo.speak.ui.SLIDE
+import app.lingo.speak.ui.Screens
 import app.lingo.speak.ui.Today
 import app.lingo.speak.ui.back
 import app.lingo.speak.ui.go
@@ -31,7 +32,7 @@ class QuickTapsTest {
         ui.setContent {
             nav = rememberNavController()
             KeepAwake(nav)
-            NavHost(nav, Today) {
+            Screens(nav, Today) {
                 composable<Today> { Text("today") }
                 composable<Review> { Text("review") }
             }
@@ -46,16 +47,17 @@ class QuickTapsTest {
     @Test
     fun whoeverLeavesAtAnyMomentCanOpenAgain() {
         val dead = mutableListOf<Long>()
-        // At 0 both taps were waiting for a phone that was busy, and nothing was drawn between them. The change itself takes 700 ms.
-        for (after in listOf(0L, 16, 350, 684, 700, 716, 3000)) {
+        // At 0 both taps were waiting for a phone that was busy, and nothing was drawn between them. The change itself takes a fifth of a
+        // second, and after half a second whatever was opened has to answer again.
+        for (after in listOf(0L, 16, 32, SLIDE / 2L, SLIDE - 16L, SLIDE.toLong(), SLIDE + 16L, 3000)) {
             fingers { nav.go(Review) }
             if (after > 0) ui.mainClock.advanceTimeBy(after)
             fingers { nav.popBackStack() }
-            ui.mainClock.advanceTimeBy(2000)
+            ui.mainClock.advanceTimeBy(550)
             fingers { nav.go(Review) }
-            if (opened()) ui.mainClock.advanceTimeBy(2000) else dead += after
+            if (opened()) ui.mainClock.advanceTimeBy(550) else dead += after
             fingers { if (opened()) nav.popBackStack() }
-            ui.mainClock.advanceTimeBy(2000)
+            ui.mainClock.advanceTimeBy(550)
         }
         assertEquals("milliseconds after which nothing opened any more", emptyList<Long>(), dead)
     }

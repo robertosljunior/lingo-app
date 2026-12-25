@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ouvir e marcar</title>
+<style>
+  :root { --bg: #f6f4ee; --card: #fff; --ink: #1c2333; --soft: #59627a; --line: #d9d6cc; --go: #2b4acb; --goink: #fff; --warn: #a03418; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #12151f; --card: #1c2130; --ink: #eef0f7; --soft: #a9b1c6; --line: #343b50; --go: #8ea2ff; --goink: #10131c; --warn: #ffab91; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 90px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  p { margin: 6px 0; }
+  .soft { color: var(--soft); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 14px 0; }
+  .text { font-size: 1.5rem; line-height: 1.35; }
+  audio { width: 100%; margin-top: 10px; }
+  .words { display: grid; gap: 10px; }
+  .word { border-top: 1px solid var(--line); padding-top: 10px; }
+  .word > strong { font-size: 1.15rem; }
+  fieldset { border: 0; margin: 6px 0 10px; padding: 0; }
+  legend { padding: 0; }
+  label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-right: 14px; }
+  input[type=radio] { width: 20px; height: 20px; }
+  select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 6px 12px; }
+  button.go { background: var(--go); color: var(--goink); border-color: var(--go); font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .join { color: var(--soft); }
+  #why { color: var(--warn); font-weight: 600; min-height: 1.5em; }
+  fieldset.open legend::after { content: " · falta"; color: var(--warn); font-size: .85em; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Ouvir e marcar</h1>
+  <p class="soft" id="left"></p>
+  <div id="work"></div>
+</main>
+<script>
+"use strict"
+const $ = (t, attrs = {}, ...kids) => {
+  const e = document.createElement(t)
+  for (const [k, v] of Object.entries(attrs)) k in e ? e[k] = v : e.setAttribute(k, v)
+  e.append(...kids)
+  return e
+}
+const base = location.pathname
+const SOUNDS = [["TH", "think"], ["DH", "this"], ["S", "sun"], ["Z", "zoo"], ["F", "fish"], ["V", "very"], ["T", "time"], ["D", "dog"], ["CH", "chair"], ["JH", "job"], ["SH", "she"], ["P", "pen"], ["B", "bed"], ["K", "key"], ["G", "go"], ["M", "man"], ["N", "no"], ["NG", "sing"],
+  ["L", "light"], ["R", "red"], ["HH", "house"], ["W", "we"], ["Y", "yes"], ["IH", "sit"], ["IY", "see"], ["EH", "bed"], ["AE", "cat"], ["EY", "day"], ["AH", "cup"], ["AA", "hot"], ["OW", "go"], ["UH", "book"], ["UW", "food"], ["ER", "bird"], ["AY", "my"], ["AW", "now"], ["OY", "boy"]]
+const TOUCH = [["ligadas", "ligadas"], ["pausa", "pausa no meio da ideia"], ["ideias", "pausa entre duas ideias"], ["duvida", "não dá para saber"]]
+const NAME = { certo: "certo", trocado: "outro som", faltou: "faltou", vogal: "vogal a mais", duvida: "não dá para saber" }
+let item, given, heard
+
+function radios(name, options, set, extra) {
+  const f = $("fieldset", { className: "open" })
+  for (const [value, title] of options) {
+    const r = $("input", { type: "radio", name, value })
+    r.addEventListener("change", () => { f.classList.remove("open"); set(value) })
+    f.append($("label", {}, r, title))
+  }
+  if (extra) f.append(extra)
+  return f
+}
+
+function sound(q, two) {
+  const by = $("select", { ariaLabel: "por qual som" }, $("option", { value: "" }, "por qual som?"), ...SOUNDS.filter(s => s[0] !== q.sound).map(([p, w]) => $("option", { value: p }, `${p.toLowerCase()}, de “${w}”`)))
+  by.hidden = true
+  by.addEventListener("change", () => { given.sounds[q.id] = { a: "trocado", por: by.value } })
+  const options = two ? [...new Map(two.map(x => [x.a, x])).values()].map(x => [x.a, NAME[x.a]]) : Object.entries(NAME).filter(([k]) => k !== "vogal" || q.grows)
+  const f = radios("s" + q.id, options, a => {
+    by.hidden = a !== "trocado" || !!two
+    given.sounds[q.id] = a === "trocado" ? two ? two.find(x => x.a === a) : { a, por: by.value } : { a }
+  }, by)
+  f.prepend($("legend", {}, `/${q.shown}/, como em “${q.as_in}”`))
+  return f
+}
+
+function border(k, two) {
+  const f = radios("l" + k, two ? TOUCH.filter(t => two.includes(t[0])) : TOUCH, v => { given.links[k] = v })
+  f.prepend($("legend", { className: "join" }, `“${item.words[k - 1]}” e “${item.words[k]}”`))
+  return f
+}
+
+async function next() {
+  item = await (await fetch(base + "next")).json()
+  given = { sounds: {}, links: {} }
+  heard = false
+  const work = document.getElementById("work")
+  work.replaceChildren()
+  const third = "disputed" in item
+  document.getElementById("title").textContent = third ? "Decidir onde os dois discordaram" : "Ouvir e marcar"
+  document.getElementById("left").textContent = item.left ? (item.left === 1 ? "Falta 1 gravação." : `Faltam ${item.left} gravações.`) : "Nada mais para ouvir. Obrigado!"
+  if (!item.left) return
+  given.code = item.code
+  const audio = $("audio", { controls: true, preload: "auto", src: base + "som/" + item.code })
+  audio.addEventListener("play", () => { heard = true })
+  const slow = $("button", { type: "button" }, "Mais devagar")
+  slow.addEventListener("click", () => { audio.playbackRate = audio.playbackRate === 1 ? .7 : 1; slow.textContent = audio.playbackRate === 1 ? "Mais devagar" : "Velocidade normal"; audio.play() })
+  work.append($("section", { className: "card" }, $("p", { className: "text", lang: "en" }, item.text), audio, $("p", { className: "row" }, slow),
+    $("p", { className: "soft" }, "Sotaque não é erro. “Water” com T britânico, “car” sem R e “gonna” são “certo”. Na dúvida, diga que não dá para saber.")))
+  const words = $("div", { className: "words" })
+  item.words.forEach((w, k) => {
+    const asked = item.sounds.filter(q => q.word === k && (!third || q.id in item.disputed.sounds))
+    const joined = item.links.includes(k) && (!third || String(k) in item.disputed.links)
+    if (!asked.length && !joined) return
+    const box = $("div", { className: "word" }, $("strong", { lang: "en" }, w))
+    if (joined) box.append(border(k, third ? item.disputed.links[k] : null))
+    for (const q of asked) box.append(sound(q, third ? item.disputed.sounds[q.id] : null))
+    words.append(box)
+  })
+  work.append($("section", { className: "card" }, words))
+  if (!third) {
+    const clear = radios("clear", [["sim", "sim"], ["esforco", "com esforço"], ["nao", "não"]], v => { given.clear = v })
+    clear.prepend($("legend", {}, "Dá para entender a frase de primeira?"))
+    work.append($("section", { className: "card" }, clear))
+  }
+  const why = $("p", { id: "why", role: "status" })
+  const rest = $("button", { type: "button" }, "O resto está certo")
+  rest.addEventListener("click", () => {
+    if (!heard) { why.textContent = "Ouça primeiro."; return }
+    for (const f of words.querySelectorAll("fieldset.open")) f.querySelector("input[value=certo], input[value=ligadas]")?.click()
+  })
+  const save = $("button", { type: "button", className: "go" }, "Guardar e seguir")
+  save.addEventListener("click", async () => {
+    if (!heard) { why.textContent = "Ouça primeiro."; return }
+    save.disabled = true
+    const r = await (await fetch(base + "save", { method: "POST", body: JSON.stringify(given) })).json()
+    save.disabled = false
+    if (r.error) { why.textContent = r.error[0].toUpperCase() + r.error.slice(1) + "."; return }
+    await next()
+    scrollTo(0, 0)
+  })
+  work.append(why, $("p", { className: "row" }, ...(third ? [] : [rest]), save))
+}
+next()
+</script>
+</body>
+</html>

@@ -8,6 +8,9 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
+import app.lingo.core.learning.Approved
+import app.lingo.core.learning.InPassing
+import app.lingo.core.learning.Setting
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
@@ -16,16 +19,21 @@ import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Homographs
+import app.lingo.core.speech.InnerHead
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Linking
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
+import app.lingo.core.speech.SideBySide
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
+import app.lingo.core.talk.Follower
 import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.Names
+import app.lingo.core.talk.SoundShapes
+import app.lingo.core.talk.Spoken
 import app.lingo.core.talk.TurnRule
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
@@ -42,8 +50,11 @@ import java.io.Closeable
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -82,7 +93,18 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
     val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs) }
+
+    /** Which corrections may be told, see [Approved]. A file that cannot be read changes nothing: then it is what the app corrected before there was a list. */
+    var approved: Approved
+        get() = list ?: runCatching { Approved.parse(text("approved.json")) }.onFailure { BlackBox.note("lista do que se corrige", it) }.getOrDefault(Approved.TODAY).also { list = it }
+        internal set(value) {
+            list = value
+        }
+    @Volatile private var list: Approved? = null
+
+    /** What may be told about free talk: neither what everybody blurs in passing, see [InPassing], nor what is not on the list. */
+    fun inTalk(a: SpeechAssessment): SpeechAssessment = approved.told(InPassing.eased(a), Setting.CONVERSATION)
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }
@@ -92,8 +114,18 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Null while the rule did not pass its exam (tools/lab/turns.py): then only the silence is counted. */
     val turns: TurnRule? by lazy { runCatching { TurnRule(text("turns.json")) }.getOrNull() }
 
+    /** How the sounds of English lie in the voices of the app, for the lips that say them: tools/lab/voice_lips.py. */
+    private val lips: SoundShapes? by lazy { runCatching { SoundShapes.parse(text("lips.tsv")) }.onFailure { BlackBox.note("lips.tsv", it) }.getOrNull() }
+
+    /** The sounds of a line, for the lips of whoever says it. */
+    fun spoken(text: String): Spoken = Spoken(lips, Follower.sounds(text, lexicon) { w -> connected.melted[w] ?: Names.read(w) })
+
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
+
+    /** The judge that stands beside the one that decides (P1-06). Null while its network is not in the app. */
+    val head: InnerHead? by lazy { runCatching { InnerHead(HeadModel(open("inner/head.onnx").use { it.readBytes() }), text("inner/head.json")) }.onFailure { BlackBox.note("segundo juiz", it) }.getOrNull() }
+
     @Volatile private var intent: IntentionNet? = null
 
     /** Null until its network has come, after the app itself and only if somebody put it in models.json: goals then follow the words alone. */
@@ -171,12 +203,17 @@ class Slot<T : Closeable>(private val name: String, private val refused: () -> U
  *
  * @param doubt asked to look at the files of a pack, because its model could not be opened
  */
-class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, wishes: (owner: Long) -> List<Engine> = { emptyList() }, private val doubt: (pack: String) -> Unit = {}) {
+class Engines(
+    private val context: Context, private val store: ModelStore, val knowledge: Knowledge, wishes: (owner: Long) -> List<Engine> = { emptyList() },
+    /** Told how the second judge compares with the one that decides; null while nobody asked for it, and then nothing of it is opened. */
+    private val beside: () -> ((List<SideBySide.Both>) -> Unit)? = { null },
+    private val doubt: (pack: String) -> Unit = {},
+) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
     val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
-    val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
+    val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads, inner = beside() != null && knowledge.head != null) }
     private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
     private val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads, { knowledge.homographs }) { knowledge.lexicon } }
     private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(net, store.file(NEW_VOICES), roomy = total > 7_000_000_000L) }
@@ -185,7 +222,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
 
     /** Everything that is said goes through here. */
-    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } }, sounds = knowledge::spoken)
 
     /**
      * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise
@@ -284,9 +321,16 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     /** Judges how [text] was said. What cannot be judged comes back as such, never as a low mark. */
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment {
         if (SpokenText.words(text).isEmpty()) return SpeechAssessment.NotAssessed(NotAssessedReason.NO_KNOWN_WORDS)
-        val post = timed("sons", pcm.size / 16000f) { phones.use { it.posteriors(pcm) } }
-        return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
+        val heard = timed("sons", pcm.size / 16000f) { phones.use { it.hear(pcm) } }
+        val a = withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, heard.written, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear) }
+        // The marks are ready and go their way. Only then, and for nobody to wait, the other judge is asked.
+        val tell = beside()
+        if (tell != null && heard.inside.isNotEmpty()) later.launch { oneAtATime.withLock { runCatching { knowledge.head?.beside(a, heard.inside, who.isChild)?.let(tell) }.onFailure { BlackBox.note("segundo juiz", it) } } }
+        return a.result
     }
+
+    private val later = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val oneAtATime = Mutex()
 
     /** Says a line through [onChunk] while it is still being made. Who says it is decided by the [desk]. */
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said = desk.say(line, onChunk)

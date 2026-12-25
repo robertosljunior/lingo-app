@@ -6,5 +6,5 @@ package app.lingo.core.voice
  */
 enum class Intent(val title: String) {
     PLAIN("neutro"),
-    WELCOME("acolhimento"), CURIOUS("curiosidade"), SURPRISED("surpresa contida"), SUPPORT("apoio"), PLEASED("satisfação leve"), SERIOUS("discordância respeitosa"), CLEAR("explicação clara"), TELLING("narrativa"),
+    WELCOME("acolhimento"), CURIOUS("curiosidade"), SURPRISED("surpresa contida"), SUPPORT("apoio"), PLEASED("satisfação leve"), GLAD("alegria"), SERIOUS("discordância respeitosa"), CLEAR("explicação clara"), TELLING("narrativa"),
 }
