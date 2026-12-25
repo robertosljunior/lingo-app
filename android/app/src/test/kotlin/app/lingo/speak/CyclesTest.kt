@@ -317,7 +317,7 @@ class CallCyclesTest {
         }
         ui.waitUntil(30_000) { kit.calling.value == 0L }
         runBlocking {
-            assertEquals("a call that nobody took part in is nowhere", 0, kit.study.interrupted(ana, 0).size)
+            assertEquals("a call that nobody took part in is nowhere", 0, kit.study.interrupted(ana).size)
             assertEquals(0, kit.dao.allSessions(ana.id).size)
             assertEquals(0, kit.dao.daysNow(ana.id).sumOf { it.xp + it.calls })
         }
