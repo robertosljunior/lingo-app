@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.lingo.core.floor.Mode
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.WordNote
 import app.lingo.core.scenario.names
@@ -199,6 +200,29 @@ class CallPageTest(private val letters: Float, private val width: Int, private v
         assertEquals(speaking, bar())
         assertTrue("Voltar a conversar" in buttons("paused"))
         assertEquals(emptyList<String>(), ui.brokenWords())
+    }
+
+    /** Whoever has the lively talk on finds the way out of it at every moment, in the same place, and nothing else moves because of it (P3-13). */
+    @Test
+    fun theWayOutIsAlwaysThere() {
+        val marcus = Caption("Marcus", "Three hours is nothing. I once waited eleven.")
+        val zoe = Caption("Zoe", "You're not helping, Dad. Ana, what did the screen say?")
+        val out = "Voltar ao modo normal da conversa"
+        for (people in listOf(two(), three())) {
+            val said = if (people.cast.size == 2) arrayOf(marcus, zoe) else lines("Priya" to "Thanks for coming, everybody.", "Marcus" to "It's not my fault!", "Mei" to "Ana, can you tell us what happened?").toTypedArray()
+            if (now == null) open(people, Now(view(CallPhase.SPEAKING, *said), setOf("marcus"))) else break
+            val plain = bar()
+            for (phase in listOf(CallPhase.SPEAKING, CallPhase.LISTENING, CallPhase.THINKING, CallPhase.PAUSED)) {
+                next(Now(view(phase, *said).copy(lively = Mode.MEETING)))
+                assertEquals("$phase", plain, bar())
+                assertTrue("$phase", out in buttons("$phase, lively"))
+            }
+            picture("grupo-vivo")
+            next(Now(view(CallPhase.LISTENING, *said).copy(lively = Mode.PRESSURE)))
+            assertEquals("one can see that it is a game", 1, ui.onAllNodes(hasText("1:14 · simulação sob pressão")).fetchSemanticsNodes().size)
+            next(Now(view(CallPhase.LISTENING, *said)))
+            assertTrue(out !in buttons("plain again"))
+        }
     }
 
     @Test

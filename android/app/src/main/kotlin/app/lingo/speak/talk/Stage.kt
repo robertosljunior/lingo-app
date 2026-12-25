@@ -4,6 +4,7 @@ import app.lingo.core.floor.Act
 import app.lingo.core.floor.Breaths
 import app.lingo.core.floor.Clauses
 import app.lingo.core.floor.Murmur
+import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Join
 import app.lingo.core.talk.Actor
@@ -50,9 +51,12 @@ class Seat(val person: Person, session: Int = 0) {
     /** "Mm-hmm", while somebody else is speaking. */
     internal val aside = Speaker()
 
+    /** What is heard from [aside] is said with closed lips. */
+    @Volatile internal var hums = false
+
     fun mouth(): Mouth {
         val a = voice.mouth()
-        val b = laughter.mouth().let { b -> aside.mouth().let { c -> if (c.open > b.open) c else b } }
+        val b = laughter.mouth().let { b -> if (hums) b else aside.mouth().let { c -> if (c.open > b.open) c else b } }
         return if (b.open > a.open) b else a
     }
 
@@ -69,9 +73,15 @@ fun interface Voicing {
     suspend fun say(cue: Cue, natural: Boolean, pace: Float, onChunk: (Chunk) -> Boolean)
 }
 
-/** A short sound at [RATE] samples a second, or null when it is not there. */
+/** A short sound at [Quietly.RATE] samples a second. @param says its words, as they are written */
+class Small(val pcm: FloatArray, val says: String = "") {
+    /** "Mm-hmm": nobody opens the mouth for it. */
+    val hums: Boolean get() = says.startsWith("Mm") || says.startsWith("Hm")
+}
+
+/** The short sounds by name, or null when one is not there. */
 fun interface Quietly {
-    suspend fun sound(name: String): FloatArray?
+    suspend fun sound(name: String): Small?
 
     companion object {
         const val RATE = 24_000
@@ -95,6 +105,9 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     /** How far [person] is with the line they are saying now, by what was really heard; null when they are not saying any. */
     fun progress(person: String): Progress? = seats.indexOfFirst { it.person.id == person }.takeIf { it >= 0 }?.let(clock::progress)
 
+    /** Told when somebody who listens begins to make a sound, and with null when there was time to read it. */
+    @Volatile var murmured: (Person, String?) -> Unit = { _, _ -> }
+
     /** Set for the very first words: people greet before they talk. */
     @Volatile var greeting = false
 
@@ -106,7 +119,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         val parts = Channel<Chunk>(Channel.UNLIMITED)
 
         /** Where this line breathes, when somebody waits for that: known when the sound is made, long before it is heard. */
-        val breaths = cue.murmur?.let { Breaths(Clauses.of(cue.text).size) }
+        val breaths = cue.murmur?.let { Breaths(Clauses.letters(cue.text)) }
         @Volatile var complete = false
 
         fun add(c: Chunk): Boolean {
@@ -297,6 +310,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         started = true
                         // The face means it when the words are heard, not when they were written.
                         seat.actor.feel(t.cue.intent)
+                        spokenTo(t.cue, seat)?.let { at -> spot(at).let { (x, y) -> spot(seat).let { (a, b) -> seat.actor.glance((x - a) * ASIDE, (b - y) * ASIDE) } } }
                         onLine(t.cue)
                         t.cue.murmur?.let { m -> murmurs += launch { murmur(m, t.breaths!!, seat, t.time?.number ?: -1, cut) } }
                     }
@@ -346,7 +360,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                 delay((wait - LOOK / 2).coerceAtMost(LOOK * 4))
                 continue
             }
-            val fits = b != null && wait > -b.lasts / 3 && m.lasts <= b.lasts + COVERS && who.person.id !in speakingNow.value
+            val fits = b != null && wait > -b.lasts / 3 && m.lasts <= b.lasts + m.covers && who.person.id !in speakingNow.value
             aside(who, if (fits && sound.isCompleted) sound.await() else null, SOFTLY, cut)
             break
         }
@@ -354,16 +368,30 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     }
 
     /** A short sound of [seat], under whatever is being said, and a nod with it. */
-    private suspend fun aside(seat: Seat, pcm: FloatArray?, gain: Float, cut: () -> Boolean) {
+    private suspend fun aside(seat: Seat, sound: Small?, gain: Float, cut: () -> Boolean) {
         seat.actor.nod()
-        if (pcm == null || cut()) return
+        if (sound == null || cut()) return
+        val pcm = sound.pcm
+        seat.hums = sound.hums
         val soft = FloatArray(pcm.size) { i -> pcm[i] * gain * minOf(1f, i / FADE, (pcm.size - 1 - i) / FADE) }
-        withContext(Dispatchers.IO) {
-            seat.aside.open(Quietly.RATE)
-            seat.aside.write(soft)
+        try {
+            withContext(Dispatchers.IO) {
+                seat.aside.open(Quietly.RATE)
+                seat.aside.write(soft)
+            }
+            if (sound.says.isNotEmpty()) murmured(seat.person, sound.says)
+            if (cut()) seat.aside.close() else seat.aside.finish()
+            if (!cut()) delay(TO_READ)
+        } finally {
+            murmured(seat.person, null)
         }
-        if (cut()) seat.aside.close() else seat.aside.finish()
     }
+
+    /** Whom a line is said to, when it is said to somebody on the screen: "Let me finish, Ana", "Beto, go ahead". */
+    private fun spokenTo(c: Cue, from: Seat): Seat? = seats.filter { it !== from }.firstOrNull { s -> People.names(from.person.id, s.person.id).let { n -> c.text.startsWith("$n,") || c.text.contains(", $n") } }
+
+    /** Where somebody sits in the picture of a group: two side by side, the third below the first. */
+    private fun spot(s: Seat): Pair<Int, Int> = seats.indexOf(s).let { it % 2 to it / 2 }
 
     /** Down to a third of the voice, evenly. */
     private fun FloatArray.fading() = FloatArray(size) { this[it] * (0.85f - 0.55f * it / size) }
@@ -396,12 +424,17 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         private const val LOOK = 60L
         private const val SILENT = 240L
 
-        /** A murmur begins so far into the pause, may lie under so much of the next words, and is 9 dB softer than who speaks. */
+        /** A murmur begins so far into the pause, and is 9 dB softer than who speaks. */
         private const val INTO_THE_PAUSE = 40
-        private const val COVERS = 180
         private const val SOFTLY = 0.355f
         private const val FADE = 0.012f * Quietly.RATE
         private const val AFTER_A_SIGN = 260L
+
+        /** So long the words of a sign stay after its sound, in milliseconds. */
+        private const val TO_READ = 700L
+
+        /** How far the eyes go to look at a neighbour. */
+        private const val ASIDE = 0.7f
 
         /** Sounds that only exist inside games and scenes, read before the scene starts. */
         val SCENE_SOUNDS = listOf("pop", "dig", "hurt", "levelup", "beep", "coin", "win", "zip", "chime")

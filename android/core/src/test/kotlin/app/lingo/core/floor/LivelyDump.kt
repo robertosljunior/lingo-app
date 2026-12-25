@@ -42,7 +42,7 @@ class LivelyDump {
                 val ideas = Ledger()
                 val talk = GroupTalk(scene, people, "Caio", Random(seed), TestData.meaning, ideas, directed = lively)
                 val can = Can()
-                val mm = cast.flatMap { p -> listOf(Sound(p, Act.LISTEN, "$p-listen-1", 420), Sound(p, Act.LISTEN, "$p-listen-2", 380)) }
+                val mm = cast.flatMap { p -> listOf(Sound(p, Act.LISTEN, "$p-listen-1", 450), Sound(p, Act.LISTEN, "$p-listen-2", 480)) }
                 val d = Director(people, "Caio", Floor(cast, scene.mode, child = false, agreed = true, can = can, ideas = ideas), Repartee(people, "Caio", scene.matters, mm, Random(seed)), Random(seed), can, scene.situation.words)
                 val out = ArrayList<Line>()
                 fun say(cues: List<Cue>) = cues.forEach { c -> c.who?.let { w -> out += Line(w.id, c.text, c.join.name, c.laugh, c.act?.name, c.intent.name, c.murmur?.who?.id, c.murmur?.after ?: 0, if (c.murmur == null) emptyList() else Clauses.of(c.text).map { it.text }) } }

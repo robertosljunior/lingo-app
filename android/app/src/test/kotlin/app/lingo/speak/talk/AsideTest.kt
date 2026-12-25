@@ -43,7 +43,7 @@ class AsideTest {
         }
     }, kit.sounds, kit.ambience) { name ->
         delay(soundAfterMs)
-        if (name == "tom-mm") FloatArray(Quietly.RATE * 320 / 1000) { 0.2f } else null
+        if (name == "tom-mm") Small(FloatArray(Quietly.RATE * 320 / 1000) { 0.2f }, "Mm-hmm.") else null
     }
 
     private fun play(stage: Stage, vararg cues: Cue, each: (Moment) -> Unit = {}): Pair<List<Moment>, List<String>> {

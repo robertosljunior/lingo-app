@@ -1,12 +1,15 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.floor.Act
 import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Can
 import app.lingo.core.floor.Director
 import app.lingo.core.floor.Floor
 import app.lingo.core.floor.Ledger
+import app.lingo.core.floor.Mode
 import app.lingo.core.floor.Repartee
 import app.lingo.core.floor.Stopped
+import app.lingo.core.floor.Tone
 import app.lingo.core.learning.Listening
 import app.lingo.core.learning.Skills
 import app.lingo.core.people.Person
@@ -48,6 +51,7 @@ import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Settings
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -100,6 +104,8 @@ data class CallView(
     val notice: String? = null,
     /** Whether the language model answers or the written scene, and why. */
     val manner: Manner? = null,
+    /** How the others treat each other, when somebody sees to it; null in the plain talk. */
+    val lively: Mode? = null,
 )
 
 enum class Manner(val title: String) { FREE("conversa livre"), GUIDED("conversa guiada"), NO_ROOM("guiada: pouca memória agora"), FAILED("guiada: a livre não abriu"), RESTING("guiada: a livre está em repouso") }
@@ -119,7 +125,7 @@ class CallSession(
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace, cue.intent.takeIf { Settings.Lively.ACTING in lively } ?: Intent.PLAIN), onChunk) }, kit.sounds, ambience, kit.murmurs)
+    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace, cue.intent.takeIf { Settings.Lively.ACTING in lively } ?: Intent.PLAIN), onChunk) }, kit.sounds, ambience, kit.murmurs).also { it.murmured = ::murmur }
 
     /** What somebody says on this call. The captions show [text], whatever melts on the way. */
     private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed, intent: Intent = Intent.PLAIN) =
@@ -142,6 +148,9 @@ class CallSession(
     private val turns = ArrayList<Turn>()
     private val judging = ArrayList<Job>()
     private var partner: Partner? = null
+
+    /** The microphone has given nothing but zeros since it was opened. */
+    @Volatile private var mute = false
 
     /** The others talk to each other as well, for whoever turned that on: see [DirectedPartner]. */
     private var lively = emptySet<Settings.Lively>()
@@ -453,12 +462,14 @@ class CallSession(
     private fun director(scene: GroupScene, ideas: Ledger): Director {
         val can = Can(sounds = Settings.Lively.SIGNS in lively, overlap = Settings.Lively.OVERLAP in lively)
         val floor = Floor(people.map { it.id }, scene.mode, who.isChild, agreed = Settings.Lively.PRESSURE in lively, can = can, ideas = ideas)
+        view.update { it.copy(lively = floor.mode) }
         return Director(people, who.name, floor, Repartee(people, who.name, scene.matters, if (can.sounds) kit.murmurs.of(people) else emptyList(), Random(luck.nextInt())), can = can, learning = scenario.situation.words, pace = who.voiceSpeed)
     }
 
     /** Back to the plain talk, in the middle of a call: nothing that was planned is said any more, and the call goes on. */
     fun plain() {
         partner?.directed?.leave()
+        view.update { it.copy(lively = null, notice = PLAIN) }
         BlackBox.note("a conversa volta ao modo normal")
     }
 
@@ -506,6 +517,9 @@ class CallSession(
             if (pcm == null) {
                 // Silence is not a mistake: first a hint, then an invitation, then the call waits.
                 if (++silences == 1) askForHints()
+                // Not even a rustle, twice in a row: that is the microphone, and nobody presses the learner because of it.
+                p.directed?.mute = mute
+                if (mute && silences == 2) view.update { it.copy(notice = SILENT_MIC) }
                 val help = p.silence(silences)
                 if (help != null) {
                     // One person only says "take your time"; in a group the others go on, and ask something new.
@@ -538,6 +552,7 @@ class CallSession(
         tapped = false
         stage.mood(Mood.LISTENING)
         heardNow.value = Hearing(0f, false, 0)
+        mute = true
         view.update { it.copy(phase = CallPhase.LISTENING) }
         ambience.hush(true)
         return try {
@@ -545,8 +560,10 @@ class CallSession(
             kit.listener.listen(turn, if (view.value.hints.isEmpty()) 9000 else 14000, { tapped || hangUp }, { p ->
                 val words = ahead.begin(p.answer)
                 kit.scope.launch { engines.wait(p.pcm, { words?.await()?.getOrNull()?.text }) { turn.opinion(p.number, it) } }
-            }, early) { heardNow.value = it }
-                .also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }
+            }, early) { h ->
+                heardNow.value = h
+                if (h.level > 0f) mute = false
+            }.also { if (it != null) lastVoice = System.currentTimeMillis() - turn.quietMs }
         } finally {
             early?.close()
             ambience.hush(false)
@@ -666,8 +683,8 @@ class CallSession(
         val shown = expressive || Settings.Lively.ACTING in lively
         val cues = written.map { c ->
             if (c.who == null || c.text.isEmpty() || c.text in aloud) c
-            // Whoever has something in mind in a lively talk knows better than the place of a line how it is meant.
-            else c.copy(intent = if (!shown) Intent.PLAIN else if (c.intent != Intent.PLAIN) c.intent else Direction.of(moment, c.text, spoken++))
+            // Whoever has something in mind in a lively talk knows better than the place of a line how it is meant, and good news is good news.
+            else c.copy(intent = if (!shown) Intent.PLAIN else if (c.intent != Intent.PLAIN) c.intent else if (c.tone == Tone.GLAD || c.act == Act.CHEER) Intent.GLAD else Direction.of(moment, c.text, spoken++))
         }
         // Whoever asked to hear it again hears it without the street behind it.
         if (slow) ambience.hush(true)
@@ -696,6 +713,14 @@ class CallSession(
             turns += Turn(false, text)
             study.addTurn(view.value.sessionId, position++, false, text)
         }
+    }
+
+    /** "Mm-hmm", by the name of whoever makes it, for as long as it takes to read. It is no part of what is said, and nobody keeps it. */
+    private val beside = ConcurrentHashMap<String, Caption>()
+
+    private fun murmur(who: Person, words: String?) {
+        val old = if (words == null) beside.remove(who.name) else beside.put(who.name, Caption(who.name, words, aside = true))
+        view.update { v -> v.copy(captions = v.captions.filter { it !== old } + listOfNotNull(beside[who.name])) }
     }
 
     /** Plays the lines as they are written, and adds to [said] what was heard of them. */
@@ -732,7 +757,7 @@ class CallSession(
                         val aside = scenario.isGroup && Aside.of(c.text, c.join)
                         if (said.lastOrNull()?.who == name) said[said.lastIndex] = said.last().let { Caption(name, it.text + " " + c.text, it.aside && aside) } else said += Caption(name, c.text, aside)
                     }
-                    view.update { it.copy(captions = if (scenario.isGroup) said.toList() else said.takeLast(1), note = partner?.note) }
+                    view.update { it.copy(captions = if (scenario.isGroup) said + beside.values else said.takeLast(1), note = partner?.note) }
                 }
                 if (answers) watch()
             }
@@ -841,6 +866,8 @@ class CallSession(
         val unsure = listOf("Sorry, I didn't get all of that. Can you say it again?", "Hmm, I'm not sure I heard you right. One more time?", "Sorry, could you say that again for me?")
         const val RING_MS = 2600L
         const val EVERYDAY_FROM = 2.5
+        private const val PLAIN = "Modo normal: agora eles seguem a conversa de sempre."
+        private const val SILENT_MIC = "O microfone não está entregando som nenhum. Outro app pode estar usando, ou a conexão do fone caiu."
         const val LOUDSPEAKER = "O som parece vir de uma caixa, e não de um fone. Nesta ligação, interrompa com um toque."
         const val NO_MEMORY = "O celular ficou sem memória livre, e a conversa terminou antes que o Android fechasse o app. Fechar outros apps antes de ligar costuma resolver."
     }

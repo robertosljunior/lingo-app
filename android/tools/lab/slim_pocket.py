@@ -1,6 +1,7 @@
 """Makes the expressive voice (Pocket TTS) fit into a call without changing how it speaks.
 
 usage: python slim_pocket.py <pocket model dir> <folder with grace.wav and marcus.wav> <assets/slim/voices/pocket> [test]
+       python slim_pocket.py moods <pocket model dir> <folder with grace-joy.flac and so on> <assets/slim/voices/pocket>
 
 1. For every 80 ms of speech the network hands over what it remembers of the sentence, 49 MB made for
    80 seconds. No sentence of the app is longer than a third of that: LENGTH places are enough. Only
@@ -10,6 +11,8 @@ usage: python slim_pocket.py <pocket model dir> <folder with grace.wav and marcu
 3. The encoder as it was published cuts every recording after 24,960 samples: it heard one second of Grace, and most of that
    was silence. Here it hears all ten. Measured with 48 sentences, blindly by networks (V05-07): words said wrongly from 5.8%
    to 1.1%, naturalness from 3.75 to 4.12. The files that a phone downloads are the same.
+4. "moods" adds what the encoder hears in the same two people when they are glad, surprised or welcome somebody (acted.py, P3-08), at half the
+   precision. The two rows of every day are not touched: whoever has not asked for moods hears what they always heard.
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ import slim  # noqa: E402
 LENGTH = 512  # voice 125 + words up to 100 + at most 280 frames, see Voices.kt
 HEARD = 240000  # samples of a recording that are heard: ten seconds
 PEOPLE = ["grace", "marcus"]
+MOODS = ["welcome", "pleased", "joy", "surprised"]  # in this order, for each of the two: see Voices.kt
 
 
 def shorter(src, dst):
@@ -84,6 +88,50 @@ def table(encoder, recordings, dst):
     slim.write(m, dst)
 
 
+def moods(encoder, recordings, dst):
+    """Number 0 and 1 stay what they are; 2 to 9 are the moods."""
+    import glob
+    import gzip
+
+    import onnxruntime as ort
+    import soundfile as sf
+    from scipy.signal import resample_poly
+    s, rows = ort.InferenceSession(encoder), []
+    for p in PEOPLE:
+        for m in MOODS:
+            x, rate = sf.read(glob.glob(os.path.join(recordings, f"{p}-{m}.*"))[0], dtype="float32")
+            x = resample_poly(x, 24000, rate).astype(np.float32) if rate != 24000 else x
+            # What is shorter than ten seconds begins again: a silence would be heard as part of the way somebody speaks.
+            x = np.concatenate([x, np.zeros(6000, np.float32)])
+            x = np.tile(x, HEARD // len(x) + 1)[:HEARD]
+            rows.append(s.run(None, {"audio": x[None, None]})[0][0])
+    rows = np.stack(rows)
+    old = onnx.load_from_string(gzip.open(dst).read())
+    old = old if len(old.graph.node) == 3 else None
+    assert old is not None, "the moods are in there already: make the table anew first"
+    usual = helper.make_graph([n for n in old.graph.node if n.op_type != "ReduceMax"], "usual", [], [helper.make_tensor_value_info("latents", TensorProto.FLOAT, None)])
+    usual.output[0].name = "of every day"
+    for n in usual.node:
+        for i, o in enumerate(n.output):
+            if o == "latents":
+                n.output[i] = "of every day"
+    other = helper.make_graph([
+        helper.make_node("Sub", ["who", "two"], ["place"]), helper.make_node("Cast", ["place"], ["row"], to=TensorProto.INT64), helper.make_node("Gather", ["moods", "row"], ["half as exact"], axis=0),
+        helper.make_node("Cast", ["half as exact"], ["exact"], to=TensorProto.FLOAT), helper.make_node("Unsqueeze", ["exact", "first"], ["in a mood"])], "mood", [], [helper.make_tensor_value_info("in a mood", TensorProto.FLOAT, None)])
+    g = helper.make_graph(
+        [helper.make_node("ReduceMax", ["audio"], ["who"], keepdims=0), helper.make_node("Greater", ["who", "between"], ["moody"]), helper.make_node("If", ["moody"], ["latents"], then_branch=other, else_branch=usual)],
+        "people", list(old.graph.input), list(old.graph.output),
+        list(old.graph.initializer) + [numpy_helper.from_array(np.array(v, np.float32), n) for n, v in (("between", 1.5), ("two", 1.75))] + [numpy_helper.from_array(np.array([0], np.int64), "first"), numpy_helper.from_array(rows.astype(np.float16), "moods")])
+    m = helper.make_model(g, opset_imports=[helper.make_opsetid("", 14)], ir_version=7)
+    onnx.checker.check_model(m)
+    before, after = ort.InferenceSession(old.SerializeToString()), ort.InferenceSession(m.SerializeToString())
+    ask = lambda q, i: q.run(None, {"audio": np.full((1, 1, 1), i, np.float32)})[0]  # noqa: E731
+    assert all(np.array_equal(ask(before, i), ask(after, i)) for i in range(2)), "the voices of every day have changed"
+    assert all(np.abs(ask(after, i + 2)[0] - rows[i]).max() < 1e-2 for i in range(len(rows)))
+    slim.write(m, dst)
+    print(len(rows), "moods,", os.path.getsize(dst) // 1000, "kB")
+
+
 def test(d, recordings, new):
     """The same questions to the network before and after; and what the table says against the encoder."""
     import gzip
@@ -116,8 +164,10 @@ def test(d, recordings, new):
 
 
 if __name__ == "__main__":
-    d, recordings, out = sys.argv[1:4]
-    if len(sys.argv) > 4:
+    d, recordings, out = sys.argv[2:5] if sys.argv[1] == "moods" else sys.argv[1:4]
+    if sys.argv[1] == "moods":
+        moods(whole(os.path.join(d, "encoder.onnx"), os.path.join(tempfile.mkdtemp(), "encoder.onnx")), recordings, os.path.join(out, "people.slim"))
+    elif len(sys.argv) > 4:
         test(d, recordings, out)
     else:
         os.makedirs(out, exist_ok=True)

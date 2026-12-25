@@ -104,7 +104,8 @@ def take(folder, approved, assets):
         for r in rows:
             if r[2] in names:
                 shutil.copy(os.path.join(folder, r[2] + ".ogg"), assets)
-                f.write("\t".join(r[:4]) + "\n")
+                # Its words as well: they stand under the face, and nobody opens the mouth for a hum.
+                f.write("\t".join(r[:5]) + "\n")
     print(len(names), "sounds in the app")
 
 

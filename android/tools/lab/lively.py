@@ -19,7 +19,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 RATE = 24000
-OVERLAP, GAP, SOFTLY, INTO, COVERS = .42, .08, .355, .04, .18
+OVERLAP, GAP, SOFTLY, INTO, COVERS, NEAR = .42, .08, .355, .04, .25, .45
 LEARNERS = ("olivia", "arjun")
 
 
@@ -49,6 +49,23 @@ def breaths(x, least=.14):
                 out.append((begun / RATE, i / RATE))
             begun, spoke = None, True
     return out
+
+
+def behind(found, pieces, after, seconds):
+    """As core/floor/Breaths.kt: the breath of the [after]th mark, by its number or by how much there was to say."""
+    if len(found) == len(pieces) - 1:
+        return found[after - 1]
+    n, quiet, spoken = [sum(c.isalnum() for c in p) for p in pieces], 0., []
+    for a, b in found:
+        spoken.append(a - quiet)
+        quiet += b - a
+    place = lambda k: (seconds - quiet) * sum(n[:k]) / sum(n)  # noqa: E731
+    if not found:
+        return None
+    i = min(range(len(found)), key=lambda j: abs(spoken[j] - place(after)))
+    off = abs(spoken[i] - place(after))
+    clear = all(j == i or abs(spoken[j] - place(after)) > off + .12 for j in range(len(found))) and all(k == after or abs(spoken[i] - place(k)) > off for k in range(1, len(pieces)))
+    return found[i] if off <= NEAR and clear else None
 
 
 class Mix:
@@ -83,13 +100,12 @@ def perform(play, speak, signs, laughs):
         m.put(x, at)
         words.append({"at": round(at, 2), "who": l["who"], "text": l["text"], "act": l.get("act")})
         if l.get("listener"):
-            b, mine = breaths(x), [s for w, s in signs if w == l["listener"]]
-            k = l["after"] - 1
-            if len(b) == len(l["pieces"]) - 1 and mine:
+            b, mine = behind(breaths(x), l["pieces"], l["after"], len(x) / RATE), [s for w, s in signs if w == l["listener"]]
+            if b and mine:
                 y = mine[n % len(mine)]
-                if len(y) / RATE <= b[k][1] - b[k][0] + COVERS:
-                    m.put(y * SOFTLY, at + b[k][0] + INTO)
-                    words.append({"at": round(at + b[k][0] + INTO, 2), "who": l["listener"], "text": "(mm-hmm)", "act": "LISTEN"})
+                if len(y) / RATE <= b[1] - b[0] + COVERS:
+                    m.put(y * SOFTLY, at + b[0] + INTO)
+                    words.append({"at": round(at + b[0] + INTO, 2), "who": l["listener"], "text": "(mm-hmm)", "act": "LISTEN"})
                     met += 1
                 else:
                     left += 1

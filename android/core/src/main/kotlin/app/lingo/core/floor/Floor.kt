@@ -155,9 +155,9 @@ data class Limits(
     val betweenSigns: Long = 8000,
     /** How many different sounds come before the same one may be heard again, and how many lines before two may begin alike. */
     val freshSounds: Int = 5, val freshOpenings: Int = 5,
-    val shortestSign: Int = 150, val longestSign: Int = 450,
-    /** How much of the next words a quiet sign may lie under. */
-    val mayCover: Int = 180,
+    val shortestSign: Int = 150, val longestSign: Int = 560,
+    /** How much of the next words a quiet sign may lie under: one word, and never one that matters, see [Gap.danger]. */
+    val mayCover: Int = 250,
     /** After so many lines of the others with something to say, it is the learner's turn. */
     val invitesAfter: Int = 2,
     /** How long a permission holds. */
@@ -174,7 +174,7 @@ data class Limits(
  *
  * What goes first: stop, the learner, what protects them, a promise, whoever was asked, what the scene needs, and last a sign.
  */
-class Floor(private val people: List<String>, wanted: Mode, private val child: Boolean = false, agreed: Boolean = false, private var can: Can = Can(), private val limits: Limits = Limits(), /** What was proposed and decided on this call. */ val ideas: Ledger = Ledger()) {
+class Floor(private val people: List<String>, wanted: Mode, private val child: Boolean = false, agreed: Boolean = false, private var can: Can = Can(), val limits: Limits = Limits(), /** What was proposed and decided on this call. */ val ideas: Ledger = Ledger()) {
     var mode: Mode = Mode.of(wanted, child, agreed)
         private set
 

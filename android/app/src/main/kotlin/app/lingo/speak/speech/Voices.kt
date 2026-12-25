@@ -11,6 +11,7 @@ import app.lingo.core.talk.Names
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Intent
 import app.lingo.core.voice.WordList
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
@@ -41,7 +42,7 @@ sealed interface Throat {
     val gain: Float
 
     /** An expressive American voice that started from a short public recording; [number] is its place in tools/lab/slim_pocket.py. */
-    data class Recording(val number: Int, override val gain: Float) : Throat
+    data class Recording(val number: Int, override val gain: Float, /** The same person in another mood: other recordings, by their place in that table. */ val moods: Map<Intent, Int> = emptyMap()) : Throat
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
@@ -150,12 +151,12 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     /**
      * Hands over sound as it is made, until [wanted] or [onChunk] say no.
      *
-     * @param said what to read; @param pace 1 is how people talk to each other
+     * @param said what to read; @param pace 1 is how people talk to each other; @param intent how it is meant, for whoever can show it
      */
     @Synchronized
-    fun speak(p: Person, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) = when (val t = throat(p)) {
+    fun speak(p: Person, said: String, pace: Float, wanted: () -> Boolean, intent: Intent = Intent.PLAIN, onChunk: (Chunk) -> Boolean) = when (val t = throat(p)) {
         is Throat.Speaker -> read(t, said, pace, wanted, onChunk)
-        is Throat.Recording -> act(t, said, pace, wanted, onChunk)
+        is Throat.Recording -> act(t, said, pace, intent, wanted, onChunk)
     }
 
     /**
@@ -173,10 +174,10 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     }
 
     /** The two that read letters. Their pace is their own: the player has to do what is left. */
-    private fun act(t: Throat.Recording, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
+    private fun act(t: Throat.Recording, said: String, pace: Float, intent: Intent, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val tts = pocket()
         // The table that took the place of the encoder only wants to know who speaks.
-        val who = GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
+        val who = GenerationConfig(referenceAudio = floatArrayOf((t.moods[intent] ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
         make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain), tts.sampleRate(), pace)) }
     }
 
@@ -275,7 +276,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
 
         /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
         fun ability(id: String): Ability = when (val t = throatOf(id)) {
-            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true)
+            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true, intents = t.moods.keys)
             is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES)
         }
 
@@ -285,7 +286,9 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording(0, 0.84f), "marcus" to Throat.Recording(1, 0.75f),
+            // Their moods are heard only by whoever turned on "Voz com emoção": nobody has listened to them yet (P3-08).
+            "grace" to Throat.Recording(0, 0.84f, mapOf(Intent.WELCOME to 2, Intent.PLEASED to 3, Intent.GLAD to 4, Intent.SURPRISED to 5)),
+            "marcus" to Throat.Recording(1, 0.75f, mapOf(Intent.WELCOME to 6, Intent.PLEASED to 7, Intent.GLAD to 8, Intent.SURPRISED to 9)),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

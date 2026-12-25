@@ -14,6 +14,7 @@ import app.lingo.core.people.People
 import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Learner
 import app.lingo.core.scenario.Scenario
+import app.lingo.core.scenario.Turn
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.GroupTalk
 import app.lingo.speak.PretendAmbience
@@ -74,6 +75,30 @@ class LivelyCallTest {
         assertEquals(Act.GIVE_TIME, q.answer("Hold on, let me think.", 1).all().single().act)
         assertTrue("and then the answer counts", "the small one" in q.answer("The small one on the corner.", 2).all().text())
         assertFalse(q.finished)
+    }
+
+    /** Cut after any answer, everybody says and remembers the same afterwards as if nothing had happened. */
+    @Test
+    fun whoeverIsCutOffFindsThemAsTheyWere() {
+        val answers = listOf("I would take the small one.", "Because it is cheaper.", "Hold on, let me think.", "No, that is fine.", "My sister could help.", "Next Monday.")
+        fun words(c: List<Cue>) = c.map { listOf(it.who?.id, it.text, it.act, it.join, it.murmur?.who?.id) }
+        for (cutAt in 1..5) for (seed in 1..3) {
+            val ideas = Ledger()
+            val whole = written(ideas, seed)
+            val before = arrayListOf(Turn(false, whole.open().text()))
+            for (i in 0 until cutAt) {
+                before += Turn(true, answers[i])
+                before += Turn(false, whole.answer(answers[i], i + 1).all().text())
+            }
+            val next = words(whole.answer(answers[cutAt], cutAt + 1).all())
+            val same = Ledger()
+            val again = written(same, seed)
+            assertNull(again.caughtUp(before))
+            assertEquals("cut after $cutAt, $seed", next, words(again.answer(answers[cutAt], cutAt + 1).all()))
+            assertEquals(ideas["pilot"]?.details, same["pilot"]?.details)
+            val waiting = written(Ledger(), seed).caughtUp(before + Turn(true, answers[cutAt]))
+            assertEquals("cut before an answer, $cutAt, $seed", next, words(waiting!!.all()))
+        }
     }
 
     /** In the middle of a call, without ending it: what was planned is gone, and the scene goes on as it was written. */

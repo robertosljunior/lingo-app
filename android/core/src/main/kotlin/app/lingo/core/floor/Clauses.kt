@@ -23,6 +23,9 @@ object Clauses {
         no.matches(low) || number.containsMatchIn(low) || low in date || low.removeSuffix("'s") in names || low in learning
     }
 
+    /** How much there is to say in each piece, for [Breaths]. */
+    fun letters(line: String): List<Int> = of(line).map { c -> c.text.count { it.isLetterOrDigit() } }
+
     /** [value] as it is written in the hole at [at]: a sentence begins with a capital, whatever was decided. */
     fun fitting(text: String, at: Int, value: String): String = if (text.substring(0, at).trimEnd().let { it.isEmpty() || it.last() in ".!?" }) value.replaceFirstChar { it.uppercase() } else value
 

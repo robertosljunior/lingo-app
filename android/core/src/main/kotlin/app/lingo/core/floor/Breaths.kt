@@ -1,16 +1,22 @@
 package app.lingo.core.floor
 
 import app.lingo.core.voice.Chunk
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * Finds where a voice really breathes inside a line, while the sound of it is still being made. A line of four [pieces] should have three
- * breaths: when the sound has more or fewer, words and sound do not agree, and nobody can say what comes after which.
+ * Finds where a voice really breathes inside a line, while the sound of it is still being made. A line of four pieces should have three
+ * breaths. When the sound has more or fewer, the length of the words says which one is meant: measured with the new voices, that is
+ * right to less than half a second in nine lines out of ten, and pauses of two marks are further apart than that. If it is not clear,
+ * nobody guesses.
  *
  * Fed by one thread and asked by another. All places are milliseconds of the line as it is played.
+ *
+ * @param letters how much there is to say in each piece of the line
  */
-class Breaths(private val pieces: Int, private val least: Int = LEAST) {
+class Breaths(private val letters: List<Int>, private val least: Int = LEAST) {
+    private val pieces = letters.size
     class Breath(val from: Int, val to: Int) {
         val lasts: Int get() = to - from
     }
@@ -53,9 +59,21 @@ class Breaths(private val pieces: Int, private val least: Int = LEAST) {
     fun behind(after: Int, whole: Boolean): Breath? = when {
         after !in 1 until pieces -> null
         found.size == pieces - 1 -> found[after - 1]
-        // A voice makes a little pause before a hard sound as well: the longest ones are those of the marks, if they stand out.
-        whole && found.size > pieces - 1 -> found.sortedByDescending { it.lasts }.let { s -> if (s[pieces - 2].lasts >= s[pieces - 1].lasts * STANDS_OUT) s.take(pieces - 1).sortedBy { it.from }[after - 1] else null }
+        whole && found.isNotEmpty() -> nearest(after)
         else -> null
+    }
+
+    /** The breath that comes when about as much was spoken as is written before the mark; null when it might be the one of another mark. */
+    private fun nearest(after: Int): Breath? {
+        var quiet = 0
+        // Only speaking counts: how long somebody rests at a mark has nothing to do with the length of the words.
+        val spoken = found.map { b -> b.from - quiet.also { quiet += b.lasts } }
+        val all = (if (quietFrom >= 0) quietFrom else at) - quiet
+        fun place(k: Int) = all * letters.take(k).sum() / letters.sum()
+        val i = spoken.indices.minByOrNull { abs(spoken[it] - place(after)) } ?: return null
+        val off = abs(spoken[i] - place(after))
+        val clear = spoken.indices.all { it == i || abs(spoken[it] - place(after)) > off + CLEARLY } && (1 until pieces).all { it == after || abs(spoken[i] - place(it)) > off }
+        return found[i].takeIf { off <= NEAR && clear }
     }
 
     companion object {
@@ -66,6 +84,11 @@ class Breaths(private val pieces: Int, private val least: Int = LEAST) {
 
         /** How fast it forgets how loud somebody was, for each 10 ms. */
         private const val FORGETS = 0.9985f
-        private const val STANDS_OUT = 1.35f
+
+        /** So far from where the letters say, in milliseconds. */
+        private const val NEAR = 450.0
+
+        /** And so much nearer than any other breath. */
+        private const val CLEARLY = 120.0
     }
 }

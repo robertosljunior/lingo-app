@@ -122,11 +122,14 @@ internal class DirectedPartner(private val inner: Partner, private val director:
     override fun silence(times: Int): Flow<Cue>? {
         if (off) return inner.silence(times)
         // The first time somebody offers help, in the way of this scene; after that the scene knows what to do.
-        val offered = director.quiet(times * PATIENCE, Quiet.Because.LEARNER, PATIENCE)
+        val offered = director.quiet(times * PATIENCE, if (mute) Quiet.Because.PHONE else Quiet.Because.LEARNER, PATIENCE)
         if (offered != null && times == 1) return offered.asFlow()
         // A kind word is no moment for a new question: the old one still stands.
         return inner.silence(times)?.let { directed(it, more = times > 1) }
     }
+
+    /** It is the microphone that is silent, and not the learner. */
+    @Volatile var mute = false
 
     /** What the learner said, and how sure the ear was: known before [answer] is asked for. */
     var certainty = 1.0

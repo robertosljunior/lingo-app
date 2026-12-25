@@ -11,7 +11,7 @@ import kotlin.random.Random
  * What somebody may do in a pause of a line that another person says: after its [after]th piece, and only if the sound has a pause
  * there. Without a [clip] it is a nod.
  */
-data class Murmur(val after: Int, val who: Person, val clip: String? = null, val lasts: Int = 0, val strength: Float = 0.3f)
+data class Murmur(val after: Int, val who: Person, val clip: String? = null, val lasts: Int = 0, val strength: Float = 0.3f, /** So many milliseconds of the next words may lie under it. */ val covers: Int = 0)
 
 /**
  * Stands between whoever writes the lines of a group (a scene, the language model) and the stage, and makes a talk of them: somebody
@@ -182,14 +182,18 @@ class Director(
         val clauses = Clauses.of(c.text)
         var murmur: Murmur? = null
         var at = now
+        // People nod at the end of a sentence more than at a comma: so they did in 88 meetings (P3-15), and there is more room for it.
+        val places = if (murmurs && c.act == null) (0 until clauses.lastIndex).filter { listening(clauses, it) && !Clauses.danger(clauses[it].next, names, learning) } else emptyList()
+        val place = places.firstOrNull { clauses[it].mark in ENDS } ?: places.firstOrNull()
         clauses.forEachIndexed { i, clause ->
             at += Clauses.lasts(clause.text, pace)
             if (i < clauses.lastIndex) {
-                if (murmur == null && murmurs && c.act == null && listening(clauses, i)) {
-                    val m = floor.on(Gap(at, PAUSE, sure = true, danger = Clauses.danger(clause.next, names, learning)), repartee.signs(who.id)).first()
-                    if (m.act == Act.LISTEN) murmur = people.firstOrNull { it.id == m.who }?.let { Murmur(i + 1, it, m.wish.clip, m.wish.lasts, m.wish.strength) }
+                val pause = if (clause.mark in ENDS) LONG_PAUSE else PAUSE
+                if (i == place) {
+                    val m = floor.on(Gap(at, pause, sure = true, danger = false), repartee.signs(who.id)).first()
+                    if (m.act == Act.LISTEN) murmur = people.firstOrNull { it.id == m.who }?.let { Murmur(i + 1, it, m.wish.clip, m.wish.lasts, m.wish.strength, if (can.overlap) floor.limits.mayCover else 0) }
                 }
-                at += PAUSE
+                at += pause
             }
         }
         now = at
@@ -228,8 +232,10 @@ class Director(
     }
 
     private companion object {
-        /** A comma or a full stop inside a line, as the voices make it, in milliseconds. */
-        const val PAUSE = 260
+        /** A comma and a full stop inside a line, as the voices make them, in milliseconds: the middle of 55 that were measured. */
+        const val PAUSE = 320
+        const val LONG_PAUSE = 610
+        const val ENDS = ".!?…"
 
         /** So many disputes in a call, and so many turns between two of them. */
         const val CLASHES = 3

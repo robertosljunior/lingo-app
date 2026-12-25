@@ -14,15 +14,15 @@ import kotlinx.coroutines.withContext
  * person (tools/lab/acted.py). Only what people have listened to and found right is in the list; who has none nods.
  */
 class Murmurs(private val context: Context, private val sounds: Sounds) : Quietly {
-    private val all: Map<String, List<Sound>> by lazy {
-        runCatching { context.assets.open("murmurs/list.tsv").bufferedReader().readLines() }.getOrDefault(emptyList()).filter { it.isNotBlank() }.map { it.split('\t') }
-            .map { (who, act, name, lasts) -> Sound(who, Act.valueOf(act), name, lasts.toInt()) }.groupBy { it.who }
-    }
-    private val kept = ConcurrentHashMap<String, FloatArray>()
+    /** Who, what it does, its file, how long it lasts, its words. */
+    private val rows: List<List<String>> by lazy { runCatching { context.assets.open("murmurs/list.tsv").bufferedReader().readLines() }.getOrDefault(emptyList()).filter { it.isNotBlank() }.map { it.split('\t') } }
+    private val all: Map<String, List<Sound>> by lazy { rows.map { (who, act, name, lasts) -> Sound(who, Act.valueOf(act), name, lasts.toInt()) }.groupBy { it.who } }
+    private val words: Map<String, String> by lazy { rows.associate { it[2] to it.getOrElse(4) { "" } } }
+    private val kept = ConcurrentHashMap<String, Small>()
 
     fun of(people: List<Person>): List<Sound> = people.flatMap { all[it.id].orEmpty() }
 
-    override suspend fun sound(name: String): FloatArray? = kept[name] ?: withContext(Dispatchers.IO) {
-        sounds.read("murmurs/$name.ogg")?.let { s -> FloatArray(s.size) { s[it] / 32768f } }?.also { kept[name] = it }
+    override suspend fun sound(name: String): Small? = kept[name] ?: withContext(Dispatchers.IO) {
+        sounds.read("murmurs/$name.ogg")?.let { s -> Small(FloatArray(s.size) { s[it] / 32768f }, words[name].orEmpty()) }?.also { kept[name] = it }
     }
 }

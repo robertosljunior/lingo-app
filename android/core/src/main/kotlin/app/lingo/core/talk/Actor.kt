@@ -59,7 +59,7 @@ class Actor(seed: Int, session: Int = 0) {
     private val often = 0.8f + r.nextFloat() * 0.5f
     private val lid = 0.88f + r.nextFloat() * 0.3f
 
-    private class Told(val mood: Mood? = null, val nod: Boolean = false, val feel: Intent? = null)
+    private class Told(val mood: Mood? = null, val nod: Boolean = false, val feel: Intent? = null, val glance: Pair<Float, Float>? = null)
 
     private val told = java.util.concurrent.ConcurrentLinkedQueue<Told>()
 
@@ -100,6 +100,11 @@ class Actor(seed: Int, session: Int = 0) {
         told += Told(nod = true)
     }
 
+    /** Looks for a moment at somebody else on the screen, as one does who asks them to wait or gives them the floor. @param y up when positive */
+    fun glance(x: Float, y: Float) {
+        told += Told(glance = x to y)
+    }
+
     /** How the next lines are meant; the face shows a little of it. */
     fun feel(i: Intent) {
         told += Told(feel = i)
@@ -110,6 +115,10 @@ class Actor(seed: Int, session: Int = 0) {
         if (t.nod && time - nodAt > NOD) {
             nodAt = time
             nodSize = 0.62f
+        }
+        t.glance?.let {
+            gazeTo = it
+            nextGlance = time + 0.9f + r.nextFloat() * 0.6f
         }
         val to = t.mood ?: return
         // What people do themselves begins and ends at once. To what others do everybody reacts in a time of their own: three who hear
@@ -238,6 +247,7 @@ class Actor(seed: Int, session: Int = 0) {
         val LOOKS = mapOf(
             Intent.PLAIN to Look(), Intent.WELCOME to Look(smile = 0.26f, brow = 0.14f), Intent.CURIOUS to Look(smile = 0.05f, brow = 0.26f, tilt = 0.24f),
             Intent.SURPRISED to Look(smile = 0.04f, brow = 0.55f, pitch = -0.14f), Intent.SUPPORT to Look(smile = 0.1f, brow = 0.1f, tilt = 0.18f, lively = 0.8f), Intent.PLEASED to Look(smile = 0.3f, brow = 0.05f),
+            Intent.GLAD to Look(smile = 0.36f, brow = 0.16f, lively = 1.2f),
             Intent.SERIOUS to Look(smile = -0.32f, brow = -0.14f, lively = 0.85f), Intent.CLEAR to Look(brow = 0.08f, lively = 1.1f), Intent.TELLING to Look(smile = 0.05f, brow = 0.05f, lively = 1.2f),
         )
     }

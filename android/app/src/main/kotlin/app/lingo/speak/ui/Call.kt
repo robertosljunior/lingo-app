@@ -131,6 +131,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.lingo.core.floor.Mode
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Scenario
@@ -339,7 +340,7 @@ private fun LiveCall(p: Profile, json: String, before: Long, onReport: (Long) ->
                 hangUp = { session.end(); if (v.turns == 0) onLeave() }, leave = onLeave, write = { on -> goalsOpen = false; session.write(on) }, type = { typed = it }, send = { session.send(typed); typed = "" },
                 sound = { tuning = !tuning }, captions = { switched = !captions }, goals = { goalsOpen = it },
                 camera = { if (camera) showMe(false) else if (mayUseCamera(context)) showMe(true) else askCamera.launch(Manifest.permission.CAMERA) },
-                word = { w, c -> word = w; wordIn = c.text; wordBy = c.who; session.pause() },
+                word = { w, c -> word = w; wordIn = c.text; wordBy = c.who; session.pause() }, plain = session::plain,
             ),
         ) { m -> Faces(session, m) } }
         word?.let { w ->
@@ -374,6 +375,8 @@ internal class CallHands(
     val write: (Boolean) -> Unit = {}, val type: (String) -> Unit = {}, val send: () -> Unit = {}, val sound: () -> Unit = {}, val captions: () -> Unit = {}, val goals: (Boolean) -> Unit = {}, val camera: () -> Unit = {},
     /** A word was touched, in what somebody said. */
     val word: (String, Caption) -> Unit = { _, _ -> },
+    /** The others stop answering each other, and follow the scene as it is written. */
+    val plain: () -> Unit = {},
 )
 
 /**
@@ -416,7 +419,7 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
                 Column(Modifier.weight(1f)) {
                     Text(names, style = T.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val place = if (group) s.soundsLike.title else cast.first().city
-                    Text((if (ringing) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(look.seconds / 60, look.seconds % 60, if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (ringing) (if (group) "Ligação em grupo" else "${cast.first().accent.dialCode} · $place") else "%d:%02d · %s".format(look.seconds / 60, look.seconds % 60, if (v.lively == Mode.PRESSURE) "simulação sob pressão" else if (group) v.manner?.title ?: place else place)), style = T.label, color = Color(0xCCFFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // The faces of a group begin right below: there is no room for a third line.
                     if (!group) v.manner?.let { Text(it.title, style = T.small, color = Color(0xB3FFFFFF), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
@@ -441,6 +444,8 @@ internal fun CallPage(s: Scenario, p: Profile, v: CallView, hearing: StateFlow<H
                         }
                     }
                 }
+                // The way out of a talk that is too much, in one touch and at any moment.
+                if (talking && v.lively != null && !look.goalsOpen) Chip("Modo normal", Icons.Close, tight, hands.plain, "Voltar ao modo normal da conversa")
                 if (look.camera && cast.size < 3) SelfView(Modifier.size(96.dp, 128.dp).clip(RoundedCornerShape(18.dp)))
             }
             // What is said takes the room that is left; the controls below never move or shrink.

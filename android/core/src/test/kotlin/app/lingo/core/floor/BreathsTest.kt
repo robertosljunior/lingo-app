@@ -19,7 +19,7 @@ class BreathsTest {
 
     @Test
     fun breathsAreFoundWhereTheyAre() {
-        val b = Breaths(3).hears(line(900, 300, 700, 240, 800))
+        val b = Breaths(listOf(9, 7, 8)).hears(line(900, 300, 700, 240, 800))
         val first = b.behind(1, whole = true)!!
         val second = b.behind(2, whole = true)!!
         assertTrue("${first.from} ${first.to}", abs(first.from - 900) < 60 && abs(first.to - 1200) < 60)
@@ -29,20 +29,26 @@ class BreathsTest {
 
     @Test
     fun aShortClosingIsNoBreath() {
-        val b = Breaths(2).hears(line(500, 90, 500, 280, 600))
+        val b = Breaths(listOf(11, 6)).hears(line(500, 90, 500, 280, 600))
         assertTrue(abs(b.behind(1, whole = true)!!.from - 1090) < 60)
     }
 
+    /** A voice runs over a comma, or stops where there is none. How much there was to say tells which pause is which. */
     @Test
-    fun soundAndWordsThatDoNotAgreeSayNothing() {
-        assertNull("the voice ran over the comma", Breaths(3).hears(line(900, 300, 1500)).behind(1, whole = true))
-        assertNull("two breaths alike, and one mark", Breaths(2).hears(line(600, 200, 600, 210, 600)).behind(1, whole = true))
-        assertTrue("one of them stands out", abs(Breaths(2).hears(line(600, 160, 600, 330, 600)).behind(1, whole = true)!!.from - 1360) < 60)
+    fun theLengthOfTheWordsTellsWhichPauseItIs() {
+        val over = Breaths(listOf(9, 7, 8)).hears(line(900, 300, 1500))
+        assertTrue("the pause of the first mark", abs(over.behind(1, whole = true)!!.from - 900) < 60)
+        assertNull("there was none at the second", over.behind(2, whole = true))
+        val more = listOf(line(600, 200, 600, 210, 600), line(600, 160, 600, 330, 600))
+        assertTrue("the first of two", abs(Breaths(listOf(6, 12)).hears(more[0]).behind(1, whole = true)!!.from - 600) < 60)
+        assertTrue("the second of two", abs(Breaths(listOf(12, 6)).hears(more[1]).behind(1, whole = true)!!.from - 1360) < 60)
+        assertNull("in the middle of both nobody guesses", Breaths(listOf(9, 9)).hears(more[0]).behind(1, whole = true))
+        assertNull("far from any of them", Breaths(listOf(2, 30)).hears(line(1500, 300, 1700, 300, 100)).behind(1, whole = true))
     }
 
     @Test
     fun beforeAllOfItIsThereNobodyGuesses() {
-        val b = Breaths(3).hears(line(900, 300, 700))
+        val b = Breaths(listOf(9, 7, 8)).hears(line(900, 300, 700))
         assertNull(b.behind(1, whole = false))
         b.hears(line(0, 240, 800))
         assertEquals("both are known now", true, b.behind(1, whole = false) != null && b.behind(2, whole = false) != null)
@@ -50,13 +56,13 @@ class BreathsTest {
 
     @Test
     fun whatThePlayerDrawsOutIsLongerForTheEar() {
-        val b = Breaths(2).hears(line(900, 300, 700), stretch = 0.8f)
+        val b = Breaths(listOf(9, 7)).hears(line(900, 300, 700), stretch = 0.8f)
         assertTrue("${b.behind(1, true)!!.from}", abs(b.behind(1, true)!!.from - 1125) < 80)
     }
 
     @Test
     fun silenceBeforeTheFirstWordIsNone() {
-        assertTrue(abs(Breaths(2).hears(line(0, 400, 800, 260, 700)).behind(1, true)!!.from - 1200) < 60)
+        assertTrue(abs(Breaths(listOf(8, 7)).hears(line(0, 400, 800, 260, 700)).behind(1, true)!!.from - 1200) < 60)
     }
 
     @Test
