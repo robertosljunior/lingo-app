@@ -76,7 +76,7 @@ class GoingOnTest {
             for (cutAt in 1..3) {
                 val whole = make()
                 val before = ArrayList<Turn>()
-                before += Turn(false, words(whole.begin().toList()).joinToString("\n"))
+                before += Turn(false, words(whole.open()).joinToString("\n"))
                 for (i in 0 until cutAt) {
                     before += Turn(true, answers[i])
                     before += Turn(false, words(whole.answer(answers[i], i + 1).toList()).joinToString("\n"))

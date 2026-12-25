@@ -49,12 +49,9 @@ internal const val VERY_LONG_CALL = 24
 internal interface Partner {
     fun open(): List<Cue>
 
-    /** The first words of this call; for one that goes on, see [GoingOn]. */
-    fun begin(): Flow<Cue> = open().asFlow()
-
     /**
      * Brings the scene to where it was when the line was cut, without a sound: what had been answered is answered once more. Returns what
-     * the others were about to say to the last of it; null when they had said it already.
+     * the others were about to say to the last of it; null when they had said it already. See [GoingOn].
      */
     fun caughtUp(before: List<Turn>): Flow<Cue>? {
         open()

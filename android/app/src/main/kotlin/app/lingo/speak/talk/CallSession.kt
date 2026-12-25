@@ -211,6 +211,9 @@ class CallSession(
     /** More time was asked for in this very silence. */
     @Volatile private var granted = false
 
+    /** The first words of a call that goes on; null for a new one. */
+    private var back: Flow<Cue>? = null
+
     /** What a written scene leaves to chance is the same as long as it is the same call. */
     private var luck: Random = Random.Default
 
@@ -423,7 +426,7 @@ class CallSession(
             minded = false
             partner = if (scenario.isGroup) withContext(Dispatchers.Default) { group() } else GuidedPartner(scenario, who.name, scene, engines.knowledge.meaning, luck)
         }
-        if (said.isNotEmpty()) partner = GoingOn(partner!!, turns.toList(), people, who.name)
+        if (said.isNotEmpty()) back = GoingOn.words(partner!!, turns.toList(), people, who.name)
         view.update { it.copy(manner = if (minded) Manner.FREE else if (gasped || engines.hasMind && !roomy) Manner.NO_ROOM else if (roomy) Manner.FAILED else if (engines.mindResting) Manner.RESTING else Manner.GUIDED) }
         delay((RING_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
     }
@@ -477,7 +480,7 @@ class CallSession(
         val p = partner!!
         if (away) hold() else ambience.start(scenario.soundsLike, noise)
         stage.greeting = true
-        speak(p.begin(), slow = false, moment = Moment(opening = true))
+        speak(back ?: p.open().asFlow(), slow = false, moment = Moment(opening = true))
         stage.greeting = false
         // Prepared while the learner gives the first answer, when nobody else needs the voice.
         if (minded) scope.launch(Dispatchers.Default) { (fillers + aloud).forEach { f -> runCatching { engines.say(line(people.first(), f, everyday)) { !hangUp } } } }
