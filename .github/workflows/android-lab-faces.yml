@@ -49,7 +49,7 @@ jobs:
       - name: The acting, by the code of the app
         run: |
           (cd android && ./gradlew :core:bench --console=plain -q)
-          for d in scene/*/; do w=$(basename "$d"); java -cp "android/core/build/bench/*" app.lingo.core.bench.FaceBench "scene/$w/$w.tsv" "$w" 30 0 "scene/$w/$w.poses"; done
+          for d in scene/*/; do w=$(basename "$d"); java -cp "android/core/build/bench/*" app.lingo.core.bench.FaceBench "scene/$w/$w.tsv" "$w" 30 0 "scene/$w/$w.poses" android/app/src/main/assets; done
       - name: The drawing
         run: |
           FILM=1 python android/tools/lab/avatars/watch.py look android/app/src/main/assets/people scene sheets | tee sheets.txt

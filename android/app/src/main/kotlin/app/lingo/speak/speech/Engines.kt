@@ -24,8 +24,11 @@ import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
+import app.lingo.core.talk.Follower
 import app.lingo.core.talk.Meaning
 import app.lingo.core.talk.Names
+import app.lingo.core.talk.SoundShapes
+import app.lingo.core.talk.Spoken
 import app.lingo.core.talk.TurnRule
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Engine
@@ -91,6 +94,12 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
 
     /** Null while the rule did not pass its exam (tools/lab/turns.py): then only the silence is counted. */
     val turns: TurnRule? by lazy { runCatching { TurnRule(text("turns.json")) }.getOrNull() }
+
+    /** How the sounds of English lie in the voices of the app, for the lips that say them: tools/lab/voice_lips.py. */
+    private val lips: SoundShapes? by lazy { runCatching { SoundShapes.parse(text("lips.tsv")) }.onFailure { BlackBox.note("lips.tsv", it) }.getOrNull() }
+
+    /** The sounds of a line, for the lips of whoever says it. */
+    fun spoken(text: String): Spoken = Spoken(lips, Follower.sounds(text, lexicon) { w -> connected.melted[w] ?: Names.read(w) })
 
     /** Null until the limits of [Habits] are measured with it. */
     val ear: SoundEar? by lazy { runCatching { open("ear.onnx").use { SoundEar(it.readBytes()) } }.getOrNull() }
@@ -185,7 +194,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
 
     /** Everything that is said goes through here. */
-    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } }, sounds = knowledge::spoken)
 
     /**
      * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise

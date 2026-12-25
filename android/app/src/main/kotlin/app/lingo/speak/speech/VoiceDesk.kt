@@ -3,6 +3,7 @@ package app.lingo.speak.speech
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.talk.Names
+import app.lingo.core.talk.Spoken
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Choice
 import app.lingo.core.voice.Chunk
@@ -47,11 +48,12 @@ interface Studio : Maker {
  * @param installed whether the files of a kind are whole and here
  * @param others kinds of voices that bring everything they need with them
  * @param spell how the words of a learner's name are written for a voice that reads letters
+ * @param sounds what the lips of a face need to know of a text, see [Chunk.says]
  * @param patience how long a voice that somebody asked for may take to its first sound, in milliseconds
  */
 class VoiceDesk(
     private val voices: Slot<Voices>, private val phonons: Slot<Phonons>, private val wishes: (owner: Long) -> List<Engine>, private val installed: (Engine) -> Boolean, private val others: Map<Engine, Studio> = emptyMap(), private val kept: Kept = Kept(),
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val spell: (name: String) -> Map<String, String> = { emptyMap() }, patience: Long = 6000,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }, private val spell: (name: String) -> Map<String, String> = { emptyMap() }, private val sounds: (text: String) -> Spoken = { Spoken.UNKNOWN }, patience: Long = 6000,
 ) {
     /** Failures of each kind since the app was opened, and how many lines in a row took longer to make than to hear. */
     private val falls = ConcurrentHashMap<Engine, Int>()
@@ -146,7 +148,10 @@ class VoiceDesk(
     suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said {
         val who = choose(line).ability
         cold = who.engine.takeIf(::sleeps)
-        val start = HeadStart((if (who.streams) usually(who.engine) else null) ?: 0f, HeadStart.seconds(line.text, line.pace), onChunk)
+        var begins = true
+        val start = HeadStart((if (who.streams) usually(who.engine) else null) ?: 0f, HeadStart.seconds(line.text, line.pace)) { c ->
+            onChunk(if (!begins) c else c.saying(sounds(Kept.said(line, c.by?.let { facts.ability(it.engine, line.person) } ?: who))).also { begins = false })
+        }
         val said = speaking.say(line, start::take)
         start.rest()
         if (start.needed > 0 && !said.kept) BlackBox.note("a voz esperou por %.1f s de som antes de começar".format(java.util.Locale.ROOT, start.needed))

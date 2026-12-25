@@ -14,8 +14,10 @@ class LipTrack(private val hop: Int) {
     /** When the sound was last seen to go on, in nanoseconds. */
     private var going = Long.MIN_VALUE
 
+    /** @param again so many at the head of [m] take the place of the last ones: they look otherwise by what was heard since */
     @Synchronized
-    fun add(m: List<Mouth>) {
+    fun add(m: List<Mouth>, again: Int = 0) {
+        mouths.subList(mouths.size - again, mouths.size).clear()
         mouths += m
     }
 

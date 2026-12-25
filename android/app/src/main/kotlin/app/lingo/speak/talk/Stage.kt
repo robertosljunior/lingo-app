@@ -269,7 +269,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         onLine(t.cue)
                     }
                     t.time?.give(chunk)
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm) }) return@each false
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm, chunk.says) }) return@each false
                 }
                 true
             }

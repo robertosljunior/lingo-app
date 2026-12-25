@@ -34,12 +34,12 @@ class Lips(val rate: Int, val pace: Float = 1f, ways: Ways = Ways(), output: Int
         queued += samples
     }
 
-    /** What the player has just got. It is heard a little later, and until then the lips know what to do. */
-    fun read(pcm: FloatArray) = track.add(reader.feed(pcm))
+    /** What the player has just got. It is heard a little later, and until then the lips know what to do. @param says what is said from here on, when a line begins */
+    fun read(pcm: FloatArray, says: Spoken? = null) = reader.feed(pcm, says).let { track.add(it, reader.again) }
 
     /** Nothing else will come. */
     fun finish() {
-        track.add(reader.finish())
+        reader.finish().let { track.add(it, reader.again) }
         all = true
     }
 

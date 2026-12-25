@@ -13,6 +13,7 @@ import app.lingo.core.talk.Loudspeaker
 import app.lingo.core.talk.Mouth
 import app.lingo.core.talk.Player
 import app.lingo.core.talk.SpeakingUp
+import app.lingo.core.talk.Spoken
 import app.lingo.core.talk.Spread
 import app.lingo.core.talk.Stamp
 import app.lingo.core.talk.TurnDetector
@@ -225,8 +226,8 @@ class Speaker : Loudspeaker {
     /** Seconds already queued and not taken by the player yet. */
     fun left(): Float = playing?.takeIf { it.track === track }?.let { (it.lips.queued - it.taken).coerceAtLeast(0) / (it.lips.rate * it.lips.pace) } ?: 0f
 
-    /** Queues audio; waits while the buffer is full. Returns false when playback was closed. */
-    fun write(pcm: FloatArray): Boolean {
+    /** Queues audio; waits while the buffer is full. Returns false when playback was closed. @param says see [Chunk.says] */
+    fun write(pcm: FloatArray, says: Spoken? = null): Boolean {
         val t = track ?: return false
         val p = playing ?: return false
         p.lips.queue(pcm.size)
@@ -239,7 +240,7 @@ class Speaker : Loudspeaker {
             }
             if (n <= 0) return false
             // The sound first: the lips have time until it is heard.
-            p.lips.read(if (n == pcm.size) pcm else pcm.copyOfRange(o, o + n))
+            p.lips.read(if (n == pcm.size) pcm else pcm.copyOfRange(o, o + n), says.takeIf { o == 0 })
             o += n
             written += n
         }
