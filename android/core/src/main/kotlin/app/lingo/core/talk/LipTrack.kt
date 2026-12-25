@@ -50,6 +50,8 @@ class PlayClock(private val rate: Int, private val pace: Float = 1f) {
     /** The system says that sample [f] was heard at [nanos]. */
     @Synchronized
     fun told(f: Double, nanos: Long) {
+        // An answer from before the last pause says nothing about what came after it, unless it is about what came after it.
+        if (since != Long.MIN_VALUE && nanos <= since && f <= frames) return
         frames = f
         since = nanos
     }
@@ -59,6 +61,11 @@ class PlayClock(private val rate: Int, private val pace: Float = 1f) {
     fun at(nanos: Long, end: Long): Double {
         if (since == Long.MIN_VALUE) return 0.0
         val now = frames + (nanos - since) * 1e-9 * rate * pace
+        if (now >= end) {
+            // Everything was heard. The clock waits here for the next sentence: running on, it would be ahead of it by the whole pause.
+            frames = end.toDouble()
+            since = nanos
+        }
         heard = max(heard, min(now, end.toDouble()))
         return heard
     }

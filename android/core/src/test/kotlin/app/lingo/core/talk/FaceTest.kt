@@ -195,6 +195,25 @@ class FaceTest {
         }
         assertTrue("$worst samples", worst < 24)
         assertEquals("never ahead of what was handed over", 48_000.0, c.at(9_000_000_000L, 48_000), 0.0)
+        // "Let me think." Three seconds of silence, and then the answer: the lips begin with it, and not three seconds into it.
+        val p = PlayClock(24_000)
+        p.told(0.0, 0)
+        for (ms in 0..4000 step 33) p.at(ms * 1_000_000L, 24_000)
+        for (ms in 4000..4500 step 33) {
+            val now = p.at(ms * 1_000_000L, 24_000 + 48_000)
+            assertTrue("$now at $ms ms", now - 24_000 <= (ms - 4000 + 40) * 24.0)
+        }
+        p.told(24_000 + 400 * 24.0, 4_500_000_000)
+        assertEquals("the system says where the sound is", 24_000 + 400 * 24.0, p.at(4_500_000_000, 72_000), 110 * 24.0)
+        val q = PlayClock(24_000)
+        q.told(0.0, 0)
+        for (ms in 0..3000 step 33) q.at(ms * 1_000_000L, 24_000)
+        q.told(24_000.0, 1_200_000_000)
+        assertEquals("an answer from before the pause is of no use now", 24_000.0, q.at(3_010_000_000, 72_000), 45 * 24.0)
+        // The first answer after it is a little older than the last picture: it counts, and tells how much later the loudspeaker is.
+        for (ms in 3020..3300 step 33) q.at(ms * 1_000_000L, 72_000)
+        q.told(24_000 + 300 * 24.0, 3_700_000_000)
+        assertEquals(24_000 + 400 * 24.0, q.at(3_800_000_000, 72_000), 240.0)
         // An answer that is a little behind does not turn the lips back.
         val d = PlayClock(24_000, 0.8f)
         d.told(2400.0, 0)
