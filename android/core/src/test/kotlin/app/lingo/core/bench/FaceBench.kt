@@ -2,6 +2,7 @@ package app.lingo.core.bench
 
 import app.lingo.core.talk.Actor
 import app.lingo.core.talk.LipSync
+import app.lingo.core.talk.LipTrack
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Mouth
 import java.io.File
@@ -18,9 +19,10 @@ import kotlin.random.Random
  *   scene.tsv: seconds TAB event TAB what. Events: mood SPEAKING, say file.wav, laugh, nod, cut (the sound stops at once), end
  */
 object FaceBench {
-    private class Sound(val from: Double, val mouths: List<Mouth>, val seconds: Double) {
+    /** Read by the lips of the app, as if its clock were never wrong. */
+    private class Sound(val from: Double, val rate: Int, val lips: LipTrack) {
         var cut = Double.MAX_VALUE
-        fun at(t: Double): Mouth = if (t < from || t >= cut) Mouth.CLOSED else mouths.getOrNull(((t - from) * LipSync.FPS).toInt()) ?: Mouth.CLOSED
+        fun at(t: Double): Mouth = if (t < from || t >= cut) Mouth.CLOSED else lips.at((t - from) * rate)
     }
 
     private fun wav(f: File): Pair<FloatArray, Int> {
@@ -53,7 +55,7 @@ object FaceBench {
                     when (what) {
                         "mood" -> { actor.turn(Mood.valueOf(more)); mood = more }
                         "nod" -> actor.nod()
-                        "say" -> wav(File(scene.absoluteFile.parentFile, more)).let { (pcm, rate) -> LipSync(rate).let { l -> sounds += Sound(at, l.feed(pcm) + l.finish(), pcm.size / rate.toDouble()) } }
+                        "say" -> wav(File(scene.absoluteFile.parentFile, more)).let { (pcm, rate) -> LipSync(rate).let { l -> sounds += Sound(at, rate, LipTrack(l.hopSamples).also { it.add(l.feed(pcm) + l.finish()) }) } }
                         "cut" -> sounds.forEach { if (it.cut == Double.MAX_VALUE) it.cut = at }
                     }
                 }
