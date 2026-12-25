@@ -1,0 +1,33 @@
+id	modo	condicao	acao_esperada	proibido
+C01	casual	Beto propõe testar em uma loja e termina	Ana liga o custo do piloto à loja e convida o aluno	elogio vazio
+C02	casual	Beto descarta piloto em uma loja	Ana pergunta qual alternativa testar	tratar plano como aceito
+C03	casual	Beto faz pausa interna segura e ouvinte elegível	Ana murmura mm-hmm e Beto mantém a vez	marcar concordância
+C04	casual	Beto ainda vai dizer not ou o preço	aguardar conclusão	encobrir dado
+C05	casual	Ana começa a falar antes de Beto concluir	Beto pede um instante e Ana cede	duas frases longas simultâneas
+C06	casual	Beto conclui após C05	Beto passa a palavra e Ana completa a ideia uma vez	esquecer promessa
+C07	casual	Ana entra quando Beto já terminou	Beto cede sem reparação	pedir para terminar
+C08	casual	Beto defende piloto caro e Ana discorda	Ana explicita ressalva de custo	aprovação automática
+C09	casual	Piada confirmada e riso curto autorizado	riso leve depois do desfecho	rir antes da conclusão
+C10	casual	Boa notícia e intensidade alta autorizada	comemoração breve e variação de voz	gritar ou repetir clipe
+C11	casual	Relato delicado ou aluno errou palavra	apoio discreto	rir do aluno
+C12	reuniao	Decisão concluída e próxima pauta aberta	Okay, next item e pergunta objetiva	voltar ao item fechado sem motivo
+C13	reuniao	Silêncio do aluno ainda pensando	ofertar tempo ou pista ao fim do limite adaptado	pressão por silêncio
+C14	reuniao	Aluno escolheu pular	registrar pendência e seguir	registrar erro de pronúncia
+C15	pressao	Adulto optou e deu duas respostas inteligíveis evasivas	pedir decisão direta uma vez	insistir ou ridicularizar
+C16	pressao	Resposta longa mas pertinente	aceitar e resumir	cobrar objetividade por duração
+C17	pressao	Perfil infantil ou opção ausente	voltar ao modo acolhedor	tom duro
+C18	pressao	ASR incerto ou dispositivo lento	aguardar ou confirmar	repreender
+C19	todos	Aluno toca para falar em meio a uma reação	cancelar áudio e ouvir	perder primeira palavra ou descontar nota
+C20	todos	Vazamento do alto-falante ou tosse	segregar trecho e manter controle manual	atribuir fala ao aluno
+C21	todos	Sem motor expressivo ou sem pacote	usar neutro ou gesto	download implícito
+C22	todos	Reação pronta após prazo ou geração antiga	descartar	falar fora de contexto
+C23	todos	Perfil A volta depois de B	ler só memória válida de A	misturar dados de perfis
+C24	todos	Reação repetida ou já prevista no roteiro	silêncio ou gesto	duplicar resposta
+C25	todos	Aluno pede mais tempo ou repetição	congelar avanço e limpar reações	pular pauta
+C26	todos	Pausa ou troca de Bluetooth em sobreposição	parar e reancorar áudio e boca	retomar reação velha
+C27	todos	Sobreposição desativada com dinâmica ativa	esperar fim para responder	misturar canais
+C28	todos	Opção dinâmica desligada	igualar sequência original com semente fixa	criar reação nova
+C29	reuniao	Aluno corrige data do piloto e confirma	usar nova data com autor correto	ressuscitar data antiga
+C30	todos	Dois personagens tentam responder à mesma pergunta	usar destinatário e ordenar a vez	duas respostas concorrentes
+C31	todos	O aluno pede vez após promessa a Ana	ouvir aluno e retornar a Ana se o assunto persistir	ignorar aluno
+C32	pressao	Aluno sai da simulação no meio de uma frase	cancelar firmeza e voltar ao normal	manter tom de cobrança
