@@ -19,8 +19,8 @@ env:
   LAB: android/tools/lab
   # Where the head was taught, with which tools, and with which code of the app the recordings were heard: the judge before P1-05.
   FOUND: "51770462481"
-  TOOLS: 438b615
-  APP: 8dfcef6
+  TOOLS: 438b61599b3b4fc20224745a3f257109c39cfe9a
+  APP: 8dfcef657657a54cb57867f238de20955400c9e4
   # A run that has fetched the recordings today: the volunteers who give them away are not asked twice.
   FETCHED: "51768229948"
 
