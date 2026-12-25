@@ -30,6 +30,10 @@ RESERVED = os.path.join(HERE, "data", "reserved.txt.gz")
 with open(os.path.join(HERE, "data", "libritts_readers.txt"), encoding="utf8") as _f:
     READERS = _f.read().split()
 
+# The reader behind each voice of Piper en_GB vctk, from the file that comes with it (en_GB-vctk-medium.onnx.json).
+with open(os.path.join(HERE, "data", "vctk_voices.txt"), encoding="utf8") as _f:
+    VOICES = _f.read().split()
+
 # What tools/pilot writes into every folder it owns, and how it calls people and recordings.
 PILOT = "PILOTO.json"
 PILOT_NAMES = re.compile(r"(?i)pilot|(^|[^a-z0-9])P\d\d([^0-9]|$)")
@@ -80,10 +84,12 @@ def source_of(row):
     if kind == "swap":
         # A voice is always the same person, whatever it says; every sentence is a session of its own.
         if row.get("voice") == "british":
-            return "piper-vctk", f"vctk {who}", None
+            return "piper-vctk", f"vctk {VOICES[int(who)] if who.isdigit() and int(who) < len(VOICES) else '?'}", None
         return "piper-libritts", f"librivox {READERS[int(who)] if who.isdigit() and int(who) < len(READERS) else '?'}", None
     if kind == "archive":
         return "speech-accent-archive", f"archive {who}", f"archive {who}"
+    if kind == "vctk":
+        return "vctk", f"vctk {who}", None
     if kind == "marked":
         return row.get("source"), f"{row.get('source')} {who}", None
     return row.get("source"), who, row.get("session")

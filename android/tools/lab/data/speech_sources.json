@@ -67,10 +67,10 @@
  "vctk": {
   "what": "110 natives of eleven accents reading newspapers, with 24 sentences that all of them read",
   "from": "https://doi.org/10.7488/ds/2645", "file": "huggingface.co/datasets/sanchit-gandhi/vctk at 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de",
-  "licence": "CC BY 4.0", "may teach": false,
-  "consent": "recorded by the University of Edinburgh for making voices; the voices of piper-vctk were made from these very people, so here they only judge",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "recorded by the University of Edinburgh for making voices; the voices of piper-vctk were made from these very people, so a reader teaches only if their voice does (accents.py half)",
   "speech": "English of natives from the British Isles, North America, Australia, New Zealand, South Africa and India, read", "noise": "a studio",
-  "parts": {"all": "exam"}
+  "parts": {"teach": "dev", "exam": "exam", "all": "exam"}
  },
  "edacc": {
   "what": "conversations in English with people of many accents",

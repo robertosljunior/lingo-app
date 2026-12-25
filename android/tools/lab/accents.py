@@ -49,6 +49,7 @@ sys.path.insert(0, HERE)
 import brazilians as B  # noqa: E402
 import habits as H  # noqa: E402
 import judge as J  # noqa: E402
+import rights as R  # noqa: E402
 
 PEOPLE = os.path.join(HERE, "data", "accents.tsv.gz")
 OSF = "https://api.osf.io/v2/nodes/yh23d/files/osfstorage/"
@@ -135,6 +136,15 @@ def everybody():
 def odd(name):
     """Whether this person may be looked at to find out what is wrong. The 40 natives and 33 Brazilians of judge.py never are."""
     return int(re.search(r"\d+$", name).group()) % 2 == 1 and name not in {l.split()[0] for l in B.FILES.split("\n")}
+
+
+def half(reader):
+    """Of the readers of VCTK: "teach" for those whose synthetic voice may teach (habits.py, the voices with even numbers) and whose own number is odd, "exam" for
+    those whose voice is kept for exams and whose number is even, None for the others. So a person and their voice are never on two sides."""
+    if reader not in R.VOICES:
+        return None
+    own, voice = int(reader.strip("ps")) % 2 == 1, R.VOICES.index(reader) % 2 == 0
+    return "teach" if own and voice else "exam" if not own and not voice else None
 
 
 def fetch(folder):
