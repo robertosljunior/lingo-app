@@ -13,7 +13,6 @@ letters for, the "j" of José and the "ão" of João, and what stands between tw
 from __future__ import annotations
 
 import collections
-import itertools
 import os
 import sys
 
@@ -77,21 +76,11 @@ def main(table, folder, out, *voices):
 
 
 def others(name, spelled):
-    """Other ways to write [spelled]: letters for single sounds, one at a time and together, and the joints between syllables."""
-    swaps = {"zh": ["zh", "j", "sh", "zy"], "ou": ["ou", "ow", "aow", "own"], "ow": ["ow", "ou", "au"], "eh": ["eh", "e", "ay"], "ay": ["ay", "ey", "eh"], "ah": ["ah", "a", "aa"], "ee": ["ee", "i"], "uh": ["uh", "a", "ah"], "oh": ["oh", "o", "oe"]}
-    forms, low = [], spelled.lower()
-    here = [k for k in swaps if k in low]
-    for k in here:
-        for w in swaps[k]:
-            forms.append(low.replace(k, w))
-    for k, m in itertools.combinations(here, 2):
-        for w, x in itertools.product(swaps[k][1:3], swaps[m][1:3]):
-            forms.append(low.replace(k, "\0").replace(m, x).replace("\0", w))
-    out = [name]
-    for f in dict.fromkeys(forms or [low]):
-        for joint in ("-", "", "'"):
-            out.append(f.replace("-", joint).capitalize())
-    return list(dict.fromkeys(out))
+    """Other ways to write [spelled]: other letters for one sound at a time, with and without a joint between the syllables."""
+    swaps = {"zh": ["j", "sh", "zy"], "ou": ["ow", "aow", "own"], "ow": ["ou", "au"], "eh": ["e", "ay"], "ay": ["ey", "eh"], "ah": ["a", "aa"], "ee": ["i"], "uh": ["a", "ah"], "oh": ["o"]}
+    low = spelled.lower()
+    forms = [low] + [low.replace(k, w) for k in swaps if k in low for w in swaps[k]]
+    return list(dict.fromkeys([name] + [f.replace("-", joint).capitalize() for f in dict.fromkeys(forms) for joint in ("-", "")]))
 
 
 def search(table, folder, out, *voices):
