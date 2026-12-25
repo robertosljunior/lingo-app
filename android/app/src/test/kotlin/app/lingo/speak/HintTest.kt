@@ -67,7 +67,7 @@ class HintTest {
     private fun count(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size
     private fun seen(text: String) = count(text) > 0
     private fun named(text: String) = ui.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
     private fun speak() = ui.onNodeWithContentDescription("Falar").performClick()
 
     private fun open(vararg answers: Said, step: Step = Step(StepKind.SAY_SENTENCE, PICK, translation = "Você pode pegar?"), skill: String = "snd.th"): PretendSenses {

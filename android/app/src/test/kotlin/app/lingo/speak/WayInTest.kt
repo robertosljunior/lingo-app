@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
@@ -75,7 +76,11 @@ class WayInTest(private val name: String, private val letters: Float) {
 
     private fun about(text: String): SemanticsMatcher = hasText(text, substring = true) or hasContentDescription(text, substring = true)
     private fun seen(text: String) = ui.onAllNodes(about(text)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = try {
+        ui.waitUntil(20_000) { seen(text) }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("“$text” does not come. The screen says ${ui.texts()}", e)
+    }
 
     /** All of it, and not under the bar at the bottom, unless it belongs there. */
     private fun SemanticsNodeInteraction.inSight(): Boolean = fetchSemanticsNode().let { n -> n.config.contains(SemanticsProperties.Selected) || n.boundsInRoot.height >= n.size.height - 1 && n.boundsInRoot.bottom <= floor() }

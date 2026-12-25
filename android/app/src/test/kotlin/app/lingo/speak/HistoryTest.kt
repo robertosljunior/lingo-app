@@ -80,7 +80,7 @@ class HistoryTest {
     }
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
 
     private fun lesson(vararg steps: Step, id: String = "snd.th-1") = LearningModule(id, "snd.th", "Som", "teste", emptyList(), steps.toList(), 2, 1)
     private fun evidence(outcome: Double = 1.0) = listOf(Evidence("snd.th", outcome, 0.5, Setting.READING, 5L, said = "think"))

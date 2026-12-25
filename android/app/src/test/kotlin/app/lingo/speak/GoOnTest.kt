@@ -228,7 +228,7 @@ class GoOnTest {
     // -- with the fingers -------------------------------------------------------------------------
 
     private fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(text: String) = ui.waitUntil(20_000) { seen(text) }
+    private fun wait(text: String) = ui.waitFor(text)
     private fun tap(text: String) {
         ui.waitUntil(20_000) { ui.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         ui.waitForIdle()

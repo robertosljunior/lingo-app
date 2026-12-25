@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private fun flight(first: String = "marcus"): Scenario = kit.knowledge.groups.scenes.first { it.situation.title == "Voo atrasado" }.let { Scenario(it.situation, first, opener = "", others = listOf("zoe"), place = it.place) }
+private fun flight(): Scenario = kit.knowledge.groups.scenes.first { it.situation.title == "Voo atrasado" }.let { Scenario(it.situation, "marcus", opener = "", others = listOf("zoe"), place = it.place) }
 
 /** A call as the battery left it: rung, asked, answered, and answered again. */
 private fun cutOff(ana: Profile): Long = runBlocking {
@@ -118,8 +118,7 @@ class GoingOnTest {
     @Test
     fun theCallGoesOn() {
         val id = cutOff(ana)
-        // The voice of Marcus is a recording that is not in this room.
-        val c = RealCall(ana, flight("olivia"), id)
+        val c = RealCall(ana, flight(), id)
         fun turns() = runBlocking { kit.dao.turns(id) }
         try {
             c.session.start()
