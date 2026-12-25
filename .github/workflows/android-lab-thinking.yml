@@ -1,0 +1,152 @@
+# Is the "uh" of somebody who thinks taken for the vowel that Portuguese adds to a word (P1-05)? Real talk from the AMI meetings (CC BY 4.0), and next to it
+# people who read aloud. Only people who may teach (tools/lab/data/speech_sources.json): this is where the limit is set. See tools/lab/thinking.py.
+name: Android lab · thinking
+
+on:
+  push:
+    branches: ["pos05/p1-pronunciation"]
+    paths: [".github/workflows/android-lab-thinking.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-thinking-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  AMI: https://huggingface.co/datasets/edinburghcstr/ami/resolve/46f28f2503e2ec48f8867a84eef356c70476beab/ihm
+  # A run that has fetched the recordings today: the volunteers who give them away are not asked twice.
+  FETCHED: "51751305584"
+
+jobs:
+  recordings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - id: again
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with: { name: inner-speech, path: speech, run-id: "${{ env.FETCHED }}", github-token: "${{ github.token }}" }
+      - if: steps.again.outcome != 'success'
+        run: |
+          get() {
+            for m in https://openslr.trmal.net https://us.openslr.org https://openslr.elda.org; do
+              curl -fsSL --retry 3 --retry-delay 30 -o part.tar.gz "$m/resources/$1" && echo "$3  part.tar.gz" | $2 -c - && tar -xzf part.tar.gz -C "$4" && rm part.tar.gz && return 0
+              echo "$m did not deliver $1"
+            done
+            return 1
+          }
+          mkdir -p speech dev
+          get 12/dev-clean.tar.gz md5sum 42e2234ba48799c1f50f24a7926300a1 dev
+          get 101/speechocean762.tar.gz sha256sum 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5 .
+          awk '{print $2}' speechocean762/train/wav.scp | cut -d/ -f1,2 | sort -u | sed 's|^|speechocean762/|' > voices.txt
+          tar -cf speech/natives.tar -C dev .
+          tar -cf speech/teachers.tar speechocean762/resource speechocean762/train -T voices.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: thinking-speech, path: speech, retention-days: 1, compression-level: 0 }
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  talk:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { n: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - env: { N: "${{ matrix.n }}" }
+        run: |
+          pip install -q pyarrow soundfile numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          curl -fsSL --retry 5 --retry-delay 20 -o notes https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip || curl -fsSL --retry 5 -o notes https://openslr.trmal.net/resources/16/ami_manual_1.6.1.tar.gz
+          mkdir shards && k=0
+          for s in $(for i in $(seq 0 3); do printf "test-%05d-of-00004 " $i; done; for i in $(seq 0 4); do printf "validation-%05d-of-00005 " $i; done; for i in $(seq 0 41); do printf "train-%05d-of-00042 " $i; done); do
+            if [ $((k % 8)) = $N ]; then curl -fsSL --retry 5 -o "shards/$s.parquet" "$AMI/$s.parquet"; fi
+            k=$((k + 1))
+          done
+          python $LAB/thinking.py cut notes "heard/talk-$N" shards/*.parquet
+          rm -r shards
+          java -Xmx10g -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/talk-$N/list.jsonl" "heard/talk-$N/heard.jsonl"
+          rm heard/talk-$N/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "thinking-talk-${{ matrix.n }}", path: heard, retention-days: 7 }
+
+  aloud:
+    needs: [bench, recordings]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { part: [teachers-0, teachers-1, teachers-2, teachers-3, natives-0, natives-1] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - uses: actions/download-artifact@v4
+        with: { name: thinking-speech, path: speech }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          kind=${PART%-*}; n=${PART##*-}
+          if [ $kind = teachers ]; then
+            tar -xf speech/teachers.tar
+            python $LAB/habits.py learners speechocean762 "heard/$PART" $n 4 train
+          else
+            mkdir libri && tar -xf speech/natives.tar -C libri
+            python $LAB/habits.py natives libri $A/lexicon.bin "heard/$PART" 1600 $n 2
+          fi
+          java -Xmx10g -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/$PART/list.jsonl" "heard/$PART/heard.jsonl"
+          rm heard/$PART/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "thinking-${{ matrix.part }}", path: heard, retention-days: 7 }
+
+  read:
+    needs: [talk, aloud]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "thinking-*-*", path: heard, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python $LAB/rights.py check heard/* | tail -30
+          python $LAB/thinking.py read thinking.json heard/* | tee thinking.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: thinking, path: "thinking.*" }

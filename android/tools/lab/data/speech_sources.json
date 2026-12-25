@@ -31,6 +31,15 @@
   "speech": "synthetic, English of the United States", "noise": "none; echo and noise added here to half of them",
   "parts": {"fit": "dev", "check": "exam"}
  },
+ "ami": {
+  "what": "meetings of three to five people, natives and others, with the time of every word and of every “uh” written down by hand",
+  "from": "https://groups.inf.ed.ac.uk/ami/corpus/", "file": "ami_public_manual_1.6.2.zip; the sound from huggingface.co/datasets/edinburghcstr/ami at 46f28f2503e2ec48f8867a84eef356c70476beab",
+  "sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "the participants signed a consent form; a blank copy of it and the clauses on ethics are at groups.inf.ed.ac.uk/ami/corpus/ethicsandconsent.shtml",
+  "speech": "English of natives and of Europeans and Asians, talking", "noise": "meeting rooms; each speaker with a microphone of their own",
+  "parts": {"all": "dev"}
+ },
  "speech-accent-archive": {
   "what": "one paragraph read by 33 Brazilians and 40 natives, with every sound written down by phoneticians",
   "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py",
