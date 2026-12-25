@@ -395,6 +395,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
 
+        LivelyOptions(p)
         NewVoices(p) { nav.go(Models) }
         QwenOption(p)
 
