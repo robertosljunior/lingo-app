@@ -1,9 +1,11 @@
 package app.lingo.core.learning
 
 import app.lingo.core.TestData
+import app.lingo.core.speech.AnotherWord
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.Phone
 import app.lingo.core.speech.SentenceScores
 import app.lingo.core.speech.SoundResult
 import app.lingo.core.speech.SoundVerdict
@@ -59,10 +61,67 @@ class OneHintTest {
         assertNull("a short sentence is its own piece", hint(assessed("I think so.", wrong = setOf("think")), of = "I think so.")!!.piece)
     }
 
+    /** Of two that hurt alike. */
     @Test
     fun theWorstOfTwoIsTold() {
-        val a = assessed(text, wrong = setOf("today"), score = 55).let { b -> b.copy(words = b.words.map { w -> if (w.word == "think") assessed(text, wrong = setOf("think"), score = 30).words.first { it.word == "think" } else w }) }
-        assertTrue(hint(a)!!.say, "“think”" in hint(a)!!.say)
+        val s = "You can read it right there."
+        fun told(read: Int, right: Int) = slipped(s, Triple("read", Phone.HH, read), Triple("right", Phone.HH, right)).let { a -> a.words[hint(a, of = s)!!.word!!].written }
+        assertEquals("right", told(55, 30))
+        assertEquals("read", told(30, 55))
+    }
+
+    private val another = AnotherWord(TestData.lexicon, TestData.asset("known_words.txt").readText().lineSequence())
+
+    /** @param slips word -> its first sound came out as this one, and the mark of the word */
+    private fun slipped(text: String, vararg slips: Triple<String, Phone, Int>): SpeechAssessment.Assessed = assessed(text, slips.map { it.first }.toSet()).let { a ->
+        a.copy(words = a.words.map { w -> slips.firstOrNull { it.first == w.word }?.let { (_, heard, score) -> w.copy(score = score, sounds = w.sounds.mapIndexed { i, s -> if (i == 0) s.copy(heardAs = heard) else s }) } ?: w })
+    }
+
+    /** "Tink" is understood, and "tree" is another word: that is told first, however bad the other one sounded. */
+    @Test
+    fun anotherWordIsToldBeforeAnAccent() {
+        val s = "I think three of them are here."
+        val a = slipped(s, Triple("think", Phone.T, 25), Triple("three", Phone.T, 60))
+        fun hint(about: String? = null) = OneHint.of(s, a, emptyList(), null, about = about, another = another::of)!!
+        assertEquals("“three” soou como “tree”, que é outra palavra.", hint().say)
+        assertEquals("three", a.words[hint().word!!].written)
+        assertEquals("snd.th", hint().sound!!.skill.id)
+        assertEquals("without the dictionary it is the worst one, as before", "think", a.words[OneHint.of(s, a, emptyList(), null)!!.word!!].written)
+    }
+
+    /** Nobody has to lose an accent, and it is said so; in a lesson about that very sound there is no need to. */
+    @Test
+    fun anAccentIsCalledAnAccent() {
+        val s = "I think so, but not today."
+        val a = slipped(s, Triple("think", Phone.T, 40))
+        val h = OneHint.of(s, a, emptyList(), null, another = another::of)!!
+        assertTrue(h.say, "“think”" in h.say)
+        assertTrue(h.todo!!, h.todo!!.startsWith("É sotaque, e quem ouve entende. Se quiser mudar: encoste a ponta da língua"))
+        assertEquals(Skills["snd.th"]!!.howTo, OneHint.of(s, a, emptyList(), null, about = "snd.th", another = another::of)!!.todo)
+        val other = slipped("I need three of them.", Triple("three", Phone.T, 40))
+        assertEquals("another word is no accent", Skills["snd.th"]!!.howTo, OneHint.of("I need three of them.", other, emptyList(), null, another = another::of)!!.todo)
+    }
+
+    /** By what listeners made of Brazilians: what costs the word weighs most. */
+    @Test
+    fun whatHurtsUnderstandingWeighsMore() {
+        fun impact(id: String) = Skills["snd.$id"]!!.impact
+        assertTrue(listOf("r", "final_cons", "extra_vowel", "ih_iy").all { strong -> listOf("th", "dh", "z", "snow").all { impact(strong) >= impact(it) + 0.5 } })
+        assertEquals(setOf("th", "dh", "z", "snow", "oo", "w", "y"), Skills.sounds.filter { it.isAccent }.map { it.id.removePrefix("snd.") }.toSet())
+        assertTrue(Skills.all.all { it.impact in 0.5..1.5 })
+        assertEquals(1.5, Skills["mel.stress"]!!.impact, 0.0)
+    }
+
+    /** Whoever is in a lesson about the R hears about the R; elsewhere what hurts understanding most comes first. */
+    @Test
+    fun theLessonComesFirstAndThenWhatHurtsMost() {
+        val s = "They really have very nice voices."
+        val a = slipped(s, Triple("very", Phone.B, 20), Triple("really", Phone.HH, 60))
+        fun told(about: String?) = a.words[OneHint.of(s, a, emptyList(), null, about = about, another = another::of)!!.word!!].written
+        assertEquals("really", told(null))
+        assertEquals("very", told("snd.vf"))
+        assertEquals("really", told("snd.r"))
+        assertEquals("a lesson about something else changes nothing", "really", told("snd.th"))
     }
 
     /** "It did not come out clearly" is all that can be said, and it is not said about a word that came out well enough. */

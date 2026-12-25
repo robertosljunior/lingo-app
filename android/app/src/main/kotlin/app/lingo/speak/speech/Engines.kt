@@ -14,6 +14,7 @@ import app.lingo.core.learning.Setting
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
+import app.lingo.core.speech.AnotherWord
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
@@ -84,6 +85,9 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     val stress: Stress by lazy { Stress(lexicon, homographs) }
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
+
+    /** What whoever listens hears instead of a word in which a sound went wrong. */
+    val another: AnotherWord by lazy { AnotherWord(lexicon, text("known_words.txt").lineSequence()) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
 
     /** Examples of what reaches each goal of a scene. */

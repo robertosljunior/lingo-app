@@ -16,10 +16,10 @@ data class SoundIssue(val skill: Skill, val word: String, val sound: SoundResult
 object SoundDiagnosis {
 
     /** What to tell about a word, by the ruler the learner chose. What is remembered uses [WordResult.onNormalRuler]. */
-    fun issues(word: WordResult): List<SoundIssue> = word.sounds.mapIndexedNotNull { i, s ->
-        val skill = skillFor(word, i) ?: return@mapIndexedNotNull null
-        SoundIssue(skill, word.word, s, message(word, i, skill))
-    }
+    fun issues(word: WordResult): List<SoundIssue> = word.sounds.indices.mapNotNull { issue(word, it) }
+
+    /** What to tell about sound [i] of a word, null when it was fine. */
+    fun issue(word: WordResult, i: Int): SoundIssue? = skillFor(word, i)?.let { SoundIssue(it, word.word, word.sounds[i], message(word, i, it)) }
 
     /** The word as if nobody had listened to these of its sounds. A low mark with nothing to say about it would be a riddle: then the word is shown, and was not judged. */
     internal fun quiet(word: WordResult, about: Collection<Int>): WordResult {

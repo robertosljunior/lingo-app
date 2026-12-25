@@ -121,7 +121,7 @@ fun StrongCard(reading: StressReading, voice: Person, child: Boolean, modifier: 
  */
 @Composable
 fun WordAgain(a: SpeechAssessment.Assessed, i: Int, sentence: String?, voice: Person, child: Boolean, modifier: Modifier = Modifier, onSay: (Person, String, Boolean) -> Unit, onMine: (() -> Unit)?) {
-    val saying = LocalKit.current.saying
+    val (saying, another) = LocalKit.current.let { it.saying to it.knowledge.another }
     val w = a.words[i]
     val readings = remember(a) { ConnectedSpeech.word.findAll(a.text).map { it.range.first to it.value }.toList().zip(saying.stress.inSentence(a.text)).associate { (at, r) -> at to r } }
     val tip = remember(a, i, child) { (readings[w.at to w.written] as? StressReading.Known)?.let { StressTip.of(it.stress, simple = child) } }
@@ -130,7 +130,7 @@ fun WordAgain(a: SpeechAssessment.Assessed, i: Int, sentence: String?, voice: Pe
     val whole = remember(a, sentence) { sentence?.let { saying.example(voice, it, child) } }
     WordDetail(
         w, modifier, onHear = alone?.let { v -> { onSay(v, w.word, false) } }, onHearMe = onMine, tip = tip,
-        onHearIn = whole?.let { v -> { onSay(v, sentence!!, false) } }, onSlow = whole?.let { v -> { onSay(v, sentence!!, true) } },
+        onHearIn = whole?.let { v -> { onSay(v, sentence!!, false) } }, onSlow = whole?.let { v -> { onSay(v, sentence!!, true) } }, another = { another.of(w, it) },
     )
 }
 
