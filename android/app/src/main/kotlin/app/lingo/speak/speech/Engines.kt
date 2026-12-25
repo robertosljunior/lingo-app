@@ -9,6 +9,8 @@ import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
 import app.lingo.core.learning.Approved
+import app.lingo.core.learning.InPassing
+import app.lingo.core.learning.Setting
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
@@ -97,6 +99,9 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
             list = value
         }
     @Volatile private var list: Approved? = null
+
+    /** What may be told about free talk: neither what everybody blurs in passing, see [InPassing], nor what is not on the list. */
+    fun inTalk(a: SpeechAssessment): SpeechAssessment = approved.told(InPassing.eased(a), Setting.CONVERSATION)
 
     /** Null while its network is not in the app, because it did not pass its exam (tools/lab/links.py): nothing about links is shown then. */
     private val linking: Linking? by lazy { runCatching { Linking(LinkNet(open("links.onnx").use { it.readBytes() }), text("links.json")) }.getOrNull() }

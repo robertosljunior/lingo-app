@@ -12,6 +12,7 @@ import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Pronouncer
 import app.lingo.core.speech.SentencePlanner
 import app.lingo.core.speech.SoundResult
+import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Spoken
 import app.lingo.core.speech.SpokenText
@@ -22,6 +23,7 @@ import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -246,6 +248,30 @@ class TracksTest {
         val a = Spoken(arpa).judged(text, accent = accent) as? SpeechAssessment.Assessed ?: return "$text as $arpa was not judged"
         val low = a.words.filter { it.score != null && it.score!! < 75 }.map { "${it.word} ${it.score}" }
         return (a.words.flatMap { w -> SoundDiagnosis.issues(w).map { it.message } } + low).joinToString("; ").let { if (it.isEmpty()) "" else "$text as $arpa: $it" }
+    }
+
+    /** "Have" without its V and "with" without its TH: natives say so as soon as nobody hands them a page. What the judge is sure of counts there too, and read aloud every word does. */
+    @Test
+    fun whatEverybodyBlursInPassingIsHeldAgainstNobody() {
+        val text = "We have a small dog with us."
+        val a = judged(text, Spoken.plainly(text))
+        fun without(sure: Boolean, vararg last: String) = a.copy(words = a.words.map { w ->
+            if (w.word.lowercase() !in last) w else w.copy(score = 48, sounds = w.sounds.mapIndexed { i, s -> if (i < w.sounds.lastIndex) s else s.copy(score = 10, verdict = SoundVerdict.MISSING, certain = sure) })
+        })
+        fun told(x: SpeechAssessment) = (x as SpeechAssessment.Assessed).words.filter { SoundDiagnosis.issues(it).isNotEmpty() }.map { it.word.lowercase() }
+        val talk = without(false, "have", "with", "dog")
+        assertEquals("read aloud", listOf("have", "dog", "with"), told(talk))
+        val eased = InPassing.eased(talk) as SpeechAssessment.Assessed
+        assertEquals("in talk only the word that means something", listOf("dog"), told(eased))
+        for (w in listOf("have", "with")) assertNull("$w is shown, and was not judged", eased.words.single { it.word.lowercase() == w }.score)
+        assertEquals(48, eased.words.single { it.word.lowercase() == "dog" }.score)
+        assertEquals("one debt instead of three", 1, EvidenceMaker.fromSpeech(eased, Setting.CONVERSATION, 0).count { it.outcome < .5 })
+        assertEquals("the marks of the sentence stay", talk.scores, eased.scores)
+        assertEquals("what the judge is sure of", listOf("have", "dog", "with"), told(InPassing.eased(without(true, "have", "with", "dog"))))
+        // "And-uh" is somebody thinking more often than not, "dog-uh" is not.
+        val vowels = a.copy(words = a.words.map { w -> if (w.word.lowercase() !in setOf("have", "dog")) w else w.copy(sounds = w.sounds.mapIndexed { i, s -> if (i < w.sounds.lastIndex) s else s.copy(extraVowel = SoundResult.ExtraVowel.AFTER) }) })
+        assertEquals(listOf("dog"), told(InPassing.eased(vowels)))
+        assertSame("nothing to ease, nothing changed", a, InPassing.eased(a))
     }
 
     /** What the recogniser writes as one word is judged as people say it, not as the one line of the dictionary has it. */

@@ -3,10 +3,12 @@ package app.lingo.speak
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.Setting
+import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Touch
 import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.Profile
+import app.lingo.speak.data.Study
 import app.lingo.speak.talk.Booth
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -89,6 +91,24 @@ class TracksOfACallTest {
         // Whoever stops after every word does not join them: that is still seen.
         val id = talk((1..12).associateWith { 400 })
         assertTrue(evidence(id).any { it.skillId == "mel.link" && it.outcome < .5 })
+    }
+
+    /** "Have" and "with" lose their last sound in the mouth of everybody who talks. Neither the report nor the evidence hears of it; read aloud in a lesson they do. */
+    @Test
+    fun littleWordsOfATalkAreJudgedOnlyWhereTheJudgeIsSure() = runBlocking {
+        val text = "We have a small dog with us."
+        val blurred = assessed(kit, text, 60, setOf("have", "with", "dog")).let { a -> a.copy(words = a.words.map { w -> w.copy(sounds = w.sounds.map { it.copy(certain = false) }) }) }
+        fun told(a: SpeechAssessment?) = (a as SpeechAssessment.Assessed).words.filter { SoundDiagnosis.issues(it).isNotEmpty() }.map { it.word.lowercase() }
+        assertEquals(listOf("have", "dog", "with"), told(blurred))
+        val s = kit.study.call(ana, kit.knowledge.situations.situations.first(), "olivia")
+        val id = kit.study.startCall(ana, s)
+        kit.study.addTurn(id, 0, false, "And then?")
+        kit.study.addTurn(id, 1, true, text, FloatArray(16_000), sure = .95)
+        kit.study.saveJudgement(id, 1, blurred, GrammarResult(text, text, emptyList()))
+        assertEquals(listOf("dog"), told(Study.run { kit.dao.turns(id).single { it.position == 1 }.speech() }))
+        kit.study.finishCall(ana, id, s.situation.goals.map { false })
+        assertEquals("only of the dog", 1, evidence(id).count { it.outcome < .5 && it.skillId.startsWith("snd.") })
+        assertEquals("an answer in their own words is talk", listOf("dog"), told(kit.knowledge.inTalk(blurred)))
     }
 
     /** The same in a lesson, where somebody answers in their own words. */

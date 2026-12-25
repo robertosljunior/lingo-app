@@ -1,6 +1,5 @@
 package app.lingo.core.learning
 
-import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.WordResult
 import kotlinx.serialization.Serializable
@@ -40,10 +39,7 @@ class Approved private constructor(val name: String, val held: String?, private 
         val quiet = w.sounds.indices.filter { i -> listOf(w, w.onNormalRuler()).any { r -> SoundDiagnosis.skillFor(r, i)?.let { !has(it.id, setting) } == true } }
         val joins = has("mel.link", setting)
         if (quiet.isEmpty() && (joins || w.touch == null)) return w
-        val sounds = w.sounds.mapIndexed { i, s -> if (i in quiet) s.copy(verdict = SoundVerdict.GOOD, certain = false, heardAs = null, extraVowel = null, normal = null) else s }
-        val left = w.copy(sounds = sounds, touch = w.touch.takeIf { joins })
-        // A low mark with nothing to say about it would be a riddle: the word is shown, and was not judged.
-        return if (quiet.isNotEmpty() && SoundDiagnosis.issues(left).isEmpty()) left.copy(score = null) else left
+        return SoundDiagnosis.quiet(w, quiet).copy(touch = w.touch.takeIf { joins })
     }
 
     /** What may be remembered. That a sound came out well is a judgement too. */
