@@ -24,7 +24,7 @@ env:
   A: android/app/src/main/assets
   LAB: android/tools/lab
   # A run that has fetched the recordings: the volunteers who give them away are not asked twice. It keeps them for a day.
-  FETCHED: "51845147123"
+  FETCHED: "51857032400"
 
 jobs:
   # One machine asks the volunteer mirrors once; the others get their share from here.

@@ -55,7 +55,8 @@ class MisreadingsTest {
         )) {
             val w = SpokenText.words(text).first { SpellingTraps.of(it) != null }
             assertEquals("$text, misread", true, word(text, bad, w).readAs?.certain)
-            word(text, good, w).let { assertEquals("$text, read well", null to true, it.readAs to it.readWell) }
+            // Of "country" with the vowel of "go" nobody can be sure, so nobody is told that they read it well either.
+            word(text, good, w).let { assertEquals("$text, read well", null to (w != "country"), it.readAs to it.readWell) }
             assertTrue("the word pays for it", word(text, bad, w).score!! < word(text, good, w).score!!)
         }
         word("We walk to work now.", "W IY | W AA K | T UW | W ER K | N AW", "walk").let { assertEquals("nobody can tell “uóuk”, and nobody is praised for it", null to false, it.readAs to it.readWell) }

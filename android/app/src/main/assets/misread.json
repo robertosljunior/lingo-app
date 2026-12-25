@@ -40,26 +40,6 @@
   "alone": true
  },
  {
-  "trap": "ou",
-  "sound": "OW",
-  "limit": 19.36,
-  "sure": 26.04,
-  "weight": 8,
-  "floor": 0.0005,
-  "found": 0.525,
-  "alone": true
- },
- {
-  "trap": "ous",
-  "sound": "OW",
-  "limit": -7.21,
-  "sure": -5.66,
-  "weight": 4,
-  "floor": 0.05,
-  "found": 0.509,
-  "alone": true
- },
- {
   "trap": "ous",
   "sound": "UW",
   "limit": -8.56,

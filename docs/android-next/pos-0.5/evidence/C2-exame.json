@@ -1,0 +1,1229 @@
+{
+ "trial": "asked 7 wide and voices, free",
+ "families": {
+  "snd.aa": {
+   "truths": {
+    "voices": {
+     "wrong": 0,
+     "today": null,
+     "new": null
+    }
+   },
+   "why": "fewer than 20 marked mistakes",
+   "ours": {
+    "wrong": 117,
+    "today": 0.9,
+    "new": 0.9,
+    "points": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 14,
+    "today": 1,
+    "new": 1
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.ae": {
+   "truths": {
+    "voices": {
+     "wrong": 92,
+     "today": 8.7,
+     "new": 7.6
+    }
+   },
+   "points": [
+    -1.1,
+    -3.4,
+    0.0
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 120,
+    "today": 5.8,
+    "new": 9.2,
+    "points": [
+     3.3,
+     -0.8,
+     8.1
+    ]
+   },
+   "Brazil": {
+    "wrong": 15,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.dh": {
+   "truths": {
+    "voices": {
+     "wrong": 288,
+     "today": 50.7,
+     "new": 48.3
+    }
+   },
+   "points": [
+    -2.4,
+    -5.9,
+    1.1
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 410,
+    "today": 11.5,
+    "new": 4.9,
+    "points": [
+     -6.6,
+     -9.4,
+     -4.1
+    ]
+   },
+   "Brazil": {
+    "wrong": 60,
+    "today": 6,
+    "new": 1
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.di": {
+   "truths": {
+    "voices": {
+     "wrong": 72,
+     "today": 80.6,
+     "new": 81.9
+    }
+   },
+   "points": [
+    1.4,
+    -2.9,
+    6.9
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 16,
+    "today": 18.8,
+    "new": 12.5,
+    "points": [
+     -6.2,
+     -25.0,
+     12.5
+    ]
+   },
+   "Brazil": {
+    "wrong": 2,
+    "today": 1,
+    "new": 1
+   },
+   "why not": "fewer than 20 mistakes of ours",
+   "passes": false
+  },
+  "snd.ed": {
+   "truths": {
+    "voices": {
+     "wrong": 0,
+     "today": null,
+     "new": null
+    }
+   },
+   "why": "fewer than 20 marked mistakes",
+   "ours": {
+    "wrong": 0,
+    "today": null,
+    "new": null,
+    "points": null
+   },
+   "Brazil": {
+    "wrong": 0,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "fewer than 20 mistakes of ours",
+   "passes": false
+  },
+  "snd.eh": {
+   "truths": {
+    "voices": {
+     "wrong": 187,
+     "today": 21.9,
+     "new": 25.1
+    }
+   },
+   "points": [
+    3.2,
+    -2.1,
+    8.6
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 58,
+    "today": 29.3,
+    "new": 19.0,
+    "points": [
+     -10.3,
+     -18.8,
+     -3.5
+    ]
+   },
+   "Brazil": {
+    "wrong": 11,
+    "today": 5,
+    "new": 5
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.er": {
+   "truths": {
+    "voices": {
+     "wrong": 170,
+     "today": 40.6,
+     "new": 58.8
+    }
+   },
+   "points": [
+    18.2,
+    11.1,
+    26.3
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 228,
+    "today": 7.0,
+    "new": 5.7,
+    "points": [
+     -1.3,
+     -5.0,
+     2.2
+    ]
+   },
+   "Brazil": {
+    "wrong": 10,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.final_cons": {
+   "truths": {
+    "voices": {
+     "wrong": 0,
+     "today": null,
+     "new": null
+    }
+   },
+   "why": "fewer than 20 marked mistakes",
+   "ours": {
+    "wrong": 133,
+    "today": 3.0,
+    "new": 3.8,
+    "points": [
+     0.8,
+     -1.6,
+     3.4
+    ]
+   },
+   "Brazil": {
+    "wrong": 16,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.final_l": {
+   "truths": {
+    "voices": {
+     "wrong": 188,
+     "today": 41.5,
+     "new": 66.5
+    }
+   },
+   "points": [
+    25.0,
+    18.0,
+    32.1
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 63,
+    "today": 27.0,
+    "new": 25.4,
+    "points": [
+     -1.6,
+     -13.0,
+     9.7
+    ]
+   },
+   "Brazil": {
+    "wrong": 24,
+    "today": 6,
+    "new": 9
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.glide": {
+   "truths": {
+    "voices": {
+     "wrong": 190,
+     "today": 43.2,
+     "new": 44.2
+    }
+   },
+   "points": [
+    1.1,
+    -1.7,
+    4.1
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 60,
+    "today": 30.0,
+    "new": 30.0,
+    "points": [
+     0.0,
+     -7.0,
+     6.2
+    ]
+   },
+   "Brazil": {
+    "wrong": 11,
+    "today": 2,
+    "new": 2
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.h": {
+   "truths": {
+    "voices": {
+     "wrong": 117,
+     "today": 67.5,
+     "new": 71.8
+    }
+   },
+   "points": [
+    4.3,
+    0.9,
+    8.3
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 0,
+    "today": null,
+    "new": null,
+    "points": null
+   },
+   "Brazil": {
+    "wrong": 0,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "fewer than 20 mistakes of ours",
+   "passes": false
+  },
+  "snd.ih_iy": {
+   "truths": {
+    "voices": {
+     "wrong": 285,
+     "today": 30.5,
+     "new": 40.4
+    }
+   },
+   "points": [
+    9.8,
+    4.8,
+    14.9
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 512,
+    "today": 28.3,
+    "new": 29.3,
+    "points": [
+     1.0,
+     -2.7,
+     4.7
+    ]
+   },
+   "Brazil": {
+    "wrong": 90,
+    "today": 27,
+    "new": 32
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.nasal_end": {
+   "truths": {
+    "voices": {
+     "wrong": 398,
+     "today": 52.5,
+     "new": 67.1
+    }
+   },
+   "points": [
+    14.6,
+    10.0,
+    19.2
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 240,
+    "today": 7.1,
+    "new": 19.6,
+    "points": [
+     12.5,
+     7.4,
+     17.5
+    ]
+   },
+   "Brazil": {
+    "wrong": 28,
+    "today": 3,
+    "new": 5
+   },
+   "why not": "clearly more false alarms among languages like ours",
+   "passes": false
+  },
+  "snd.oo": {
+   "truths": {
+    "voices": {
+     "wrong": 135,
+     "today": 34.1,
+     "new": 59.3
+    }
+   },
+   "points": [
+    25.2,
+    15.2,
+    35.5
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 51,
+    "today": 15.7,
+    "new": 19.6,
+    "points": [
+     3.9,
+     -6.3,
+     15.2
+    ]
+   },
+   "Brazil": {
+    "wrong": 4,
+    "today": 1,
+    "new": 0
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.r": {
+   "truths": {
+    "voices": {
+     "wrong": 48,
+     "today": 95.8,
+     "new": 95.8
+    }
+   },
+   "points": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 25,
+    "today": 16.0,
+    "new": 4.0,
+    "points": [
+     -12.0,
+     -24.1,
+     0.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 8,
+    "today": 2,
+    "new": 1
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.sh_ch": {
+   "truths": {
+    "voices": {
+     "wrong": 189,
+     "today": 65.6,
+     "new": 69.3
+    }
+   },
+   "points": [
+    3.7,
+    0.0,
+    7.9
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 75,
+    "today": 37.3,
+    "new": 38.7,
+    "points": [
+     1.3,
+     -6.8,
+     9.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 11,
+    "today": 2,
+    "new": 1
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.sk": {
+   "truths": {
+    "voices": {
+     "wrong": 95,
+     "today": 41.1,
+     "new": 54.7
+    }
+   },
+   "points": [
+    13.7,
+    6.9,
+    20.6
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 600,
+    "today": 14.7,
+    "new": 22.3,
+    "points": [
+     7.7,
+     5.7,
+     9.6
+    ]
+   },
+   "Brazil": {
+    "wrong": 115,
+    "today": 34,
+    "new": 42
+   },
+   "why not": "clearly more false alarms among Brazil",
+   "passes": false
+  },
+  "snd.th": {
+   "truths": {
+    "voices": {
+     "wrong": 431,
+     "today": 60.1,
+     "new": 66.1
+    }
+   },
+   "points": [
+    6.0,
+    2.5,
+    9.7
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 227,
+    "today": 37.4,
+    "new": 39.2,
+    "points": [
+     1.8,
+     -3.5,
+     7.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 34,
+    "today": 16,
+    "new": 13
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.ti": {
+   "truths": {
+    "voices": {
+     "wrong": 47,
+     "today": 91.5,
+     "new": 87.2
+    }
+   },
+   "points": [
+    -4.3,
+    -10.9,
+    0.0
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 3,
+    "today": 0.0,
+    "new": 0.0,
+    "points": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 0,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.uh": {
+   "truths": {
+    "voices": {
+     "wrong": 96,
+     "today": 20.8,
+     "new": 20.8
+    }
+   },
+   "points": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 198,
+    "today": 3.5,
+    "new": 2.5,
+    "points": [
+     -1.0,
+     -2.5,
+     0.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 32,
+    "today": 2,
+    "new": 1
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.vf": {
+   "truths": {
+    "voices": {
+     "wrong": 188,
+     "today": 22.3,
+     "new": 25.0
+    }
+   },
+   "points": [
+    2.7,
+    -1.1,
+    6.4
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 253,
+    "today": 9.1,
+    "new": 10.7,
+    "points": [
+     1.6,
+     -1.2,
+     4.6
+    ]
+   },
+   "Brazil": {
+    "wrong": 32,
+    "today": 7,
+    "new": 8
+   },
+   "why not": "did not go on",
+   "passes": false
+  },
+  "snd.w": {
+   "truths": {
+    "voices": {
+     "wrong": 96,
+     "today": 68.8,
+     "new": 80.2
+    }
+   },
+   "points": [
+    11.5,
+    2.1,
+    20.0
+   ],
+   "why": "",
+   "ours": {
+    "wrong": 29,
+    "today": 55.2,
+    "new": 51.7,
+    "points": [
+     -3.4,
+     -11.5,
+     0.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 7,
+    "today": 3,
+    "new": 3
+   },
+   "why not": "the interval holds zero",
+   "passes": false
+  },
+  "snd.y": {
+   "truths": {
+    "voices": {
+     "wrong": 89,
+     "today": 52.8,
+     "new": 55.1
+    }
+   },
+   "points": [
+    2.2,
+    0.0,
+    5.4
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 0,
+    "today": null,
+    "new": null,
+    "points": null
+   },
+   "Brazil": {
+    "wrong": 0,
+    "today": 0,
+    "new": 0
+   },
+   "why not": "fewer than 20 mistakes of ours",
+   "passes": false
+  },
+  "snd.z": {
+   "truths": {
+    "voices": {
+     "wrong": 94,
+     "today": 5.3,
+     "new": 5.3
+    }
+   },
+   "points": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "why": "the interval holds zero",
+   "ours": {
+    "wrong": 562,
+    "today": 5.5,
+    "new": 0.2,
+    "points": [
+     -5.3,
+     -7.9,
+     -3.0
+    ]
+   },
+   "Brazil": {
+    "wrong": 74,
+    "today": 4,
+    "new": 0
+   },
+   "why not": "did not go on",
+   "passes": false
+  }
+ },
+ "groups": {
+  "Brazil": {
+   "people": 33,
+   "wrong": 598,
+   "found %": [
+    20.4,
+    20.9,
+    22.41,
+    20.4
+   ],
+   "false %": [
+    1.37,
+    1.49,
+    1.71,
+    1.37
+   ]
+  },
+  "LibriSpeech": {
+   "people": 40,
+   "wrong": 0,
+   "found %": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "false %": [
+    0.17,
+    0.1,
+    0.11,
+    0.17
+   ]
+  },
+  "everybody else": {
+   "people": 855,
+   "wrong": 17432,
+   "found %": [
+    13.97,
+    14.77,
+    15.79,
+    13.97
+   ],
+   "false %": [
+    1.37,
+    1.33,
+    1.48,
+    1.37
+   ]
+  },
+  "languages like ours": {
+   "people": 170,
+   "wrong": 3382,
+   "found %": [
+    13.6,
+    14.19,
+    15.7,
+    13.6
+   ],
+   "false %": [
+    1.35,
+    1.43,
+    1.57,
+    1.35
+   ]
+  },
+  "natives, Australia": {
+   "people": 42,
+   "wrong": 70,
+   "found %": [
+    11.43,
+    14.29,
+    17.14,
+    11.43
+   ],
+   "false %": [
+    1.01,
+    0.76,
+    0.99,
+    1.01
+   ]
+  },
+  "natives, Canada": {
+   "people": 45,
+   "wrong": 19,
+   "found %": [
+    5.26,
+    5.26,
+    5.26,
+    5.26
+   ],
+   "false %": [
+    0.3,
+    0.19,
+    0.24,
+    0.3
+   ]
+  },
+  "natives, Caribbean": {
+   "people": 14,
+   "wrong": 39,
+   "found %": [
+    25.64,
+    15.38,
+    20.51,
+    25.64
+   ],
+   "false %": [
+    1.1,
+    1.03,
+    1.23,
+    1.1
+   ]
+  },
+  "natives, England": {
+   "people": 51,
+   "wrong": 74,
+   "found %": [
+    16.22,
+    4.05,
+    10.81,
+    16.22
+   ],
+   "false %": [
+    1.19,
+    0.97,
+    1.16,
+    1.19
+   ]
+  },
+  "natives, India": {
+   "people": 3,
+   "wrong": 21,
+   "found %": [
+    23.81,
+    0.0,
+    9.52,
+    23.81
+   ],
+   "false %": [
+    0.16,
+    0.16,
+    0.16,
+    0.16
+   ]
+  },
+  "natives, Ireland": {
+   "people": 12,
+   "wrong": 11,
+   "found %": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "false %": [
+    1.14,
+    0.72,
+    0.95,
+    1.14
+   ]
+  },
+  "natives, New Zealand": {
+   "people": 8,
+   "wrong": 3,
+   "found %": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "false %": [
+    1.5,
+    0.81,
+    1.21,
+    1.5
+   ]
+  },
+  "natives, Northern Ireland": {
+   "people": 5,
+   "wrong": 39,
+   "found %": [
+    20.51,
+    20.51,
+    20.51,
+    20.51
+   ],
+   "false %": [
+    1.47,
+    1.18,
+    1.28,
+    1.47
+   ]
+  },
+  "natives, Scotland": {
+   "people": 10,
+   "wrong": 14,
+   "found %": [
+    7.14,
+    7.14,
+    7.14,
+    7.14
+   ],
+   "false %": [
+    0.98,
+    0.94,
+    1.17,
+    0.98
+   ]
+  },
+  "natives, Singapore and Malaysia": {
+   "people": 7,
+   "wrong": 7,
+   "found %": [
+    14.29,
+    0.0,
+    14.29,
+    14.29
+   ],
+   "false %": [
+    2.56,
+    1.51,
+    2.3,
+    2.56
+   ]
+  },
+  "natives, South Africa": {
+   "people": 4,
+   "wrong": 11,
+   "found %": [
+    36.36,
+    18.18,
+    36.36,
+    36.36
+   ],
+   "false %": [
+    1.76,
+    1.76,
+    2.0,
+    1.76
+   ]
+  },
+  "natives, United States": {
+   "people": 429,
+   "wrong": 63,
+   "found %": [
+    7.94,
+    7.94,
+    6.35,
+    7.94
+   ],
+   "false %": [
+    0.44,
+    0.36,
+    0.44,
+    0.44
+   ]
+  },
+  "natives, Wales": {
+   "people": 4,
+   "wrong": 13,
+   "found %": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "false %": [
+    1.63,
+    0.7,
+    1.17,
+    1.63
+   ]
+  },
+  "natives, elsewhere": {
+   "people": 21,
+   "wrong": 19,
+   "found %": [
+    5.26,
+    5.26,
+    5.26,
+    5.26
+   ],
+   "false %": [
+    1.03,
+    0.98,
+    1.12,
+    1.03
+   ]
+  },
+  "readers, Australia": {
+   "people": 2,
+   "wrong": 57,
+   "found %": [
+    45.61,
+    57.89,
+    57.89,
+    45.61
+   ],
+   "false %": [
+    0.98,
+    1.03,
+    0.98,
+    0.98
+   ]
+  },
+  "readers, Canada": {
+   "people": 3,
+   "wrong": 96,
+   "found %": [
+    48.96,
+    58.33,
+    57.29,
+    48.96
+   ],
+   "false %": [
+    0.65,
+    0.66,
+    0.68,
+    0.65
+   ]
+  },
+  "readers, England": {
+   "people": 7,
+   "wrong": 213,
+   "found %": [
+    50.23,
+    53.52,
+    53.52,
+    50.23
+   ],
+   "false %": [
+    0.75,
+    0.68,
+    0.72,
+    0.75
+   ]
+  },
+  "readers, India": {
+   "people": 1,
+   "wrong": 26,
+   "found %": [
+    65.38,
+    69.23,
+    65.38,
+    65.38
+   ],
+   "false %": [
+    1.45,
+    1.06,
+    1.38,
+    1.45
+   ]
+  },
+  "readers, Ireland": {
+   "people": 2,
+   "wrong": 72,
+   "found %": [
+    33.33,
+    40.28,
+    41.67,
+    33.33
+   ],
+   "false %": [
+    1.09,
+    0.79,
+    0.84,
+    1.09
+   ]
+  },
+  "readers, Northern Ireland": {
+   "people": 2,
+   "wrong": 52,
+   "found %": [
+    46.15,
+    46.15,
+    50.0,
+    46.15
+   ],
+   "false %": [
+    0.37,
+    0.37,
+    0.27,
+    0.37
+   ]
+  },
+  "readers, Scotland": {
+   "people": 2,
+   "wrong": 59,
+   "found %": [
+    42.37,
+    55.93,
+    52.54,
+    42.37
+   ],
+   "false %": [
+    0.65,
+    0.68,
+    0.75,
+    0.65
+   ]
+  },
+  "readers, South Africa": {
+   "people": 2,
+   "wrong": 63,
+   "found %": [
+    46.03,
+    42.86,
+    47.62,
+    46.03
+   ],
+   "false %": [
+    0.6,
+    0.34,
+    0.46,
+    0.6
+   ]
+  },
+  "readers, United States": {
+   "people": 6,
+   "wrong": 208,
+   "found %": [
+    36.54,
+    46.63,
+    44.23,
+    36.54
+   ],
+   "false %": [
+    0.72,
+    0.66,
+    0.66,
+    0.72
+   ]
+  },
+  "teachers, adults": {
+   "people": 61,
+   "wrong": 907,
+   "found %": [
+    63.51,
+    59.1,
+    61.52,
+    63.51
+   ],
+   "false %": [
+    5.03,
+    5.83,
+    6.01,
+    5.03
+   ]
+  },
+  "teachers, children": {
+   "people": 64,
+   "wrong": 272,
+   "found %": [
+    58.09,
+    58.09,
+    58.09,
+    58.09
+   ],
+   "false %": [
+    3.56,
+    3.56,
+    3.56,
+    3.56
+   ]
+  },
+  "voices": {
+   "people": 474,
+   "wrong": 2649,
+   "found %": [
+    46.02,
+    53.94,
+    52.85,
+    46.02
+   ],
+   "false %": [
+    0.91,
+    0.71,
+    0.81,
+    0.91
+   ]
+  }
+ },
+ "passes": []
+}
