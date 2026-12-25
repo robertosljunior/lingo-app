@@ -189,15 +189,11 @@ def voice(who, models, british, american, taught=""):
         say = R.pocket(models, True)[{0: "us woman", 1: "us man"}[v["number"]]]
         return f"pocket {v['number']}", "", False, lambda t, slow, n: say(t.replace("’", "'"))[:2]
     pack, words = A.PACKS[v["pack"]]
-    # As Voices.speak: calm, sentence by sentence, with a breath in between; "slowly" is within the voice as well.
-    code = open(A.KOTLIN, encoding="utf8").read()
-    calm, chance = float(re.search(rf'{v["pack"]}\("[^"]*", (?:true|false), ([\d.]+)f\)', code)[1]), float(re.search(r"CHANCE = ([\d.]+)f", code)[1])
-    tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, chance, chance)
+    tts = A.Piper(os.path.join(models, f"vits-piper-{pack}-int8"), british if words == "british" else american, .6, .75)
 
     def say(text, slow, n):
-        made = [tts(q, v["sid"], v["pace"] * calm * (.72 if slow else 1) / v["pitch"], 1.) for q in A.sentences(text.replace("’", "'"))]
-        rate = made[0][1]
-        x = np.concatenate([np.concatenate([A.spoken(x, rate), np.zeros(int(.35 * rate))]) for x, _ in made])
+        # "Slowly" comes from the voice itself, as in Voices.read.
+        x, rate = tts(text.replace("’", "'"), v["sid"], v["pace"] * (.72 if slow else 1) / v["pitch"], .2)
         return x, round(rate * v["pitch"])
     return f"piper {v['pack'].lower()} {v['sid']}", f"words {words}", words == "british", say
 

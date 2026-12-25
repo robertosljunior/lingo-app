@@ -62,7 +62,7 @@ def at(values, share):
 
 
 def ring():
-    """Olivia, in the café, and nobody else: another person has another voice, and another voice another speed. True when she calls."""
+    """Tom, in the café, and nobody else: another person has another voice, and another voice another speed. True when he calls."""
     for _ in range(3):
         # From the beginning each time: a list that was scrolled hides the people above it.
         D.sh(f"am force-stop {D.APP}")
@@ -70,7 +70,7 @@ def ring():
         D.sh(f"am start -n {D.APP}/.MainActivity")
         time.sleep(10)
         D.tap("Conversar", wait=30)
-        if not D.tap("Olivia", wait=10) or D.seek("No café", times=50) is None:
+        if not D.tap("Tom", wait=10, exact=True) or D.seek("No café", times=50) is None:
             continue
         D.tap("No café", wait=10)
         # A scene may be shown before anybody rings.
@@ -78,7 +78,7 @@ def ring():
             D.tap("Ligar agora", wait=5)
         time.sleep(4)
         called = re.findall(r"ligação: (\S+) com (\S+),", D.log())
-        if called and called[-1][1] == "olivia" and "caf" in called[-1][0]:
+        if called and called[-1][1] == "tom" and "caf" in called[-1][0]:
             return True
         D.note("somebody else called")
         D.tap("Desligar", wait=8)

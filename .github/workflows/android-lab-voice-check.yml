@@ -63,10 +63,9 @@ jobs:
           - grace marcus
           - phonon:grace phonon:marcus phonon:mei
           - phonon:sofia phonon:leila phonon:elena
-          - phonon:olivia phonon:priya phonon:lindiwe
+          - phonon:priya phonon:lindiwe
           - phonon:amina phonon:tom phonon:zoe
-          - phonon:camila phonon:noah
-          - phonon:lily phonon:rohan
+          - phonon:camila phonon:noah phonon:lily
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -75,7 +74,7 @@ jobs:
         with: { name: taught, path: taught }
       - env: { WHO: "${{ matrix.who }}" }
         run: |
-          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 soundfile scipy numpy
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
           curl -fsSL --retry 5 -o phone.onnx "$REL/android-models-1/phone-en.int8.onnx"
           curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
           curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
