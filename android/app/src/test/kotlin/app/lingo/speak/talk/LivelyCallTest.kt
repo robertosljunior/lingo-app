@@ -145,6 +145,55 @@ class LivelyCallTest {
         assertTrue("So, the big one downtown." in s.answer("I like the big one.", 1).all().text())
     }
 
+    /** A yes to what they had not heard is no yes, also where a yes would be the answer: "Do we go ahead or not?" */
+    @Test
+    fun aYesBeforeTheQuestionIsNoYes() {
+        val five = kit.knowledge.groups.scenes.first { it.situation.title == "Cinco minutos para decidir" }
+        val two = five.casts.first().map { People[it] }
+        for (seed in 1..4) {
+            val ideas = Ledger()
+            val talk = GroupTalk(five, two, "Ana", Random(seed), kit.knowledge.meaning, ideas, directed = true)
+            val d = Director(two, "Ana", Floor(five.casts.first(), five.mode, child = false, agreed = true, can = Can(overlap = false), ideas = ideas), Repartee(two, "Ana", five.matters, random = Random(seed)), Random(seed), Can(overlap = false))
+            val p = DirectedPartner(GroupPartner(talk), d, Scenario(five.situation, five.casts.first()[0], opener = "", others = five.casts.first().drop(1)), talk::alone)
+            val open = p.open().filter { it.text.isNotEmpty() }
+            p.begins(open[0])
+            p.cut()
+            val rest = p.answer("Yes, yes, I'm listening.", 1).all()
+            assertEquals(open.drop(1).map { it.text }, rest.map { it.text })
+            assertFalse(ideas["launch"]!!.stands == app.lingo.core.floor.Idea.Stands.AGREED)
+            rest.forEach(p::begins)
+            assertTrue("Good. A clear answer." in p.answer("Yes, let's go ahead.", 2).all().text())
+        }
+    }
+
+    /** "Wait a moment, please." "Sorry?" Whoever cuts in with that still hears what they were about to say. */
+    @Test
+    fun whoeverCutsInAndNeedsAMomentHearsTheRestLater() {
+        for (seed in 1..4) {
+            val ideas = Ledger()
+            val p = written(ideas, seed)
+            val open = p.open().filter { it.text.isNotEmpty() }
+            p.begins(open[0])
+            p.cut()
+            val time = p.answer("Wait a moment, please.", 1).all()
+            assertEquals(Act.GIVE_TIME, time.single().act)
+            time.forEach(p::begins)
+            assertEquals("and then they go on where they were", open.drop(1).map { it.text }, p.answer("Okay, I'm back.", 2).all().map { it.text })
+            assertTrue(ideas["pilot"]!!.stands == app.lingo.core.floor.Idea.Stands.OPEN)
+
+            val q = written(Ledger(), seed)
+            val first = q.open().filter { it.text.isNotEmpty() }
+            first.take(2).forEach(q::begins)
+            q.cut()
+            val again = q.answer("Sorry, can you repeat that?", 1).all()
+            assertTrue("slowly, as somebody asked for it", q.slow)
+            assertEquals(listOf("Of course. ${first[1].text}") + first.drop(2).map { it.text }, again.map { it.text })
+            again.forEach(q::begins)
+            assertTrue("So, the small one." in q.answer("The small one.", 2).all().text())
+            assertFalse(q.slow)
+        }
+    }
+
     /** The learner said nothing, and the others went on: that is part of the call as well when the line is cut afterwards. */
     @Test
     fun silencesBeforeTheLineWasCut() {

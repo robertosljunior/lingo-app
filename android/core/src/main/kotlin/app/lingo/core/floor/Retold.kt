@@ -51,12 +51,12 @@ class Retold(written: List<Cue>) {
 
     /** "Should I say yes?" has no word that stands for a thing, and is the same question all the same. */
     private fun same(asked: String, written: String): Boolean {
-        fun words(t: String) = SpokenText.words(t).map { it.lowercase() }.toSet()
+        fun words(t: String) = SpokenText.words(t.replace("{name}", "")).map { it.lowercase() }.toSet()
         val a = words(asked)
-        return Gist.sentences(written).filter { it.endsWith("?") }.any { w -> words(w).let { b -> a.count { it in b } >= maxOf(a.size, b.size) * MOST } }
+        return Gist.sentences(written).filter { it.endsWith("?") }.any { w -> words(w).let { b -> a.count { it in b } >= maxOf(a.size - 1, b.size, 2) * MOST } }
     }
 
-    private fun stems(text: String): Set<String> = Gist.content(SpokenText.words(text).joinToString(" ") { it.lowercase() }).map(Gist::stem).toSet()
+    private fun stems(text: String): Set<String> = Gist.content(SpokenText.words(text.replace("{name}", "")).joinToString(" ") { it.lowercase() }).map(Gist::stem).toSet()
 
     private companion object {
         const val MOST = 0.6

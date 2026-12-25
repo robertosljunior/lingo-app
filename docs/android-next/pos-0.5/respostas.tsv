@@ -1,0 +1,425 @@
+cena	pergunta	frase	plano	resposta
+O mundo de blocos	house what	What about a boat?	sim	our boat
+O mundo de blocos	house what	Why don't we build a castle?	sim	our castle
+O mundo de blocos	house what	I'm at home. A castle!	sim	our castle
+O mundo de blocos	house what	I like the castle, but a tower is better.	sim	our tower
+O mundo de blocos	house what	A castle. No, a boat!	sim	our boat
+O mundo de blocos	house what	My house in the other world is on fire!	aberto	nenhuma
+O mundo de blocos	house what	A house on the tree!	sim	our tree house
+O mundo de blocos	house what	Not a castle. A tree house!	sim	our tree house
+Festa surpresa	party place	My house is small, so the park.	sim	in the park
+Festa surpresa	party place	My house is good, but the park is better.	sim	in the park
+Festa surpresa	party place	What about my house?	sim	at your house
+Festa surpresa	party place	How about the beach?	sim	at the beach
+Festa surpresa	party place	The park? No, my house.	sim	at your house
+Festa surpresa	party place	Is the park open at night?	aberto	nenhuma
+Festa surpresa	party place	Why don't we do it at the beach?	sim	at the beach
+Festa surpresa	party place	We can do it at my house.	sim	at your house
+Festa surpresa	party place	At my home.	sim	at your house
+Festa surpresa	party place	At my place.	sim	at your house
+Festa surpresa	party place	At my house, but only on Saturday.	sim	at your house
+Festa surpresa	party place	No, I don't like it.	não	nenhuma
+Festa surpresa	party place	I don't like it, let's not do it.	não	nenhuma
+Festa surpresa	party place	At the cafe where we go every Friday.	sim	at the cafe
+Festa surpresa	party place	Have a pizzeria near of my work, we can make the party there.	sim	at a restaurant
+Festa surpresa	party bring	You bring the cake and I bring the music.	tanto faz	the music
+Festa surpresa	party bring	Somebody can bring the food and I bring the games.	tanto faz	the games
+Festa surpresa	party bring	What about some music?	tanto faz	the music
+Festa surpresa	party bring	I like cake, but I can bring the drinks.	tanto faz	the drinks
+Festa surpresa	party bring	Nothing, I'm sorry.	tanto faz	nenhuma
+Festa surpresa	party bring	I can't cook, but I can bring music.	tanto faz	the music
+Festa surpresa	party bring	I could bring the food, but I don't cook well. Let me bring some games.	tanto faz	the games
+Que filme vamos ver?	film pick	We watched dinosaurs last week, so the fridge.	sim	the one about the fridge
+Que filme vamos ver?	film pick	I like action, but the fridge is good.	sim	the one about the fridge
+Que filme vamos ver?	film pick	I love films about space, but the fridge is okay.	sim	the one about the fridge
+Que filme vamos ver?	film pick	Hmm, no.	não é sim	tanto faz
+Que filme vamos ver?	film pick	I think no.	não é sim	tanto faz
+Que filme vamos ver?	film pick	Well, no.	não é sim	tanto faz
+Que filme vamos ver?	film pick	It is boring.	não é sim	tanto faz
+Que filme vamos ver?	film pick	It is a strange film.	não é sim	tanto faz
+Que filme vamos ver?	film pick	No problem.	sim	the one about the fridge
+Que filme vamos ver?	film pick	No, it's fine.	sim	the one about the fridge
+Que filme vamos ver?	film pick	You can see one today and the other tomorrow.	tanto faz	tanto faz
+Que filme vamos ver?	film pick	What about the dinosaurs?	não	the one with dinosaurs
+Que filme vamos ver?	film pick	Is it a long film?	aberto	nenhuma
+Que filme vamos ver?	film pick	Is there action in the fridge film?	aberto	nenhuma
+Que filme vamos ver?	film pick	No, the one with dinosaurs, please.	não	the one with dinosaurs
+Que filme vamos ver?	film pick	I don't like scary films, because I can't sleep after.	não é sim	nenhuma
+Que filme vamos ver?	film pick	Yes, the fridge!	sim	the one about the fridge
+Que filme vamos ver?	film pick	Yes, why not?	sim	the one about the fridge
+Que filme vamos ver?	film pick	It's hard to choose. I like everything.	aberto	nenhuma
+Que filme vamos ver?	film pick	Can we watch something about space?	não	the one about space
+Que filme vamos ver?	film pick	I'm very tired. I don't want to see any film tonight.	não	nenhuma
+Que filme vamos ver?	film pick	My fridge is empty, I need to go to the supermarket.	aberto	nenhuma
+Que filme vamos ver?	film pick	Anything but the fridge!	não é sim	nenhuma
+Que filme vamos ver?	film pick	It's not a bad idea.	sim	the one about the fridge
+Que filme vamos ver?	film pick	It's a bad idea.	não	nenhuma
+Um bichinho novo	pet kind	I like dogs, but a cat is better.	sim	a cat
+Um bichinho novo	pet kind	A dog is the best friend, but the flat is small, so a cat.	sim	a cat
+Um bichinho novo	pet kind	A dog is big, so a cat.	sim	a cat
+Um bichinho novo	pet kind	What about a fish?	sim	a fish
+Um bichinho novo	pet kind	Is a dog noisy?	aberto	nenhuma
+Um bichinho novo	pet kind	A dog? No, a cat.	sim	a cat
+Um bichinho novo	pet kind	I think no pet is good for a small home. They need space.	não	nenhuma
+Um bichinho novo	pet kind	You can have a small dog. My neighbour has one in a very small apartment and it's happy.	sim	a dog
+Um bichinho novo	pet yes	Yes, no problem!	sim	yes
+Um bichinho novo	pet yes	Yes, why not?	sim	yes
+Um bichinho novo	pet yes	Yes, but not a pony.	sim	yes
+Um bichinho novo	pet yes	Yes, it's not expensive.	sim	yes
+Um bichinho novo	pet yes	Yes, but no dogs, please.	sim	yes
+Um bichinho novo	pet yes	I'm not sure.	aberto	nenhuma
+Um bichinho novo	pet yes	Don't say no!	sim	yes
+Um bichinho novo	pet yes	I think yes.	sim	yes
+Um bichinho novo	pet yes	Yes! She is not a baby any more.	sim	yes
+Um bichinho novo	pet yes	Of course, no doubt!	sim	yes
+Um bichinho novo	pet yes	No problem, say yes.	sim	yes
+Um bichinho novo	pet yes	Should you? Yes!	sim	yes
+Um bichinho novo	pet yes	No, please, no more animals.	não	no
+Um bichinho novo	pet yes	I'm afraid not.	não	no
+Um bichinho novo	pet yes	Yes! Nobody can say no to that face.	sim	yes
+Um bichinho novo	pet yes	Is better you wait some months.	não	no
+Um bichinho novo	pet yes	You should.	sim	yes
+Um bichinho novo	pet yes	You shouldn't.	não	no
+Um bichinho novo	pet yes	I prefer no.	não	no
+O projeto atrasado	date when	Yes, no problem.	sim	the end of the month
+O projeto atrasado	date when	No problem.	sim	the end of the month
+O projeto atrasado	date when	No problem for me.	sim	the end of the month
+O projeto atrasado	date when	Not a problem.	sim	the end of the month
+O projeto atrasado	date when	Yes, why not?	sim	the end of the month
+O projeto atrasado	date when	It's hard, but yes.	sim	the end of the month
+O projeto atrasado	date when	It's difficult, but I can do it.	sim	the end of the month
+O projeto atrasado	date when	It's not hard.	sim	the end of the month
+O projeto atrasado	date when	It's not difficult for me.	sim	the end of the month
+O projeto atrasado	date when	It is impossible.	não é sim	tanto faz
+O projeto atrasado	date when	It is a dream.	não é sim	tanto faz
+O projeto atrasado	date when	I think so.	sim	the end of the month
+O projeto atrasado	date when	I don't think so.	não é sim	two weeks more
+O projeto atrasado	date when	Yes, but I need more time.	tanto faz	two weeks more
+O projeto atrasado	date when	We have enough time.	tanto faz	the end of the month
+O projeto atrasado	date when	I have time for it.	tanto faz	the end of the month
+O projeto atrasado	date when	I'm not sure.	aberto	nenhuma
+O projeto atrasado	date when	Can we say the end of next month?	tanto faz	two weeks more
+O projeto atrasado	date when	I have no problem with that.	sim	the end of the month
+O projeto atrasado	date when	No, it's fine.	sim	the end of the month
+O projeto atrasado	date when	Of course, why not?	sim	the end of the month
+O projeto atrasado	date when	Yes, if nothing changes.	sim	the end of the month
+O projeto atrasado	date when	Yes, I can finish, no doubt.	sim	the end of the month
+O projeto atrasado	date when	It's too much.	tanto faz	two weeks more
+O projeto atrasado	date when	It's too hard.	tanto faz	two weeks more
+O projeto atrasado	date when	That's too much for me.	tanto faz	two weeks more
+O projeto atrasado	date when	It's hard for me.	tanto faz	two weeks more
+O projeto atrasado	date when	I need more time.	tanto faz	two weeks more
+O projeto atrasado	date when	Yes, that's fine for me.	sim	the end of the month
+O projeto atrasado	date when	Can we say two weeks more?	tanto faz	two weeks more
+O projeto atrasado	date when	How can I say... I want to say yes, but it's not true. I can't finish it this month.	tanto faz	two weeks more
+O projeto atrasado	date when	No, it's impossible. Or... wait, with one more person I can do it.	sim	the end of the month
+O projeto atrasado	date when	Sorry, but it doesn't give time. I still have a lot of pages to fix.	tanto faz	two weeks more
+O projeto atrasado	date when	I can't finish it.	tanto faz	two weeks more
+O projeto atrasado	date when	I think we can.	sim	the end of the month
+Uma pizza para todos	big count	For three people, one is enough.	sim	one big pizza
+Uma pizza para todos	big count	We are three, so one big pizza.	sim	one big pizza
+Uma pizza para todos	big count	One pizza is small for three people, so two.	tanto faz	two pizzas
+Uma pizza para todos	big count	One big and one small.	tanto faz	two pizzas
+Uma pizza para todos	big count	One for me and one for you.	tanto faz	two pizzas
+Uma pizza para todos	big count	What about two?	tanto faz	two pizzas
+Uma pizza para todos	big count	One is good, but two is better.	tanto faz	two pizzas
+Uma pizza para todos	big count	One big pizza for the three of us.	sim	one big pizza
+Uma pizza para todos	big count	One pizza and two juices.	sim	one big pizza
+Uma pizza para todos	big count	We'd like one big pizza and three juices, please.	sim	one big pizza
+Uma pizza para todos	big count	Can we have two pizzas, one without cheese, and some water?	tanto faz	two pizzas
+Uma pizza para todos	big count	Two, please.	tanto faz	two pizzas
+Uma pizza para todos	big count	I prefer one than two. I don't want to take pizza home.	sim	one big pizza
+Uma pizza para todos	big count	I don't want pizza today. Can we order pasta?	não	nenhuma
+Uma pizza para todos	big count	Two small ones, so everybody can choose.	tanto faz	two pizzas
+Voo atrasado	hotel plan	I would stay in a hotel.	sim	find a hotel
+Voo atrasado	hotel plan	I'd stay at a hotel near the airport.	sim	find a hotel
+Voo atrasado	hotel plan	I'd stay with my friend.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	I'd stay at my brother's house.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	We can sleep at my cousin's house.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	I don't want to sleep here.	não é sim	tanto faz
+Voo atrasado	hotel plan	I don't want to stay here all night.	tanto faz	tanto faz
+Voo atrasado	hotel plan	What about a hotel?	sim	find a hotel
+Voo atrasado	hotel plan	The hotel is good, but I prefer to go home.	tanto faz	go home
+Voo atrasado	hotel plan	Let's go back home and try again tomorrow.	tanto faz	go home
+Voo atrasado	hotel plan	First I would wait, and then I would find a hotel.	sim	find a hotel
+Voo atrasado	hotel plan	I'd find a hotel near here.	sim	find a hotel
+Voo atrasado	hotel plan	I'd call my sister and sleep at her house.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	A hotel... but wait, I have a friend here! We can sleep at her place.	tanto faz	sleep at somebody's house
+Voo atrasado	hotel plan	No hotel for me, thanks. I'd rather sleep in my own bed.	tanto faz	go home
+Praia ou montanha?	trip place	I like the beach, but I prefer the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	The beach is good, but the mountains are better.	tanto faz	the mountains
+Praia ou montanha?	trip place	I live near the beach, so the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	Every year I go to the beach, so the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	I like the beach and the mountains.	tanto faz	nenhuma
+Praia ou montanha?	trip place	The beach? No, the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	What about the mountains?	tanto faz	the mountains
+Praia ou montanha?	trip place	It's cheaper in the mountains, but I love the sea.	sim	the beach
+Praia ou montanha?	trip place	Is the sea cold?	aberto	nenhuma
+Praia ou montanha?	trip place	I prefer mountain than beach.	tanto faz	the mountains
+Praia ou montanha?	trip place	I like both.	aberto	nenhuma
+Praia ou montanha?	trip place	The mountains are cheaper than the beach.	tanto faz	the mountains
+Praia ou montanha?	trip place	the mountains are better then the beach	tanto faz	the mountains
+Praia ou montanha?	trip place	I hate the beach, so the mountains.	tanto faz	the mountains
+Praia ou montanha?	trip place	The beach is more crowded in summer.	tanto faz	nenhuma
+Praia ou montanha?	trip place	I'd rather go to the beach, because I love the sea.	sim	the beach
+Praia ou montanha?	trip place	Mountains for me, I hate the heat.	tanto faz	the mountains
+Praia ou montanha?	trip place	I prefer the beach, it's easier with children.	sim	the beach
+Praia ou montanha?	trip place	I lost my glasses on the beach last year.	aberto	nenhuma
+Praia ou montanha?	trip place	To be honest, I don't want to travel this year. I'm saving money.	não	nenhuma
+Praia ou montanha?	trip place	I don't like the beach or the mountains.	tanto faz	nenhuma
+Praia ou montanha?	trip place	I can't decide between the beach and the mountains.	tanto faz	nenhuma
+Uma loja primeiro	pilot store	The small one is cheaper, but I prefer the big one.	sim	the big one downtown
+Uma loja primeiro	pilot store	The big one is good, but the small one is cheaper, so the small one.	sim	the small one
+Uma loja primeiro	pilot store	I like the new one, but the small one is better.	sim	the small one
+Uma loja primeiro	pilot store	What about the small one?	sim	the small one
+Uma loja primeiro	pilot store	How about the big one?	sim	the big one downtown
+Uma loja primeiro	pilot store	Does the small one have many customers?	aberto	nenhuma
+Uma loja primeiro	pilot store	Is the big one expensive?	aberto	nenhuma
+Uma loja primeiro	pilot store	I'd pick the new one. No, wait, the small one.	sim	the small one
+Uma loja primeiro	pilot store	I'm new here, so I don't know the stores.	aberto	nenhuma
+Uma loja primeiro	pilot store	I have a little question first.	aberto	nenhuma
+Uma loja primeiro	pilot store	I'm a little nervous today.	aberto	nenhuma
+Uma loja primeiro	pilot store	It's a big decision.	aberto	nenhuma
+Uma loja primeiro	pilot store	It's a big problem for me.	aberto	nenhuma
+Uma loja primeiro	pilot store	I think is better the small one.	sim	the small one
+Uma loja primeiro	pilot store	No problem.	tanto faz	nenhuma
+Uma loja primeiro	pilot store	Good idea, but I need to think a little.	tanto faz	nenhuma
+Uma loja primeiro	pilot store	Let me think. The small one.	sim	the small one
+Uma loja primeiro	pilot store	Wait a second. The big one!	sim	the big one downtown
+Uma loja primeiro	pilot store	Hmm, one moment. The new one.	sim	the new one
+Uma loja primeiro	pilot store	I don't like the big one.	aberto	nenhuma
+Uma loja primeiro	pilot store	I don't think the small one is a good choice.	aberto	nenhuma
+Uma loja primeiro	pilot store	The small one is too small, so the big one.	sim	the big one downtown
+Uma loja primeiro	pilot store	The big one is too big. I'd take the small one.	sim	the small one
+Uma loja primeiro	pilot store	The small, please.	sim	the small one
+Uma loja primeiro	pilot store	I prefer the big, because more people go there.	sim	the big one downtown
+Uma loja primeiro	pilot store	Yes, please.	tanto faz	nenhuma
+Uma loja primeiro	pilot store	Yes, I can hear you.	aberto	nenhuma
+Uma loja primeiro	pilot store	Yes, that's a good idea.	sim	nenhuma
+Uma loja primeiro	pilot store	I think we should wait.	não	nenhuma
+Uma loja primeiro	pilot store	I don't like the idea.	não	nenhuma
+Uma loja primeiro	pilot store	I worked in a small store when I was a student.	aberto	nenhuma
+Uma loja primeiro	pilot store	Well, everything in the corner store is simple, so I'd start there.	sim	the small one
+Uma loja primeiro	pilot store	Honestly, I would wait. The machines are very expensive now.	não	nenhuma
+Uma loja primeiro	pilot date	Next Monday is a holiday, so Tuesday.	sim	nenhuma
+Uma loja primeiro	pilot date	Next week I'm on vacation, so next month.	sim	next month
+Uma loja primeiro	pilot date	This week is very short. Next month.	sim	next month
+Uma loja primeiro	pilot date	First we need to train the team.	sim	nenhuma
+Uma loja primeiro	pilot date	I don't want to start too early.	sim	nenhuma
+Uma loja primeiro	pilot date	I don't want to wait.	sim	nenhuma
+Uma loja primeiro	pilot date	Let's wait a month.	sim	tanto faz
+Uma loja primeiro	pilot date	What about next Monday?	sim	on Monday
+Uma loja primeiro	pilot date	Can we begin in two weeks?	sim	in two weeks
+Uma loja primeiro	pilot date	Monday? No, it's too soon. Next week.	sim	next week
+Uma loja primeiro	pilot date	Monday. No, sorry, next month.	sim	next month
+Uma loja primeiro	pilot date	I don't think we can start on Monday.	tanto faz	nenhuma
+Uma loja primeiro	pilot date	Not on Monday.	tanto faz	nenhuma
+Uma loja primeiro	pilot date	Let's start next Monday.	tanto faz	on Monday
+Uma loja primeiro	pilot date	The first of March works for me.	tanto faz	next month
+Uma loja primeiro	pilot date	two weeks from now is good so we can train the people of the store	tanto faz	in two weeks
+Uma loja primeiro	pilot date	After two weeks.	tanto faz	in two weeks
+O bolo na festa errada	party who	I would invite all my friends.	tanto faz	only friends and family
+O bolo na festa errada	party who	I'd invite all my family.	tanto faz	only friends and family
+O bolo na festa errada	party who	What about the tall man?	tanto faz	the tall man
+O bolo na festa errada	party who	Everybody is nice, but only my friends.	tanto faz	only friends and family
+O bolo na festa errada	party who	Everybody!	sim	all of them
+O bolo na festa errada	party who	You can invite your family.	tanto faz	tanto faz
+O bolo na festa errada	party who	All of them, not only the tall man.	sim	all of them
+O bolo na festa errada	party who	My brother is a very tall man too.	aberto	nenhuma
+O bolo na festa errada	party who	Anybody but the tall man.	tanto faz	nenhuma
+O bolo na festa errada	party who	I'd invite them all, they are funny.	sim	all of them
+Quatro dias livres	cabin day	I have English class on Friday, so Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	Friday is my birthday, so Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	My wife works on Friday, so Saturday is better.	sim	on Saturday
+Quatro dias livres	cabin day	On Friday I go to the doctor. On Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	Friday, no, Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	On Friday. No, sorry, on Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	Friday? No, Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	I'd like Friday, but I have to work, so Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	I prefer Friday, but I can only on Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	I want to go on Friday, but I can't. Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	Friday is good, but Saturday is better.	sim	on Saturday
+Quatro dias livres	cabin day	What about Friday?	sim	on Friday
+Quatro dias livres	cabin day	How about Saturday?	sim	on Saturday
+Quatro dias livres	cabin day	Why not Friday?	sim	on Friday
+Quatro dias livres	cabin day	Friday after work.	sim	on Friday
+Quatro dias livres	cabin day	After my work on Friday.	sim	on Friday
+Quatro dias livres	cabin day	After Friday.	sim	nenhuma
+Quatro dias livres	cabin day	Any day, but not Sunday.	sim	nenhuma
+Quatro dias livres	cabin day	I can on Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	Friday or Saturday, but Saturday is better.	sim	on Saturday
+Quatro dias livres	cabin day	I don't want to travel at night.	sim	nenhuma
+Quatro dias livres	cabin day	I don't like to wake up early.	sim	nenhuma
+Quatro dias livres	cabin day	Is there a train on Friday?	sim	tanto faz
+Quatro dias livres	cabin day	I'd stay until Friday.	sim	tanto faz
+Quatro dias livres	cabin day	Let me think. Friday.	sim	on Friday
+Quatro dias livres	cabin day	See you on Friday!	sim	on Friday
+Quatro dias livres	cabin day	I'd rather stay home on Friday and go on Saturday.	sim	on Saturday
+Quatro dias livres	cabin day	I can't leave before Saturday.	tanto faz	on Saturday
+Quatro dias livres	cabin day	I don't think I can leave before Saturday.	tanto faz	on Saturday
+Quatro dias livres	cabin day	I work on Friday, so Saturday is better.	tanto faz	on Saturday
+Quatro dias livres	cabin day	my wife works on friday so saturday is better	tanto faz	on Saturday
+Quatro dias livres	cabin day	friday no sorry on saturday	tanto faz	on Saturday
+Quatro dias livres	cabin day	We can go on Saturday.	tanto faz	on Saturday
+Quatro dias livres	cabin day	Let's go on Saturday.	tanto faz	on Saturday
+Quatro dias livres	cabin day	Can we go on Saturday?	tanto faz	on Saturday
+Quatro dias livres	cabin day	Not on Friday. Saturday, please.	tanto faz	on Saturday
+Quatro dias livres	cabin day	Friday or Saturday.	tanto faz	nenhuma
+Quatro dias livres	cabin day	Why do we have to go on Friday?	tanto faz	nenhuma
+Quatro dias livres	cabin day	Why so late? Let's go on Thursday.	tanto faz	on Thursday
+Quatro dias livres	cabin day	I think so, on Friday.	tanto faz	on Friday
+Quatro dias livres	cabin day	I leave on Friday and come back on Sunday.	tanto faz	tanto faz
+Quatro dias livres	cabin day	it depends of my work I will know on Thursday	tanto faz	nenhuma
+Quatro dias livres	cabin day	One day before, if it's possible.	tanto faz	nenhuma
+Quatro dias livres	cabin day	Is Saturday too late for you? On Friday I have to go to the dentist.	tanto faz	on Saturday
+Quatro dias livres	cabin day	I don't can on Friday. Can be Saturday?	tanto faz	on Saturday
+Quatro dias livres	cabin day	Is Saturday good for you?	tanto faz	on Saturday
+Quatro dias livres	cabin day	Do you think we can go on Saturday?	tanto faz	on Saturday
+Quatro dias livres	cabin place	I like the lake, but I prefer the beach.	sim	the beach
+Quatro dias livres	cabin place	The lake is good, but the beach is better.	sim	the beach
+Quatro dias livres	cabin place	The lake is beautiful, but I prefer the mountains.	sim	the mountains
+Quatro dias livres	cabin place	We went to the beach last month, so the lake.	sim	the lake
+Quatro dias livres	cabin place	I live in the city, so the lake.	sim	the lake
+Quatro dias livres	cabin place	I don't like the lake.	não é sim	nenhuma
+Quatro dias livres	cabin place	I hate the lake.	não é sim	nenhuma
+Quatro dias livres	cabin place	The lake is too cold for me.	não é sim	nenhuma
+Quatro dias livres	cabin place	The lake is boring.	não é sim	nenhuma
+Quatro dias livres	cabin place	Hmm, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	Well, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	Oh, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	Sorry, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	I think no.	não é sim	nenhuma
+Quatro dias livres	cabin place	For me, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	Not really.	não é sim	nenhuma
+Quatro dias livres	cabin place	Of course not.	não é sim	nenhuma
+Quatro dias livres	cabin place	I'm afraid of water.	não é sim	nenhuma
+Quatro dias livres	cabin place	No.	não é sim	nenhuma
+Quatro dias livres	cabin place	No, the beach.	sim	the beach
+Quatro dias livres	cabin place	What about the beach?	sim	the beach
+Quatro dias livres	cabin place	How about the mountains?	sim	the mountains
+Quatro dias livres	cabin place	Why don't we go to the beach?	sim	the beach
+Quatro dias livres	cabin place	Why not the beach?	sim	the beach
+Quatro dias livres	cabin place	It is far.	não é sim	nenhuma
+Quatro dias livres	cabin place	It is boring.	não é sim	nenhuma
+Quatro dias livres	cabin place	It is very cold there.	não é sim	nenhuma
+Quatro dias livres	cabin place	It's good for me.	sim	the lake
+Quatro dias livres	cabin place	I prefer the beach than the lake.	sim	the beach
+Quatro dias livres	cabin place	The lake. No, the beach!	sim	the beach
+Quatro dias livres	cabin place	The lake, no, sorry, the beach.	sim	the beach
+Quatro dias livres	cabin place	The beach? No, the lake.	sim	the lake
+Quatro dias livres	cabin place	Is the lake far?	aberto	nenhuma
+Quatro dias livres	cabin place	Is the lake cold?	aberto	nenhuma
+Quatro dias livres	cabin place	Is there a restaurant near the lake?	aberto	nenhuma
+Quatro dias livres	cabin place	How far is the lake?	aberto	nenhuma
+Quatro dias livres	cabin place	No problem.	sim	the lake
+Quatro dias livres	cabin place	No problem for me.	sim	the lake
+Quatro dias livres	cabin place	No, it's perfect.	sim	the lake
+Quatro dias livres	cabin place	No, that's fine.	sim	the lake
+Quatro dias livres	cabin place	Yes, no problem.	sim	the lake
+Quatro dias livres	cabin place	The lake or the beach, you choose.	aberto	nenhuma
+Quatro dias livres	cabin place	I'd like something else.	tanto faz	nenhuma
+Quatro dias livres	cabin place	Can you help me, please?	aberto	nenhuma
+Quatro dias livres	cabin place	How can I say barraca in English?	aberto	nenhuma
+Quatro dias livres	cabin place	What can I say?	aberto	nenhuma
+Quatro dias livres	cabin place	Let me think. The beach.	sim	the beach
+Quatro dias livres	cabin place	Hold on. The beach!	sim	the beach
+Quatro dias livres	cabin place	No. Actually, yes.	sim	the lake
+Quatro dias livres	cabin place	Yes. Actually, no.	não é sim	nenhuma
+Quatro dias livres	cabin place	No, I love it!	sim	the lake
+Quatro dias livres	cabin place	It is perfect!	sim	the lake
+Quatro dias livres	cabin place	The boat sounds good.	sim	the lake
+Quatro dias livres	cabin place	Yes.	sim	the lake
+Quatro dias livres	cabin place	Yes, it is.	sim	the lake
+Quatro dias livres	cabin place	Sure!	sim	the lake
+Quatro dias livres	cabin place	Sounds good to me.	sim	the lake
+Quatro dias livres	cabin place	I would like something else.	aberto	nenhuma
+Quatro dias livres	cabin place	No, something else, please.	aberto	nenhuma
+Quatro dias livres	cabin place	No, I'd rather say no to that. Let's not do it.	não	nenhuma
+Quatro dias livres	cabin place	No, I would rather stay at home this time.	não	nenhuma
+Quatro dias livres	cabin place	I like the beach, but I can't go.	não	nenhuma
+Quatro dias livres	cabin place	To my grandmother's farm.	aberto	nenhuma
+Quatro dias livres	cabin place	Not the lake. The beach.	sim	the beach
+Quatro dias livres	cabin place	Not the lake the beach please	sim	the beach
+Quatro dias livres	cabin place	I don't like the lake I prefer the beach	sim	the beach
+Quatro dias livres	cabin place	the lake no sorry the beach	sim	the beach
+Quatro dias livres	cabin place	no the beach	sim	the beach
+Quatro dias livres	cabin place	I thought about the beach, but no, the lake is fine.	sim	the lake
+Quatro dias livres	cabin place	I'm sorry, I have to cancel. My boss needs me here.	não	nenhuma
+Quatro dias livres	cabin place	My grandfather fishes in a lake every Sunday.	aberto	nenhuma
+Quatro dias livres	cabin place	Sorry, I can't travel now. I have a lot of exams.	não	nenhuma
+Quatro dias livres	cabin place	I don't like the lake or the beach.	aberto	nenhuma
+Quatro dias livres	cabin place	I don't like the lake and the beach is far.	aberto	nenhuma
+Cinco minutos para decidir	launch go	No, let's launch in June.	não	tanto faz
+Cinco minutos para decidir	launch go	No, we should launch in September.	não	tanto faz
+Cinco minutos para decidir	launch go	No. First we test, and then we launch.	não	tanto faz
+Cinco minutos para decidir	launch go	I think we need two more months before the launch.	não é sim	tanto faz
+Cinco minutos para decidir	launch go	Can we launch it later?	não	tanto faz
+Cinco minutos para decidir	launch go	Let's launch later.	não	tanto faz
+Cinco minutos para decidir	launch go	We can't wait any more.	sim	yes
+Cinco minutos para decidir	launch go	We don't need to wait.	sim	yes
+Cinco minutos para decidir	launch go	I see no reason to wait.	sim	yes
+Cinco minutos para decidir	launch go	The customers can't wait.	sim	yes
+Cinco minutos para decidir	launch go	If we wait, we lose clients. Let's go.	sim	yes
+Cinco minutos para decidir	launch go	It's too risky to wait, so yes.	sim	yes
+Cinco minutos para decidir	launch go	It's risky, but let's go.	sim	yes
+Cinco minutos para decidir	launch go	Right now it's difficult.	não é sim	nenhuma
+Cinco minutos para decidir	launch go	Right now we have many problems.	não é sim	nenhuma
+Cinco minutos para decidir	launch go	It is a bad moment.	não é sim	tanto faz
+Cinco minutos para decidir	launch go	It is impossible in May.	não é sim	tanto faz
+Cinco minutos para decidir	launch go	It is very expensive.	não é sim	tanto faz
+Cinco minutos para decidir	launch go	My answer is no.	não	tanto faz
+Cinco minutos para decidir	launch go	I say no.	não	tanto faz
+Cinco minutos para decidir	launch go	For me, no.	não	tanto faz
+Cinco minutos para decidir	launch go	I think no.	não	tanto faz
+Cinco minutos para decidir	launch go	Hmm, no.	não	tanto faz
+Cinco minutos para decidir	launch go	Sorry, no.	não	tanto faz
+Cinco minutos para decidir	launch go	I don't agree.	não	tanto faz
+Cinco minutos para decidir	launch go	I'm not agree.	não	tanto faz
+Cinco minutos para decidir	launch go	No problem.	sim	tanto faz
+Cinco minutos para decidir	launch go	No problem for me.	sim	tanto faz
+Cinco minutos para decidir	launch go	Is the team ready for the launch?	aberto	nenhuma
+Cinco minutos para decidir	launch go	Do we have money for the launch?	aberto	nenhuma
+Cinco minutos para decidir	launch go	Is it too risky?	aberto	nenhuma
+Cinco minutos para decidir	launch go	I'm not sure.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Yes. No, wait. No.	não	tanto faz
+Cinco minutos para decidir	launch go	No. Yes, yes, let's go!	sim	yes
+Cinco minutos para decidir	launch go	I need more time to think about it.	aberto	nenhuma
+Cinco minutos para decidir	launch go	I need to think about it.	aberto	nenhuma
+Cinco minutos para decidir	launch go	I'd like to talk to the team first.	aberto	nenhuma
+Cinco minutos para decidir	launch go	I need to see the numbers first.	aberto	nenhuma
+Cinco minutos para decidir	launch go	No. Actually, yes.	sim	yes
+Cinco minutos para decidir	launch go	Yes. Actually, no.	não é sim	tanto faz
+Cinco minutos para decidir	launch go	I don't want to wait.	sim	yes
+Cinco minutos para decidir	launch go	I don't think we should wait.	sim	yes
+Cinco minutos para decidir	launch go	Let me think. Yes, let's do it.	sim	yes
+Cinco minutos para decidir	launch go	Yes, let's go ahead.	sim	yes
+Cinco minutos para decidir	launch go	Let's launch in May.	sim	yes
+Cinco minutos para decidir	launch go	I think we should launch in May.	sim	yes
+Cinco minutos para decidir	launch go	We are ready, so let's launch.	sim	yes
+Cinco minutos para decidir	launch go	I agree with Leila, May is good.	sim	yes
+Cinco minutos para decidir	launch go	I want to launch it now.	sim	yes
+Cinco minutos para decidir	launch go	My answer is positive.	sim	yes
+Cinco minutos para decidir	launch go	Of course we launch it.	sim	yes
+Cinco minutos para decidir	launch go	I say yes, but only with a smaller budget.	sim	yes
+Cinco minutos para decidir	launch go	I'm sorry, but I can't say yes.	não	not yet
+Cinco minutos para decidir	launch go	It's not a good moment for this.	não	not yet
+Cinco minutos para decidir	launch go	No, we should wait until May.	não	not yet
+Cinco minutos para decidir	launch go	Not now, it's too risky.	não	not yet
+Cinco minutos para decidir	launch go	Why do we have to launch in May?	aberto	nenhuma
+Cinco minutos para decidir	launch go	I don't want to launch it now.	não	not yet
+Cinco minutos para decidir	launch go	It depends on many things.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Yes, but later.	não	not yet
+Cinco minutos para decidir	launch go	My team has worked hard for this.	aberto	nenhuma
+Cinco minutos para decidir	launch go	There are many things to think about.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Yes, I understand the two sides. It's a difficult decision.	aberto	nenhuma
+Cinco minutos para decidir	launch go	Hmm, can we do it in June, when everybody is back?	não	not yet
+Cinco minutos para decidir	launch go	Let's do it in May.	sim	yes
+Cinco minutos para decidir	launch go	You have my yes.	tanto faz	tanto faz
+Cinco minutos para decidir	launch date	In May I'm on vacation, so June.	sim	in June
+Cinco minutos para decidir	launch date	We may be ready in June.	sim	in June
+Cinco minutos para decidir	launch date	May is good, but June is better.	sim	in June
+Cinco minutos para decidir	launch date	What about June?	sim	in June
+Cinco minutos para decidir	launch date	I don't want to wait too long.	sim	nenhuma
+Cinco minutos para decidir	launch date	May. No, June.	sim	in June
+Cinco minutos para decidir	launch date	The last week of May. It's possible.	tanto faz	in May
+Cinco minutos para decidir	launch date	After the summer, please. We're not ready.	tanto faz	after the summer

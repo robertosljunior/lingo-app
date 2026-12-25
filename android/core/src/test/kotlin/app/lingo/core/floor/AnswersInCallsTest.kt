@@ -137,7 +137,7 @@ class AnswersInCallsTest {
             Row(five, emptyList(), "I agree with Leila, May is good.", true, "yes"), Row(five, emptyList(), "I want to launch it now.", true, "yes"), Row(five, emptyList(), "My answer is positive.", true, "yes"),
             Row(five, emptyList(), "Of course we launch it.", true, "yes"), Row(five, emptyList(), "I say yes, but only with a smaller budget.", true, "yes"), Row(five, emptyList(), "I'm sorry, but I can't say yes.", false, "not yet"),
             Row(five, emptyList(), "It's not a good moment for this.", false, "not yet"), Row(five, emptyList(), "No, we should wait until May.", false, "not yet"), Row(five, emptyList(), "Not now, it's too risky.", false, "not yet"),
-            Row(five, emptyList(), "Why do we have to launch in May?", null, null), Row(five, emptyList(), "I don't want to launch it now.", false, null),
+            Row(five, emptyList(), "Why do we have to launch in May?", null, null), Row(five, emptyList(), "I don't want to launch it now.", false, "not yet"),
         )
         fun pressed(c: LivelyCall, heard: String) = c.hears(heard).any { it.act == Act.CLARIFY || it.act == Act.PRESS }
         for (seed in 1..6) {
@@ -253,7 +253,7 @@ class AnswersInCallsTest {
     /** "Can you repeat that?" is about the last thing that was said to the learner, and not about what the others asked each other. */
     @Test
     fun whatIsSaidAgain() {
-        for ((title, again) in listOf("Que bicho eu sou?" to "Caio, your turn. Ask me something about it.", "Entrevista com duas pessoas" to "?", "Cinco minutos para decidir" to "Do we go ahead or not, Caio?")) {
+        for ((title, again) in listOf("Que bicho eu sou?" to "Caio, your turn. Ask me something about it.", "Perdidos na estrada" to "Where are we?", "Entrevista com duas pessoas" to "?", "Cinco minutos para decidir" to "Do we go ahead or not, Caio?")) {
             val c = at(title)
             val said = c.hears("Can you repeat that, please?").words()
             assertTrue("$title: $said", said.trimEnd().endsWith(again) && said.lines().size == 1)
@@ -324,32 +324,80 @@ class AnswersInCallsTest {
         assertTrue("$asked times asked, $still times about one thing", asked > 40 && still > 5)
     }
 
+    private val asked = "Is that still right for you, Caio?"
+    private val fromTheStart = "Okay, then let's look at it again."
+
     @Test
     fun whatStillHolds() {
         val small = decided("Uma loja primeiro", true, "store" to "the small one")
-        for (heard in listOf("Yes.", "Yes, it is.", "That's right.", "Of course.", "I think so.", "It is.", "Right.", "Yeah, why not?", "The small one, yes.", "Sounds good.")) for (seed in 1..4) {
-            val c = again("Uma loja primeiro", small, seed)
-            val said = c.hears(heard).words()
-            assertTrue("$heard: $said", "So, the small one. Tell us why, Caio." in said && "all at once" !in said)
-            assertTrue(heard, c.ideas["pilot"]!!.yes)
-        }
-        // One thing about it is another now, and nobody has to begin again because of it.
-        for (heard in listOf("The big one downtown.", "No, the big one.", "I'd rather take the big one now.")) {
-            val c = again("Uma loja primeiro", small)
-            val said = c.hears(heard).words()
-            assertTrue("$heard: $said", "So, the big one downtown. Tell us why, Caio." in said)
-        }
+        for (heard in listOf("Yes.", "Yes, it is.", "That's right.", "Of course.", "I think so.", "It is.", "Right.", "Yeah, why not?", "The small one, yes.", "Sounds good.", "Nothing changed.", "Yes, nothing has changed.", "No changes.", "I didn't change my mind.", "No problem.", "Still the same."))
+            for (seed in 1..4) {
+                val c = again("Uma loja primeiro", small, seed)
+                val said = c.hears(heard).words()
+                assertTrue("$heard: $said", "So, the small one. Tell us why, Caio." in said && "all at once" !in said)
+                assertTrue(heard, c.ideas["pilot"]!!.yes)
+            }
         // It does not hold any more, or nobody is sure: they go through it once more.
-        for (heard in listOf("No.", "No, I want to change it.", "I don't know.", "I'm not sure any more.", "Not any more.")) {
+        for (heard in listOf("No.", "No, I want to change it.", "I don't know.", "I'm not sure any more.", "Not any more.", "Not really.", "Hmm, no.", "Sorry, no.", "Maybe not.", "Unfortunately, no.", "It's not right.", "I don't remember.", "I want something different now.", "I'm sorry, I have to cancel.", "Maybe. I have to see how much work I have.")) {
             val c = again("Uma loja primeiro", small)
             val said = c.hears(heard).words()
-            assertTrue("$heard: $said", "Okay, then let's look at it again." in said && "Let's start with one store" in said)
+            assertTrue("$heard: $said", fromTheStart in said && "Let's start with one store" in said)
             assertTrue("open again", c.ideas["pilot"]!!.let { it.stands == Idea.Stands.OPEN && it.details.isEmpty() })
         }
         // An old no that still holds is a no, and a yes to it does not turn it around.
         val c = again("Uma loja primeiro", decided("Uma loja primeiro", yes = false))
         val said = c.hears("Yes.").words()
         assertTrue(said, "Okay, no test for now." in said && !c.ideas["pilot"]!!.yes)
+        for (heard in listOf("No, let's do it!", "No.", "No, it's a good idea.")) assertTrue(heard, fromTheStart in again("Uma loja primeiro", decided("Uma loja primeiro", yes = false)).hears(heard).words())
+        // What nobody has understood is asked for once more, and then they go on.
+        val d = again("Uma loja primeiro", small)
+        val back = d.hears("What did we decide?").words()
+        assertTrue(back, back.endsWith(asked) && back.lines().size == 1)
+        assertTrue("So, the small one." in d.hears("Yes, that's right.").words())
+    }
+
+    /** One thing about it is another now. Nobody has to begin again because of it, and nobody hears "nothing to change then". */
+    @Test
+    fun oneThingHasChanged() {
+        val trip = decided("Quatro dias livres", true, "place" to "the lake", "day" to "on Friday")
+        for ((heard, place, day) in listOf(
+            Triple("No, Saturday is better.", "the lake", "on Saturday"), Triple("No, on Saturday.", "the lake", "on Saturday"), Triple("Yes, but on Saturday.", "the lake", "on Saturday"), Triple("What about the beach?", "the beach", "on Friday"),
+            Triple("I prefer the beach now.", "the beach", "on Friday"), Triple("No, the beach.", "the beach", "on Friday"), Triple("Not on Friday.", "the lake", null), Triple("Yes, but I can't on Friday.", "the lake", null),
+            Triple("Yes, the lake, but can we leave one day later?", "the lake", null), Triple("I thought about the beach, but no, the lake is fine. On Saturday.", "the lake", "on Saturday"),
+        )) for (seed in 1..3) {
+            val c = again("Quatro dias livres", trip, seed)
+            val said = c.hears(heard).words()
+            val now = c.ideas["cabin"]!!
+            assertTrue("$heard: $said", now.yes && now.details["place"]?.value == place && now.details["day"]?.value == day)
+            assertTrue("$heard: $said", "All right. ${place.replaceFirstChar { it.uppercase() }}!" in said && "nothing to change" !in said && fromTheStart !in said)
+            assertTrue("$heard: $said", if (day == null) "Which day can you leave, Caio?" in said else "Still $day, Caio?" in said)
+        }
+        // Where the scene does not ask for it any more, they ask for it at once.
+        for (heard in listOf("Can we change the place?", "Not the lake, please.", "Yes, but somewhere else.")) {
+            val c = again("Quatro dias livres", trip)
+            val said = c.hears(heard).words()
+            assertTrue("$heard: $said", said.endsWith("Where would you like to go, Caio?") || said.endsWith("What sounds better to you, Caio?"))
+            assertTrue("All right. The mountains!" in c.hears("The mountains.").words() && c.ideas["cabin"]!!.details["day"]!!.value == "on Friday")
+        }
+        // The party cannot be called off, and it can be somewhere else.
+        val party = again("Festa surpresa", decided("Festa surpresa", true, "place" to "at your house"))
+        val said = party.hears("No, at the park.").words()
+        assertTrue(said, "balloons" !in said && party.ideas["party"]!!.details["place"]!!.value == "in the park")
+        // An old no, and now they know where to go.
+        val no = again("Quatro dias livres", decided("Quatro dias livres", yes = false))
+        val now = no.hears("I want to go to the beach.").words()
+        assertTrue(now, "All right. The beach!" in now && no.ideas["cabin"]!!.yes)
+    }
+
+    /** "Still on Friday, Caio?" */
+    @Test
+    fun stillOnFriday() {
+        fun asked(seed: Int) = again("Quatro dias livres", decided("Quatro dias livres", true, "place" to "the lake", "day" to "on Friday"), seed).also { assertTrue("Still on Friday, Caio?" in it.hears("Yes, it is.").words()) }
+        for (seed in 1..3) {
+            for (heard in listOf("Yes.", "Yes, Friday is fine.", "Of course.", "I think so.")) assertTrue(heard, "So we leave on Friday." in asked(seed).hears(heard).words())
+            for (heard in listOf("No, on Saturday.", "Saturday is better.", "I work on Friday now, so Saturday.")) assertTrue(heard, "So we leave on Saturday." in asked(seed).hears(heard).words())
+            for (heard in listOf("No.", "Not on Friday.", "I can't on Friday.", "Sorry, no.", "Friday is not good any more.", "I'm not sure.")) asked(seed).hears(heard).words().let { assertTrue("$heard: $it", it.endsWith("Okay. Which day can you leave, Caio?")) }
+        }
     }
 
     /** Nobody has answered, or the learner would rather go on: what was decided holds, and the beginning is not played as well. */

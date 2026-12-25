@@ -26,8 +26,7 @@ class RetoldTest {
             val opening = g.again(Agreement(scene.situation.id, scene.situation.title, listOf(Agreement.Settled("cabin", "take a cabin by the lake", "tom", yes = false))))
             assertTrue(opening[0].text, "We decided not to take a cabin by the lake." in opening[0].text)
             val heard = "Yes, that is still right for me."
-            // What the floor does with it, before the scene goes on.
-            if (directed) opening[1].question!!.read(heard).forEach { ideas.take(it, LEARNER, 1) }
+            assertTrue("whoever keeps the ideas does nothing with it by themselves", opening[1].question!!.read(heard).isEmpty())
             val said = g.answer(heard).cues.joinToString("\n") { it.text }
             assertFalse("the plan is still off: $said", ideas["cabin"]!!.yes)
             assertTrue(said, "no trip then" in said && "All right, the lake" !in said)

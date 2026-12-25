@@ -184,7 +184,7 @@ private class MatterLines(val id: String, val what: String) {
                 return
             }
             val (question, choices) = text.split(" => ", limit = 2).let { it[0].trim() to it.getOrElse(1) { "" } }
-            m.asks += Question(m.id, head[1], question, choices.split(';').filter { ':' in it }.map { c -> c.substringBefore(':').split(',').map { it.trim() } to c.substringAfter(':').trim() })
+            m.asks += Question(m.id, head[1], question, choices.split(';').filter { ':' in it }.map { c -> c.substringBefore(':').split(',').map { it.trim() } to c.substringAfter(':').trim() }, m.what)
         }
     }
 }

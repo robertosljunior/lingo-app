@@ -10,7 +10,6 @@ import app.lingo.core.floor.Question
 import app.lingo.core.floor.Quiet
 import app.lingo.core.floor.Reply
 import app.lingo.core.floor.Retold
-import app.lingo.core.floor.Settles
 import app.lingo.core.floor.Stopped
 import app.lingo.core.floor.Understood
 import app.lingo.core.scenario.Learner
@@ -110,10 +109,11 @@ private suspend fun aMoment() = delay(180L + Random.nextLong(320))
 internal class DirectedPartner(private val inner: Partner, private val director: Director, private val scenario: Scenario, /** The scene keeps its ideas by itself from now on. */ private val alone: () -> Unit) : Partner {
     @Volatile private var off = false
 
-    /** What is said now comes from the director alone: it is no repetition, and explains no word. */
+    /** What is said now comes from here alone, and not from the scene; and whether it is said once more, for somebody who has asked for that. */
     private var own = false
+    private var onceMore = false
     override val finished: Boolean get() = inner.finished
-    override val slow: Boolean get() = !own && inner.slow
+    override val slow: Boolean get() = if (own) onceMore else inner.slow
     override val note: WordNote? get() = inner.note.takeIf { !own }
     override val directed: DirectedPartner get() = this
     private val clear get() = director.question ?: inner.settles
@@ -126,9 +126,13 @@ internal class DirectedPartner(private val inner: Partner, private val director:
     private var twice = false
     private var wasCut = false
 
+    /** The last line that did begin, and those that wait until somebody who has asked for a moment is back. */
+    private var begun: Cue? = null
+    private var waiting = emptyList<Cue>()
+
     /** [c] begins to be heard. */
     fun begins(c: Cue) {
-        synchronized(toCome) { toCome.indexOfFirst { it.who == c.who && it.text == c.text }.takeIf { it >= 0 }?.let(toCome::removeAt) }
+        synchronized(toCome) { toCome.indexOfFirst { it.who == c.who && it.text == c.text }.takeIf { it >= 0 }?.let { begun = toCome.removeAt(it) } }
     }
 
     /** The learner cut in: whatever has not begun by now is not heard any more. */
@@ -138,9 +142,10 @@ internal class DirectedPartner(private val inner: Partner, private val director:
 
     /** What was still to come when the learner cut in; nothing when nobody did. A new turn begins. */
     private fun left(): List<Cue> = synchronized(toCome) {
-        (if (wasCut) toCome.toList() else emptyList()).also {
+        waiting.ifEmpty { if (wasCut) toCome.toList() else emptyList() }.also {
             toCome.clear()
             wasCut = false
+            waiting = emptyList()
         }
     }
 
@@ -177,6 +182,7 @@ internal class DirectedPartner(private val inner: Partner, private val director:
 
     override fun silence(times: Int): Flow<Cue>? {
         own = false
+        onceMore = false
         val left = left()
         if (off) return inner.silence(times)
         // Whoever cut in and then said nothing wants to hear how it goes on.
@@ -196,13 +202,13 @@ internal class DirectedPartner(private val inner: Partner, private val director:
 
     override fun answer(heard: String, turn: Int): Flow<Cue> {
         own = false
+        onceMore = false
         val left = left()
         if (off) return inner.answer(heard, turn)
         // "Can you hear us?" "Yes, I can hear you", while they were about to propose something: nobody has said yes to what nobody has heard.
         val unasked = asksIn(left)
-        val reply = read(heard).let { r -> if (unasked) r.copy(claims = r.claims.filter { it is Settles }) else r }
-        // They say it now, and then it is answered.
-        if (unasked && inner.written && !twice && reply.wants == Reply.Wants.NOTHING && !reply.leaves && reply.claims.isEmpty()) return say(emptyList(), left, again = true).also { own = true }
+        val reply = read(heard).let { r -> if (unasked) r.copy(claims = clear?.named(heard).orEmpty()) else r }
+        if (unasked && inner.written && !twice && !reply.leaves && reply.claims.isEmpty() && reply.wants != Reply.Wants.SKIP) return rest(reply, left)
         // Whoever did not follow, says goodbye or wants to hear it again is answered as ever.
         if (reply.wants == Reply.Wants.AGAIN || reply.wants == Reply.Wants.HELP || inner.finished) {
             director.heard(reply)
@@ -212,6 +218,18 @@ internal class DirectedPartner(private val inner: Partner, private val director:
         val first = director.heard(reply)
         if (!first.goesOn) return say(first.cues).also { own = true }
         return go(heard.takeIf { !first.skips }, turn, first.cues)
+    }
+
+    /** They say now what the learner has cut off, and then it is answered. "Sorry?" is about the last line that began, and whoever asks for a moment hears the rest when they are back. */
+    private fun rest(reply: Reply, left: List<Cue>): Flow<Cue> {
+        own = true
+        val first = when (reply.wants) {
+            Reply.Wants.NOTHING -> emptyList()
+            Reply.Wants.AGAIN, Reply.Wants.HELP -> listOfNotNull(begun?.let { Cue(it.who, "${if (reply.wants == Reply.Wants.AGAIN) "Of course" else "No problem"}. ${it.text}") }).also { onceMore = true }
+            else -> director.heard(reply).cues
+        }
+        if (reply.wants != Reply.Wants.TIME) return say(first, left, again = true)
+        return say(first).also { waiting = left }
     }
 
     /** On with the scene or the model, behind what the others had to say first. */

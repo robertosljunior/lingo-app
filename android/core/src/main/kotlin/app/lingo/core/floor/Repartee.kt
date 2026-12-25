@@ -2,8 +2,6 @@ package app.lingo.core.floor
 
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
-import app.lingo.core.scenario.Denial
-import app.lingo.core.scenario.Repair
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Gist
@@ -37,110 +35,68 @@ class Matter(
     val before: List<String> = emptyList(),
 )
 
-/** A question for the learner that settles something, with what they may answer. */
-class Question(val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>, /** False when it asks whether something is still off: "yes" keeps the no. */ private val plan: Boolean = true) {
-    /** "+the small one" says yes to the plan as well, "-not yet" says no, "?somewhere else" wants another one and has not said which. A date alone says neither. */
-    private class Choice(private val words: List<String>, value: String) {
-        private val pattern = Regex("(?<![\\w'])(?:${words.joinToString("|") { Regex.escape(it.lowercase()) }})(?![\\w'])", RegexOption.IGNORE_CASE)
-        val yes = if (value.startsWith("+")) true else if (value.startsWith("-")) false else null
-        val other = value.startsWith("?")
-        val value = if (value.first() in "+-?") value.drop(1) else value
-
-        /** Its words say no themselves, "not yet", so a no does not turn them around. */
-        val hearsNo = words.any { w -> w.split(' ').any(Denial::isNo) }
-        fun find(piece: String): MatchResult? = pattern.find(piece)
-        fun without(text: String): String = pattern.replace(text, "")
-        fun find(piece: String, these: Set<String>): Boolean = words.any { it in these && Choice(listOf(it), value).find(piece) != null }
-    }
-
+/** A question for the learner that settles something. How its answers are written: [Choice]; how whatever somebody says to it is understood: [Reading]. */
+class Question(/** Empty when it settles nothing. */ val matter: String, /** "store" */ val about: String, val text: String, choices: List<Pair<List<String>, String>>, /** The words of the plan, "have a surprise party". */ plan: String = "") {
+    private val plans = Gist.content(SpokenText.words("$matter $plan").joinToString(" ") { it.lowercase() }).filter { it in THINGS }.toSet()
     private val all = choices.map { Choice(it.first, it.second) }
+    private val asked = text.substringBeforeLast('?').split(Regex("(?<=[.!?])\\s+")).last()
+    private val offers = all.filter { !it.other && it.places(asked).isNotEmpty() }
 
-    /** It can be answered with a yes or a no. */
-    val yesOrNo = !open.containsMatchIn(text.substringBeforeLast('?').split(Regex("(?<=[.!?])\\s+")).last())
+    /** What it puts on the table by itself: "is the lake good for you?" */
+    private val offered = offers.singleOrNull()
 
-    /** What [heard] settles; empty when it is about something else, and the learner is not pressed to say it in these words. */
-    fun read(heard: String): List<Claim> = said(heard).map { if (it is Decides && !plan) it.copy(yes = !it.yes) else it }
+    /** It can be answered with a yes or a no. "One or two?" cannot. */
+    val yesOrNo = !open.containsMatchIn(asked) && offers.size < 2
 
-    /** "No", and nothing that would stand in its place. */
-    fun refused(heard: String): Boolean = SpokenText.words(heard).firstOrNull()?.lowercase() in no && chosen(heard) == null
+    /** It asks for the yes or the no to the plan itself, and not for a store or a day. */
+    private val decides = all.any { it.anyNo && it.yes == false }
 
-    /** [heard] without the answers that were named and not chosen. In "the mountains are cheaper than the beach" nobody has spoken up for the beach, and nobody cheers for it. */
-    fun meant(heard: String): String = chosen(heard).let { c -> all.filter { it !== c }.fold(heard) { t, other -> other.without(t) } }
+    /** What [heard] settles; empty when it is about something else, and the learner is not pressed to say it in other words. */
+    fun read(heard: String): List<Claim> = if (matter.isEmpty()) emptyList() else answer(reading(heard)).let { (c, yes) -> claims(c, yes) }
+
+    /** Only what was named, "the big one". A yes may have been meant for something else, when they had not heard the question. */
+    fun named(heard: String): List<Claim> = reading(heard).let { r -> r.named?.takeIf { !r.refuses }?.let { claims(it, it.yes) } }.orEmpty()
 
     /** They want another one, and have not said which. */
-    fun other(heard: String): String? = chosen(heard)?.takeIf { it.other }?.value
+    fun other(heard: String): String? = answer(reading(heard)).first?.takeIf { it.other }?.value
 
     /** What stands for "another one", where somebody may want one. */
     val any: String? get() = all.firstOrNull { it.other }?.value
 
+    /** "Not on Friday", "another day": [value] is not wanted any more, and nobody has said what comes instead. */
+    fun drops(heard: String, value: String): Boolean = reading(heard).let { r -> r.named?.other == true || r.named == null && r.against.any { it.value == value } }
+
+    /** The yes or the no, where it takes one of them in any words; null for everything else. */
+    fun yes(heard: String): Boolean? = answer(reading(heard)).first?.let { if (it.anyYes) true else if (it.anyNo) false else null }
+
+    /** [heard] without the answers that were named and not chosen. In "the mountains are cheaper than the beach" nobody has spoken up for the beach, and nobody cheers for it. */
+    fun meant(heard: String): String = reading(heard).meant
+    private fun reading(heard: String) = Reading(heard, all, plans)
+
     /** One of [these] is a possible answer here, and was said. */
-    fun awaits(heard: String, these: Set<String>): Boolean = SpokenText.words(heard).joinToString(" ") { it.lowercase() }.let { t -> all.any { it.find(t, these) } }
+    fun awaits(heard: String, these: Set<String>): Boolean = all.any { it.isSaid(heard, these) }
 
-    /** It asks for the yes or no itself, and not for a store or a day: saying no to what it offers is a no to the plan. */
-    val decides: Boolean = all.any { it.yes == false }
-
-    /**
-     * Which of them was chosen, if that can be told. People say more than their answer: in "I work on Friday, so Saturday is better" Friday is the reason, in
-     * "cheaper than the beach" the beach has lost, and "I can't leave before Saturday" means Saturday. Between two that are only named, "Friday or Saturday", nobody has chosen.
-     * "Can we go on Saturday?" chooses, and "why do we have to go on Saturday?" does not.
-     */
-    private fun chosen(heard: String): Choice? {
-        var best: Choice? = null
-        var most = 0
-        val told = Gist.sentences(Repair.last(heard, keepsWaiting = true)).filterNot { it.endsWith("?") && wondering.containsMatchIn(it) }.joinToString(" ")
-        for (p in Denial.clauses(told).flatMap { it.split(turns) }.map { it.trim() }.filter { it.isNotEmpty() }) {
-            val until = notBefore.find(p)
-            val no = until == null && Denial.of(p)
-            val said = if (until != null) p.substring(until.range.last + 1) else if (no) p else p.split(loses).first()
-            val here = all.filter { !no || it.hearsNo }.mapNotNull { c -> c.find(said)?.let { it to c } }.sortedBy { it.first.range.first }
-            val (m, c) = here.firstOrNull() ?: continue
-            if (here.size > 1 && either.containsMatchIn(said.substring(m.range.last + 1))) continue
-            val rest = said.replaceRange(m.range, " ").replace(Regex("\\b(too|so|very|really) +(?= |$)"), " ")
-            val worth = if (no || wants.containsMatchIn(rest)) 2 else if (against.containsMatchIn(rest)) 0 else 1
-            if (worth > most) {
-                most = worth
-                best = c
-            }
-        }
-        return best
-    }
-
-    private fun said(heard: String): List<Claim> {
-        chosen(heard)?.let { c -> return if (c.other) emptyList() else listOfNotNull(c.yes?.let { Decides(matter, it) }, Settles(matter, about, c.value)) }
-        val words = SpokenText.words(heard).map { it.lowercase() }
-        val text = words.joinToString(" ")
+    /** The answer it comes to, if it is one of them, and the yes or no to the plan, if there was one. */
+    private fun answer(r: Reading): Pair<Choice?, Boolean?> {
+        if (!r.refuses) r.named?.let { return it to it.yes }
+        val no = all.firstOrNull { it.anyNo } ?: all.firstOrNull { it.other }.takeIf { !r.refuses }
+        // "It's very expensive" is no answer to "do we go ahead?" yet, and one to "is that realistic?".
+        val says = r.says ?: r.looks?.takeIf { it || !decides }
         return when {
-            // "I don't think we can start on Monday" is about Monday, and not about the plan; "let's not do it" is about the plan, where that was asked.
-            decides && Denial.clauses(heard).any { p -> Denial.of(p) && all.any { it.yes == true && it.find(p) != null } } -> listOf(Decides(matter, false))
-            !decides && all.any { it.find(text) != null } -> emptyList()
-            // "No, nobody" says no to "is that okay?". After "which day?" or "what can you bring?" it says nothing about the plan.
-            refuses.containsMatchIn(text) || yesOrNo && words.firstOrNull() in no && words.getOrNull(1) != "idea" -> listOf(Decides(matter, false))
-            agrees(text) && Denial.clauses(heard).none(Denial::of) -> listOf(Decides(matter, true))
-            else -> emptyList()
+            !yesOrNo -> null to r.plan
+            r.refuses || says == false || says == null && offered in r.against -> no.let { it to if (it == null) false else it.yes }
+            says == true -> (all.firstOrNull { it.anyYes } ?: offered).let { it to (it?.yes ?: true) }
+            else -> null to null
         }
     }
 
-    /** After "which day?" a yes is about the plan only when it says so: "yes, please" and "yes, I can hear you" are about something else. */
-    private fun agrees(text: String): Boolean = agreeing.containsMatchIn(text) && (yesOrNo || approving.containsMatchIn(text) || text.count { it == ' ' } == 0)
+    private fun claims(c: Choice?, yes: Boolean?): List<Claim> = if (c?.other == true) emptyList() else listOfNotNull(yes?.let { Decides(matter, it) }, c?.let { Settles(matter, about, it.value) })
 
     private companion object {
         val open = Regex("\\b(which|what|when|where|who|how|why)\\b", RegexOption.IGNORE_CASE)
-        val no = setOf("no", "nope", "never", "neither", "none")
-        val agreeing = Regex("^((oh|well|um|uh|ah|so) )*(yes|yeah|yep|yup|sure|okay|ok|absolutely|definitely|certainly|of course|exactly|that's right|that is right|right|correct|i think so|i do|it is|it does|still is|agreed|deal|fine|perfect)\\b")
-        val approving = Regex("\\b(good|great|nice|perfect|do it|do that|let's|agree|i'm in|i like|works for me|with you|we should|sounds)\\b")
-        val refuses = Regex(
-            "\\b(let's not|let us not|i don't (like|want|love) (it|that|this|the idea|to)|i don't think so|(bad|terrible|awful) idea|none of (them|these)|neither|i disagree|not (now|yet|a good (idea|moment|time))|" +
-                "forget it|let's wait|we should wait|we should(n't| not)|i('d| would) (rather )?(not|wait|say no|stay)|can't (say yes|agree))\\b",
-        )
-        val wondering = Regex("^((and|but|so|oh|well|okay|hmm|sorry|um|uh)\\b[ ,.]*)*(which|what|when|where|who|how|why)\\b", RegexOption.IGNORE_CASE)
-        val turns = Regex("(?:^| )(?:because|since|so|and|then|although|though|while)(?: |$)")
-        val notBefore = Regex("(?<![\\w'])(?:not|never|cannot|\\w+n't)(?![\\w']).*?\\b(?:before|until|till|earlier than) +")
-        val loses = Regex("\\b(?:than|instead of|rather than|except|without)\\b")
-        val either = Regex("\\bor\\b")
-        val wants = Regex("\\b(better|best|prefer|want|like|love|choose|pick|take|rather|let's|would|\\w+'d|please|perfect|good|great|works|free|can|could|cheaper|easier|closer|my answer)\\b")
 
-        /** What is said about the one that is not wanted. */
-        val against = Regex("\\b(work|working|busy|closed|full|crowded|far|too|hate|have to|must|exam|school|boring|expensive|dirty|noisy|dangerous|worse|worst)\\b")
+        /** Plans that somebody may turn down by their name. */
+        val THINGS = setOf("party", "pet", "pizza", "film", "trip")
     }
 }
 
@@ -290,7 +246,7 @@ class Repartee(
 
 /** What the learner's words are, for the [Floor]. Only words: how they sounded, and how the learner feels, is nobody's guess. */
 object Understood {
-    private val time = Regex("\\b((give me|i need|just|wait) (just )?(a|one|some|a little) (moment|minute|second|sec|bit|time|more time)|more time|let me think|hold on|hang on|one (moment|second)|i'm (still )?thinking)\\b")
+    private val time = Regex("\\b((give me|i need|just|wait) (just )?(a|one|some|a little) (moment|minute|second|sec|bit|time|more time)|more time|let me think|(need|have) to think|hold on|hang on|one (moment|second)|i'm (still )?thinking)\\b")
     private val help = Regex("^((can|could) (you|somebody|someone) )?(please )?help( me)?( please)?$|\\b(give me a (hint|clue)|a hint( please)?$|(what|how) (can|should|could|do) i (say|answer))\\b")
     private const val ON = "go on(?! (?:on )?(?:a|an|the|my|our|holiday|holidays|vacation|foot|\\w+day)\\b)"
     private val skip = Regex("\\b((can|could) we (skip|move on|$ON|leave (it|that)|come back)|let's (skip|move on|$ON|leave (it|that)|come back)|skip (it|this|that)|next (one|question|item|topic)( please)?$|i('d| would) rather not (say|answer|talk)|i pass)\\b|^(pass|skip|next)( please)?$")
@@ -310,18 +266,21 @@ object Understood {
     fun of(heard: String, certainty: Double, question: Question?, lost: Boolean = false, again: Boolean = false, people: List<Person> = emptyList(), clear: Double = CLEAR, answers: Boolean = false): Reply {
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
-        val wants = when {
-            words.isEmpty() -> Reply.Wants.NOTHING
-            !answers && out.containsMatchIn(text) -> Reply.Wants.OUT
-            again -> Reply.Wants.AGAIN
-            time.containsMatchIn(text) && words.size <= 7 && !answers -> Reply.Wants.TIME
-            lost || help.containsMatchIn(text) -> Reply.Wants.HELP
-            !answers && skip.containsMatchIn(text) && words.size <= 9 -> Reply.Wants.SKIP
-            else -> Reply.Wants.NOTHING
-        }
         // Whoever says goodbye is held by nobody.
         val leaves = Talk.leaving(heard)
-        val claims = if (wants == Reply.Wants.NOTHING && !leaves) question?.read(heard).orEmpty() else emptyList()
+        val said = if (leaves) emptyList() else question?.read(heard).orEmpty()
+        // "Let me think. The beach." That is an answer, and so is "it's too much" where somebody has asked for it.
+        val answered = answers || said.isNotEmpty()
+        val wants = when {
+            words.isEmpty() -> Reply.Wants.NOTHING
+            !answered && out.containsMatchIn(text) -> Reply.Wants.OUT
+            again -> Reply.Wants.AGAIN
+            !answered && time.containsMatchIn(text) && words.size <= 10 -> Reply.Wants.TIME
+            said.isEmpty() && (lost || help.containsMatchIn(text)) -> Reply.Wants.HELP
+            !answered && skip.containsMatchIn(text) && words.size <= 9 -> Reply.Wants.SKIP
+            else -> Reply.Wants.NOTHING
+        }
+        val claims = said.takeIf { wants == Reply.Wants.NOTHING }.orEmpty()
         val asks = if (Gist.of(heard).asks == true || heard.trim().endsWith("?")) people.firstOrNull { p -> p.name.lowercase() in words }?.id ?: people.firstOrNull()?.id else null
         return Reply(
             wants, theirs = words.isNotEmpty(), sure = certainty >= clear,
