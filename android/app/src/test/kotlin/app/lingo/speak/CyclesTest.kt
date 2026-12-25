@@ -283,9 +283,13 @@ class CyclesTest {
             everythingIsHere()
             finger.tapsTwice(button("Pronto"))
             finger.wait(hasText("Bia$i"))
+            val here = runBlocking { kit.dao.profiles().first() }
+            assertEquals("time ${i + 1}", listOf("Ana", "Bia$i"), here.map { it.name })
+            // And goes again, or the row of faces would leave the screen.
+            runBlocking { kit.settings.setCurrentProfile(ana.id); kit.dao.deleteProfile(here.last().id) }
+            finger.wait(hasText("Ana"))
             finger.tapsTwice(button("Perfil e opções"))
         }
-        assertEquals(listOf("Ana") + List(times) { "Bia$it" }, runBlocking { kit.dao.profiles().first() }.map { it.name })
         println("CYCLES a new learner: $times times, one each")
     }
 
