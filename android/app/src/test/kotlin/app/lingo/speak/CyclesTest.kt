@@ -64,13 +64,16 @@ private class NervousFinger(private val ui: androidx.compose.ui.test.junit4.Andr
     private fun look() = there(hasClickAction()).map { it.id to it.positionInRoot }
 
     /** Into sight. The ready-made performScrollTo never ends where coroutines wait for the clock, and fills the memory meanwhile. */
-    private fun bring(what: SemanticsMatcher) = repeat(20) {
-        val n = ui.onAllNodes(what).onFirst().fetchSemanticsNode()
-        if (n.boundsInRoot.height >= n.size.height - 1) return
-        val page = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
-        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, n.positionInRoot.y - ui.onRoot().fetchSemanticsNode().size.height / 2f) }
-        ui.mainClock.advanceTimeBy(500)
-        ui.waitForIdle()
+    private fun bring(what: SemanticsMatcher) {
+        repeat(20) {
+            val n = ui.onAllNodes(what).onFirst().fetchSemanticsNode()
+            if (n.boundsInRoot.height >= n.size.height - 1) return
+            val page = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            val half = ui.onRoot().fetchSemanticsNode().size.height / 2f
+            page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, n.positionInRoot.y - half) }
+            ui.mainClock.advanceTimeBy(500)
+            ui.waitForIdle()
+        }
     }
 
     fun tapsTwice(what: SemanticsMatcher) {
