@@ -64,7 +64,8 @@ class Scene:
         a, b = int(at * RATE), int(at * RATE) + len(x)
         self.sound = np.pad(self.sound, (0, max(0, b - len(self.sound))))
         self.sound[a:b] += x
-        self.does[who] += [(at - .05, "mood", mood), (at, "say", name), (b / RATE, "mood", "LISTENING")]
+        # Whoever still laughs when they begin to speak does not fall silent when the laugh ends.
+        self.does[who] = [d for d in self.does[who] if d[2] != "LISTENING" or not at <= d[0] < b / RATE] + [(at - .05, "mood", mood), (at, "say", name), (b / RATE, "mood", "LISTENING")]
         return b / RATE
 
     def close(self, more=1.2):
