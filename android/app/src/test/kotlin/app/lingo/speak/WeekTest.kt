@@ -170,7 +170,11 @@ class WeekTest {
         assertEquals(3, kit.dao.allReviews(ana.id).count { it.reviews == 1 })
         now += day
         assertEquals("the next day counts what was done there", 2, streak())
-        assertTrue(kit.study.week(ana).remembered.isNotEmpty())
+        val told = kit.study.week(ana).remembered.map { it.text }
+        assertTrue(told.isNotEmpty())
+        // A copy tells the same.
+        val copy = kit.dao.profileNow(kit.backup.restore(kit.backup.save(ana)))!!
+        assertEquals(told, kit.study.week(copy).remembered.map { it.text })
     }
 
     /** The phone gives up while a review is written down: it is as if nobody had said it, and it counts when it is said again. */
