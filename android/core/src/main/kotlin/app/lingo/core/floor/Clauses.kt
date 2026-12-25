@@ -23,6 +23,9 @@ object Clauses {
         no.matches(low) || number.containsMatchIn(low) || low in date || low.removeSuffix("'s") in names || low in learning
     }
 
+    /** [value] as it is written in the hole at [at]: a sentence begins with a capital, whatever was decided. */
+    fun fitting(text: String, at: Int, value: String): String = if (text.substring(0, at).trimEnd().let { it.isEmpty() || it.last() in ".!?" }) value.replaceFirstChar { it.uppercase() } else value
+
     /** About how long a line takes to be said, in milliseconds. Good enough to plan with; the sound itself decides later. */
     fun lasts(line: String, pace: Float = 1f): Long = ((SpokenText.words(line).size * WORD + (of(line).size - 1).coerceAtLeast(0) * BREATH) / pace).toLong()
 

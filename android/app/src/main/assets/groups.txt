@@ -15,7 +15,7 @@
 #
 # Something the people can talk about beyond their lines, for the talk that is not only read (core/floor):
 # % pilot = start with one store     an idea, in the words that follow "if we"
-# %+ %- %! approve it, doubt it, answer the doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
+# %+ %- %! approve it, doubt it (=> what whoever proposed it says to that), answer any other doubt   %~ when it is off: what else?   %= what was decided   {by} whoever proposed it
 # %? pilot store: Which store? => small, corner: +the small one ; big: +the big one   a question, and what its answers settle: with + they say yes to it as well, with - no
 # {pilot.store/one store}            what was settled, or these words as long as nothing was
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
@@ -1709,11 +1709,10 @@ words: store, test, cost, team, weekend
 %+ pilot: Good idea, {by}. If we start with one store, we can compare costs before we expand.
 %+ pilot: Good call, {by}. We could try the smallest one first.
 %+ pilot: I like that. One store means one team, and we learn fast.
-%- pilot: I see your point, {by}. I'm worried one store won't tell us enough.
-%- pilot: Maybe, {by}. But what if that one store is just lucky?
-%- pilot: I'm not so sure. One store is cheap, but we lose a whole month.
+%- pilot: I see your point, {by}. I'm worried one store won't tell us enough. => That's fair. Then we add a second one after two weeks.
+%- pilot: Maybe, {by}. But what if that one store is just lucky? => Could be. So we look at the numbers every week, not only at the end.
+%- pilot: I'm not so sure. One store is cheap, but we lose a whole month. => True. But if it goes wrong, it goes wrong only once.
 %! pilot: That's fair. But if it goes wrong, it goes wrong only once.
-%! pilot: True. We can add a second store after two weeks.
 %~ pilot: Okay, so no test in one store. What would you try instead, {name}?
 %~ pilot: Then that plan is off. What else could we do, {name}?
 %? pilot store: Which store would you pick, {name}? => small, smallest, corner, little: +the small one ; big, biggest, downtown, centre, center: +the big one downtown ; new, newest, mall: +the new one
@@ -1780,9 +1779,8 @@ words: cake, party, bell, plate, balloon
 %+ party: Yes! They owe us a cake, {by}. A big one.
 %+ party: I love that. And this time we write the address on the box.
 %+ party: Good idea, {by}. We already know they can sing.
-%- party: I don't know, {by}. We have six chairs.
-%- party: Hmm. What if they bring the wrong cake too?
-%! party: Then we sit on the floor. That's how good parties end anyway.
+%- party: I don't know, {by}. We have six chairs. => Then we sit on the floor. That's how good parties end anyway.
+%- party: Hmm. What if they bring the wrong cake too? => Then we have two cakes. I don't see a problem.
 %~ party: Okay, no strangers at the party. Who should come then, {name}?
 %? party who: Who would you invite, {name}? => all, everybody, everyone, them: +all of them ; tall, man, him, guy: +the tall man ; family, mother, brother, sister, friends, friend: only friends and family
 %= party: So it's a party, and we invite {party.who/everybody}.
@@ -1845,9 +1843,8 @@ words: lake, cabin, train, rain, breakfast
 %+ cabin: Oh yes. A cabin means a fire in the evening, {by}.
 %+ cabin: I like it. We can cook there, so it's cheaper too.
 %+ cabin: Good idea, {by}. And no phones at the table!
-%- cabin: It sounds lovely, {by}, but what do we do if it rains for four days?
-%- cabin: Hmm. The last cabin had more spiders than beds, {by}.
-%! cabin: Then we play cards. I'm bringing two packs, just in case.
+%- cabin: It sounds lovely, {by}, but what do we do if it rains for four days? => Then we play cards. I'm bringing two packs, just in case.
+%- cabin: Hmm. The last cabin had more spiders than beds, {by}. => This one is new. I asked about the spiders first.
 %~ cabin: Okay, no cabin. Where would you like to go, {name}?
 %~ cabin: So the lake is off. What sounds better to you, {name}?
 %? cabin day: Which day can you leave, {name}? => thursday: on Thursday ; friday: on Friday ; saturday: on Saturday ; sunday: on Sunday
@@ -1904,9 +1901,8 @@ mode: pressure
 % launch = launch in May
 %+ launch: I agree with {by}. If we launch in May, we're ready for the summer.
 %+ launch: May works for me. The team is free, and the customers are asking.
-%- launch: I hear you, {by}. But in May half of my team is on holiday.
-%- launch: May is close, {by}. What if we're not ready?
-%! launch: We've been getting ready for a year. It will never feel perfect.
+%- launch: I hear you, {by}. But in May half of my team is on holiday. => I know. The other half is enough for the first week.
+%- launch: May is close, {by}. What if we're not ready? => We've been getting ready for a year. It will never feel perfect.
 %~ launch: So May is off. What date would you say yes to, {name}?
 %? launch go: Do we go ahead or not, {name}? => go ahead, yes, do it, go for it, i say yes, let's go: +yes ; wait, not yet, on hold, later, postpone: -not yet
 %? launch date: What date do you want, {name}? => may: in May ; june: in June ; july, summer: in the summer ; september, autumn, fall: after the summer

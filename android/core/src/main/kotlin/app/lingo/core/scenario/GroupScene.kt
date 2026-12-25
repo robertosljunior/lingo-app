@@ -161,7 +161,11 @@ private class MatterLines(val id: String, val what: String) {
     val lines = HashMap<Char, ArrayList<String>>()
     val asks = ArrayList<Question>()
 
-    fun done() = Matter(id, what, lines['+'].orEmpty(), lines['-'].orEmpty(), lines['!'].orEmpty(), lines['~'].orEmpty(), asks, lines['='].orEmpty())
+    fun done(): Matter {
+        // A doubt may bring the answer that fits it: "What if it rains? => Then we play cards."
+        val doubts = lines['-'].orEmpty().map { it.split(" => ", limit = 2) }
+        return Matter(id, what, lines['+'].orEmpty(), doubts.map { it[0] }, lines['!'].orEmpty(), doubts.filter { it.size == 2 }.associate { it[0] to it[1] }, lines['~'].orEmpty(), asks, lines['='].orEmpty())
+    }
 
     companion object {
         fun read(l: String, all: MutableMap<String, MatterLines>) {

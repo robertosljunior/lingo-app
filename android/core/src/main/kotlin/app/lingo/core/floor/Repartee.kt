@@ -21,8 +21,9 @@ class Matter(
     val builds: List<String> = emptyList(),
     /** They have a doubt and say which. */
     val doubts: List<String> = emptyList(),
-    /** What whoever proposed it says to a doubt. */
+    /** What whoever proposed it says to a doubt that has no answer of its own in [replies]. */
     val answers: List<String> = emptyList(),
+    val replies: Map<String, String> = emptyMap(),
     /** For when it is off: what else? */
     val instead: List<String> = emptyList(),
     val asks: List<Question> = emptyList(),
@@ -75,6 +76,10 @@ class Repartee(
     private val matters = matters.associateBy { it.id }
     private val used = HashSet<String>()
 
+    /** Each line as it was written, by what was made of it; and the doubt that nobody has answered yet. */
+    private val written = HashMap<String, String>()
+    private var doubt: String? = null
+
     /** What somebody might say or do now that [last] has finished, the dearest wish first. */
     fun wishes(floor: Floor, last: String): List<Wish> {
         val idea = floor.ideas.current
@@ -87,11 +92,12 @@ class Repartee(
 
     private fun about(m: Matter, idea: Idea, p: Person, floor: Floor): List<Wish> {
         val t = tempers(p.id)
-        fun wish(act: Act, lines: List<String>, intent: Intent, strength: Float) = lines.filter { it !in used }.shuffled(random).take(2).map { Wish(p.id, act, idea.by, fill(it, idea, p.id), m.id, idea.yes, intent, strength) }
+        fun wish(act: Act, lines: List<String>, intent: Intent, strength: Float) = lines.filter { it !in used }.shuffled(random).take(2).map { line -> Wish(p.id, act, idea.by, fill(line, idea, p.id).also { written[it] = line }, m.id, idea.yes, intent, strength) }
         if (!idea.yes) return wish(Act.ASK, m.instead, Intent.CURIOUS, 0.5f)
         // What is decided is summed up, by whoever likes to come to the point, and not talked to pieces.
         if (idea.stands == Idea.Stands.AGREED) return if (t.detail < 0.6f || people.size < 3) wish(Act.SUM, m.sums, Intent.PLEASED, 0.4f) else emptyList()
-        if (p.id == idea.by) return wish(Act.ANSWER, m.answers, Intent.PLAIN, 0.4f)
+        // Whoever had the idea does not praise it. They answer a doubt, with what fits that very doubt.
+        if (p.id == idea.by) return doubt?.let { d -> wish(Act.ANSWER, m.replies[d]?.let(::listOf) ?: m.answers, Intent.PLAIN, 0.4f) }.orEmpty()
         val good = wish(Act.BUILD, m.builds, Intent.PLEASED, 0.3f + 0.4f * t.warm)
         val bad = wish(Act.OBJECT, m.doubts, Intent.SERIOUS, 0.3f + 0.3f * t.doubting)
         val doubts = random.nextFloat() < t.doubting * if (floor.mode == Mode.CASUAL) 0.8f else 1.1f
@@ -118,6 +124,13 @@ class Repartee(
         return (about(matters.getValue(matter), idea, p, floor) + Wish(who, Act.BUILD, idea.by, written, matter, yes = true, Intent.PLEASED, 0.4f)).map { it.copy(written = true) }
     }
 
+    /** What whoever had the idea says to the doubt that was just heard. */
+    fun answers(floor: Floor, matter: String): List<Wish> {
+        val idea = floor.ideas[matter] ?: return emptyList()
+        val p = people.firstOrNull { it.id == idea.by } ?: return emptyList()
+        return if (doubt == null) emptyList() else about(matters.getValue(matter), idea, p, floor).filter { it.act == Act.ANSWER }.map { it.copy(written = true) }
+    }
+
     /** The question behind the words of an invitation. */
     fun questionOf(matter: String, text: String): Question? = matters[matter]?.asks?.firstOrNull { it.text.replace("{name}", learner) == text }
 
@@ -126,7 +139,11 @@ class Repartee(
 
     /** The words of a move that the [Floor] has made, in the way of whoever says them. */
     fun words(m: Move, mode: Mode, question: String = ""): String {
-        if (m.wish.text.isNotEmpty()) return m.wish.text
+        if (m.wish.text.isNotEmpty()) {
+            if (m.act == Act.OBJECT) doubt = written[m.wish.text] else if (m.act == Act.ANSWER) doubt = null
+            written[m.wish.text]?.let(used::add)
+            return m.wish.text
+        }
         val to = m.wish.to?.let { if (it == LEARNER) learner else People.names(m.who, it) }.orEmpty()
         val meeting = mode != Mode.CASUAL
         val lines = when (m.act) {
@@ -141,7 +158,9 @@ class Repartee(
             Act.INVITE -> invite
             else -> return ""
         }
-        return pick(lines).replace("{to}", to).replace("{name}", learner).replace("{question}", question)
+        // Nobody says somebody's name twice in one breath.
+        val line = pick(lines).let { if (question.contains(learner) && "{question}" in it) it.replace(", {name}", "") else it }
+        return line.replace("{to}", to).replace("{name}", learner).replace("{question}", question)
     }
 
     private fun pick(lines: List<String>): String = (lines.filter { it !in used }.ifEmpty { lines.also { used.removeAll(it.toSet()) } }).random(random).also { used += it }
@@ -152,7 +171,7 @@ class Repartee(
         when {
             k == "name" -> learner
             k == "by" -> if (idea.by == LEARNER) learner else People.names(by, idea.by)
-            '.' in k -> idea.details[k.substringAfter('.').substringBefore('/')]?.value ?: k.substringAfter('/', "it")
+            '.' in k -> Clauses.fitting(text, h.range.first, idea.details[k.substringAfter('.').substringBefore('/')]?.value ?: k.substringAfter('/', "it"))
             else -> h.value
         }
     }

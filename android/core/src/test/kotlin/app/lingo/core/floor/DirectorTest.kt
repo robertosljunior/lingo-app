@@ -172,6 +172,56 @@ class DirectorTest {
         assertTrue("$murmurs murmurs in $calls calls", murmurs > calls)
     }
 
+    /** What sounded wrong when the scenes were read aloud. */
+    @Test
+    fun asPeopleTalk() {
+        val names = Regex("Caio[^.!?]*[.!?][^.!?]*Caio")
+        var doubts = 0
+        for (g in TestData.groups.scenes) for (cast in g.casts) for (seed in 1..4) {
+            val c = Call(g, cast, seed, temper = Temper(eager = 0.7f, doubting = 1f, warm = 0.8f))
+            val r = Random(seed)
+            var cues = c.open()
+            repeat(10) {
+                val w = "${g.situation.title}:\n${cues.words()}"
+                for ((i, q) in cues.withIndex()) {
+                    q.murmur?.let { m ->
+                        val pieces = Clauses.of(q.text)
+                        assertTrue("nothing to nod at yet: ${q.text}, $w", pieces.take(m.after).sumOf { SpokenText.words(it.text).size } >= 5)
+                        assertFalse("over what the learner is asked: ${q.text}, $w", pieces[m.after].text.let { "Caio" in it || it.endsWith("?") } || "Caio" in pieces[m.after - 1].text)
+                    }
+                    if (q.act == Act.HOLD) assertFalse("the learner was called and nobody asked them anything, $w", "Caio" in cues[i - 1].text)
+                    if (q.act == Act.CLARIFY || q.act == Act.PRESS) assertFalse("twice the same name: ${q.text}", names.containsMatchIn(q.text))
+                    assertFalse("a sentence begins small: ${q.text}, $w", Regex("[a-z][.!?] [a-z]").containsMatchIn(q.text))
+                    // A doubt about somebody's plan is answered by them, and with something that fits it.
+                    val idea = q.takeIf { it.act == Act.OBJECT }?.let { g.matters.firstOrNull { m -> m.doubts.any { d -> d.substringBefore("{") .trim().let { x -> x.isNotEmpty() && q.text.startsWith(x) } } } }
+                    if (idea != null) {
+                        doubts++
+                        val next = cues.drop(i + 1).firstOrNull { it.text.isNotEmpty() }
+                        assertTrue("a doubt in the air: ${q.text}, $w", next != null && next.who != q.who)
+                        if (next!!.act == Act.ANSWER) assertTrue("${q.text} ${next.text}", next.text in idea.replies.values || next.text in idea.answers)
+                    }
+                }
+                val told = cues.indexOfLast { it.text.endsWith("Tell us why, Caio.") || it.text.startsWith("Caio, guess") }
+                if (told >= 0) assertTrue("asked twice, $w", cues.drop(told + 1).none { it.act == Act.INVITE })
+                if (c.over) return@repeat
+                cues = c.hears(answers.random(r))
+            }
+        }
+        assertTrue("$doubts doubts", doubts > 30)
+    }
+
+    /** "And then?" is what one says to somebody who tells a story: they go on, and nobody finds it a good question. */
+    @Test
+    fun whoeverTellsAStoryGoesOn() {
+        val cake = TestData.groups.scenes.first { it.situation.title == "O bolo na festa errada" }
+        for (seed in 1..6) for (a in listOf("Oh no! What happened then?", "And then?", "Really?", "No way!", "Tell me more!")) {
+            val c = Call(cake, cake.casts.first(), seed)
+            c.open()
+            val said = c.hears(a).filter { it.text.isNotEmpty() }
+            assertTrue("$a: ${said.words()}", said.first().text in listOf("Wait, there's more.", "Listen to this.", "I'm getting there!", "It gets better.") && said[1].who == said[0].who && "Happy Birthday" in said[1].text)
+        }
+    }
+
     @Test
     fun askingForTimeOrToGoOn() {
         val c = Call(stores, listOf("marcus", "elena"), 5)
@@ -209,11 +259,11 @@ class DirectorTest {
 
     @Test
     fun withoutSoundsPeopleNod() {
-        val g = TestData.groups.scenes.first { it.situation.title == "O projeto atrasado" }
+        val g = stores
         val cues = (1..20).flatMap { Call(g, g.casts.first(), it, sounds = false).open() }
         assertTrue(cues.mapNotNull { it.murmur }.let { m -> m.isNotEmpty() && m.all { it.clip == null } })
         val alone = (1..20).flatMap { Call(g, g.casts.first(), it, can = Can(signs = false, sounds = false, overlap = false)).open() }
-        assertTrue("switched off, nobody adds anything", alone.none { it.murmur != null || it.act != null })
+        assertTrue("switched off, nobody makes a sign or cuts in", alone.none { it.murmur != null || it.act?.sign == true || it.act in listOf(Act.HOLD, Act.YIELD, Act.HAND_OVER) })
         assertNull(alone.firstOrNull { it.clip != null })
     }
 }

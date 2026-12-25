@@ -3,6 +3,7 @@ package app.lingo.core.talk
 import app.lingo.core.floor.Act
 import app.lingo.core.floor.Agreement
 import app.lingo.core.floor.Claim
+import app.lingo.core.floor.Clauses
 import app.lingo.core.floor.Closes
 import app.lingo.core.floor.Decides
 import app.lingo.core.floor.LEARNER
@@ -152,11 +153,13 @@ class GroupTalk(
         // A question about the scene has its answer; other words may still wake a line written for this moment.
         val asking = parts.filter { it.endsWith("?") || Gist.of(it).asks == true }
         val fact = (expected ?: asking.firstNotNullOfOrNull { facts.find(it, at) } ?: if (asking.isNotEmpty() && parts.size in 2..3) facts.find(heard, at) else null)?.let(ScriptLine::parse)
-        if (fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
+        // "And then?" is no question for anybody to think about: whoever tells the story goes on.
+        val teller = if (directed && fact == null && echo == null && wantsMore.containsMatchIn(text)) scene.beats.getOrNull(at)?.lines?.firstOrNull { it.who in 'A'..'C' && it.marks.isEmpty() }?.let { cast.getOrNull(it.who - 'A') } else null
+        if (teller == null && fact == null && echo == null && words.size <= 2 && pushes < 2 && Talk.open.containsMatchIn(question) && words.none { it in Talk.numbers }) {
             pushes++
             return Answer(say(more))
         }
-        val reaction = if (fact != null) perform(fact) else if (echo != null) perform(echo.line) else say(
+        val reaction = if (teller != null) listOf(Cue(teller, pick(goingOn))) else if (fact != null) perform(fact) else if (echo != null) perform(echo.line) else say(
             when {
                 Talk.andYou.containsMatchIn(text) -> aboutUs
                 Talk.offer.containsMatchIn(text) || Talk.proposal.containsMatchIn(text) -> accepted
@@ -239,22 +242,23 @@ class GroupTalk(
                 }
             }
             // "{pilot.store/one store}": what was decided about it, or these words as long as nothing was.
-            '.' in k -> ideas[k.substringBefore('.')]?.details?.get(k.substringAfter('.').substringBefore('/'))?.value ?: k.substringAfter('/')
-            '/' in k -> k.split('/').random(random)
-            else -> chosen.getValue(k)
+            '.' in k -> Clauses.fitting(text, m.range.first, ideas[k.substringBefore('.')]?.details?.get(k.substringAfter('.').substringBefore('/'))?.value ?: k.substringAfter('/'))
+            '/' in k -> Clauses.fitting(text, m.range.first, k.split('/').random(random))
+            else -> Clauses.fitting(text, m.range.first, chosen.getValue(k))
         }
     }
 
     /** Ready-made lines: A is whoever asked the question, B is one of the others. Whoever was called by name speaks first. */
     private fun say(options: List<String>): List<Cue> {
-        val o = options.filter { it !in used }.ifEmpty { options.also { used.removeAll(it.toSet()) } }.random(random)
-        used += o
+        val o = pick(options)
         val lines = o.split(" | ")
         val others = cast.filter { it != asker }.shuffled(random)
         // The letter of the first line goes to the one who was called.
         val people = called?.let { c -> if (lines.first().startsWith("B")) listOf((cast - c).random(random), c) + cast.filter { it != c } else listOf(c) + (cast - c).shuffled(random) } ?: (listOf(asker) + others)
         return lines.flatMap { perform(ScriptLine.parse(it), people.distinct()) }
     }
+
+    private fun pick(options: List<String>): String = options.filter { it !in used }.ifEmpty { options.also { used.removeAll(it.toSet()) } }.random(random).also { used += it }
 
     /** The question inside a line, with the few words before it when they are needed to understand it. */
     private fun question(line: String): String = Regex("[^.!?]*\\?(?:\\s*[^.!?]{1,40}[.!?])?$").find(line)?.value?.trim() ?: line
@@ -264,6 +268,8 @@ class GroupTalk(
         private val hole = Regex("\\{([^\\}]+)\\}")
         private val againLines = listOf("Good to see you again, {name}! Last time we decided something.", "Hey, {name}, we were here before, remember?", "Welcome back, {name}. Before we start, here's what we said last time.")
         private val changed = listOf("change", "changed", "different", "no longer", "not anymore", "not any more", "another", "instead")
+        private val wantsMore = Regex("^(oh |ah |wow |okay |no )*((and |so )?(then|what then|what happened( then| next| after that)?|what did you do( then| next)?)|and|really|no way|seriously|wow|go on|tell (me|us) (more|everything)|i('m| am) listening)( please)?$")
+        private val goingOn = listOf("Wait, there's more.", "Listen to this.", "I'm getting there!", "It gets better.")
         private val notHeard = listOf("A: Sorry, {name}, we didn't catch that.", "B: I think we lost you for a second, {name}.", "A: {name}, the sound went away. Say it again?")
         private val lostOnes = listOf("A: No problem, let me say it again.", "B: Me neither, sometimes. Say it again, {A}!")
         private val more = listOf("B: Tell us more!", "A: Go on, {name}, we're listening.", "B: And why is that?", "A: Ooh. Why?")

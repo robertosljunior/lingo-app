@@ -107,18 +107,34 @@ class Director(
         held = null
     }
 
-    private fun asks(c: Cue): Boolean = c.asks == LEARNER || '?' in c.text && c.text.contains(learner, ignoreCase = true)
+    /** "Tell us why, Caio" and "Caio, guess what!" ask as much as a question does; "bye, Caio" does not. */
+    private fun asks(c: Cue): Boolean = c.asks == LEARNER || c.text.contains(learner, ignoreCase = true) && ('?' in c.text || telling.containsMatchIn(c.text.replace(Regex("^${Regex.escape(learner)}, ", RegexOption.IGNORE_CASE), "")))
 
     /** Only a line with something behind it can be cut, and nobody waits for the first word because of it. */
-    private fun mayWait(c: Cue): Boolean = !first && can.overlap && clashes < CLASHES && turns - clashedAt >= CLASHES_APART && c.join == Join.AFTER && !c.laugh && Clauses.of(c.text).size >= 2 && c.asks == null && c.act == null && c.react == null
+    private fun mayWait(c: Cue): Boolean = !first && can.overlap && clashes < CLASHES && turns - clashedAt >= CLASHES_APART && c.join == Join.AFTER && !c.laugh && opening(c.text) != null && c.asks == null && c.act == null && c.react == null
+
+    /**
+     * Where somebody might come in too early: behind something that can stand alone, with more of it to come. A question is not cut, and
+     * neither is what is said to the learner. @return where the rest begins
+     */
+    private fun opening(text: String): Int? {
+        val parts = Clauses.of(text)
+        var from = 0
+        for (i in 0 until parts.lastIndex) {
+            from = text.indexOf(parts[i + 1].text, from + 1)
+            val rest = text.substring(from)
+            if (SpokenText.words(text.substring(0, from)).size >= ALONE && SpokenText.words(rest).size >= ALONE && '?' !in rest && !rest.contains(learner)) return from
+        }
+        return null
+    }
 
     private fun clashes(a: Cue, b: Cue): Boolean {
         val other = b.who ?: return false
         // What somebody makes of an idea is only decided when it is their turn: until then nobody knows its first words.
         if (other == a.who || b.laugh || b.join != Join.AFTER || b.act != null || b.react != null) return false
-        val rest = Clauses.of(a.text).drop(1).joinToString(" ") { it.text }
-        // Whoever is spoken to does not cut, and an agreement needs no permission.
-        if (SpokenText.words(rest).size < 4 || rest.contains(other.name) || agreeing.containsMatchIn(b.text) || SpokenText.words(b.text).size < 5) return false
+        val rest = a.text.substring(opening(a.text) ?: return false)
+        // Whoever is spoken to does not cut, an agreement needs no permission, and nobody calls the learner only to be cut off.
+        if (rest.contains(other.name) || b.text.contains(learner) || agreeing.containsMatchIn(b.text) || SpokenText.words(b.text).size < 5) return false
         return repartee.eager(other.id)
     }
 
@@ -127,18 +143,18 @@ class Director(
      * floor. Nobody says anything that was not in the scene.
      */
     private fun clash(a: Cue, b: Cue): List<Cue> {
-        val parts = Clauses.of(a.text)
+        val from = opening(a.text)!!
         val who = a.who!!
         val other = b.who!!
         val out = ArrayList<Cue>()
-        out += play(a.copy(text = a.text.substring(0, a.text.indexOf(parts[1].text)).trim()), murmurs = false)
+        out += play(a.copy(text = a.text.substring(0, from).trim()), murmurs = false)
         val moves = floor.on(WantsIn(now, Wish(other.id, Act.ASK, who.id, b.text, written = true)))
-        val hold = moves.firstOrNull { it.act == Act.HOLD } ?: return out + play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text)))) + play(b)
+        val hold = moves.firstOrNull { it.act == Act.HOLD } ?: return out + play(a.copy(text = a.text.substring(from))) + play(b)
         clashedAt = turns
         clashes++
         out += Cue(other, b.text.substring(0, SpokenText.tokens(b.text).take(CUT_AFTER).last().end) + "—", Join.OVER, act = Act.YIELD)
         out += Cue(who, repartee.words(hold, floor.mode), Join.OVER, act = Act.HOLD, intent = hold.wish.intent)
-        out += play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text))), murmurs = false)
+        out += play(a.copy(text = a.text.substring(from).replaceFirstChar { it.uppercase() }), murmurs = false)
         for (m in floor.on(Ended(now))) if (m.act == Act.HAND_OVER) out += Cue(who, repartee.words(m, floor.mode), act = Act.HAND_OVER) else if (m.act.says) out += play(b)
         return out
     }
@@ -169,7 +185,7 @@ class Director(
         clauses.forEachIndexed { i, clause ->
             at += Clauses.lasts(clause.text, pace)
             if (i < clauses.lastIndex) {
-                if (murmur == null && murmurs && c.act == null) {
+                if (murmur == null && murmurs && c.act == null && listening(clauses, i)) {
                     val m = floor.on(Gap(at, PAUSE, sure = true, danger = Clauses.danger(clause.next, names, learning)), repartee.signs(who.id)).first()
                     if (m.act == Act.LISTEN) murmur = people.firstOrNull { it.id == m.who }?.let { Murmur(i + 1, it, m.wish.clip, m.wish.lasts, m.wish.strength) }
                 }
@@ -186,7 +202,18 @@ class Director(
             asked = question(c.text)
             floor.on(Topic(now, c.question?.let { "${it.matter}.${it.about}" } ?: "turn $turns"))
         }
-        return listOf(if (murmur == null) c else c.copy(murmur = murmur))
+        val out = listOf(if (murmur == null) c else c.copy(murmur = murmur))
+        // Nobody leaves a doubt in the air: whoever had the idea says something to it before the scene goes on.
+        val reply = if (c.act == Act.OBJECT && written.react != null) floor.on(Ended(now), repartee.answers(floor, written.react)).firstOrNull { it.act == Act.ANSWER } else null
+        return if (reply == null) out else out + play(cue(reply))
+    }
+
+    /** Behind the [i]th piece there was something to listen to, more of it comes, and nobody is being asked anything. */
+    private fun listening(clauses: List<Clause>, i: Int): Boolean {
+        val said = clauses.take(i + 1).sumOf { SpokenText.words(it.text).size }
+        val rest = clauses.drop(i + 1)
+        val sentence = rest.take(rest.indexOfFirst { it.mark in ".!?…" }.let { if (it < 0) rest.size else it + 1 })
+        return said >= HEARD_ENOUGH && SpokenText.words(clauses[i].text).size >= 3 && rest.sumOf { SpokenText.words(it.text).size } >= 3 && clauses[i].mark != '?' && sentence.none { it.mark == '?' } && (clauses[i].text + sentence.joinToString { it.text }).let { !it.contains(learner) }
     }
 
     /** The question of a line, without what stands before it. */
@@ -209,7 +236,12 @@ class Director(
         const val CLASHES_APART = 3
         const val CUT_AFTER = 3
         const val MOST_ADDED = 3
+
+        /** So many words can stand alone, and after so many there is something to nod at. */
+        const val ALONE = 4
+        const val HEARD_ENOUGH = 5
         val WAITING = setOf(Act.GIVE_TIME, Act.AGAIN, Act.CHECK, Act.CLARIFY, Act.PRESS)
+        val telling = Regex("(^|[.!?,] )(and |so |now |then |please |just )*(tell|guess|help|say|show|describe|explain|choose|pick|imagine|listen|try|give)\\b", RegexOption.IGNORE_CASE)
         val agreeing = Regex("^(yes|yeah|exactly|right|true|good|great|okay|sure|i agree|me too|ha|wow|oh)\\b", RegexOption.IGNORE_CASE)
     }
 }
