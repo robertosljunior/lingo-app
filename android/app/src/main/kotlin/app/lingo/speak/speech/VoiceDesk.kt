@@ -2,6 +2,8 @@ package app.lingo.speak.speech
 
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
+import app.lingo.core.speech.Pronunciation
+import app.lingo.core.talk.Names
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Choice
 import app.lingo.core.voice.Chunk
@@ -93,9 +95,9 @@ class VoiceDesk(
     }
 
     private val list = Maker { line, said, _, wanted, onChunk -> voices.use { it.speak(person(line), said, line.pace, wanted, onChunk) } }
-    private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), said, line.pace, line.reading, wanted, onChunk) } }
+    private val phonon = Maker { line, said, _, wanted, onChunk -> phonons.use { it.speak(Timbre.CAST.getValue(line.person), Names.forReaders(said, own), line.pace, line.reading, wanted, onChunk) } }
 
-    private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others
+    private val makers = mapOf(Engine.PIPER to list, Engine.POCKET to list, Engine.PHONON to phonon) + others.mapValues { (_, m) -> Maker { line, said, ability, wanted, onChunk -> m.make(line, Names.forReaders(said, own), ability, wanted, onChunk) } }
     private val speaking = Speaking(
         Router(facts), facts::usual, makers, kept, clock = clock,
         failed = { engine, why ->
@@ -111,6 +113,9 @@ class VoiceDesk(
             BlackBox.note(said.toString())
         },
     )
+
+    /** The learner's own name, for the voices that read letters; those that read a list learn it by themselves. */
+    @Volatile private var own: Map<String, Pronunciation> = emptyMap()
 
     private fun person(line: Line): Person = People.all.first { it.id == line.person }
 
@@ -153,6 +158,7 @@ class VoiceDesk(
      */
     suspend fun prepare(lines: List<Line>, name: String) {
         speaking.begin()
+        own = Names.ownWords(name)
         known = Engine.entries.mapNotNull { e -> usually(e)?.let { e to it } }.toMap()
         val by = lines.groupBy { choose(it).engine }
         val listed = by[Engine.PIPER].orEmpty() + by[Engine.POCKET].orEmpty()

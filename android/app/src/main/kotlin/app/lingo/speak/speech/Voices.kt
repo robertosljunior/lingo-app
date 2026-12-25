@@ -128,11 +128,17 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         }
     }
 
-    /** People like to hear their own name: the packs learn how to say it. */
+    /** People like to hear their own name, and as it is said at home: the packs learn how to say it. */
     @Synchronized
     fun learn(name: String) {
+        own = Names.ownWords(name)
+        for ((w, p) in own) for ((n, q) in listOf(WordList.ownName(w) to p, WordList.ownName("$w's") to Names.possessive(p))) if (n !in extra) add(n, q)
+        lists.values.forEach { it.own = own.keys }
         for (w in SpokenText.words(Names.plain(name))) if (!knows(w)) Names.read(name.split(' ').firstOrNull { Names.plain(it).equals(w, true) } ?: w)?.let { add(w, it) }
     }
+
+    /** Who is spoken to, by the words of their name that English would say in another way. */
+    private var own: Map<String, Pronunciation> = emptyMap()
 
     private fun knows(word: String) = word.lowercase() in extra || word in lexicon()
 
@@ -186,7 +192,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
             if (go) 1 else 0
         }
         // The table that took the place of the encoder only wants to know who speaks.
-        tts.generateWithConfigAndCallback(Names.plain(said), GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
+        tts.generateWithConfigAndCallback(Names.plain(Names.forReaders(said, own)), GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
         problem?.let { throw it }
     }
 

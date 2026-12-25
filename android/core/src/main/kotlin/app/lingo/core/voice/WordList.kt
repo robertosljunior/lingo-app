@@ -18,6 +18,9 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
         }
     }
 
+    /** The words of the learner's own name that are said as at home and not as the list has them; they stand in it under [ownName]. */
+    @Volatile var own: Set<String> = emptySet()
+
     /** [text] with a name in place of each word whose sound depends on its sentence; everything else stays letter by letter. */
     fun write(text: String): String {
         val found = word.findAll(text).toList()
@@ -29,12 +32,13 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
         for ((i, m) in found.withIndex()) {
             val w = m.value.lowercase()
             val named = when {
+                w in own || w.removeSuffix("'s") in own -> ownName(w)
                 !w.all(Char::isLetter) -> null
                 w in homographs.all -> homographs.inSentence(words, i, ::pause)?.let { r -> name(w, homographs.readings(w).indexOf(r)) }
                 // Little words are blurred in the middle of a sentence, and whole when it ends with them: "What are you waiting for?"
                 w in strong && pause(i) && i > 0 && !pause(i - 1) -> name(w, STRONG)
                 else -> null
-            }?.takeIf { it in names } ?: continue
+            }?.takeIf { it in names || it.endsWith(OWN) } ?: continue
             out.append(text, at, m.range.first).append(named)
             at = m.range.last + 1
         }
@@ -43,6 +47,10 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
 
     companion object {
         private const val STRONG = 25
+        private const val OWN = "xqy"
+
+        /** Under which name the list has [word], a part of somebody's name, or "joao's". */
+        fun ownName(word: String) = word.filter(Char::isLetter) + OWN
         private val word = Regex("[\\p{L}\\p{M}]+(?:['’][\\p{L}\\p{M}]+)*")
 
         /** Only letters, and nothing that anybody would write. */

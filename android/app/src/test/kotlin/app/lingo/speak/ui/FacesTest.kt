@@ -7,6 +7,8 @@ import app.lingo.core.people.People
 import app.lingo.core.talk.FaceMix
 import app.lingo.core.talk.Mouth
 import app.lingo.core.talk.Pose
+import app.lingo.speak.avatar.AvatarRenderer
+import app.lingo.speak.avatar.Cell
 import app.lingo.speak.avatar.Framing
 import app.lingo.speak.avatar.Photo
 import app.lingo.speak.avatar.Rig
@@ -97,6 +99,21 @@ class FacesTest {
             }
         }
         println("alone, the lips reach down to ${lowest * 100}% of the picture")
+    }
+
+    /** The graphics chip refuses the shader, as here, where there is none: the call is told once and shows photos, and nothing falls. */
+    @Test
+    fun aPhoneThatCannotDrawFacesIsNoReasonToHangUp() {
+        val told = ArrayList<Throwable>()
+        var acted = 0
+        var drawn = 0
+        val r = AvatarRenderer(listOf(Rig.load(context, "grace"), null), { w, h -> List(2) { Cell(0, h / 2 * it, w, h / 2) } }, { _, _ -> acted++; Pose() }, shown = { drawn++ }, broken = { told += it })
+        r.onSurfaceCreated(null, null)
+        r.onSurfaceChanged(null, 540, 960)
+        repeat(3) { r.onDrawFrame(null) }
+        r.onSurfaceCreated(null, null)
+        assertEquals("told once", 1, told.size)
+        assertEquals(0, acted + drawn)
     }
 
     /** The numbers of the shader, worked out by hand for a tall phone, a tile and a short portrait. */

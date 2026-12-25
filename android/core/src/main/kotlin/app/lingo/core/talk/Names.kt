@@ -102,6 +102,16 @@ object Names {
         return brazilian[plain(w)]?.let(Lexicon::pronunciation) ?: if (portuguese.containsMatchIn(Normalizer.normalize(w, Normalizer.Form.NFC))) read(w) else null
     }
 
+    /** The words of a learner's name that are said as at home, in plain small letters, and how. */
+    fun ownWords(name: String): Map<String, Pronunciation> = name.split(' ', '-').filter { it.any(Char::isLetter) }.mapNotNull { w -> own(w)?.let { plain(w).lowercase() to it } }.toMap()
+
+    /** [text] as a voice that reads letters should get it: the words of [own] spelled as they sound. The screen never shows that. */
+    fun forReaders(text: String, own: Map<String, Pronunciation>): String = if (own.isEmpty()) text else word.replace(text) { m ->
+        val w = plain(m.value).lowercase()
+        val base = w.removeSuffix("'s")
+        own[base]?.let { spelled(it) + if (base != w) "'s" else "" } ?: m.value
+    }
+
     private val vowelSounds = setOf("AA", "EH", "EY", "IY", "OW", "UW", "AW", "AY", "OY")
 
     /**
