@@ -1,0 +1,1820 @@
+{
+ "trial": "7 pressed",
+ "today": {
+  "Brazilians": 22.87,
+  "fine, Brazilians": 2.31,
+  "fine, natives of the archive": 1.12,
+  "teachers, adults": 64.64,
+  "teachers, children": 59.04,
+  "voices": 50.44,
+  "fine, adults": 5.405,
+  "fine, children": 3.686,
+  "fine, natives": 0.222,
+  "fine, voices": 1.216,
+  "both": 56.9
+ },
+ "head everywhere": {
+  "Brazilians": 23.21,
+  "fine, Brazilians": 2.39,
+  "fine, natives of the archive": 1.18,
+  "teachers, adults": 72.93,
+  "teachers, children": 64.94,
+  "voices": 50.33,
+  "fine, adults": 5.899,
+  "fine, children": 3.945,
+  "fine, natives": 0.225,
+  "fine, voices": 1.186,
+  "both": 60.71
+ },
+ "head where it won": {
+  "Brazilians": 23.54,
+  "fine, Brazilians": 2.33,
+  "fine, natives of the archive": 1.13,
+  "teachers, adults": 66.85,
+  "teachers, children": 61.25,
+  "voices": 50.41,
+  "fine, adults": 5.461,
+  "fine, children": 3.711,
+  "fine, natives": 0.222,
+  "fine, voices": 1.215,
+  "both": 57.99
+ },
+ "families": {
+  "snd.aa": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 46,
+     "found today %": 56.5,
+     "found %": 63.0,
+     "more, points": [
+      6.5,
+      0.0,
+      12.2
+     ]
+    },
+    "voices": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "phoneticians": {
+     "wrong": 11,
+     "found today %": 9.1,
+     "found %": 9.1,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     6.5,
+     0.0,
+     12.2
+    ],
+    "each seed": [
+     6.5,
+     6.5,
+     6.5
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 72.2,
+    "head": 61.7
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 1.01,
+     "head": 1.81
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.4
+    },
+    "natives": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.23,
+     "head": 0.23
+    }
+   }
+  },
+  "snd.ae": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 27,
+     "found today %": 44.4,
+     "found %": 51.9,
+     "more, points": [
+      7.4,
+      0.0,
+      18.5
+     ]
+    },
+    "voices": {
+     "wrong": 92,
+     "found today %": 8.7,
+     "found %": 8.7,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 12,
+     "found today %": 0.0,
+     "found %": 0.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     3.7,
+     0.0,
+     9.3
+    ],
+    "each seed": [
+     3.7,
+     3.7,
+     3.7
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 52.2,
+    "head": 46.7
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 0.95,
+     "head": 1.39
+    },
+    "Brazilians": {
+     "today": 5.45,
+     "head": 5.45
+    },
+    "natives": {
+     "today": 0.37,
+     "head": 0.37
+    },
+    "natives of the archive": {
+     "today": 0.75,
+     "head": 0.75
+    },
+    "voices": {
+     "today": 0.94,
+     "head": 0.84
+    }
+   }
+  },
+  "snd.dh": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 37,
+     "found today %": 43.2,
+     "found %": 56.8,
+     "more, points": [
+      13.5,
+      2.4,
+      30.3
+     ]
+    },
+    "voices": {
+     "wrong": 288,
+     "found today %": 51.0,
+     "found %": 51.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 60,
+     "found today %": 10.0,
+     "found %": 10.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     6.8,
+     1.2,
+     15.2
+    ],
+    "each seed": [
+     6.8,
+     6.8,
+     6.8
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 6.5,
+    "head": 8.4
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 15.97,
+     "head": 16.04
+    },
+    "Brazilians": {
+     "today": 3.62,
+     "head": 3.62
+    },
+    "natives": {
+     "today": 0.33,
+     "head": 0.33
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 1.55,
+     "head": 1.64
+    }
+   }
+  },
+  "snd.di": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 4,
+     "found today %": 50.0,
+     "found %": 75.0,
+     "more, points": [
+      25.0,
+      0.0,
+      75.0
+     ]
+    },
+    "voices": {
+     "wrong": 72,
+     "found today %": 83.3,
+     "found %": 83.3,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 2,
+     "found today %": 50.0,
+     "found %": 0.0,
+     "more, points": [
+      -50.0,
+      -100.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 50.0,
+    "head": 60.0
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 1.06,
+     "head": 1.06
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 1.42,
+     "head": 1.42
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 4.79,
+     "head": 4.36
+    }
+   }
+  },
+  "snd.ed": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 22,
+     "found today %": 59.1,
+     "found %": 68.2,
+     "more, points": [
+      9.1,
+      0.0,
+      23.1
+     ]
+    },
+    "voices": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "phoneticians": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "together, points": [
+     9.1,
+     0.0,
+     23.1
+    ],
+    "each seed": [
+     9.1,
+     9.1,
+     9.1
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 92.9,
+    "head": 78.9
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 0.44,
+     "head": 1.76
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.67,
+     "head": 1.0
+    }
+   }
+  },
+  "snd.eh": {
+   "won in validation": true,
+   "head": {
+    "teachers": {
+     "wrong": 70,
+     "found today %": 68.6,
+     "found %": 77.1,
+     "more, points": [
+      8.6,
+      1.9,
+      14.7
+     ]
+    },
+    "voices": {
+     "wrong": 188,
+     "found today %": 24.5,
+     "found %": 24.5,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 10,
+     "found today %": 50.0,
+     "found %": 50.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     4.3,
+     0.9,
+     7.4
+    ],
+    "each seed": [
+     4.3,
+     4.3,
+     4.3
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "clearly more false alarms among teachers",
+   "passes": false,
+   "precision among learners %": {
+    "today": 32.0,
+    "head": 32.3
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 8.97,
+     "head": 9.94
+    },
+    "Brazilians": {
+     "today": 2.46,
+     "head": 2.46
+    },
+    "natives": {
+     "today": 0.37,
+     "head": 0.37
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 1.04,
+     "head": 1.04
+    }
+   }
+  },
+  "snd.er": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 26,
+     "found today %": 80.8,
+     "found %": 88.5,
+     "more, points": [
+      7.7,
+      -9.1,
+      19.2
+     ]
+    },
+    "voices": {
+     "wrong": 165,
+     "found today %": 61.2,
+     "found %": 60.6,
+     "more, points": [
+      -0.6,
+      -1.9,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 10,
+     "found today %": 60.0,
+     "found %": 60.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     3.5,
+     -4.9,
+     9.3
+    ],
+    "each seed": [
+     3.5,
+     3.5,
+     3.5
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 26.9,
+    "head": 27.4
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 9.95,
+     "head": 10.65
+    },
+    "Brazilians": {
+     "today": 20.95,
+     "head": 20.95
+    },
+    "natives": {
+     "today": 0.22,
+     "head": 0.22
+    },
+    "natives of the archive": {
+     "today": 13.37,
+     "head": 13.37
+    },
+    "voices": {
+     "today": 3.09,
+     "head": 3.19
+    }
+   }
+  },
+  "snd.final_cons": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 82,
+     "found today %": 46.3,
+     "found %": 62.2,
+     "more, points": [
+      15.9,
+      4.7,
+      25.4
+     ]
+    },
+    "voices": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "phoneticians": {
+     "wrong": 16,
+     "found today %": 0.0,
+     "found %": 0.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     15.9,
+     4.7,
+     25.4
+    ],
+    "each seed": [
+     15.9,
+     15.9,
+     15.9
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 46.9,
+    "head": 46.8
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 0.88,
+     "head": 1.18
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.0,
+     "head": 0.02
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.18,
+     "head": 0.21
+    }
+   }
+  },
+  "snd.final_l": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 54,
+     "found today %": 53.7,
+     "found %": 59.3,
+     "more, points": [
+      5.6,
+      -3.3,
+      13.3
+     ]
+    },
+    "voices": {
+     "wrong": 188,
+     "found today %": 56.4,
+     "found %": 56.4,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 24,
+     "found today %": 29.2,
+     "found %": 29.2,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     2.8,
+     -1.7,
+     6.7
+    ],
+    "each seed": [
+     2.8,
+     2.8,
+     2.8
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 16.6,
+    "head": 16.5
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 8.17,
+     "head": 9.07
+    },
+    "Brazilians": {
+     "today": 1.83,
+     "head": 1.83
+    },
+    "natives": {
+     "today": 0.09,
+     "head": 0.12
+    },
+    "natives of the archive": {
+     "today": 0.56,
+     "head": 0.56
+    },
+    "voices": {
+     "today": 1.76,
+     "head": 1.76
+    }
+   }
+  },
+  "snd.glide": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 162,
+     "found today %": 69.8,
+     "found %": 74.7,
+     "more, points": [
+      4.9,
+      0.6,
+      9.8
+     ]
+    },
+    "voices": {
+     "wrong": 191,
+     "found today %": 52.4,
+     "found %": 52.4,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 10,
+     "found today %": 20.0,
+     "found %": 20.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     2.5,
+     0.3,
+     4.9
+    ],
+    "each seed": [
+     2.5,
+     2.5,
+     2.5
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 45.7,
+    "head": 44.0
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 4.53,
+     "head": 5.21
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.21,
+     "head": 0.21
+    },
+    "natives of the archive": {
+     "today": 1.98,
+     "head": 1.7
+    },
+    "voices": {
+     "today": 1.87,
+     "head": 1.79
+    }
+   }
+  },
+  "snd.h": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 9,
+     "found today %": 22.2,
+     "found %": 11.1,
+     "more, points": [
+      -11.1,
+      -30.0,
+      0.0
+     ]
+    },
+    "voices": {
+     "wrong": 120,
+     "found today %": 68.3,
+     "found %": 68.3,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "together, points": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 9.5,
+    "head": 5.3
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 1.88,
+     "head": 1.78
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.12,
+     "head": 0.12
+    },
+    "natives of the archive": {
+     "today": 1.96,
+     "head": 1.96
+    },
+    "voices": {
+     "today": 1.42,
+     "head": 1.42
+    }
+   }
+  },
+  "snd.ih_iy": {
+   "won in validation": true,
+   "head": {
+    "teachers": {
+     "wrong": 107,
+     "found today %": 67.3,
+     "found %": 79.4,
+     "more, points": [
+      12.1,
+      7.8,
+      18.0
+     ]
+    },
+    "voices": {
+     "wrong": 285,
+     "found today %": 37.2,
+     "found %": 36.8,
+     "more, points": [
+      -0.4,
+      -1.3,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 95,
+     "found today %": 25.3,
+     "found %": 28.4,
+     "more, points": [
+      3.2,
+      0.0,
+      6.9
+     ]
+    },
+    "together, points": [
+     5.9,
+     3.6,
+     8.9
+    ],
+    "each seed": [
+     5.9,
+     5.9,
+     5.9
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "",
+   "passes": true,
+   "precision among learners %": {
+    "today": 14.1,
+    "head": 16.2
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 10.12,
+     "head": 10.17
+    },
+    "Brazilians": {
+     "today": 2.45,
+     "head": 2.6
+    },
+    "natives": {
+     "today": 0.28,
+     "head": 0.28
+    },
+    "natives of the archive": {
+     "today": 1.12,
+     "head": 1.23
+    },
+    "voices": {
+     "today": 0.88,
+     "head": 0.88
+    }
+   }
+  },
+  "snd.nasal_end": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 104,
+     "found today %": 69.2,
+     "found %": 71.2,
+     "more, points": [
+      1.9,
+      -2.3,
+      7.4
+     ]
+    },
+    "voices": {
+     "wrong": 408,
+     "found today %": 57.1,
+     "found %": 56.9,
+     "more, points": [
+      -0.2,
+      -0.8,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 26,
+     "found today %": 11.5,
+     "found %": 11.5,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     0.8,
+     -1.3,
+     3.5
+    ],
+    "each seed": [
+     0.8,
+     0.8,
+     0.8
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 32.3,
+    "head": 31.1
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 3.15,
+     "head": 3.42
+    },
+    "Brazilians": {
+     "today": 0.63,
+     "head": 0.47
+    },
+    "natives": {
+     "today": 0.28,
+     "head": 0.28
+    },
+    "natives of the archive": {
+     "today": 0.38,
+     "head": 0.38
+    },
+    "voices": {
+     "today": 2.06,
+     "head": 1.99
+    }
+   }
+  },
+  "snd.oo": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 40,
+     "found today %": 62.5,
+     "found %": 62.5,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "voices": {
+     "wrong": 135,
+     "found today %": 40.7,
+     "found %": 40.7,
+     "more, points": [
+      0.0,
+      -2.2,
+      2.2
+     ]
+    },
+    "phoneticians": {
+     "wrong": 4,
+     "found today %": 25.0,
+     "found %": 25.0,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     0.0,
+     -1.1,
+     1.1
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 22.3,
+    "head": 21.6
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 5.18,
+     "head": 5.42
+    },
+    "Brazilians": {
+     "today": 2.55,
+     "head": 2.55
+    },
+    "natives": {
+     "today": 0.5,
+     "head": 0.55
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 1.58,
+     "head": 1.49
+    }
+   }
+  },
+  "snd.r": {
+   "won in validation": true,
+   "head": {
+    "teachers": {
+     "wrong": 35,
+     "found today %": 42.9,
+     "found %": 62.9,
+     "more, points": [
+      20.0,
+      6.1,
+      34.5
+     ]
+    },
+    "voices": {
+     "wrong": 48,
+     "found today %": 93.8,
+     "found %": 93.8,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 8,
+     "found today %": 25.0,
+     "found %": 37.5,
+     "more, points": [
+      12.5,
+      0.0,
+      18.8
+     ]
+    },
+    "together, points": [
+     10.0,
+     3.0,
+     17.2
+    ],
+    "each seed": [
+     10.0,
+     10.0,
+     10.0
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "",
+   "passes": true,
+   "precision among learners %": {
+    "today": 36.6,
+    "head": 41.5
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 2.43,
+     "head": 2.89
+    },
+    "Brazilians": {
+     "today": 0.28,
+     "head": 0.28
+    },
+    "natives": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.0,
+     "head": 0.0
+    }
+   }
+  },
+  "snd.sh_ch": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 26,
+     "found today %": 88.5,
+     "found %": 88.5,
+     "more, points": [
+      0.0,
+      -11.5,
+      12.0
+     ]
+    },
+    "voices": {
+     "wrong": 189,
+     "found today %": 67.2,
+     "found %": 67.2,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 11,
+     "found today %": 18.2,
+     "found %": 18.2,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     0.0,
+     -5.8,
+     6.0
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 47.9,
+    "head": 43.4
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 4.89,
+     "head": 5.87
+    },
+    "Brazilians": {
+     "today": 1.65,
+     "head": 1.65
+    },
+    "natives": {
+     "today": 2.19,
+     "head": 2.19
+    },
+    "natives of the archive": {
+     "today": 0.63,
+     "head": 0.63
+    },
+    "voices": {
+     "today": 5.34,
+     "head": 5.34
+    }
+   }
+  },
+  "snd.sk": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 77,
+     "found today %": 71.4,
+     "found %": 72.7,
+     "more, points": [
+      1.3,
+      -3.3,
+      6.2
+     ]
+    },
+    "voices": {
+     "wrong": 95,
+     "found today %": 50.5,
+     "found %": 50.5,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 115,
+     "found today %": 39.1,
+     "found %": 39.1,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     0.6,
+     -1.6,
+     3.1
+    ],
+    "each seed": [
+     0.6,
+     0.6,
+     0.6
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 59.8,
+    "head": 60.2
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 0.94,
+     "head": 0.94
+    },
+    "Brazilians": {
+     "today": 3.87,
+     "head": 3.87
+    },
+    "natives": {
+     "today": 0.03,
+     "head": 0.01
+    },
+    "natives of the archive": {
+     "today": 1.41,
+     "head": 1.94
+    },
+    "voices": {
+     "today": 0.48,
+     "head": 0.48
+    }
+   }
+  },
+  "snd.th": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 22,
+     "found today %": 81.8,
+     "found %": 90.9,
+     "more, points": [
+      9.1,
+      0.0,
+      26.3
+     ]
+    },
+    "voices": {
+     "wrong": 431,
+     "found today %": 63.1,
+     "found %": 62.9,
+     "more, points": [
+      -0.2,
+      -0.7,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 34,
+     "found today %": 47.1,
+     "found %": 47.1,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     4.4,
+     -0.2,
+     13.0
+    ],
+    "each seed": [
+     4.4,
+     4.4,
+     4.4
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 9.0,
+    "head": 9.9
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 58.01,
+     "head": 58.33
+    },
+    "Brazilians": {
+     "today": 8.16,
+     "head": 8.16
+    },
+    "natives": {
+     "today": 2.81,
+     "head": 2.81
+    },
+    "natives of the archive": {
+     "today": 6.37,
+     "head": 6.37
+    },
+    "voices": {
+     "today": 8.69,
+     "head": 8.03
+    }
+   }
+  },
+  "snd.ti": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 4,
+     "found today %": 100.0,
+     "found %": 75.0,
+     "more, points": [
+      -25.0,
+      -33.3,
+      0.0
+     ]
+    },
+    "voices": {
+     "wrong": 47,
+     "found today %": 78.7,
+     "found %": 78.7,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "together, points": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 26.7,
+    "head": 20.0
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 5.73,
+     "head": 6.25
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.94,
+     "head": 0.94
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 3.46,
+     "head": 3.46
+    }
+   }
+  },
+  "snd.uh": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 105,
+     "found today %": 61.0,
+     "found %": 76.2,
+     "more, points": [
+      15.2,
+      7.0,
+      26.1
+     ]
+    },
+    "voices": {
+     "wrong": 96,
+     "found today %": 21.9,
+     "found %": 21.9,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 46,
+     "found today %": 4.3,
+     "found %": 2.2,
+     "more, points": [
+      -2.2,
+      -5.6,
+      0.0
+     ]
+    },
+    "together, points": [
+     7.6,
+     3.5,
+     13.1
+    ],
+    "each seed": [
+     7.6,
+     7.6,
+     7.6
+    ],
+    "goes on": true,
+    "why": ""
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 44.1,
+    "head": 44.2
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 2.8,
+     "head": 3.5
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.05,
+     "head": 0.05
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.87,
+     "head": 0.84
+    }
+   }
+  },
+  "snd.vf": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 42,
+     "found today %": 61.9,
+     "found %": 66.7,
+     "more, points": [
+      4.8,
+      -5.4,
+      13.8
+     ]
+    },
+    "voices": {
+     "wrong": 186,
+     "found today %": 30.6,
+     "found %": 30.6,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 32,
+     "found today %": 21.9,
+     "found %": 21.9,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     2.4,
+     -2.7,
+     6.9
+    ],
+    "each seed": [
+     2.4,
+     2.4,
+     2.4
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 24.8,
+    "head": 23.7
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 2.54,
+     "head": 2.89
+    },
+    "Brazilians": {
+     "today": 0.29,
+     "head": 0.86
+    },
+    "natives": {
+     "today": 0.23,
+     "head": 0.23
+    },
+    "natives of the archive": {
+     "today": 0.22,
+     "head": 0.11
+    },
+    "voices": {
+     "today": 0.9,
+     "head": 0.75
+    }
+   }
+  },
+  "snd.w": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 25,
+     "found today %": 84.0,
+     "found %": 88.0,
+     "more, points": [
+      4.0,
+      0.0,
+      12.5
+     ]
+    },
+    "voices": {
+     "wrong": 96,
+     "found today %": 62.5,
+     "found %": 62.5,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 7,
+     "found today %": 42.9,
+     "found %": 42.9,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     2.0,
+     0.0,
+     6.2
+    ],
+    "each seed": [
+     2.0,
+     2.0,
+     2.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 38.2,
+    "head": 37.3
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 2.22,
+     "head": 2.42
+    },
+    "Brazilians": {
+     "today": 10.76,
+     "head": 10.76
+    },
+    "natives": {
+     "today": 0.21,
+     "head": 0.21
+    },
+    "natives of the archive": {
+     "today": 4.02,
+     "head": 4.02
+    },
+    "voices": {
+     "today": 1.06,
+     "head": 1.06
+    }
+   }
+  },
+  "snd.y": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 9,
+     "found today %": 88.9,
+     "found %": 88.9,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "voices": {
+     "wrong": 88,
+     "found today %": 55.7,
+     "found %": 55.7,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 0,
+     "found today %": null,
+     "found %": null,
+     "more, points": null
+    },
+    "together, points": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "each seed": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 53.3,
+    "head": 50.0
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 0.94,
+     "head": 1.08
+    },
+    "Brazilians": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "natives": {
+     "today": 0.09,
+     "head": 0.09
+    },
+    "natives of the archive": {
+     "today": 0.0,
+     "head": 0.0
+    },
+    "voices": {
+     "today": 0.52,
+     "head": 0.52
+    }
+   }
+  },
+  "snd.z": {
+   "won in validation": false,
+   "head": {
+    "teachers": {
+     "wrong": 41,
+     "found today %": 53.7,
+     "found %": 63.4,
+     "more, points": [
+      9.8,
+      0.0,
+      20.7
+     ]
+    },
+    "voices": {
+     "wrong": 95,
+     "found today %": 7.4,
+     "found %": 7.4,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "phoneticians": {
+     "wrong": 66,
+     "found today %": 6.1,
+     "found %": 6.1,
+     "more, points": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "together, points": [
+     4.9,
+     0.0,
+     10.3
+    ],
+    "each seed": [
+     4.9,
+     4.9,
+     4.9
+    ],
+    "goes on": false,
+    "why": "the interval holds zero"
+   },
+   "why not": "did not go on from the validation",
+   "passes": false,
+   "precision among learners %": {
+    "today": 27.2,
+    "head": 25.5
+   },
+   "false alarms %": {
+    "learners": {
+     "today": 4.75,
+     "head": 6.11
+    },
+    "Brazilians": {
+     "today": 2.48,
+     "head": 2.48
+    },
+    "natives": {
+     "today": 0.21,
+     "head": 0.21
+    },
+    "natives of the archive": {
+     "today": 1.24,
+     "head": 1.24
+    },
+    "voices": {
+     "today": 0.58,
+     "head": 0.58
+    }
+   }
+  }
+ },
+ "passes": [
+  "snd.ih_iy",
+  "snd.r"
+ ]
+}
