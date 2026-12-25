@@ -452,7 +452,8 @@ class HistoryTest {
         ui.onNodeWithText("Ver").performScrollTo().performClick()
         wait("emenda as palavras")
         assertFalse(seen("toque numa palavra"))
-        assertTrue(newsSince(NEWS, false).isEmpty() && newsSince(0, true).size == 6)
+        assertTrue(newsSince(NEWS, false).isEmpty() && newsSince(0, true).size == 9)
+        assertTrue("a child is not sent to the options", newsSince(2, true).none { "Opções" in it } && newsSince(2, false).size == 4)
     }
 
     @Test

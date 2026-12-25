@@ -1,6 +1,6 @@
 # O que sai do celular, o que fica e de quem é cada parte
 
-Conferido no código em 24/12/2026, commit 7e1c59a. Vale para o app Android; o PWA tem as próprias regras. Quem muda rede, permissão, gravação ou pacote atualiza esta página no mesmo PR.
+Conferido no código em 24/12/2026, commit 7e1c59a, e de novo na 0.5.0-beta. Vale para o app Android; o PWA tem as próprias regras. Quem muda rede, permissão, gravação ou pacote atualiza esta página no mesmo PR.
 
 ## O que sai
 
@@ -34,7 +34,8 @@ Não há conta, anúncio, estatística, serviço de falhas nem nuvem. O backup a
 - Vozes novas e Qwen são pacotes baixados por toque, dos mesmos dois lugares. Nenhuma permissão nova.
 - O texto da conversa é falado no próprio celular. Nenhuma frase vai para um servidor de voz.
 - Nada do aluno serve para treinar, escolher voz ou adivinhar sentimento. A intenção de um personagem vem da cena.
-- Se houver escuta às cegas com outras pessoas, guarda-se a escolha, não a voz nem o nome de quem escutou.
+- Na escuta às cegas guarda-se a escolha, não a voz nem o nome de quem escutou. A página é privada, do dono do app, e só tem vozes sintéticas.
+- O nome do aluno é dito como em casa. A forma de escrever isso para a voz é calculada no celular e não é guardada.
 
 ## O que vai para as máquinas de teste
 
@@ -42,12 +43,12 @@ GitHub Actions e Colab recebem só gravações públicas, vozes sintéticas e o 
 
 ## Licenças desta rodada
 
-A lista completa do que está no app é [android/LICENCAS.md](../../android/LICENCAS.md). Abaixo, o que ainda **não** está nela. As licenças foram lidas nas páginas de origem em 24/12/2026.
+A lista completa do que está no app é [android/LICENCAS.md](../../android/LICENCAS.md). Abaixo, o que esta rodada trouxe. As licenças foram lidas nas páginas de origem em 24/12/2026.
 
 | Parte | Licença | Situação |
 |---|---|---|
-| Phonon 31M, pesos e vozes ([gradium/phonon-31m-en](https://huggingface.co/gradium/phonon-31m-en), convertido em [onnx-community](https://huggingface.co/onnx-community/phonon-31m-en-ONNX)) | Apache-2.0. Os irmãos de 40M são CC BY-NC: não usar | candidato; entra na lista com o pacote |
-| [Qwen3-TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) e a [conversão para ONNX](https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx) | Apache-2.0 | candidato; entra na lista com o pacote |
+| Phonon 31M, pesos e vozes ([gradium/phonon-31m-en](https://huggingface.co/gradium/phonon-31m-en), convertido em [onnx-community](https://huggingface.co/onnx-community/phonon-31m-en-ONNX)) | Apache-2.0. Os irmãos de 40M são CC BY-NC: não usar | pacote opcional |
+| [Qwen3-TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) e a [conversão para ONNX](https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx) | Apache-2.0 | pacote opcional, só por Opções |
 | [BiRefNet lite](https://huggingface.co/onnx-community/BiRefNet_lite-ONNX), que recorta as pessoas | MIT | só no laboratório |
 | [LaMa](https://huggingface.co/Carve/LaMa-ONNX), que completa a parede | Apache-2.0 | só no laboratório |
 | Pontos do rosto, do LivePortrait | MIT | só no laboratório |
