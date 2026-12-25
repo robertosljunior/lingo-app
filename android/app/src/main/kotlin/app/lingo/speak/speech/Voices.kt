@@ -42,7 +42,10 @@ sealed interface Throat {
     val gain: Float
 
     /** An expressive American voice that started from a short public recording; [number] is its place in tools/lab/slim_pocket.py. */
-    data class Recording(val number: Int, override val gain: Float, /** The same person in another mood: other recordings, by their place in that table. */ val moods: Map<Intent, Int> = emptyMap()) : Throat
+    data class Recording(val number: Int, override val gain: Float, /** The same person in another mood, for whoever asked for that. */ val moods: Map<Intent, Mood> = emptyMap()) : Throat
+
+    /** Another recording to begin from. @param number its place in that table; @param gain so that nobody is quieter because they are glad */
+    data class Mood(val number: Int, val gain: Float = 1f)
 
     /**
      * One speaker of a pack. [pitch] moves tone and resonance together, as a shorter throat does: that
@@ -176,9 +179,10 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     /** The two that read letters. Their pace is their own: the player has to do what is left. */
     private fun act(t: Throat.Recording, said: String, pace: Float, intent: Intent, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
         val tts = pocket()
-        // The table that took the place of the encoder only wants to know who speaks.
-        val who = GenerationConfig(referenceAudio = floatArrayOf((t.moods[intent] ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
-        make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain), tts.sampleRate(), pace)) }
+        val mood = t.moods[intent]
+        // The table that took the place of the encoder only wants to know who speaks, and in which mood.
+        val who = GenerationConfig(referenceAudio = floatArrayOf((mood?.number ?: t.number).toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
+        make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain * (mood?.gain ?: 1f)), tts.sampleRate(), pace)) }
     }
 
     private fun make(tts: OfflineTts, text: String, how: GenerationConfig, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean) {
@@ -287,8 +291,8 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          */
         val CAST: Map<String, Throat> = mapOf(
             // Their moods are heard only by whoever turned on "Voz com emoção": nobody has listened to them yet (P3-08).
-            "grace" to Throat.Recording(0, 0.84f, mapOf(Intent.WELCOME to 2, Intent.PLEASED to 3, Intent.GLAD to 4, Intent.SURPRISED to 5)),
-            "marcus" to Throat.Recording(1, 0.75f, mapOf(Intent.WELCOME to 6, Intent.PLEASED to 7, Intent.GLAD to 8, Intent.SURPRISED to 9)),
+            "grace" to Throat.Recording(0, 0.84f, mapOf(Intent.WELCOME to Throat.Mood(2, 1.35f), Intent.PLEASED to Throat.Mood(3), Intent.GLAD to Throat.Mood(4), Intent.SURPRISED to Throat.Mood(5))),
+            "marcus" to Throat.Recording(1, 0.75f, mapOf(Intent.WELCOME to Throat.Mood(6), Intent.PLEASED to Throat.Mood(7), Intent.GLAD to Throat.Mood(8), Intent.SURPRISED to Throat.Mood(9))),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

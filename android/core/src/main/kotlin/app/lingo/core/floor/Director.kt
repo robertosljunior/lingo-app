@@ -190,7 +190,7 @@ class Director(
             if (i < clauses.lastIndex) {
                 val pause = if (clause.mark in ENDS) LONG_PAUSE else PAUSE
                 if (i == place) {
-                    val m = floor.on(Gap(at, pause, sure = true, danger = false), repartee.signs(who.id)).first()
+                    val m = floor.on(Gap(at, pause, sure = true, danger = false), repartee.signs(who.id, before?.who?.id)).first()
                     if (m.act == Act.LISTEN) murmur = people.firstOrNull { it.id == m.who }?.let { Murmur(i + 1, it, m.wish.clip, m.wish.lasts, m.wish.strength, if (can.overlap) floor.limits.mayCover else 0) }
                 }
                 at += pause

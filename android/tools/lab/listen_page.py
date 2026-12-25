@@ -1,6 +1,6 @@
 """The page on which people judge the moods, the short sounds and whole conversations (P3-08, P3-16). Processor only.
 
-usage: python listen_page.py make <moods> <sounds> <voices> <scenes> <faces> <out folder>
+usage: python listen_page.py make <moods> <sounds> <voices> <scenes> <faces> <out folder> [pairs of voice_listen.py]
        python listen_page.py read <answers folder> <moods key.json> <scenes key.json> <out folder with all.tsv>
 
 make   <moods>   folders final-<who>-<mood> of acted.py search      <sounds>  the folder of murmurs.py choose      <voices>  <who>.wav, ten seconds of everybody
@@ -9,6 +9,7 @@ make   <moods>   folders final-<who>-<mood> of acted.py search      <sounds>  th
 read   <answers folder> has one file for each person who listened, as the page keeps them. Only sums come out of it: how often a mood was recognised, with
        "normal" among the choices; which sounds nobody found strange (approved.txt, for murmurs.py take); and which conversation was preferred.
 """
+import base64
 import collections
 import glob
 import hashlib
@@ -44,7 +45,7 @@ def mp3(path, x):
     sf.write(path, np.clip(x, -1, 1), RATE, format="MP3", subtype="MPEG_LAYER_III")
 
 
-def make(moods, sounds, voices, scenes, faces, out):
+def make(moods, sounds, voices, scenes, faces, out, pairs=None):
     import soundfile as sf
     from PIL import Image
 
@@ -100,11 +101,35 @@ def make(moods, sounds, voices, scenes, faces, out):
             mp3(os.path.join(out, f"c-{n}-{'ab'[i]}.mp3"), L.at_rate(x, rate))
         data["scenes"].append({"id": n, "name": a["scene"], "about": ABOUT.get(a["scene"], ""), "sides": [f"c-{n}-a.mp3", f"c-{n}-b.mp3"]})
         key["scenes"][n] = [p["way"] for p in two]
+    if pairs:
+        data["pairs"] = []
+        for p in json.load(open(os.path.join(pairs, "pairs.json"), encoding="utf8")):
+            n = f"{p['pair']:02d}"
+            for side in "ab":
+                shutil.copy(os.path.join(pairs, f"{n}{side}.mp3"), os.path.join(out, f"p-{n}{side}.mp3"))
+            data["pairs"].append({"id": n, "text": p["text"], "sides": [f"p-{n}a.mp3", f"p-{n}b.mp3"]})
+    n = len(os.listdir(out))
+    data = packed(data, out)
     with open(os.path.join(out, "data.js"), "w", encoding="utf8", newline="\n") as f:
         f.write("const DATA = " + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + ";\n")
     shutil.copy(os.path.join(HERE, "listen_page.html"), os.path.join(out, "index.html"))
     json.dump(key, open(out.rstrip("/\\") + "-key.json", "w"), indent=1)
-    print(len(data["moods"]), "moods,", len(data["people"]), "people,", sum(len(p["sounds"]) for p in data["people"]), "sounds,", len(data["scenes"]), "pairs of scenes;", len(os.listdir(out)), "files,", sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) // 1000, "kB")
+    print(len(data["moods"]), "moods,", len(data["people"]), "people,", sum(len(p["sounds"]) for p in data["people"]), "sounds,", len(data["scenes"]), "pairs of scenes,", len(data.get("pairs", [])), "pairs of voices;", n, "sounds and faces in", len(os.listdir(out)), "files,", sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out)) // 1000, "kB")
+
+
+def packed(x, folder, most=200_000):
+    """Hundreds of little files become one: whatever is small goes into the list itself."""
+    if isinstance(x, dict):
+        return {k: packed(v, folder, most) for k, v in x.items()}
+    if isinstance(x, list):
+        return [packed(v, folder, most) for v in x]
+    path = os.path.join(folder, x) if isinstance(x, str) and x.endswith((".mp3", ".webp")) else ""
+    if not path or not os.path.exists(path) or os.path.getsize(path) > most:
+        return x
+    with open(path, "rb") as f:
+        raw = f.read()
+    os.remove(path)
+    return ("data:audio/mpeg;base64," if x.endswith(".mp3") else "data:image/webp;base64,") + base64.b64encode(raw).decode()
 
 
 def wilson(k, n, z=1.96):

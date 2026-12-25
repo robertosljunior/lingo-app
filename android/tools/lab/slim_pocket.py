@@ -100,10 +100,9 @@ def moods(encoder, recordings, dst):
     for p in PEOPLE:
         for m in MOODS:
             x, rate = sf.read(glob.glob(os.path.join(recordings, f"{p}-{m}.*"))[0], dtype="float32")
-            x = resample_poly(x, 24000, rate).astype(np.float32) if rate != 24000 else x
-            # What is shorter than ten seconds begins again: a silence would be heard as part of the way somebody speaks.
-            x = np.concatenate([x, np.zeros(6000, np.float32)])
-            x = np.tile(x, HEARD // len(x) + 1)[:HEARD]
+            x = (resample_poly(x, 24000, rate).astype(np.float32) if rate != 24000 else x)[:HEARD]
+            # Silence behind what is shorter than ten seconds, as in the search that chose it. Said twice instead, half of the mood was gone.
+            x = np.pad(x, (0, HEARD - len(x)))
             rows.append(s.run(None, {"audio": x[None, None]})[0][0])
     rows = np.stack(rows)
     old = onnx.load_from_string(gzip.open(dst).read())

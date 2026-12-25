@@ -106,9 +106,9 @@ class Repartee(
 
     private fun question(m: Matter, idea: Idea): String? = (if (idea.yes) m.asks.filter { idea.details[it.about] == null }.map { it.text } else m.instead).filter { it !in used }.randomOrNull(random)
 
-    /** Nods, "mm-hmm" and laughs: warm people first. */
-    fun signs(last: String): List<Wish> {
-        val others = people.filter { it.id != last }.sortedByDescending { tempers(it.id).warm + random.nextFloat() * 0.5f }
+    /** Nods, "mm-hmm" and laughs: warm people first, and whoever has just spoken, who does it twice as often as the others (P3-14). */
+    fun signs(last: String, before: String? = null): List<Wish> {
+        val others = people.filter { it.id != last }.sortedByDescending { tempers(it.id).warm + random.nextFloat() * 0.5f + if (it.id == before) 0.4f else 0f }
         return others.flatMap { p ->
             val own = sounds.filter { it.who == p.id }.shuffled(random).map { Wish(p.id, it.act, last, clip = it.name, lasts = it.lasts, strength = 0.3f + 0.4f * tempers(p.id).merry) }
             // Without a sound of one's own there is still a nod.

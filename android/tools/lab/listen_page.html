@@ -1,4 +1,4 @@
-<title>Ouvir o Lingo: conversas</title>
+<title>Conversas do Lingo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Gabarito:wght@600;700&display=swap">
 <style>
@@ -57,7 +57,7 @@ fieldset { border: 0; margin: 0; padding: 0 }
 <main>
   <header>
     <h1>As conversas do Lingo soam como gente?</h1>
-    <p class="soft" style="margin-top:8px">São três rodadas curtas. Faça uma, pare, volte outro dia: tudo fica guardado. Fone de ouvido ajuda.</p>
+    <p class="soft" style="margin-top:8px">São rodadas curtas. Faça uma, pare, volte outro dia: tudo fica guardado. Fone de ouvido ajuda.</p>
   </header>
   <section id="start">
     <h2>Quem está ouvindo?</h2>
@@ -73,7 +73,7 @@ fieldset { border: 0; margin: 0; padding: 0 }
 const $ = id => document.getElementById(id);
 const el = (tag, set, ...inside) => { const e = Object.assign(document.createElement(tag), set || {}); e.append(...inside); return e; };
 const audio = new Audio();
-let db = null, me = null, all = { moods: {}, signs: {}, scenes: {} }, now = null, version = 0;
+let db = null, me = null, all = { moods: {}, signs: {}, scenes: {}, pairs: {} }, now = null;
 const WAYS = [["plain", "Normal"], ["welcome", "Acolhedor"], ["joy", "Alegre"], ["surprised", "Surpreso"]];
 
 function tell(text, bad) { const t = $("trouble"); t.textContent = text || ""; t.hidden = !text; t.classList.toggle("bad", !!bad); }
@@ -109,6 +109,7 @@ const SITTINGS = [
   { key: "moods", name: "1. Que jeito é este?", about: "Uma frase curta. Você diz como a pessoa soa.", minutes: 3, items: () => shuffled(DATA.moods, 1), one: mood },
   { key: "signs", name: "2. Quem só escuta", about: "“Mm-hmm”, “right”, uma risadinha. Você marca o que soa estranho.", minutes: 5, items: () => DATA.people, one: person },
   { key: "scenes", name: "3. Duas conversas", about: "A mesma cena, de dois jeitos. Qual parece gente conversando?", minutes: DATA.scenes.length * 3, items: () => shuffled(DATA.scenes, 3), one: scene },
+  ...(DATA.pairs ? [{ key: "pairs", name: "4. Duas vozes", about: "A mesma frase, dita duas vezes, como da outra vez. Qual soa mais natural?", minutes: 10, items: () => shuffled(DATA.pairs, 5), one: pair }] : []),
 ];
 
 function menu() {
@@ -165,6 +166,14 @@ function scene(c, answer) {
     el("fieldset", { className: "odd" }, el("legend", { className: "soft small", textContent: "Em alguma delas alguém atrapalhou ou foi mal-educado?" }), ...rude.map((r, i) => el("label", {}, r.box, "No lado " + "AB"[i])))];
 }
 
+function pair(c, answer) {
+  const odd = ["A", "B"].map(() => el("input", { type: "checkbox" })), heard = new Set();
+  const picks = [["a", "Lado A"], ["b", "Lado B"], ["same", "Tanto faz"], ["none", "Não sei dizer"]].map(([k, name]) => el("button", { type: "button", textContent: name, disabled: true, onclick: () => answer({ pick: k, oddA: odd[0].checked, oddB: odd[1].checked }) }));
+  return [el("p", { className: "phrase", lang: "en", textContent: c.text }), ...c.sides.map((f, i) => player(f, "Lado " + "AB"[i], () => { heard.add(i); if (heard.size === 2) picks.forEach(p => p.disabled = false); })),
+    el("h2", { textContent: "Qual soa mais natural?" }), el("div", { className: "choices" }, ...picks),
+    el("fieldset", { className: "odd" }, el("legend", { className: "soft small", textContent: "Alguma palavra saiu errada ou difícil de entender? Só se notar." }), ...odd.map((b, i) => el("label", {}, b, "No lado " + "AB"[i])))];
+}
+
 async function save() {
   try {
     if (!db) throw new Error("no store");
@@ -177,7 +186,7 @@ async function begin(n) {
   try {
     const snap = await Promise.race([db.doc("listeners/c" + n).get(), new Promise((_, no) => setTimeout(() => no(new Error("late")), 10000))]);
     const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : {};
-    all = { moods: d.moods || {}, signs: d.signs || {}, scenes: d.scenes || {} };
+    all = { moods: d.moods || {}, signs: d.signs || {}, scenes: d.scenes || {}, pairs: d.pairs || {} };
     menu();
   } catch (e) { tell("Não consegui ler as respostas de antes. Feche a página e abra de novo.", true); }
 }
