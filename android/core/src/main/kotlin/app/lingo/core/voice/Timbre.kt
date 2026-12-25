@@ -14,6 +14,9 @@ class Timbre(val voice: String, val gain: Float, private val speeds: List<Int>, 
     // Two readings differ a little by chance: nobody becomes quicker by asking for more time.
     private val pace = speeds.runningFold(Float.MAX_VALUE) { a, b -> minOf(a, b * pitch / talk) }.drop(1)
 
+    /** Another network or another voice is another sound, and has to be examined again: tools/lab/voice_check.py. */
+    val version: String get() = "phonon-31m-4f0cda7c-$voice"
+
     /** What it can do by itself. Slower than this the player has to draw it out. */
     val paces: ClosedFloatingPointRange<Float> = pace.last()..pace.first()
 

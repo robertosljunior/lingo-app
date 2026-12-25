@@ -1,0 +1,132 @@
+# Slow speech with and without a breath between two ideas, voice by voice: what is won and what is lost. See tools/lab/voice_phrasing.py.
+name: Android lab · voice phrasing
+
+on:
+  push:
+    branches: ["pos05/p0-voice-faces"]
+    paths: ["android/tools/lab/voice_phrasing.py", "android/tools/lab/data/phrase_lines.tsv", ".github/workflows/android-lab-voice-phrasing.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voice-phrasing-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+  # Only tells whether two clips sound like one person: WeSpeaker, Apache-2.0, taught with VoxCeleb.
+  WHO: https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  texts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          (cd android && ./gradlew :core:bench --console=plain -q)
+          java -cp "android/core/build/bench/*" app.lingo.core.bench.SpokenBench texts $A $LAB/data/phrase_lines.tsv texts
+          head -5 texts/*.tsv && grep -c paused texts/spoken.tsv
+          tar -cf bench.tar -C android/core/build bench
+      - uses: actions/upload-artifact@v4
+        with: { name: phrasing-texts, path: texts, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: phrasing-bench, path: bench.tar, retention-days: 3 }
+
+  voices:
+    needs: texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      # Others wait for these machines too.
+      max-parallel: 6
+      matrix:
+        who:
+          - usual olivia,priya
+          - usual lindiwe,amina
+          - usual lily,rohan
+          - usual tom,dorothy
+          - usual aoife,isla
+          - usual arjun,mei
+          - usual sofia,leila
+          - usual elena,zoe
+          - usual noah,camila
+          - usual grace,marcus
+          - new grace,marcus
+          - new mei,sofia
+          - new leila,elena
+          - new priya,lindiwe
+          - new amina,tom
+          - new zoe,camila
+          - new noah,lily
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: phrasing-texts, path: texts }
+      - uses: actions/download-artifact@v4
+        with: { name: phrasing-bench }
+      - env: { ASKED: "${{ matrix.who }}" }
+        run: |
+          set -- $ASKED
+          KIND=$1 PEOPLE=$2
+          echo "NAME=$KIND-${PEOPLE/,/-}" >> $GITHUB_ENV
+          sudo apt-get install -y -q sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
+          tar -xf bench.tar
+          curl -fsSL --retry 5 -o phone.onnx "$REL/android-models-1/phone-en.int8.onnx"
+          curl -fsSL --retry 5 -o who.onnx "$WHO"
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p models/refs models/phonon said heard
+          if [ $KIND = new ]; then
+            python -c "import sys; sys.path[:0] = ['$LAB']; import phonon, voice_listen; phonon.fetch('models/phonon', [t['voice'] for w, t in voice_listen.timbres().items() if w in '$PEOPLE'.split(',')])"
+            java -cp "bench/*" app.lingo.core.bench.SpokenBench say models/phonon texts/spoken.tsv $PEOPLE 1.0,0.85,0.72 2 said
+          else
+            curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+            curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+            take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+            case "$PEOPLE" in
+              grace*)
+                take sherpa-onnx-pocket-tts-int8-2026-01-26
+                for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done ;;
+              *) for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-jenny_dioco en_GB-alba en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done ;;
+            esac
+            python $LAB/voice_phrasing.py say $PEOPLE models british.txt american.txt texts said
+          fi
+          ls said | wc -l
+          python $LAB/voice_phrasing.py hear $KIND said phone.onnx $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 $A/links.onnx who.onnx texts "heard/$KIND-${PEOPLE/,/-}.json"
+          # Some to listen to: every sentence once, slowly, as today and with a breath.
+          mkdir listen && for f in said/*-breath-*-0.72-0.wav; do cp $f listen/; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "phrasing-heard-${{ env.NAME }}", path: heard, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "phrasing-listen-${{ env.NAME }}", path: listen, retention-days: 30 }
+
+  table:
+    needs: voices
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "phrasing-heard-*", path: heard, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python $LAB/voice_phrasing.py table heard | tee phrasing.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: phrasing-table, path: "phrasing.txt\nheard/verdicts.csv", retention-days: 90 }

@@ -128,6 +128,7 @@ class ClockTest {
             c.session.end()
             assertTrue("${c.view}", c.until(CallPhase.DONE))
             assertTrue(c.soon(5) { "relógio A, boca" in World.notes() })
+            assertTrue("the lips know what every line says, ${World.lips}", World.lips.size >= 2 && World.lips.all { it.size > 2 })
             val said = c.turns().filter { it.startsWith("they: ") }.flatMap { it.lowercase().split(Regex("[^a-z']+")) }.filter { it.length > 3 }.toSet()
             val notes = World.notes().lines().filter { "relógio" in it }.map { it.substringAfter("relógio") }
             println(notes.joinToString("\n"))

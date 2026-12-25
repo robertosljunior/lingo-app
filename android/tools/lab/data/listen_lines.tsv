@@ -1,0 +1,41 @@
+id	kind	who	pace	critical	text
+not-1	negativa	grace	1	can't Saturday can	I can't come to the party on Saturday, but I can bring the cake.
+not-2	negativa	tom	1	isn't Mondays don't	The museum isn't open on Mondays, so don't go there tomorrow.
+not-3	negativa	sofia	1	can't can	We can't park here, but we can park behind the bank.
+not-4	negativa	noah	1	not can't	No, I did not order the fish. I can't eat fish.
+price-1	preço	marcus	1	thirty not thirteen	The blue jacket costs thirty pounds, not thirteen.
+price-2	preço	lily	1	fifteen two one	That's fifteen dollars for two adults and one child.
+price-3	preço	priya	1	forty seven fifty can	A return ticket is forty-seven fifty, and you can pay by card.
+price-4	preço	leila	1	nine ninety nineteen	The small one is nine ninety-nine, and the big one is nineteen dollars.
+date-1	data	amina	1	thirteenth June quarter six	My flight leaves on the thirteenth of June at a quarter past six.
+date-2	data	elena	1	can Thursday thirtieth half two	The dentist can see you on Thursday the thirtieth, at half past two.
+date-3	data	tom	1	October nineteen ninety four	We moved to this house in October nineteen ninety-four.
+date-4	data	camila	1	Tuesday second February	School starts again on Tuesday the second of February.
+ask-1	pergunta	mei	1	or	Do you usually walk to work, or do you take the bus?
+ask-2	pergunta	lindiwe	1	where	Could you tell me where the changing rooms are, please?
+ask-3	pergunta	marcus	1	what	What would you do if you missed the last train home?
+ask-4	pergunta	lily	1	right	Are you sure that this is the right platform for Oxford?
+name-1	nome	priya	1	Eleanor Hugo	This is my neighbour Eleanor, and her son is called Hugo.
+name-2	nome	zoe	1	Rebecca Patrick after	Rebecca says hello, and Patrick will call you after lunch.
+name-3	nome	amina	1	Oliver Charlotte Bristol	Have you met Oliver? He works with Charlotte in Bristol.
+name-4	nome	grace	1	Victoria Daniel Toronto	Ask Victoria or Daniel, they both grew up in Toronto.
+short-1	contração	noah	1	they're they've we'll	They're late because they've lost the keys, and we'll have to wait.
+short-2	contração	leila	1	I'd not I've	I'd love to help, but I'm not sure that I've got the time.
+short-3	contração	mei	1	she's shouldn't	She's already told him that he shouldn't worry about it.
+short-4	contração	tom	1	you'll it's	You'll see that it's easier when there's somebody who's done it before.
+accent-1	sotaque	lindiwe	1	before	Is there any hot water left? I'd like to have a bath before supper.
+accent-2	sotaque	marcus	1	near	Park the car near the garden, and ask for Martha at the bar.
+accent-3	sotaque	elena	1	one	My daughter learned the whole dance in one afternoon.
+accent-4	sotaque	priya	1	or	Would you rather have tomato soup or a cup of hot chocolate?
+slow-1	lento	sofia	0.72	second left after	Let me say it again: take the second street on the left, after the bridge.
+slow-2	lento	camila	0.72	two ten	Put the rice in the pot, add two cups of water, and wait ten minutes.
+slow-3	lento	zoe	0.72	green	First you turn the key, and then you push the green button.
+slow-4	lento	noah	0.72	red not	If the light is red, you must not open the door.
+pause-1	pausa	grace	0.72	can if	You can borrow my umbrella if it rains this afternoon.
+pause-2	pausa	tom	0.72	when	I was cooking dinner when somebody knocked at the door.
+pause-3	pausa	olivia	0.72	until	We stayed at the beach until the sun went down.
+pause-4	pausa	mei	0.72	because	She wants to learn French because her grandmother lives in Paris.
+pause-5	pausa	dorothy	0.72	while	Please wait in the kitchen while I look for my glasses.
+pause-6	pausa	marcus	0.72	and forgot	He packed his suitcase last night and he forgot his passport.
+pause-7	pausa	amina	0.72	so	The children were hungry so they ate all the sandwiches.
+pause-8	pausa	arjun	0.72	don't whether Sunday	I don't know whether the shop is open on Sunday morning.

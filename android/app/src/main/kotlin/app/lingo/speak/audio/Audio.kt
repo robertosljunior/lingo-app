@@ -8,12 +8,12 @@ import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.PlaybackParams
 import app.lingo.core.talk.LipSync
-import app.lingo.core.talk.LipTrack
+import app.lingo.core.talk.Lips
 import app.lingo.core.talk.Loudspeaker
 import app.lingo.core.talk.Mouth
-import app.lingo.core.talk.OutputClock
 import app.lingo.core.talk.Player
 import app.lingo.core.talk.SpeakingUp
+import app.lingo.core.talk.Spoken
 import app.lingo.core.talk.Spread
 import app.lingo.core.talk.Stamp
 import app.lingo.core.talk.TurnDetector
@@ -178,18 +178,13 @@ class Listener(private val voice: VoiceMeter, private val microphone: () -> Micr
  */
 class Speaker : Loudspeaker {
     @Volatile private var track: AudioTrack? = null
-    private var reader = LipSync(24_000)
     private var written = 0L
 
-    /** The sound that was opened last: its mouths, and which of its samples is heard. Read by whoever draws and by whoever keeps the time. */
-    private class Playing(val track: AudioTrack, val lips: LipTrack, val clock: OutputClock, val rate: Int, val pace: Float, /** Milliseconds of sound before it. */ val before: Double) : Player, AudioRouting.OnRoutingChangedListener {
+    /** The sound that was opened last, as a player and as lips. Read by whoever draws and by whoever keeps the time. */
+    private class Playing(val track: AudioTrack, val lips: Lips, /** Milliseconds of sound before it. */ val before: Double) : Player, AudioRouting.OnRoutingChangedListener {
         private val stamp = AudioTimestamp()
-        @Volatile var queued = 0L
 
-        /** When somebody cut it off: from then on nothing more of it is heard. */
-        @Volatile var cut = 0L
-
-        /** Samples the player has taken; none once the track is closed. */
+        /** None once the track is closed. */
         override val taken: Long
             get() = try {
                 track.playbackHeadPosition.toLong() and 0xffffffffL
@@ -203,17 +198,16 @@ class Speaker : Loudspeaker {
         override fun onRoutingChanged(router: AudioRouting) {
             val to = runCatching { router.routedDevice?.type }.getOrNull() ?: return
             output = to
-            clock.moved(to, System.nanoTime())
+            lips.clock.moved(to, System.nanoTime())
         }
 
-        fun ms(samples: Double) = samples * 1000 / (rate * pace)
+        fun ms(samples: Double) = samples * 1000 / (lips.rate * lips.pace)
     }
 
     @Volatile private var playing: Playing? = null
 
     fun open(sampleRate: Int, speed: Float = 1f) {
         close()
-        reader = LipSync(sampleRate)
         written = 0
         val bytes = max(AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sampleRate / 4 * 4)
         val t = AudioTrack.Builder()
@@ -221,7 +215,7 @@ class Speaker : Loudspeaker {
             .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).build())
             .setBufferSizeInBytes(bytes).setTransferMode(AudioTrack.MODE_STREAM).build()
         moved = moves
-        val p = Playing(t, LipTrack(reader.hopSamples), OutputClock(sampleRate, speed, ways, output) { lips.add(abs(it).roundToInt()) }, sampleRate, speed, given)
+        val p = Playing(t, Lips(sampleRate, speed, ways, output) { lips.add(abs(it).roundToInt()) }, given)
         playing = p
         if (speed != 1f) t.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f)
         runCatching { t.addOnRoutingChangedListener(p, null) }
@@ -230,15 +224,13 @@ class Speaker : Loudspeaker {
     }
 
     /** Seconds already queued and not taken by the player yet. */
-    fun left(): Float = playing?.takeIf { it.track === track }?.let { (it.queued - it.taken).coerceAtLeast(0) / (it.rate * it.pace) } ?: 0f
+    fun left(): Float = playing?.takeIf { it.track === track }?.let { (it.lips.queued - it.taken).coerceAtLeast(0) / (it.lips.rate * it.lips.pace) } ?: 0f
 
-    /** Queues audio; waits while the buffer is full. Returns false when playback was closed. */
-    fun write(pcm: FloatArray): Boolean {
+    /** Queues audio; waits while the buffer is full. Returns false when playback was closed. @param says see [Chunk.says] */
+    fun write(pcm: FloatArray, says: Spoken? = null): Boolean {
         val t = track ?: return false
-        playing?.let {
-            it.queued += pcm.size
-            it.lips.add(reader.feed(pcm))
-        }
+        val p = playing ?: return false
+        p.lips.queue(pcm.size)
         var o = 0
         while (o < pcm.size) {
             val n = try {
@@ -247,6 +239,8 @@ class Speaker : Loudspeaker {
                 return false
             }
             if (n <= 0) return false
+            // The sound first: the lips have time until it is heard.
+            p.lips.read(if (n == pcm.size) pcm else pcm.copyOfRange(o, o + n), says.takeIf { o == 0 })
             o += n
             written += n
         }
@@ -257,7 +251,7 @@ class Speaker : Loudspeaker {
     suspend fun finish() {
         val t = track ?: return
         val p = playing ?: return
-        p.lips.add(reader.finish())
+        p.lips.finish()
         val end = written
         var last = -1L
         var still = 0
@@ -276,25 +270,25 @@ class Speaker : Loudspeaker {
         if (track === t) release()
     }
 
-    /** Which sample leaves the loudspeaker now, see [OutputClock]. After [finish] the last ones are still on their way. */
-    private fun Playing.now(): Double = clock.at(if (cut != 0L) cut else System.nanoTime(), queued, takeIf { track === this@Speaker.track })
+    /** Who can be asked where the sound is; nobody once the track is closed, though the last of it is still on its way then. */
+    private fun Playing.player(): Player? = takeIf { track === this@Speaker.track }
 
-    /** How the mouth looks at this moment, by the sound that has left the loudspeaker. */
-    fun mouth(): Mouth = playing?.takeIf { it.track === track }?.let { it.lips.at(it.now()) } ?: Mouth.CLOSED
+    /** How the mouth looks in the picture that is drawn now, see [Lips]. */
+    fun mouth(): Mouth = playing?.let { it.lips.mouth(System.nanoTime(), it.player()) } ?: Mouth.CLOSED
 
-    override val given: Double get() = playing?.let { it.before + it.ms(it.queued.toDouble()) } ?: 0.0
-    override val heard: Double get() = playing?.let { it.before + it.ms(it.now()) } ?: 0.0
+    override val given: Double get() = playing?.let { it.before + it.ms(it.lips.queued.toDouble()) } ?: 0.0
+    override val heard: Double get() = playing?.let { it.before + it.ms(it.lips.heard(System.nanoTime(), it.player())) } ?: 0.0
     override val delay: Double get() = ways[output] * 1000.0
-    override val sure: Boolean get() = playing?.clock?.sure == true
+    override val sure: Boolean get() = playing?.lips?.clock?.sure == true
     override val lips = Spread()
 
     /** Changes of the output in the middle of the sounds before this one. */
     private var moved = 0
-    override val moves: Int get() = moved + (playing?.clock?.moves ?: 0)
+    override val moves: Int get() = moved + (playing?.lips?.clock?.moves ?: 0)
 
     /** Cuts off whatever is playing. */
     fun close() {
-        if (track != null) playing?.cut = System.nanoTime()
+        if (track != null) playing?.lips?.cut(System.nanoTime())
         release()
     }
 

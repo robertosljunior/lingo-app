@@ -7,8 +7,10 @@ import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.speech.Heard
+import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.Spoken
 import app.lingo.core.talk.Spread
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Listener
@@ -79,6 +81,9 @@ object World : VoiceMeter {
     /** Nobody on the call has made a sound for [ms]. */
     fun quietFor(ms: Long) = System.nanoTime() - quietFrom > ms * 1_000_000
 
+    /** The sounds that the lips of somebody were told of, line by line. */
+    val lips = CopyOnWriteArrayList<List<Phone>>()
+
     /** What the language model writes next, each after some milliseconds of thinking. */
     val written = ArrayDeque<Pair<Long, String>>()
 
@@ -92,6 +97,7 @@ object World : VoiceMeter {
         slowly.clear()
         making.clear()
         made.clear()
+        lips.clear()
         written.clear()
         asked.clear()
     }
@@ -262,8 +268,9 @@ class PretendSpeaker {
     }
 
     @Implementation
-    fun write(pcm: FloatArray): Boolean {
+    fun write(pcm: FloatArray, says: Spoken?): Boolean {
         if (!playing) return false
+        says?.let { World.lips += it.sounds.filterNotNull() }
         given += pcm.size * 1000 / rate
         until = max(until, System.nanoTime()) + (pcm.size / rate * 1e9).toLong()
         World.quietFrom = until

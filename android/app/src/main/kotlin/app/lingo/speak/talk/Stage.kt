@@ -41,9 +41,9 @@ import kotlin.random.Random
 @OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 internal val Channel<*>.spent: Boolean get() = isClosedForReceive || isEmpty
 
-/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
-class Seat(val person: Person) {
-    val actor = Actor(person.id.hashCode())
+/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. @param session another one for each call, or everybody would begin every call with the same blink */
+class Seat(val person: Person, session: Int = 0) {
+    val actor = Actor(person.id.hashCode(), session)
     internal val voice = Speaker()
     internal val laughter = Speaker()
 
@@ -83,7 +83,7 @@ fun interface Quietly {
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
 class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience, /** The short sounds of whoever listens, by name. */ private val quiet: Quietly = Quietly { null }) {
-    val seats: List<Seat> = people.map(::Seat)
+    val seats: List<Seat> = Random.nextInt().let { session -> people.map { Seat(it, session) } }
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
     /** Who is being heard at this moment. */
@@ -303,7 +303,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                     t.time?.give(chunk)
                     // The one who gives way gets quieter with every word.
                     val pcm = if (t.cue.act == Act.YIELD) chunk.pcm.fading() else chunk.pcm
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm, chunk.says) }) return@each false
                 }
                 true
             }
