@@ -16,10 +16,10 @@ O PWA que está na raiz do repositório continua igual; nada aqui depende dele.
 
 ## O que há de novo na 0.5 beta
 
-- As pessoas falam com mais calma, respiram entre as frases e dizem o seu nome como em casa.
+- As pessoas dizem o seu nome como em casa, e Grace e Marcus falam mais claro.
 - Toque numa palavra para ver onde cai a sílaba forte, em português, e ouvir na frase.
 - Os rostos olham com os dois olhos, a parede fica parada, e a boca segue o som que sai do alto-falante.
-- **Opções → Vozes**: um pacote opcional de 166 MB com outra voz para 16 das 20 pessoas. Compare e escolha. Desligado por padrão.
+- **Opções → Vozes**: um pacote opcional de 165 MB com outra voz para 14 das 20 pessoas. Quem ouviu às cegas preferiu as novas em 79% das vezes. Compare e escolha. Desligado por padrão.
 - **Opções → Voz Qwen (beta)**: um experimento de 812 MB para seis pessoas. O app mede se o seu celular dá conta e só então deixa ligar.
 - **Opções → Rosto acompanha a cena (teste)**: desligado por padrão.
 

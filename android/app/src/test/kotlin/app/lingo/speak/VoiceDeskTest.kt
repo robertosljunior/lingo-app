@@ -93,7 +93,7 @@ class VoiceDeskTest {
         assertEquals(1, opened)
         d.said(line.copy(text = "How are you?", said = "How are you?"))
         assertEquals("within a call a person keeps the voice they have", 1, opened)
-        for (who in listOf("marcus", "olivia")) d.said(line.copy(person = who))
+        for (who in listOf("marcus", "tom")) d.said(line.copy(person = who))
         assertEquals(3, opened)
         d.said(line.copy(person = "tom"))
         assertEquals("three falls are enough", 3, opened)
@@ -137,13 +137,14 @@ class VoiceDeskTest {
 
     /** Pauses between sentences belong to the voices that read a list; their pace is inside the sound. */
     @Test
-    fun theVoicesOfTheListBreatheAndKeepThePace() {
+    fun theVoicesOfTheListKeepThePaceThemselves() {
         wish = emptyList()
         val d = desk()
-        val (_, chunks) = d.said(line.copy(person = "olivia", text = "Hello. Hello. Hello.", said = "Hello. Hello. Hello.", pace = 0.8f))
-        assertEquals(3, chunks.size)
-        assertTrue("nothing is left for the player", chunks.all { it.stretch == 1f })
-        assertTrue("a breath before the second sentence", chunks[1].pcm.size > chunks[0].pcm.size && chunks[1].pcm.take(100).all { it == 0f })
+        World.made.clear()
+        val slowly = line.copy(person = "olivia", text = "Hello. Hello. Hello.", said = "Hello. Hello. Hello.", pace = 0.8f)
+        assertTrue("nothing is left for the player", d.said(slowly).second.all { it.stretch == 1f })
+        assertEquals("the whole text in one go, as people who listened liked it", listOf("Hello. Hello. Hello."), World.made.toList())
+        assertEquals("slower than the voice can the player does the rest", 0.44f / 0.55f, d.said(slowly.copy(pace = 0.44f)).second.first().stretch, 1e-3f)
         val (_, slow) = d.said(line.copy(pace = 0.8f))
         assertTrue("the voices that read letters leave it to the player", slow.all { it.stretch == 0.8f })
     }
@@ -439,15 +440,15 @@ class VoiceDeskTest {
     @Test
     fun aVoiceThatIsTooSlowGivesWayOnlyToAQuickerOne() {
         val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 0.5f, Engine.POCKET to 3f)
-        p.call("olivia", "isla")
+        p.call("tom", "isla")
         // Wherever it was measured the usual voice was as heavy, and it speaks later: nobody is sent there on a guess.
-        assertEquals(List(7) { Engine.PHONON }, p.talk("olivia", 7))
+        assertEquals(List(7) { Engine.PHONON }, p.talk("tom", 7))
         // Isla has no new voice. By her this phone shows that it is quicker with the usual one, and within a call nothing changes for it.
         assertEquals(List(3) { Engine.PIPER }, p.talk("isla", 3))
-        assertEquals(Engine.PHONON, p.talk("olivia").single())
-        p.call("olivia", "grace")
-        assertEquals("the next call knows it", Engine.PIPER, p.talk("olivia").single())
-        assertEquals(Reason.TOO_SLOW, p.desk.choose(line.copy(person = "olivia")).because)
+        assertEquals(Engine.PHONON, p.talk("tom").single())
+        p.call("tom", "grace")
+        assertEquals("the next call knows it", Engine.PIPER, p.talk("tom").single())
+        assertEquals(Reason.TOO_SLOW, p.desk.choose(line.copy(person = "tom")).because)
         // The other voice of Grace is heavier than the new one on every machine that was measured.
         assertEquals(Engine.PHONON, p.talk("grace").single())
     }
@@ -464,11 +465,11 @@ class VoiceDeskTest {
     @Test
     fun onAPhoneWhereEverythingIsSlowTheNewVoicesStay() {
         val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 1.4f, Engine.POCKET to 5f)
-        p.call("olivia", "isla")
-        assertEquals(List(5) { Engine.PHONON }, p.talk("olivia", 5))
+        p.call("tom", "isla")
+        assertEquals(List(5) { Engine.PHONON }, p.talk("tom", 5))
         p.talk("isla", 3)
-        p.call("olivia")
-        assertEquals("a little quicker is no reason", List(4) { Engine.PHONON }, p.talk("olivia", 4))
+        p.call("tom")
+        assertEquals("a little quicker is no reason", List(4) { Engine.PHONON }, p.talk("tom", 4))
     }
 
     @Test

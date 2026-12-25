@@ -236,8 +236,8 @@ class SpeakingTest {
     /** A voice keeps its own pace as far as it can; the player does the rest. */
     @Test
     fun everyVoiceHasAPaceOfItsOwn() {
-        assertEquals(16, Timbre.CAST.size)
-        assertEquals("nobody sounds like somebody else", 16, Timbre.CAST.values.map { it.voice }.toSet().size)
+        assertEquals(14, Timbre.CAST.size)
+        assertEquals("nobody sounds like somebody else", 14, Timbre.CAST.values.map { it.voice }.toSet().size)
         for ((who, t) in Timbre.CAST) {
             assertTrue("$who ${t.paces}", t.paces.start in 0.8f..1.12f && t.paces.endInclusive in 1.1f..1.5f)
             assertEquals(who, 0f, t.delta(2f), 0f)

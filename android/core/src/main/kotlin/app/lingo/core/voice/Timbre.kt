@@ -33,19 +33,19 @@ class Timbre(val voice: String, val gain: Float, private val speeds: List<Int>, 
         /**
          * Who has one. Everybody sounds different from everybody. Aoife, Isla, Arjun and Dorothy keep the voice they have: there is
          * none from Ireland or Scotland, the men from India speak English like anybody, and the only old lady is American.
-         * Where somebody is from is part of who they are, and a more natural voice from elsewhere would be another person.
+         * Where somebody is from is part of who they are, and a more natural voice from elsewhere would be another person. Olivia and
+         * Rohan had a new one until three people listened, who did not know which was which: they liked the old one better (V05-08).
          */
         val CAST: Map<String, Timbre> = mapOf(
             "grace" to Timbre("4SZHfMpw-p46Ywgs", 1.07f, listOf(232, 191, 184, 176, 173)), "marcus" to Timbre("qIxlZ7Ei8KvWlyQH", 1.02f, listOf(228, 193, 189, 184, 171)),
             "mei" to Timbre("NbpkqMVS3CJeq2j8", 1.04f, listOf(237, 196, 193, 183, 179)), "sofia" to Timbre("nGzMHMPAWGaJFHOo", 0.99f, listOf(230, 193, 181, 181, 173)),
             "leila" to Timbre("bXwrkHhURL1VFJdG", 1.17f, listOf(217, 182, 178, 172, 165)), "elena" to Timbre("vjFyp2BcCyTlUmYb", 1.14f, listOf(220, 182, 172, 167, 159), talk = 175),
-            "olivia" to Timbre("6PWnV0Nq4wu7RVBT", 1.01f, listOf(224, 185, 177, 172, 167)), "priya" to Timbre("4rdlkbxRv4m3UQTW", 1.05f, listOf(228, 196, 191, 187, 182)),
+            "priya" to Timbre("4rdlkbxRv4m3UQTW", 1.05f, listOf(228, 196, 191, 187, 182)),
             "lindiwe" to Timbre("gDT1nz7Ie36ZhL-C", 0.91f, listOf(230, 197, 180, 184, 175)), "amina" to Timbre("GgfEkEJtxZR7gnpy", 1.06f, listOf(225, 189, 180, 176, 171), talk = 190),
             "tom" to Timbre("YyKcxPG7iIgS3jsK", 0.86f, listOf(223, 186, 179, 174, 170), talk = 180),
-            // The children talk a little faster, as children do. The boys are a woman's and a young man's voice with a smaller throat.
+            // The children talk a little faster, as children do. Noah is a woman's voice with a smaller throat.
             "zoe" to Timbre("Bla6SbVMczYnOhfK", 1.2f, listOf(228, 190, 176, 175, 169), talk = 200, pitch = 1.22f), "camila" to Timbre("D6COLz20Hw7uh3UK", 1.15f, listOf(230, 192, 185, 175, 167), talk = 200, pitch = 1.22f),
             "noah" to Timbre("NIWIOv5vTi5eRMj8", 1.18f, listOf(230, 195, 190, 186, 177), talk = 200, pitch = 1.12f), "lily" to Timbre("y9bQqIDnyxwqK01t", 1.1f, listOf(222, 192, 187, 182, 175), talk = 200, pitch = 1.22f),
-            "rohan" to Timbre("dME3IWyZBvmh1n1q", 1.08f, listOf(232, 199, 191, 190, 182), talk = 205, pitch = 1.25f),
         )
     }
 }

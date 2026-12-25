@@ -7,10 +7,10 @@ import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Pronunciation
 import app.lingo.core.speech.Reading
 import app.lingo.core.speech.SentencePlanner
+import app.lingo.core.speech.Sentences
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressReading
 import app.lingo.core.speech.VoiceBlocks
-import app.lingo.core.voice.Breath
 import app.lingo.core.voice.Engine
 import app.lingo.core.voice.Timbre
 
@@ -62,7 +62,7 @@ class Saying(private val context: Context, private val knowledge: Knowledge, pri
      * and not the whole turn. Null when several have the word and it is not the same in all of them.
      */
     fun sentence(word: String, text: String): String? {
-        val some = Breath.sentences(text).filter { s -> ConnectedSpeech.word.findAll(s).any { it.value.equals(word, true) } }
+        val some = Sentences.of(text).filter { s -> ConnectedSpeech.word.findAll(s).any { it.value.equals(word, true) } }
         return some.firstOrNull()?.takeIf { some.map { s -> (reading(word, s) as? StressReading.Known)?.stress?.strong }.distinct().size == 1 }
     }
 

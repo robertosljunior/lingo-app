@@ -194,7 +194,7 @@ private fun News(child: Boolean, seen: Int, modifier: Modifier = Modifier, onSee
 /** What came after the news number [seen], the latest first: nobody is told the same twice. */
 internal fun newsSince(seen: Int, child: Boolean): List<String> = buildList {
     if (seen < 3) {
-        add("As pessoas falam com mais calma, respiram entre as frases e dizem o seu nome como em casa.")
+        add("As pessoas dizem o seu nome como em casa.")
         add("Toque numa palavra para ver onde cai a sílaba forte, e ouvir na frase.")
         add("Os rostos olham e mexem a boca junto com a voz.")
         if (!child) add("Em Opções há vozes novas em teste: compare com as de hoje e escolha.")

@@ -60,4 +60,19 @@ class OwnNameTest {
         assertEquals("the ending of a name that ends with s", "Z", Names.possessive(Names.own("Luiz")!!).sounds.last().phone.name)
         Lexicon.pronunciation("ZH OW0 AW1 N").let { assertEquals(it.sounds.size + 1, Names.possessive(it).sounds.size) }
     }
+
+    /** The list of the app, found by listening to its voices: one way for each name. A "j" that only hisses would be another letter: nobody is called "Choão". */
+    @Test
+    fun theNamesOfTheApp() {
+        val rows = TestData.asset("names.tsv").readLines().filter { it.isNotBlank() }.map { it.split('	') }
+        assertTrue("${rows.size}", rows.size >= 60 && rows.all { it.size == 2 && it[1].isNotBlank() })
+        assertEquals("each once", rows.size, rows.map { it[0] }.toSet().size)
+        for ((name, form) in rows) {
+            assertTrue("$name is written in plain small letters", name.all { it in 'a'..'z' })
+            assertFalse("$name as $form", name[0] in "jg" && Names.own(name)?.sounds?.first()?.phone?.name in listOf("ZH", "SH") && form.startsWith("Sh"))
+        }
+        val best = rows.associate { it[0] to it[1] }
+        assertEquals("Hi, Dahvee!", Names.written("Hi, Davi!", Names.forReaders("Davi", best) { true }))
+        assertEquals("what is right as it stands is left alone", "Hi, Miguel!", Names.written("Hi, Miguel!", Names.forReaders("Miguel", best) { true }))
+    }
 }

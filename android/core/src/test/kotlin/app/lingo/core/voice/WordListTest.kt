@@ -4,8 +4,6 @@ import app.lingo.core.TestData
 import app.lingo.core.speech.Homographs
 import app.lingo.core.talk.Names
 import java.io.File
-import kotlin.math.abs
-import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,31 +74,5 @@ class WordListTest {
         for (s in TestData.bank.sentences) for (m in Regex("[a-z]+xq[a-z]").findAll(list.write(s.english))) { written++; assertTrue(m.value, m.value in list.names) }
         println("$written words of the sentences of the app are said as their sentence needs it")
         assertTrue(written > 300)
-    }
-
-    @Test
-    fun oneSentenceAtATime() {
-        assertEquals(listOf("Well, hi!", "How are you?"), Breath.sentences("Well, hi! How are you?"))
-        assertEquals(listOf("It's 8:15.", "Really?!"), Breath.sentences("It's 8:15. Really?!"))
-        assertEquals(listOf("It costs 3.50.", "No, wait"), Breath.sentences("It costs 3.50. No, wait"))
-        assertEquals(listOf("So...", "yes."), Breath.sentences("So... yes."))
-        assertEquals(emptyList<String>(), Breath.sentences("...!"))
-        // A point that ends nothing: nobody breathes between "Mr." and "Smith".
-        for (whole in listOf("Good morning, Mr. Smith.", "Dr. Lee and Mrs. Hall live in St. Louis.", "We open at 8 a.m. on Monday.", "It's room No. 5.", "Look at lingo.app today."))
-            assertEquals(listOf(whole), Breath.sentences(whole))
-        assertEquals(listOf("It was 8 p.m.", "We left."), Breath.sentences("It was 8 p.m. We left."))
-        assertEquals(listOf("No.", "I'm fine."), Breath.sentences("No. I'm fine."))
-        assertEquals(listOf("I saw it.", "So did he!"), Breath.sentences("I saw it. So did he!"))
-    }
-
-    @Test
-    fun theSilenceAroundASentenceGoesAndItsEndsStay() {
-        val rate = 22_050
-        val x = FloatArray(rate * 2) { i -> if (i in rate / 2 until rate) 0.3f * sin(i * 0.1f) else 0.0002f * sin(i * 1.7f) }
-        val y = Breath.trim(x, rate)
-        assertTrue("${y.size}", abs(y.size / rate.toFloat() - 0.57f) < 0.03f)
-        assertTrue("no click", abs(y.first()) < 1e-3f && abs(y.last()) < 1e-3f)
-        assertEquals("silence stays what it is", rate, Breath.trim(FloatArray(rate), rate).size)
-        assertEquals(50, Breath.trim(FloatArray(50) { 1f }, rate).size)
     }
 }

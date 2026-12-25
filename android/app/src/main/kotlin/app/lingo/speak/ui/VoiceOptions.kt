@@ -51,7 +51,7 @@ internal fun NewVoices(p: Profile, onDownload: () -> Unit) {
     Section("Vozes")
     Panel {
         Text(pack.title, style = T.strong)
-        Text("16 das 20 pessoas ganham outra voz, que respira entre as frases e começa a falar mais cedo. Aoife, Isla, Arjun e Dorothy ficam com a de hoje: entre as novas não há sotaque igual ao deles.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+        Text("14 das 20 pessoas ganham outra voz, que respira entre as frases e começa a falar mais cedo. Olivia, Rohan, Aoife, Isla, Arjun e Dorothy ficam com a de hoje, que combina mais com eles.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
         if (state != PackState.Ready) {
             val size = Formatter.formatShortFileSize(context, kit.store.left(pack))
             when (state) {

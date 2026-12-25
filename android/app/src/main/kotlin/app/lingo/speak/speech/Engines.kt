@@ -185,7 +185,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
     val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
 
     /** Everything that is said goes through here. */
-    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
 
     /**
      * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise
@@ -321,6 +321,9 @@ class Engines(private val context: Context, private val store: ModelStore, val k
 
         /** The pack of the experiment. */
         const val QWEN = "qwen"
+
+        /** People of the app whose names mislead whoever reads letters. */
+        private val CALLED = setOf("aoife", "priya")
         private val packOf = mapOf(Engine.PHONON to NEW_VOICES, Engine.QWEN to QWEN)
     }
 }
