@@ -294,7 +294,7 @@ def natives(out, folders, part=None):
     R = {"part": part or "everybody"}
     for g in sorted({g for g, _ in by}):
         home = [t for t in by[g, AT_HOME] if t.alarm is not None]
-        _, _, base = share(np.array([t.alarm for t in home], float), np.ones(len(home)), np.array([t.who for t in home]), seed=6)
+        theirs, _, base = share(np.array([t.alarm for t in home], float), np.ones(len(home)), np.array([t.who for t in home]), seed=6)
         usual_ = collections.defaultdict(set)
         for t in home:
             if t.alarm:
@@ -311,7 +311,7 @@ def natives(out, folders, part=None):
             words = {(t.who, t.line, t.word): bool(t.said) for t in ok}
             d = np.quantile(s - base, (.025, .975))
             n = len(set(who))
-            ratio = v / max(R[g].get(AT_HOME, {}).get("alarms of 100", v), 1e-9)
+            ratio = v / max(theirs, 1e-9)
             unfair = accent != AT_HOME and ratio > 1.5 and d[0] > 0
             verdict = "" if accent == AT_HOME else f"{ratio:4.1f} times, difference [{d[0]:+.2f} {d[1]:+.2f}]" + ("" if n >= 8 else "  few people") + ("  UNFAIR" if unfair and n >= 8 else "")
             print(f"{accent:24s}{n:6d}{len(ok):8d}{sum(t.alarm for t in ok):7d}   {v:6.2f}  [{lo:.2f} {hi:.2f}]   {100 * sum(words.values()) / max(len(words), 1):6.1f}                             {verdict}")
@@ -323,9 +323,9 @@ def natives(out, folders, part=None):
                         seen[t.line, t.w, t.word, t.place].add(t.who)
                         what[t.line, t.w, t.word, t.place][f"{t.sound}>{t.named}"] += 1
                 for k, people_ in seen.items():
-                    mine, theirs = len(people_) / n, len(usual_[k]) / max(americans, 1)
-                    if len(people_) >= 3 and mine >= .2 and theirs <= mine / 3:
-                        places.append({"line": k[0], "word": k[1], "place": k[3], "what": what[k].most_common(2), "of the accent": round(mine, 2), "of the Americans": round(theirs, 2)})
+                    mine, there = len(people_) / n, len(usual_[k]) / max(americans, 1)
+                    if len(people_) >= 3 and mine >= .2 and there <= mine / 3:
+                        places.append({"line": k[0], "word": k[1], "place": k[3], "what": what[k].most_common(2), "of the accent": round(mine, 2), "of the Americans": round(there, 2)})
                 for q in sorted(places, key=lambda q: -q["of the accent"])[:14]:
                     print(f"      {q['word']:14s} {q['what'][0][0]:9s} {100 * q['of the accent']:3.0f}% of them, {100 * q['of the Americans']:3.0f}% of the Americans")
             R[g][accent] = {"people": n, "sounds": len(ok), "alarms": int(sum(t.alarm for t in ok)), "alarms of 100": round(v, 3), "interval": [round(lo, 3), round(hi, 3)], "difference": [round(float(x), 3) for x in d], "unfair": bool(unfair and n >= 8),
