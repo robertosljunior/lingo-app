@@ -86,7 +86,8 @@ internal class DirectedPartner(private val inner: Partner, private val director:
         // The first time somebody offers help, in the way of this scene; after that the scene knows what to do.
         val offered = director.quiet(times * PATIENCE, Quiet.Because.LEARNER, PATIENCE)
         if (offered != null && times == 1) return offered.asFlow()
-        return inner.silence(times)?.let(::directed)
+        // A kind word is no moment for a new question: the old one still stands.
+        return inner.silence(times)?.let { directed(it, more = times > 1) }
     }
 
     /** What the learner said, and how sure the ear was: known before [answer] is asked for. */
@@ -110,12 +111,12 @@ internal class DirectedPartner(private val inner: Partner, private val director:
         }
     }
 
-    private fun directed(lines: Flow<Cue>, begun: Boolean = false): Flow<Cue> = flow {
+    private fun directed(lines: Flow<Cue>, begun: Boolean = false, more: Boolean = true): Flow<Cue> = flow {
         if (!begun) director.begin()
         lines.collect { c -> if (off) emit(c) else director.add(c).forEach { emit(it) } }
         if (off) return@flow
         // Whoever says goodbye asks nothing more.
-        if (inner.finished) director.rest().forEach { emit(it) } else director.end().forEach { emit(it) }
+        if (inner.finished || !more) director.rest().forEach { emit(it) } else director.end().forEach { emit(it) }
     }
 
     /** Pause, another way for the sound, or the end: what was planned is worth nothing any more. */

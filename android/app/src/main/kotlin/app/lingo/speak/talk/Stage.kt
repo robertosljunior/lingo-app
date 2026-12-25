@@ -24,6 +24,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -103,10 +104,14 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
 
     private class Take(val cue: Cue, /** Null for what is no line. */ val time: CallClock.Entry?) {
         val parts = Channel<Chunk>(Channel.UNLIMITED)
+
+        /** Where this line breathes, when somebody waits for that: known when the sound is made, long before it is heard. */
+        val breaths = cue.murmur?.let { Breaths(Clauses.of(cue.text).size) }
         @Volatile var complete = false
 
         fun add(c: Chunk): Boolean {
             time?.made(c)
+            breaths?.add(c)
             return parts.trySend(c).isSuccess
         }
 
@@ -199,7 +204,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             if (c.text.isEmpty() && !c.laugh || c.clip != null) {
                 runs.onEach { it.close() }.map { it.job }.joinAll()
                 if (cut()) break
-                laughs += launch { aside(seat, c.clip, 1f, cut) }
+                laughs += launch { aside(seat, c.clip?.let { quiet.sound(it) }, 1f, cut) }
                 delay(AFTER_A_SIGN)
                 continue
             }
@@ -270,8 +275,6 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             run.each { t ->
                 var started = false
-                val m = t.cue.murmur
-                val breaths = m?.let { Breaths(Clauses.of(t.cue.text).size) }
                 for (chunk in t.parts) {
                     if (cut()) return@each false
                     // Another voice had to help out in the middle of a turn: what is on its way is heard first, then the player starts anew.
@@ -295,10 +298,9 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         // The face means it when the words are heard, not when they were written.
                         seat.actor.feel(t.cue.intent)
                         onLine(t.cue)
-                        if (m != null) murmurs += launch { murmur(m, breaths!!, seat, cut) }
+                        t.cue.murmur?.let { m -> murmurs += launch { murmur(m, t.breaths!!, seat, t.time?.number ?: -1, cut) } }
                     }
                     t.time?.give(chunk)
-                    breaths?.add(chunk)
                     // The one who gives way gets quieter with every word.
                     val pcm = if (t.cue.act == Act.YIELD) chunk.pcm.fading() else chunk.pcm
                     if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
@@ -321,12 +323,18 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
      * Somebody who listens does what the plan allows them in a pause of what [speaker] is saying, if the sound has a pause there and there
      * is still time to meet it. Otherwise they nod: a sound in the wrong place is worse than none.
      */
-    private suspend fun murmur(m: Murmur, breaths: Breaths, speaker: Seat, cut: () -> Boolean) {
-        val who = seats.firstOrNull { it.person.id == m.who.id } ?: return
-        val line = progress(speaker.person.id)?.line
+    private suspend fun murmur(m: Murmur, breaths: Breaths, speaker: Seat, line: Int, cut: () -> Boolean) = coroutineScope {
+        val who = seats.firstOrNull { it.person.id == m.who.id } ?: return@coroutineScope
+        // Read before it is wanted: one that comes late would lie over the next words.
+        val sound = async { m.clip?.let { quiet.sound(it) } }
         while (!cut()) {
             val p = progress(speaker.person.id)
-            if (p == null || p.line != line) return
+            // Nothing of it has reached the loudspeaker yet, or the line before is still being heard.
+            if (p == null || p.line < line) {
+                delay(LOOK / 2)
+                continue
+            }
+            if (p.line > line) break
             val b = breaths.behind(m.after, p.whole)
             if (b == null && !p.whole) {
                 delay(LOOK)
@@ -339,16 +347,16 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                 continue
             }
             val fits = b != null && wait > -b.lasts / 3 && m.lasts <= b.lasts + COVERS && who.person.id !in speakingNow.value
-            aside(who, m.clip.takeIf { fits }, SOFTLY, cut)
-            return
+            aside(who, if (fits && sound.isCompleted) sound.await() else null, SOFTLY, cut)
+            break
         }
+        sound.cancel()
     }
 
     /** A short sound of [seat], under whatever is being said, and a nod with it. */
-    private suspend fun aside(seat: Seat, clip: String?, gain: Float, cut: () -> Boolean) {
+    private suspend fun aside(seat: Seat, pcm: FloatArray?, gain: Float, cut: () -> Boolean) {
         seat.actor.nod()
-        val pcm = clip?.let { quiet.sound(it) } ?: return
-        if (cut()) return
+        if (pcm == null || cut()) return
         val soft = FloatArray(pcm.size) { i -> pcm[i] * gain * minOf(1f, i / FADE, (pcm.size - 1 - i) / FADE) }
         withContext(Dispatchers.IO) {
             seat.aside.open(Quietly.RATE)

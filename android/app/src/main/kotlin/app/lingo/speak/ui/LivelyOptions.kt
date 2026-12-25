@@ -36,12 +36,15 @@ internal fun LivelyPanel(child: Boolean, on: Set<Lively>, agreed: List<Pair<Long
     Section("Ligação em grupo")
     Panel {
         choice(Lively.LIVELY, "Conversam entre si (teste)", "Retomam a ideia um do outro, discordam, pedem para terminar, passam a palavra e lembram do que você decidiu. Desligado, seguem o texto de sempre.")
-        if (!lively) return@Panel
-        choice(Lively.SIGNS, "Sons de quem escuta", "“Mm-hmm”, “right”, uma risadinha, baixinho e nas pausas. Sem isso, só acenam com a cabeça. Ainda não foi conferido por pessoas.")
-        choice(Lively.OVERLAP, "Entrar antes da hora", "De vez em quando alguém começa a falar cedo demais, e o outro pede para terminar. Nunca por cima de você.")
-        choice(Lively.ACTING, "Voz com emoção", "Quem já tem gravações assim fala mais alegre, mais sério ou mais baixo, conforme a cena. Ainda não foi conferido por pessoas.")
-        if (!child) choice(Lively.REMEMBER, "Continuar de onde pararam", "Numa cena que você já fez com a mesma pessoa, perguntam se o que você decidiu ainda vale. Fica só neste celular.")
-        // What is here can be seen and forgotten, also after the choice was turned off.
+        if (lively) {
+            choice(Lively.SIGNS, "Sons de quem escuta", "“Mm-hmm”, “right”, uma risadinha, baixinho e nas pausas. Sem isso, só acenam com a cabeça. Ainda não foi conferido por pessoas.")
+            choice(Lively.OVERLAP, "Entrar antes da hora", "De vez em quando alguém começa a falar cedo demais, e o outro pede para terminar. Nunca por cima de você.")
+            choice(Lively.ACTING, "Voz com emoção", "Quem já tem gravações assim fala mais alegre, mais sério ou mais baixo, conforme a cena. Ainda não foi conferido por pessoas.")
+            if (!child) choice(Lively.REMEMBER, "Continuar de onde pararam", "Numa cena que você já fez com as mesmas pessoas, perguntam se o que você decidiu ainda vale. Fica só neste celular.")
+            if (!child) choice(Lively.PRESSURE, "Reunião sob pressão", "Só na cena “Cinco minutos para decidir”: se você der voltas, pedem uma resposta direta, uma vez e com respeito. Pedir ajuda ou mais tempo vem sempre antes. “Modo normal”, na ligação, sai na hora.")
+            Text("As respostas do grupo não mudam as suas notas.", style = T.small, color = L.c.soft)
+        }
+        // What they remember can be seen and forgotten, also when everything else is off.
         agreed.forEach { (id, a) ->
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -51,7 +54,5 @@ internal fun LivelyPanel(child: Boolean, on: Set<Lively>, agreed: List<Pair<Long
                 QuietButton("Esquecer") { onForget(id) }
             }
         }
-        if (!child) choice(Lively.PRESSURE, "Reunião sob pressão", "Só na cena “Cinco minutos para decidir”: se você der voltas, pedem uma resposta direta, uma vez e com respeito. Pedir ajuda ou mais tempo vem sempre antes. “Modo normal”, na ligação, sai na hora.")
-        Text("As respostas do grupo não mudam as suas notas.", style = T.small, color = L.c.soft)
     }
 }

@@ -1,0 +1,125 @@
+package app.lingo.speak.talk
+
+import app.lingo.core.floor.Act
+import app.lingo.core.floor.Clauses
+import app.lingo.core.floor.Murmur
+import app.lingo.core.people.People
+import app.lingo.core.scenario.Join
+import app.lingo.core.talk.Cue
+import app.lingo.core.voice.Chunk
+import app.lingo.speak.PretendSpeaker
+import app.lingo.speak.kit
+import java.util.Collections
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** "Mm-hmm" of somebody who listens: in a pause of whoever speaks, without taking anything from them, and gone when nobody wants it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [PretendSpeaker::class], instrumentedPackages = ["app.lingo.speak.audio.Speaker"])
+class AsideTest {
+    private val mei = People["mei"]
+    private val tom = People["tom"]
+    private val line = "We could take a cabin by the lake, it has a boat, and there's a big kitchen."
+    private val mm = Murmur(1, tom, "tom-mm", 320)
+    @Volatile private var cut = false
+
+    private class Moment(val heard: Int, val tom: Float, val speaking: Set<String>)
+
+    /** A second of voice for each piece of the line, and a pause of [rest] milliseconds between two of them; given away as it is made. */
+    private fun stage(rest: Int, soundAfterMs: Long = 0) = Stage(listOf(mei, tom), { cue, _, _, part ->
+        Clauses.of(cue.text).forEachIndexed { i, _ ->
+            if (i > 0 && rest > 0) part(Chunk(FloatArray(24 * rest), 24_000))
+            repeat(5) { part(Chunk(FloatArray(4800) { 0.1f }, 24_000)) }
+        }
+    }, kit.sounds, kit.ambience) { name ->
+        delay(soundAfterMs)
+        if (name == "tom-mm") FloatArray(Quietly.RATE * 320 / 1000) { 0.2f } else null
+    }
+
+    private fun play(stage: Stage, vararg cues: Cue, each: (Moment) -> Unit = {}): Pair<List<Moment>, List<String>> {
+        val seen = Collections.synchronizedList(ArrayList<Moment>())
+        val lines = Collections.synchronizedList(ArrayList<String>())
+        val toms = stage.seats[1].aside
+        runBlocking(Dispatchers.Default) {
+            withTimeout(20_000) {
+                val watch = launch {
+                    while (true) {
+                        Moment(stage.progress("mei")?.heard ?: -1, toms.left(), stage.speaking.value).let { seen += it; each(it) }
+                        delay(10)
+                    }
+                }
+                stage.perform(flowOf(*cues), 1f, { cut }) { lines += it.text }
+                watch.cancel()
+            }
+        }
+        return seen.toList() to lines.toList()
+    }
+
+    @Test
+    fun itComesInThePauseAndTakesNothing() {
+        assertEquals(3, Clauses.of(line).size)
+        val stage = stage(rest = 400)
+        val (seen, lines) = play(stage, Cue(mei, line, murmur = mm), Cue(tom, "Lovely."))
+        val heard = seen.filter { it.tom > 0 }
+        assertTrue("nobody murmured", heard.isNotEmpty())
+        assertTrue("it began at ${heard.first().heard} ms of the line", heard.first().heard in 960..1180)
+        assertTrue("it went on until ${heard.last().heard} ms", heard.last().heard < 1000 + 400 + 180 + 60)
+        assertTrue("whoever murmurs is not the one who speaks", heard.none { "tom" in it.speaking } && heard.all { "mei" in it.speaking })
+        assertEquals("only what is said has a caption", listOf(line, "Lovely."), lines)
+        assertEquals("nobody waited for it", 3800.0, stage.clock.lines[0].heard, 1.0)
+        assertEquals(320.0, stage.seats[1].aside.given, 5.0)
+    }
+
+    @Test
+    fun withoutAPauseThereIsOnlyANod() {
+        val stage = stage(rest = 0)
+        play(stage, Cue(mei, line, murmur = mm))
+        assertEquals(0.0, stage.seats[1].aside.given, 0.0)
+        // The sound was not ready in time: it is not played later over the next words.
+        val late = stage(rest = 300, soundAfterMs = 900)
+        val (seen, _) = play(late, Cue(mei, line, murmur = mm))
+        assertTrue("over the words at ${seen.firstOrNull { it.tom > 0 }?.heard}", seen.none { it.tom > 0 && it.heard in 1480..2300 })
+    }
+
+    @Test
+    fun itNeverRunsOverWhatFollows() {
+        // Longer than the pause and what may lie under the next words.
+        val stage = stage(rest = 200)
+        play(stage, Cue(mei, line, murmur = mm.copy(lasts = 450)))
+        assertEquals(0.0, stage.seats[1].aside.given, 0.0)
+    }
+
+    @Test
+    fun whoeverInterruptsStopsItToo() {
+        val stage = stage(rest = 400)
+        var at = 0L
+        val (seen, _) = play(stage, Cue(mei, line, murmur = mm)) { if (it.tom > 0 && !cut) { cut = true; at = System.nanoTime() } }
+        val ms = (System.nanoTime() - at) / 1_000_000
+        assertTrue("silence after $ms ms", at > 0 && ms < 400)
+        assertTrue(seen.isNotEmpty() && stage.seats.all { it.aside.left() == 0f && it.voice.left() == 0f })
+    }
+
+    /** One comes in too early, is asked to wait, and everything that was planned is heard in its order. */
+    @Test
+    fun aDisputeIsHeardInItsOrder() {
+        val stage = stage(rest = 200)
+        val (_, lines) = play(
+            stage, Cue(mei, "We could take a cabin by the lake."), Cue(tom, "But what about—", Join.OVER, act = Act.YIELD), Cue(mei, "One second, Tom.", Join.OVER, act = Act.HOLD),
+            Cue(mei, "It has a boat."), Cue(mei, "Okay, Tom, your turn.", act = Act.HAND_OVER), Cue(tom, "But what about the rain?"),
+        )
+        assertEquals(listOf("We could take a cabin by the lake.", "But what about—", "One second, Tom.", "It has a boat.", "Okay, Tom, your turn.", "But what about the rain?"), lines)
+        val (a, b, c) = stage.clock.lines
+        assertTrue("Tom begins before Mei has finished", b.audible < a.over)
+        assertTrue("and Mei goes on", c.audible > a.audible)
+    }
+}
