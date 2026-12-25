@@ -186,9 +186,10 @@ class Study(
 
     suspend fun plan(p: Profile): List<PlanItem> = withContext(Dispatchers.Default) {
         val open = dao.openModulesNow(p.id).associate { it.skillId to it.id }
-        // The app cannot hear where somebody puts the force of a word, so no slip would ever ask for this lesson, and to whoever listens to a Brazilian nothing
-        // matters more. It comes by itself, until a week after it was done.
-        val strong = Skills["mel.stress"]!!.takeIf { restedFrom(p, it, days = 7) }
+        // The app cannot hear where somebody puts the force of a word, nor a letter that should not be heard, so no slip would ever ask for these two lessons, and
+        // to whoever listens to a Brazilian nothing matters more. The one that was done longest ago comes by itself, each a week after it was done.
+        val done = dao.allModules(p.id).groupBy { it.skillId }.mapValues { (_, m) -> m.maxOf { it.doneAt } }
+        val strong = listOf("mel.stress", "snd.letters").sortedBy { done[it] ?: 0 }.map { Skills[it]!! }.firstOrNull { restedFrom(p, it, days = 7) }
         DayPlanner.plan(p.minutesPerDay, today(p, player(p)), needs(p), open, dao.due(p.id, clock(), 40).size, firstTime = dao.recentCalls(p.id, 1).isEmpty(), unheard = strong)
     }
 

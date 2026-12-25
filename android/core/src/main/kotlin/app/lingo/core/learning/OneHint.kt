@@ -4,6 +4,7 @@ import app.lingo.core.grammar.SpokenGrammar
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpellingTraps
 import app.lingo.core.speech.WordResult
 
 /**
@@ -50,7 +51,7 @@ class OneHint(val say: String, val todo: String?, val piece: String?, val words:
                 }
             if (apart != null) return apart
             // Something is not right, and nobody can say what: that is no reason to blame a sound.
-            return worst.firstOrNull()?.takeIf { it.value.score!! < UNCLEAR }?.let { (i, w) -> about(text, a, w.written, "“${w.written}” ainda não ficou claro para mim.", "Ouça este pedaço e diga de novo, com calma.", i) }
+            return worst.firstOrNull()?.takeIf { it.value.score!! < UNCLEAR }?.let { (i, w) -> about(text, a, w.written, "“${w.written}” ainda não ficou claro para mim.", SpellingTraps.of(w.word)?.let { "Pode ser a escrita. ${it.tip(w.written)}" } ?: "Ouça este pedaço e diga de novo, com calma.", i) }
         }
 
         /** A sound that certainly went wrong. @param word which word of the sentence, @param other the one that was heard instead, @param hurts see [Skill.impact] */

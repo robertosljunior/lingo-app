@@ -174,7 +174,7 @@ class TracksOfACallTest {
         assertEquals("no other word, and no accent either", 0, ui.onAllNodes(hasText("Quem ouve", substring = true)).fetchSemanticsNodes().size + ui.onAllNodes(hasText("É sotaque", substring = true)).fetchSemanticsNodes().size)
     }
 
-    /** The strong syllable is never judged, so no slip asks for its lesson: it is in the plan of the day all the same, until a week after it was done. */
+    /** Neither the strong syllable nor a letter that is only on paper is judged, so no slip asks for them: their lessons are in the plan all the same, in turns. */
     @Test
     fun theStrongSyllableIsOfferedThoughNobodyHearsIt() = runBlocking {
         fun planned() = runBlocking { kit.study.plan(ana) }.filterIsInstance<PlanItem.Lesson>().map { it.skill.id }
@@ -183,8 +183,11 @@ class TracksOfACallTest {
         assertEquals(listOf("mel.stress"), planned())
         val m = kit.study.lesson(ana, Skills["mel.stress"]!!)
         assertTrue(m.reason, "O app não avalia a sua" in m.reason)
-        kit.dao.upsert(kit.dao.module(m.id)!!.copy(doneAt = System.currentTimeMillis()))
-        assertEquals("it was done", emptyList<String>(), planned())
+        fun done(id: String) = runBlocking { kit.dao.upsert(kit.dao.module(id)!!.copy(doneAt = System.currentTimeMillis())) }
+        done(m.id)
+        assertEquals("it was done, and the other one is due", listOf("snd.letters"), planned())
+        done(kit.study.lesson(ana, Skills["snd.letters"]!!).id)
+        assertEquals("both were done this week", emptyList<String>(), planned())
     }
 
     /** The same in a lesson, where somebody answers in their own words. */

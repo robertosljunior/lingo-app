@@ -11,6 +11,7 @@ import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkKind
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Sound
+import app.lingo.core.speech.SpellingTraps
 import app.lingo.core.speech.Stress
 import app.lingo.core.speech.StressPlace
 import app.lingo.core.speech.StressReading
@@ -131,6 +132,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         val times = if (r.slips == 1) "uma vez" else "${r.slips} vezes"
         return when {
             r.skill.id == STRESS -> "Sílaba forte fora do lugar é o que mais impede os outros de entender um brasileiro. O app não avalia a sua: aqui você ouve e repete."
+            r.skill.id == LETTERS -> "Depois da sílaba forte, ler pela escrita é o que mais impede os outros de entender um brasileiro."
             r.slips <= 0 -> "Uma base que ajuda em qualquer conversa."
             r.skill.area == SkillArea.SOUNDS -> {
                 val where = r.examples.map { it.said.lowercase() }.filter { ' ' !in it }.distinct().take(3).map { "“$it”" }
@@ -146,11 +148,15 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun steps(r: Request, shape: Shape): List<Step> {
         // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "guiTAR".
         val place = if (r.skill.id == STRESS && stress != null) places.random(random) else null
-        fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else noticed(text, r.skill)
-        fun suits(s: BankSentence) = if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else fits(r.skill, s)
+        // The same with letters that mislead: "walk", "talk" and "half", each in a sentence. What Brazilians were counted doing comes more often.
+        val letters = if (r.skill.id == LETTERS) SpellingTraps.all.filter { it.words.size >= 6 }.flatMap { t -> List(if ((t.measured ?: 0) >= 50) 3 else if (t.measured != null) 2 else 1) { t } }.random(random) else null
+        fun hidden(text: String): List<String> = letters?.let { t -> SentenceBank.WORD.findAll(text.lowercase()).map { it.value }.distinct().filter { it in t.words }.toList() }.orEmpty()
+        fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else if (letters != null) hidden(text).take(3) else noticed(text, r.skill)
+        fun suits(s: BankSentence) = if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else if (letters != null) s.words in 4..10 && hidden(s.english).isNotEmpty() else fits(r.skill, s)
         // The words that Brazilians do say in another place come before those that only have the same rhythm.
         fun trapped(s: BankSentence): String? = place?.let { alike(s.english, it).firstOrNull { w -> trap(w) && known(w, place) } }
-        val traps = if (place == null) emptyList() else bank.pick(24, r.level, r.isChild, r.seenSentences, random) { it.words in 4..10 && trapped(it) != null }.distinctBy(::trapped).take(6)
+        val traps = if (letters != null) bank.pick(24, r.level, r.isChild, r.seenSentences, random, ::suits).distinctBy { hidden(it.english).first() }.take(8)
+            else if (place != null) bank.pick(24, r.level, r.isChild, r.seenSentences, random) { it.words in 4..10 && trapped(it) != null }.distinctBy(::trapped).take(6) else emptyList()
         val pool = ArrayDeque((traps + bank.pick(12, r.level, r.isChild, r.seenSentences, random, ::suits)).distinct())
         val fixes = ArrayDeque(fixes(r).take(3))
         // The learner's own sentences, with the word that slipped: where a sound went wrong is where it is worth having.
@@ -172,7 +178,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             val step: Step? = when (b) {
                 Beat.LEARN -> {
                     val real = pool.firstOrNull()?.english ?: r.skill.examples.firstOrNull() ?: r.skill.howTo
-                    Step(StepKind.LEARN, real, hint = place?.let(taught::getValue) ?: r.skill.howTo, words = noticed(real), chips = if (target.isEmpty()) emptyList() else r.skill.examples)
+                    Step(StepKind.LEARN, real, hint = place?.let(taught::getValue) ?: letters?.rule ?: r.skill.howTo, words = noticed(real), chips = if (target.isEmpty()) emptyList() else r.skill.examples)
                 }
                 Beat.PICK -> pairPool.removeFirstOrNull()?.let { p ->
                     val frame = frames.random(random)
@@ -304,6 +310,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         /** In every other sentence, and hardly ever strong in it: no words to learn the strong syllable from. */
         private val linking = setOf("about", "above", "across", "after", "again", "against", "along", "already", "although", "among", "another", "around", "because", "before", "behind", "below", "between", "during", "however", "myself", "himself", "herself", "itself", "yourself", "ourselves", "themselves", "until", "without", "within", "together", "whatever", "everything", "everybody", "everyone", "whoever", "wherever", "whenever")
         private const val STRESS = "mel.stress"
+        private const val LETTERS = "snd.letters"
         private const val LINK = "mel.link"
         private val linkShapes = listOf(
             Shape("ligar", Beat.LEARN, Beat.LINKED, Beat.LINKED, Beat.SHADOW, Beat.LINKED, Beat.RECALL, Beat.ANSWER),

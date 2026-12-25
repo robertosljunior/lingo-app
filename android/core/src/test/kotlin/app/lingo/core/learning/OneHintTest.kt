@@ -107,7 +107,7 @@ class OneHintTest {
     fun whatHurtsUnderstandingWeighsMore() {
         fun impact(id: String) = Skills["snd.$id"]!!.impact
         assertTrue(listOf("r", "final_cons", "extra_vowel", "ih_iy").all { strong -> listOf("th", "dh", "z", "snow").all { impact(strong) >= impact(it) + 0.5 } })
-        assertEquals(setOf("th", "dh", "z", "snow", "oo", "w", "y"), Skills.sounds.filter { it.isAccent }.map { it.id.removePrefix("snd.") }.toSet())
+        assertEquals(setOf("th", "dh", "z", "snow", "w", "y"), Skills.sounds.filter { it.isAccent }.map { it.id.removePrefix("snd.") }.toSet())
         assertTrue(Skills.all.all { it.impact in 0.5..1.5 })
         assertEquals(1.5, Skills["mel.stress"]!!.impact, 0.0)
     }

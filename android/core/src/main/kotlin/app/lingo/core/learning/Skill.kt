@@ -103,9 +103,9 @@ object Skills {
         sound("ae", "O A de “cat”", "Vira “é”: “bad” soa como “bed”.",
             "Abra bem a boca, como se fosse dizer “á”, e tente dizer “é” ao mesmo tempo.", "cat bad man happy apple", listOf(AE, EH), "AE_EH", 1.1),
         sound("uh", "O U de “cup”", "Vira “a” ou “ó” conforme a escrita.",
-            "Boca quase fechada e relaxada, som curto lá do meio, como quem leva um soquinho na barriga: “ã” sem nariz.", "cup love money but brother", listOf(AH), "AH_AA", 1.1),
+            "Boca quase fechada e relaxada, som curto lá do meio, como quem leva um soquinho na barriga: “ã” sem nariz.", "cup love money but brother", listOf(AH), "AH_AA", 1.0),
         sound("oo", "“Full” ou “fool”", "Os dois “u” saem iguais.",
-            "Em “fool” faça bico e segure. Em “full” relaxe os lábios: é curto.", "book good full food school", listOf(UH, UW), "UH_UW", 0.6),
+            "Em “fool” faça bico e segure. Em “full” relaxe os lábios: é curto.", "book good full food school", listOf(UH, UW), "UH_UW", 0.8),
         sound("r", "O R de “red”", "Sai como o R de “rato”: “red” soa como “head”.",
             "A língua se enrola para trás sem tocar em nada e os lábios avançam um pouco. É parecido com o R caipira de “porta”.", "red right really around very", listOf(R), "R_HH", 1.5, spot = Spot.BEFORE_VOWEL),
         sound("h", "O H de “house”", "Some, ou vira um R forte demais.",
@@ -115,7 +115,7 @@ object Skills {
         sound("nasal_end", "M, N e NG no fim", "O português fecha pelo nariz sem encostar nada: “some”, “son” e “song” ficam iguais.",
             "M: feche os lábios. N: língua atrás dos dentes. NG: fundo da língua no céu da boca, sem soltar um G.", "some son song him thing", listOf(M, N, NG), "M_N", 0.9, spot = Spot.LAST),
         sound("ti", "O T de “tea”", "Vira TCH: “tea” soa como “tchi”.",
-            "Bata a ponta da língua atrás dos dentes e solte o ar de uma vez, sem chiar.", "tea ticket team city routine", listOf(T), "T_CH", 1.1, spot = Spot.BEFORE_I),
+            "Bata a ponta da língua atrás dos dentes e solte o ar de uma vez, sem chiar.", "tea ticket team city routine", listOf(T), "T_CH", 1.0, spot = Spot.BEFORE_I),
         sound("di", "O D de “dinner”", "Vira DJ: “dinner” soa como “djiner”.",
             "Mesma batida do T, com voz e sem chiado.", "dinner different deep video medium", listOf(D), "D_JH", 1.0, spot = Spot.BEFORE_I),
         sound("extra_vowel", "Sem “i” de apoio", "Entra um “i” que não existe: “eschool”, “bigui”, “facebooki”.",
@@ -129,7 +129,7 @@ object Skills {
         sound("snow", "O S de “snow”", "Ganha voz antes de M, N e L: “snow” soa como “znow”.",
             "Faça um S comprido, só ar, como um pneu furando: “sssss”. A voz só entra no som seguinte: “sss-now”.", "snow small slow smile sleep", listOf(S), null, 0.6, spot = Spot.HUMMING),
         sound("ed", "O final -ED", "Ganha uma sílaba: “worked” soa como “uórkedi”.",
-            "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 1.1, 2, Spot.ED),
+            "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 0.8, 2, Spot.ED),
         sound("sh_ch", "“Wash” ou “watch”", "SH e CH se misturam.",
             "SH é um chiado contínuo: “shhh”. CH começa com um T: “tch”.", "ship chip wash watch cheap", listOf(SH, CH), "SH_CH", 1.0),
         sound("w", "O W de “would”", "Some antes de “u”: “woman” soa como “úman”.",
@@ -143,9 +143,15 @@ object Skills {
         sound("sk", "S, K e G", "O som sai fraco ou trocado.",
             "S é ar contínuo, sem voz. K e G são uma batida no fundo da boca; G tem voz.", "class back good cat six", listOf(S, K, G), "K_G", 0.8),
         sound("aa", "O O de “hot”", "Vira “ó” fechado.",
-            "Abra bem a boca, queixo para baixo, quase um “á” com som de “ó”.", "hot job stop want coffee", listOf(AA), "AO_OW", 0.8),
+            "Abra bem a boca, queixo para baixo, quase um “á” com som de “ó”.", "hot job stop want coffee", listOf(AA), "AO_OW", 0.9),
         sound("eh", "O E de “bed”", "Sai fechado, como “ê”.",
             "É o nosso “é” de “pé”, curto.", "bed friend ten said better", listOf(EH), "AE_EH", 0.9),
+    )
+
+    /** Not one sound but what the letters say of many, see [app.lingo.core.speech.SpellingTraps]. It is taught, and nobody is judged by it. */
+    val letters = Skill(
+        "snd.letters", SkillArea.SOUNDS, "O que a escrita esconde", "“Walk” sai com L, “author” com “au” e “basic” com Z.", "Primeiro ouça, depois olhe. Em inglês a letra engana: confie no ouvido.",
+        "walk author basic country private".split(' '), 1, "words that are not said as they are written, such as walk, author, country and private", impact = 1.4,
     )
 
     val melodies = listOf(
@@ -226,7 +232,7 @@ object Skills {
             emptyList(), "natural everyday sentences", 2, null, 0.6),
     )
 
-    val all: List<Skill> = sounds + melodies + grammars
+    val all: List<Skill> = sounds + letters + melodies + grammars
     private val byId = all.associateBy { it.id }
 
     operator fun get(id: String): Skill? = byId[id]
