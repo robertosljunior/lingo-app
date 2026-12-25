@@ -292,9 +292,12 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          * Who speaks with which voice. Chosen by tools/lab/cast_people.py among the best of a thousand:
          * natural, clear, of the right age, and different from the people they talk to. The gains bring
          * everybody to the same loudness; the packs differ by up to ten decibels.
+         *
+         * Slow speech (P0-04): two of these voices passed the exam of the machine, Dorothy with rests = 0.72f and breathes = 0.72f and Grace with rests = 0.72f.
+         * They get it when people have listened to it and liked it: until then nobody who asked for nothing hears another voice than before.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording(0, 0.84f, rests = 0.72f), "marcus" to Throat.Recording(1, 0.75f),
+            "grace" to Throat.Recording(0, 0.84f), "marcus" to Throat.Recording(1, 0.75f),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),
@@ -302,7 +305,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
             "lily" to Throat.Speaker(Pack.ENGLAND, 43, pitch = 1.27f, gain = 1.16f),
             "rohan" to Throat.Speaker(Pack.ENGLAND, 100, pitch = 1.12f, pace = 1.05f, gain = 1.15f),
             "tom" to Throat.Speaker(Pack.NORTH, 0, pitch = 0.96f, gain = 0.69f),
-            "dorothy" to Throat.Speaker(Pack.ELDER, 0, pitch = 0.9f, pace = 0.88f, gain = 1.8f, shake = 0.008f, rests = 0.72f, breathes = 0.72f),
+            "dorothy" to Throat.Speaker(Pack.ELDER, 0, pitch = 0.9f, pace = 0.88f, gain = 1.8f, shake = 0.008f),
             "aoife" to Throat.Speaker(Pack.IRELAND, 0, gain = 1.41f),
             "isla" to Throat.Speaker(Pack.SCOTLAND, 0, gain = 1.6f),
             "arjun" to Throat.Speaker(Pack.WORLD, 3, gain = 0.63f),
