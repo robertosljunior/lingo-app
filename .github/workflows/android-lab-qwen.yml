@@ -1,17 +1,10 @@
 # Qwen3-TTS as the experiment of version 0.5: what the official models can do, invented voices for the people of the app, and the engine
 # in Kotlin with the code of the app itself, measured on servers. See tools/lab/qwen.py. An ARM server is not a phone: its cores are
 # faster and never get hot. What a phone can do is only known when a phone has done it.
+# FROZEN since 2026-12-25 by the decision of the owner: it stays in the app as it is, switched off, and nothing runs here by itself.
 name: Android lab · qwen
 
 on:
-  push:
-    branches: ["android-next/**"]
-    paths:
-      - "android/tools/lab/qwen.py"
-      - "android/tools/lab/data/qwen_people.tsv"
-      - "android/core/src/main/kotlin/app/lingo/core/voice/Qwen*.kt"
-      - "android/core/src/test/kotlin/app/lingo/core/bench/QwenBench.kt"
-      - ".github/workflows/android-lab-qwen.yml"
   workflow_dispatch:
 
 permissions:

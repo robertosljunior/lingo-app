@@ -66,8 +66,7 @@ jobs:
           - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces --new-voices" }
           # The voices that are still being tried, next to the language model.
           - { name: voices-8192, memory: 8192, letters: "1.0", how: "--new-voices" }
-          # The experiment of the options, fetched by the app itself, compared, measured and taken away again.
-          - { name: qwen-8192, memory: 8192, letters: "1.0", how: "--no-mind --qwen" }
+          # The Qwen voice is frozen since 2026-12-25 and no longer tried. "--no-mind --qwen" on 8192 MB is how it was.
           # Twenty minutes with the language model, for whoever asked for long days.
           - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:
