@@ -128,7 +128,7 @@ class Director(
         val hold = moves.firstOrNull { it.act == Act.HOLD } ?: return out + play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text)))) + play(b)
         clashedAt = turns
         clashes++
-        out += Cue(other, SpokenText.tokens(b.text).take(CUT_AFTER).joinToString(" ") { it.text } + "—", Join.OVER, act = Act.YIELD)
+        out += Cue(other, SpokenText.tokens(b.text).take(CUT_AFTER).joinToString(" ") { it.written } + "—", Join.OVER, act = Act.YIELD)
         out += Cue(who, repartee.words(hold, floor.mode), Join.OVER, act = Act.HOLD, intent = hold.wish.intent)
         out += play(a.copy(text = a.text.substring(a.text.indexOf(parts[1].text))), murmurs = false)
         for (m in floor.on(Ended(now))) if (m.act == Act.HAND_OVER) out += Cue(who, repartee.words(m, floor.mode), act = Act.HAND_OVER) else if (m.act.says) out += play(b)
