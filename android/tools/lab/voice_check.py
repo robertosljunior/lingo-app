@@ -21,8 +21,12 @@ Three things are asked, by different means, because none of them may judge alone
 What a wrong reading looks like in the sound of one sentence is not known beforehand. So the voices that read lists are also told to
 say every sentence twice more, with its word as it should be and as it should not ("PAper", "paPER"), and the ruler learns from
 these pairs. It is tried on what other such voices say by themselves, where the list tells the truth, and the table says how often
-it was right. What is unsure is left alone. People have to listen to what is blocked, and to a part of what is not: this only finds
-where to begin.
+it was right. What is unsure is left alone.
+
+A voice that reads letters is another kind of voice, so there is a control on these themselves: a common noun ("a REcord") is hardly
+ever read as the verb, and a common word ("water") has its strong syllable where it belongs. What is called wrong there is mostly an
+alarm of the ruler. So the limit for readings is moved until one common noun in a hundred is called wrong. Strong syllables of such
+voices are only written down for people to listen to: too few of the wrong ones are found, and half of the finds are alarms. People have to listen to what is blocked as well, and to a part of what is not: this only finds where to begin.
 """
 from __future__ import annotations
 
@@ -423,7 +427,7 @@ def evidence(r):
 
 class Ruler:
     """What the difference between right and wrong looks like, from voices that were told to say both: the middle between them for
-    every line, for no sentence is like another, and one weight for every measure."""
+    every line, for no sentence is like another, and for every kind of question one weight for every measure."""
 
     def __init__(self, pairs):
         by = collections.defaultdict(lambda: ([], []))
@@ -433,17 +437,25 @@ class Ruler:
         self.middle = {i: (a.mean(0) + b.mean(0)) / 2 for i, (a, b) in by.items()}
         x = np.concatenate([np.concatenate([a, b]) - self.middle[i] for i, (a, b) in by.items()])
         y = np.concatenate([np.r_[np.ones(len(a)), np.zeros(len(b))] for a, b in by.values()])
-        self.size = x.std(0) + 1e-6
-        x, self.w = x / self.size, np.zeros(x.shape[1])
-        for _ in range(30):
-            q = 1 / (1 + np.exp(-x @ self.w))
-            self.w += np.linalg.solve((x * (q * (1 - q))[:, None]).T @ x + 3 * np.eye(len(self.w)), x.T @ (y - q) - 3 * self.w)
+        kinds = np.concatenate([np.repeat(kind(i), len(a) + len(b)) for i, (a, b) in by.items()])
+        self.size, self.w = x.std(0) + 1e-6, {}
+        for k in set(kinds):
+            z, t, w = x[kinds == k] / self.size, y[kinds == k], np.zeros(x.shape[1])
+            for _ in range(30):
+                q = 1 / (1 + np.exp(-z @ w))
+                w += np.linalg.solve((z * (q * (1 - q))[:, None]).T @ z + 3 * np.eye(len(w)), z.T @ (t - q) - 3 * w)
+            self.w[k] = w
         # How far a wrong one usually is from the middle: where that is little, nobody can tell.
-        self.far = {i: -float(((b - self.middle[i]) / self.size @ self.w).mean()) for i, (_, b) in by.items()}
+        self.far = {i: -float(((b - self.middle[i]) / self.size @ self.w[kind(i)]).mean()) for i, (_, b) in by.items()}
 
     def __call__(self, some):
         """Above 0 it sounds like the right ones, below like the wrong ones; the mean of several clips of a line."""
-        return float(np.mean([(evidence(r) - self.middle[r["id"]]) / self.size @ self.w for r in some]))
+        return float(np.mean([(evidence(r) - self.middle[r["id"]]) / self.size @ self.w[r["kind"]] for r in some]))
+
+
+def kind(i):
+    """What a line asks, from its name: stress-004."""
+    return i.rsplit("-", 1)[0]
 
 
 def target(r):
@@ -469,27 +481,37 @@ def decide(listed, folder, out):
         ruler = Ruler([r for r in pairs if r["voice"] != v])
         tried += [(right, some[0]["kind"], ruler(some), ruler.far[i]) for (who, i, right), some in twice.items() if who == v and i in ruler.middle]
     ruler = Ruler(pairs)
-    # So sure that hardly any right one is taken for a wrong one.
-    limit = max(.5, -float(np.quantile([z for ok, _, z, _ in tried if ok], .005)))
-    print(f"THE RULER, tried on {len(tried)} pairs of clips of voices it did not learn from; under {-limit:.2f} it calls a line wrong")
-    for kind in ("homograph", "stress", "sense"):
-        ok, no = ([z for right, k, z, _ in tried if k == kind and right == want] for want in (True, False))
-        found = f"finds {np.mean(np.array(no) < -limit):5.1%} of {len(no)} wrong ones, " if no else ""
-        print(f"  {kind:10s} {found}calls {np.mean(np.array(ok) < -limit):.1%} of {len(ok)} right ones wrong; it could tell in {np.mean([f > limit for i, f in ruler.far.items() if i.startswith(kind)]):.0%} of the lines")
-    print("  weights of reading, length, loudness, height, highest, brightness, own sound, faintness:", np.round(ruler.w, 2))
+    # So sure that one right one in two hundred is taken for a wrong one.
+    limits = {}
+    print(f"THE RULER, tried on {len(tried)} pairs of clips of voices it did not learn from")
+    for k in ("homograph", "stress", "sense"):
+        ok, no = (np.array([z for right, q, z, _ in tried if q == k and right == want]) for want in (True, False))
+        limits[k] = limit = max(.5, -float(np.quantile(ok, .005)))
+        print(f"  {k:10s} under {-limit:.2f} it finds {np.mean(no < -limit):5.1%} of {len(no)} wrong ones and calls {np.mean(ok < -limit):.1%} of {len(ok)} right ones wrong; it could tell in {np.mean([f > limit for i, f in ruler.far.items() if kind(i) == k]):.0%} of the lines")
+        print("             weights of reading, length, loudness, height, highest, brightness, own sound, faintness:", np.round(ruler.w[k], 2))
 
     blocks = collections.defaultdict(dict)
     for n, q in listed.items():
         for what, why in q["bad"]:
             blocks[n][what] = why
-    table, verdicts = collections.defaultdict(collections.Counter), []
+    # Readings that the word lists do not have: the less common ones, which a voice that guesses misses.
+    rare = {what for n, q in listed.items() if n.startswith("bare") for what, _ in q["bad"]}
+    def ask(r):
+        """What is asked of a voice that reads letters, for the control."""
+        return {"stress": "strong syllable", "sense": "meaning"}.get(r["kind"]) or ("rare reading" if f"{target(r)}:{r['role']}" in rare else "common verb" if r["role"] in ("verb", "past", "habit") else "common noun")
+    nouns = [ruler(some) for (_, i), some in by.items() if not some[0]["words"] and i in ruler.middle and ask(some[0]) == "common noun"]
+    if nouns:
+        limits["homograph"] = max(limits["homograph"], -float(np.quantile(nouns, .01)))
+        print(f"  the voices that read letters call for a limit of {-limits['homograph']:.2f} for readings: one in a hundred of {len(nouns)} common nouns is under it")
+    table, verdicts, gone_in = collections.defaultdict(collections.Counter), [], collections.defaultdict(list)
     for (v, i), some in by.items():
         r, t = some[0], table[v]
         t["lines"] += 1
         sentence = '"' + r["text"] + '"'
         if not r["words"] and i in ruler.middle:
-            z = ruler(some)
-            verdicts.append({"voice": v, "id": i, "file": r["file"], "british": r["british"], "score": round(z, 3), "limit": round(limit, 3), "wrong": z < -limit, "text": r["text"], "word": target(r), "takes": [round(ruler([q]), 2) for q in some]})
+            z, limit = ruler(some), limits[r["kind"]]
+            verdicts.append({"voice": v, "id": i, "file": r["file"], "british": r["british"], "score": round(z, 3), "limit": round(limit, 3), "wrong": z < -limit,
+                             "ask": ask(r), "text": r["text"], "word": target(r), "takes": [round(ruler([q]), 2) for q in some]})
             t[f"{r['kind']}: asked"] += 1
             t[f"{r['kind']}: unsure"] += ruler.far[i] <= limit or abs(z) < limit
             if z < -limit:
@@ -499,15 +521,21 @@ def decide(listed, folder, out):
                     blocks[v][sentence] = f"soa como o contrário {often}"
                 elif r["kind"] == "homograph":
                     blocks[v][f"{target(r)}:{r['role']}"] = f"soa como a outra leitura {often}"
-                else:
-                    blocks[v][target(r)] = f"a força parece cair em outra sílaba {often}"
         # At the natural pace or slowly: a word that is gone in one of them is gone for whoever asks for that pace.
         for slow in (False, True):
             q = [x for x in some if x["slow"] == slow]
             gone = sorted(set.intersection(*map(lost, q))) if q else []
             if gone:
                 t["words lost" + (", slowly" if slow else "")] += 1
-                blocks[v][sentence] = f"não se ouve “{gone[0]}”" + (" devagar" if slow else "") + f": {q[0]['heard'][0][:60]}"
+                gone_in[sentence].append((v, f"não se ouve “{gone[0]}”" + (" devagar" if slow else "") + f": {q[0]['heard'][0][:60]}"))
+    some = {k: [q["wrong"] for q in verdicts if q["ask"] == k] for k in ("common noun", "common verb", "rare reading", "strong syllable", "meaning")}
+    # What is lost in the same sentence of three voices or more is a habit of the ear: "I've bought" is always "I bought" to it.
+    habits = [t for t, q in gone_in.items() if len({v for v, _ in q}) > 2]
+    for t, q in gone_in.items():
+        for v, why in q if t not in habits else ():
+            blocks[v][t] = why
+    print("NOT HEARD in one or two voices:", len(gone_in) - len(habits), "sentences, blocked; in three or more, so left alone:", ", ".join(habits) or "none")
+    print("THE CONTROL, on the voices that read letters:", "; ".join(f"{k}: {np.mean(q):.1%} of {len(q)} called wrong" for k, q in some.items() if q))
     keys = [f"{k}: {q}" for k in ("homograph", "stress", "sense") for q in ("asked", "unsure", "wrong")] + ["lines", "words lost", "words lost, slowly"]
     print("\n" + f"{'voice':26s}" + "  ".join(keys))
     for v in sorted(table):
