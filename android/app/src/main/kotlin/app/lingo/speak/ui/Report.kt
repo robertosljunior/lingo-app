@@ -484,6 +484,6 @@ fun Correction(g: GrammarResult, modifier: Modifier = Modifier, onHear: (() -> U
             Text(i.skill.title, style = T.strong, color = c.ink, modifier = Modifier.padding(top = 8.dp))
             Text(i.skill.howTo, style = T.body, color = c.soft)
         }
-        if (onHear != null) QuietButton("Ouvir a frase certa", Modifier.padding(top = 10.dp), Icons.Sound, onHear)
+        if (onHear != null) QuietButton("Ouvir a frase certa", Modifier.padding(top = 10.dp), Icons.Sound, onClick = onHear)
     }
 }
