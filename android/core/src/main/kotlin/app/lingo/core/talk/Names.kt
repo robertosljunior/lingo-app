@@ -86,7 +86,71 @@ object Names {
         return Lexicon.pronunciation(text.joinToString(" "))
     }
 
+    /** What the dictionary of English says of these is Spanish, Italian or nothing at all: "Joe-oh", "Hoh-ZAY", "HAR-hay". */
+    private val brazilian = mapOf(
+        "joao" to "ZH OW0 AW1 N", "jose" to "ZH OW0 Z EH1", "jorge" to "ZH AO1 R ZH IY0", "joaquim" to "ZH OW0 AA0 K IY1 N", "marcelo" to "M AA0 R S EH1 L OW0", "felipe" to "F EY0 L IY1 P IY0", "luiz" to "L UW0 IY1 S",
+        "luis" to "L UW0 IY1 S", "davi" to "D AA0 V IY1", "andre" to "AA0 N D R EH1", "vinicius" to "V IY0 N IY1 S IY0 UH0 S", "guilherme" to "G IY0 L Y EH1 R M IY0", "joana" to "ZH OW0 AH1 N AH0", "caua" to "K AA0 W AH1",
+    )
+    private val portuguese = Regex("[\u00e0-\u00e3\u00e7-\u00ea\u00ed\u00f3-\u00f5\u00fa]")
+
+    /**
+     * How somebody wants to hear their own name: as it is said at home, and not as the dictionary of English reads it. Null when
+     * nothing says that the name is Portuguese, or when both are alike.
+     */
+    fun own(name: String): Pronunciation? {
+        val w = name.lowercase().trim()
+        return brazilian[plain(w)]?.let(Lexicon::pronunciation) ?: if (portuguese.containsMatchIn(Normalizer.normalize(w, Normalizer.Form.NFC))) read(w) else null
+    }
+
     private val vowelSounds = setOf("AA", "EH", "EY", "IY", "OW", "UW", "AW", "AY", "OY")
+
+    /**
+     * A name in letters that an English reader says right: "João" as "Zhoh-oun", "Luiz" as "Loo-eez". For the voices that read
+     * letters and make "Joe-ow" of the first. [p] is how it should sound.
+     *
+     * @param between what stands between two syllables
+     */
+    fun spelled(p: Pronunciation, between: String = "-"): String {
+        val out = ArrayList<StringBuilder>()
+        var onset = StringBuilder()
+        for ((i, sound) in p.sounds.withIndex()) {
+            val s = sound.phone
+            val next = p.sounds.getOrNull(i + 1)?.phone
+            if (s.isVowel) {
+                val v = when (s) {
+                    Phone.AA -> if (sound.symbol == "ɔː") (if (next == Phone.R) "o" else "aw") else if (next == Phone.R) "a" else "ah"
+                    Phone.AE -> "a"
+                    Phone.AH -> "uh"
+                    // "Own" would be said like "bone", and "oun" is said like "noun".
+                    Phone.AW -> if (next == Phone.N) "ou" else "ow"
+                    Phone.AY -> if (onset.isEmpty()) "eye" else "y"
+                    Phone.EH -> "eh"
+                    Phone.ER -> "er"
+                    Phone.EY -> "ay"
+                    Phone.IH -> "ih"
+                    Phone.IY -> "ee"
+                    Phone.OW -> if (next == Phone.R) "o" else "oh"
+                    Phone.OY -> "oy"
+                    else -> "oo"
+                }
+                out += onset.append(v)
+                onset = StringBuilder()
+            } else {
+                val c = when (s) {
+                    Phone.HH -> "h"
+                    Phone.JH -> "j"
+                    Phone.NG -> "ng"
+                    Phone.DH -> "th"
+                    else -> if (sound.symbol == "ʒ") "zh" else s.name.lowercase()
+                }
+                // A consonant before another consonant or at the end belongs to the syllable that is there already; "ny", "tr" and the like stay together.
+                val closes = out.isNotEmpty() && onset.isEmpty() && (next == null || !next.isVowel && !(next == Phone.Y || next == Phone.R || next == Phone.L && s != Phone.L && s != Phone.N))
+                if (closes) out.last().append(c) else onset.append(c)
+            }
+        }
+        if (onset.isNotEmpty()) if (out.isEmpty()) out += onset else out.last().append(onset)
+        return out.joinToString(between).replaceFirstChar(Char::uppercase)
+    }
 
     /** "Zoe" as "Zoe's": the ending follows the last sound. */
     fun possessive(p: Pronunciation): Pronunciation {
