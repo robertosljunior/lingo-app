@@ -1,9 +1,19 @@
 package app.lingo.core.talk
 
+import app.lingo.core.floor.Act
+import app.lingo.core.floor.Claim
+import app.lingo.core.floor.Closes
+import app.lingo.core.floor.LEARNER
+import app.lingo.core.floor.Ledger
+import app.lingo.core.floor.Murmur
+import app.lingo.core.floor.Proposes
+import app.lingo.core.floor.Question
+import app.lingo.core.floor.Tone
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupScene
 import app.lingo.core.scenario.Join
+import app.lingo.core.scenario.Mark
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.ScriptLine
 import app.lingo.core.scenario.WordNote
@@ -12,14 +22,30 @@ import app.lingo.core.voice.Intent
 import kotlin.random.Random
 
 /** One thing that happens on a call: somebody speaks, laughs, or a sound is heard ([who] is null). */
-data class Cue(val who: Person?, val text: String, val join: Join = Join.AFTER, val laugh: Boolean = false, val sound: String? = null, /** How it is meant, see [app.lingo.core.voice.Direction]. */ val intent: Intent = Intent.PLAIN)
+data class Cue(
+    val who: Person?, val text: String, val join: Join = Join.AFTER, val laugh: Boolean = false, val sound: String? = null, /** How it is meant, see [app.lingo.core.voice.Direction]. */ val intent: Intent = Intent.PLAIN,
+    /** What the line does in the talk, what it says about an idea, whom it asks and what the answer settles: for the [app.lingo.core.floor.Director]. */
+    val act: Act? = null, val claims: List<Claim> = emptyList(), val asks: String? = null, val question: Question? = null, val tone: Tone = Tone.PLAIN, val strength: Float = 0.5f,
+    /** The idea this line takes up: what is written is one way to do it. */
+    val react: String? = null,
+    /** A short sound of this person instead of words. */
+    val clip: String? = null,
+    /** What somebody else may do in a pause of this line. */
+    val murmur: Murmur? = null,
+)
 
 /**
  * A group call without a language model. The scene brings the jokes and the quarrels; this class
  * makes them a talk: somebody always reacts to what the learner said, helps when they are lost, and
  * the others go on by themselves when they are silent.
  */
-class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default, meaning: Meaning) {
+class GroupTalk(
+    private val scene: GroupScene, private val cast: List<Person>, private val learner: String, private val random: Random = Random.Default, meaning: Meaning,
+    /** What was proposed and decided. @see directed */
+    private val ideas: Ledger = Ledger(),
+    /** Somebody else hears the lines and the answers, and keeps [ideas]: see [app.lingo.core.floor.Director]. */
+    private val directed: Boolean = false,
+) {
     class Answer(val cues: List<Cue>, val ends: Boolean = false, /** Said slowly: the learner asked for it. */ val slow: Boolean = false, /** The word that was explained. */ val note: WordNote? = null)
 
     private val chosen = scene.choices.mapValues { it.value.random(random) }
@@ -33,10 +59,18 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     /** Whom the learner has just called by name: that person answers, as people do. */
     private var called: Person? = null
 
+    /** What was asked last, when the answer settles something that is remembered. */
+    var settles: Question? = null
+        private set
+    private val matters = scene.matters.associateBy { it.id }
+
     fun open(): List<Cue> = beat()
 
     /** The next written moment, for a language model to play in its own words; empty when the scene is over. */
     fun moment(): List<Cue> = if (at < scene.beats.size) beat() else emptyList()
+
+    /** The learner would rather go on: nobody says anything about it. */
+    fun goOn(): Answer = if (at >= scene.beats.size) finish(emptyList()) else Answer(beat())
 
     /** The learner said goodbye, and not in the first minute by mistake. */
     fun leaving(heard: String): Boolean = at >= minOf(3, scene.beats.size) && Talk.leaving(heard)
@@ -51,6 +85,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         val words = SpokenText.words(heard).map { it.lowercase() }
         val text = words.joinToString(" ")
         called = cast.firstOrNull { p -> words.any { it == p.name.lowercase() } }
+        if (!directed) settles?.read(heard)?.forEach { ideas.take(it, LEARNER, at) }
         if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
@@ -97,13 +132,16 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
     fun silence(times: Int): Answer = when {
         times <= 1 -> Answer(say(patient))
         at >= scene.beats.size -> finish(emptyList())
-        else -> Answer(say(goOn) + beat())
+        else -> Answer(say(later) + beat())
     }
 
     private fun finish(before: List<Cue>) = Answer(before + say(goodbyes), ends = true)
 
     private fun beat(): List<Cue> {
-        val out = scene.beats[at++].lines.flatMap(::perform)
+        // Some lines are only for whoever said yes to a plan, and some for whoever did not.
+        val out = scene.beats[at++].lines.filter(::holds).flatMap(::perform)
+        settles = out.lastOrNull { it.question != null }?.question
+        if (!directed) out.forEach { c -> c.claims.forEach { ideas.take(it, c.who!!.id, at) } }
         val said = out.filter { it.who != null && it.text.isNotEmpty() }
         (said.lastOrNull { '?' in it.text } ?: said.lastOrNull())?.let {
             asker = it.who!!
@@ -112,12 +150,34 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         return out
     }
 
+    private fun holds(l: ScriptLine): Boolean = l.marks.all { m ->
+        val idea = ideas[m.matter]
+        when (m.kind) {
+            Mark.Kind.IF -> idea != null && idea.yes && (m.about.isEmpty() || idea.details[m.about] != null)
+            Mark.Kind.IF_NOT -> idea == null || !idea.yes || m.about.isNotEmpty() && idea.details[m.about] == null
+            else -> true
+        }
+    }
+
     private fun perform(l: ScriptLine): List<Cue> = perform(l, cast)
 
     private fun perform(l: ScriptLine, people: List<Person>): List<Cue> = when (l.who) {
         '!' -> listOf(Cue(null, "", Join.WITH, sound = l.text))
         '*' -> people.mapIndexed { i, p -> Cue(p, "", if (i == 0) l.join else Join.WITH, laugh = l.laugh) }
-        else -> people.getOrNull(l.who - 'A')?.let { listOf(Cue(it, fill(l.text, people, it), l.join, l.laugh)) }.orEmpty()
+        else -> people.getOrNull(l.who - 'A')?.let { p ->
+            val text = fill(l.text, people, p)
+            fun marked(k: Mark.Kind) = l.marks.firstOrNull { it.kind == k }
+            val claims = l.marks.mapNotNull { m ->
+                when (m.kind) {
+                    Mark.Kind.PROPOSES -> Proposes(m.matter, matters.getValue(m.matter).what)
+                    Mark.Kind.TAKES_BACK -> Proposes(m.matter, matters.getValue(m.matter).what, yes = false)
+                    Mark.Kind.CLOSES -> Closes(m.matter)
+                    else -> null
+                }
+            }
+            val question = marked(Mark.Kind.ASKS)?.let { m -> matters.getValue(m.matter).asks.first { it.about == m.about } }
+            listOf(Cue(p, text, l.join, l.laugh, claims = claims, asks = if (question != null) LEARNER else null, question = question, react = marked(Mark.Kind.REACTS)?.matter, tone = if (marked(Mark.Kind.JOKE) != null) Tone.FUNNY else if (marked(Mark.Kind.GOOD) != null) Tone.GLAD else if (marked(Mark.Kind.HARD) != null) Tone.HARD else Tone.PLAIN))
+        }.orEmpty()
     }
 
     private fun fill(text: String, people: List<Person>, speaker: Person): String = hole.replace(text) { m ->
@@ -134,6 +194,8 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
                     else -> error("unknown word $word in a scene")
                 }
             }
+            // "{pilot.store/one store}": what was decided about it, or these words as long as nothing was.
+            '.' in k -> ideas[k.substringBefore('.')]?.details?.get(k.substringAfter('.').substringBefore('/'))?.value ?: k.substringAfter('/')
             '/' in k -> k.split('/').random(random)
             else -> chosen.getValue(k)
         }
@@ -173,7 +235,7 @@ class GroupTalk(private val scene: GroupScene, private val cast: List<Person>, p
         private val neutral = listOf("A: Okay, nice.", "A: Right, got it.", "B: Good answer.", "B: I was thinking the same.", "A: I see. {B}, did you hear that? | B: I did!", "B: Hmm, interesting.", "A: All right!", "B: I agree with {name}. | A: You always agree with {name}.")
         private val invitations = listOf("What do you think, {name}?", "And you, {name}?", "How about you, {name}?", "What would you do, {name}?", "Do you agree, {name}?")
         private val patient = listOf("B: Take your time, {name}.", "A: No hurry, {name}. What do you think?", "B: {name}, are you still there?", "A: Just a few words, {name}. Anything you like.")
-        private val goOn = listOf("B: You can tell us later. Let's go on!", "A: That's okay, {name}. Think about it. Let's go on.")
+        private val later = listOf("B: You can tell us later. Let's go on!", "A: That's okay, {name}. Think about it. Let's go on.")
         private val goodbyes = listOf(
             "A: That was so much fun, {name}! | B= Bye, {name}! | A~ Bye! See you soon!", "A: We have to go now. Thank you, {name}! | B: Same time next week? | A~ Yes! Bye, {name}! | B= Bye!",
             "B: I don't want to go! | A: [laugh] We'll call again. You were great, {name}! | B~ Bye bye!",
