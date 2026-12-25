@@ -178,7 +178,7 @@ object Bench {
         val text = if (item.heard) Decency.meant(item.text) else item.text
         val a = assessor.assess(text, pcm, post, pitch, isChild = item.child, ear = TestData.ear, witness = witness)
         val places = connected.of(text).links.map { it.after + 1 }
-        val r = (if (item.talk) InPassing.eased(a.result) else a.result) as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name, links = places)
+        val r = (if (item.talk) InPassing.eased(a.result) else a.result) as? SpeechAssessment.Assessed ?: return Row(item.id, why = (a.result as SpeechAssessment.NotAssessed).reason.name, second = head?.families?.sorted(), links = places)
         val hard = assessor.assess(text, pcm, post, pitch, strictness = Strictness.ADVANCED, isChild = item.child, ear = TestData.ear).result as SpeechAssessment.Assessed
         val asked = if (item.kind == "native" || item.good) listOf(AccentTarget.AMERICAN, AccentTarget.BRITISH).map { t -> assessor.assess(text, pcm, post, pitch, accent = t, isChild = item.child, ear = TestData.ear).result as? SpeechAssessment.Assessed } else emptyList()
         val line = a.alignment!!

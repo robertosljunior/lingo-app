@@ -437,10 +437,12 @@ class WithTheApp(unittest.TestCase):
                 self.assertFalse(any(marks("B03", "snd.extra_vowel", "grew") + [x["grew"] for x in by["B03"][0]["sounds"].values()]))
                 self.assertTrue(any(x["grew"] for x in by["B04"][0]["sounds"].values()), "“eschool” is marked")
                 self.assertFalse(any(x["judged"] for x in by["B06"][0]["sounds"].values()), "another sentence was said: nothing is judged")
-                # The second judge has a say in two difficulties, and in nothing else.
-                asked_twice = {q["family"] for said, asked in by.values() for q in asked if "second" in said["sounds"][q["id"]]}
-                self.assertEqual({"snd.ih_iy", "snd.r"}, asked_twice)
-                self.assertTrue(any(said["sounds"][q["id"]]["second"]["judged"] for said, asked in by.values() for q in asked if q["family"] in asked_twice))
+                # The second judge has a say in two difficulties and in nothing else, and no word of these begins with an R. Both are asked about the same sounds.
+                twice = [(q["family"], said["sounds"][q["id"]]) for said, asked in by.values() for q in asked if "second" in said["sounds"][q["id"]]]
+                self.assertEqual({"snd.ih_iy"}, {f for f, _ in twice})
+                self.assertEqual(sum(q["family"] == "snd.ih_iy" for _, asked in by.values() for q in asked), len(twice), "also in the sentence that was refused")
+                self.assertTrue(any(s["second"]["judged"] for _, s in twice))
+                self.assertFalse(any(x.get("second", {}).get("judged") for x in by["B06"][0]["sounds"].values()))
                 links = [x for said, _ in by.values() for x in said["links"].values() if x["asked"]]
                 self.assertTrue(links and any(x["judged"] for x in links))
                 # Everybody who listens hears a good sentence: whatever the app marks is a false alarm, and the table says so.
