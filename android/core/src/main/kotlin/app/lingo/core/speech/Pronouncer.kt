@@ -109,7 +109,7 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
 
     /**
      * Where two vowels of English meet. Before an R or an NG nobody has to tell those of "sit" and "see" apart: "near" has one and "here" the other in
-     * the dictionary, and they rhyme (see also [ShipAndSheep]). "Sure" may rhyme with "shore" or with "her", and "marry" with "merry" or not.
+     * the dictionary, and they rhyme (see also [Meeting]). "Sure" may rhyme with "shore" or with "her", and "marry" with "merry" or not.
      */
     private fun met(key: String, p: Pronunciation): List<Pronunciation> {
         val s = p.sounds
@@ -120,7 +120,7 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
             Phone.IH -> listOf(with("IY"))
             Phone.IY -> listOf(with("IH"))
             Phone.UH -> listOf(with("AO"), with("ER", drop = 1))
-            Phone.EH -> if ("arr" in key || "chara" in key) listOf(with("AE")) else emptyList()
+            Phone.EH -> if (Meeting.marries(key)) listOf(with("AE")) else emptyList()
             Phone.AE -> listOf(with("EH"))
             else -> emptyList()
         }

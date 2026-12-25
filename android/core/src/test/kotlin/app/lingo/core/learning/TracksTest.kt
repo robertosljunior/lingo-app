@@ -110,8 +110,6 @@ class TracksTest {
         assertTrue(Breaths.stops(a).values.all { it == Breaths.Stop.PIECES })
         assertTrue("${apart(a)}", apart(a).size >= 3)
         assertTrue("mel.link" in debts(a) && "mel.pauses" in debts(a))
-        // Even so the sounds were as good as ever.
-        noLower("sounds", judged(text, Spoken.plainly(text)).scores.pronunciation, a.scores.pronunciation)
         // A short silence that is no pause belongs to the joining, as before.
         val b = judged(text, Spoken.plainly(text, mapOf(4 to 140)))
         assertTrue("${apart(b)}", "an old" in apart(b))
@@ -232,7 +230,8 @@ class TracksTest {
             "I like either of them." to "AY | L AY K | AY DH ER | AH V | DH EH M", "The new one comes on Tuesday." to "DH AH | N Y UW | W AH N | K AH M Z | AA N | CH UW Z D EY", "We were going to bed." to "W IY | W ER | G OW IH N | T AH | B EH D", "I often see them there." to "AY | AA F AH N | S IY | AH M | DH EH R",
             "I can tell him the answer." to "AY | K AH N | T EH L | IH M | DH IY | AA N S AH", "She ate a tomato for lunch." to "SH IY | EH T | AH | T AH M AA T OW | F ER | L AH N CH", "Get a better bottle of water." to "G EH D | AH | B EH D ER | B AA D AH L | AH V | W AA D ER", "I saw him last week." to "AY | S AA | IH M | L AA S | W IY K",
             "Are you sure about it?" to "AA | Y UW | SH AO | AH B AW T | IH T", "Are you sure about it?" to "AA R | Y UW | SH ER | AH B AW D | IH T", "He married her there." to "HH IY | M AE R IY D | HH ER | DH EH R", "He married her there." to "HH IY | M EH R IY D | HH AH | DH EH",
-            "It was a clear night." to "IH T | W AH Z | AH | K L IY R | N AY T", "Stay here this year." to "S T EY | HH IH R | DH IH S | Y IY R", "You and I have to go." to "Y AH | AH N | AY | HH AE F | T AH | G OW",
+            "It was a clear night." to "IH T | W AH Z | AH | K L IY R | N AY T", "Stay here this year." to "S T EY | HH IH R | DH IH S | Y IY R", "He was not conscious of it." to "HH IY | W AH Z | N AA T | K AA N CH AH S | AH V | IH T", "I want some more of it." to "AY | W AA N T | S AH | M AO R | AH V | IH T", "It came from me." to "IH T | K EY M | F R AH | M IY", "A lot of men said so." to "AH | L AA T | AH B | M EH N | S EH D | S OW", "I had lunch at home." to "AY | HH AE D | L AH N SH | AE T | HH OW M", "Harry is at home now." to "HH AE R IY | IH Z | AE T | HH OW M | N AW",
+            "Harry is at home now." to "HH EH R IY | IH Z | AE T | HH OW M | N AW", "Say something nice." to "S EY | S AH M TH IY NG | N AY S", "It is a good question." to "IH T | IH Z | AH | G UH D | K W EH S SH AH N", "You and I have to go." to "Y AH | AH N | AY | HH AE F | T AH | G OW",
         ).map { (t, s) -> blamed(t, s) }.filter { it.isNotEmpty() }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
         // They are accepted because somebody grew up with them, and not because everything is.

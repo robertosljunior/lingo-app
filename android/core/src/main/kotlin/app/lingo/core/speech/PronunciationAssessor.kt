@@ -19,8 +19,13 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
 /**
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
  * its posteriors, so this class is fully covered by JVM tests.
+ *
+ * @param forgiven the silences that say nothing about how well the sounds were made. The laboratory tries others (tools/lab/marks.py)
  */
-class PronunciationAssessor(private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null, homographs: Homographs? = null) {
+class PronunciationAssessor(
+    private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null, homographs: Homographs? = null,
+    private val forgiven: Set<Breaths.Stop> = setOf(Breaths.Stop.IDEA, Breaths.Stop.SEARCH),
+) {
     private val pronouncer = Pronouncer(lexicon, homographs)
 
     /** Written into every result, so that marks of different versions are never compared by accident. */
@@ -82,12 +87,19 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
         val careful = isChild
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
+        // Where two sounds of English meet, the one is as right as the other.
+        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> Meeting.twins(u.word, u.sounds, i - starts[wordOf[i]]) } }
+        fun doubled(i: Int) = i + 1 < seq.size && wordOf[i + 1] != wordOf[i] && Meeting.doubled(sounds[i].phone, sounds[i + 1].phone)
         val slips = seq.indices.map { i ->
             val u = units[wordOf[i]]
             val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
-            slip?.takeIf { it.certain || !careful }
+            slip?.takeIf { (it.certain || !careful) && it.habit.becomes !in twins[i] && !(it.habit.becomes == null && doubled(i)) }
         }
-        val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
+        val phoneScores = rows.mapIndexed { i, x ->
+            val mark = min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0)
+            val other = if (twins[i].isEmpty() && !doubled(i)) null else Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
+            if (other != null && slips[i] == null && (other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal))) max(mark, FINE) else mark
+        }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
         val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, spans, post) } }
         // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
@@ -98,8 +110,9 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             calibration.word.run(ScoringFeatures.word(idx.map { weighed[it] }, idx.map { ScoringFeatures.doubtOf(rows[it]) }, mean)).coerceIn(0.0, 10.0)
         }
         val timing = ScoringFeatures.timing(spans, seq, wordOf, post.frames, pitch)
-        // Pauses have a track of their own. One between two ideas is good English and costs nothing; one that breaks an idea shows in how fluent it
-        // was, and not in how well the sounds were made.
+        // Pauses have a track of their own. One between two ideas is good English and costs nothing; a word that did not come shows in how fluent it was,
+        // and not in how well the sounds were made. Somebody who speaks word by word is another matter: that goes together with how they make the
+        // sounds, and teachers hear it so.
         val silence = units.indices.map { silenceBefore(byWord[it], spans, post.frameMs) }
         val stops = Breaths.stops(text, units.map { it.token.start }, units.indices.filter { silence[it] >= PAUSE_MS })
         fun without(closed: Set<Int>): Pair<ScoringFeatures.Timing, FloatArray> {
@@ -108,7 +121,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             val t = ScoringFeatures.timing(joined, seq, wordOf, post.frames, pitch, quiet.size)
             return t to ScoringFeatures.sentence(judged.map { weighed[it] }, wordScores.filterIndexed { w, _ -> units[w].known }, path.perFrame(quiet), t)
         }
-        val (_, sounding) = without(stops.keys)
+        val (_, sounding) = without(stops.filterValues { it in forgiven }.keys)
         val (_, flowing) = without(stops.filterValues { it == Breaths.Stop.IDEA }.keys)
 
         val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
@@ -320,6 +333,9 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         private val thinking = setOf(Phone.AH, Phone.EH, Phone.ER, Phone.AA, Phone.AE)
         private val gliding = setOf(Phone.IY, Phone.IH, Phone.EY, Phone.AY, Phone.OY, Phone.EH)
         private const val VARIANT_COST = 0.4
+
+        /** What a sound gets, of the 2 that experts give, when it was heard as its twin, see [Meeting]. */
+        private const val FINE = 1.6
 
         /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). */
         private const val RULES = 2
