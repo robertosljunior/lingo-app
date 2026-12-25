@@ -325,6 +325,8 @@ object Prompts {
     fun clean(raw: String): Pair<String, Boolean> {
         val ended = raw.contains(END_MARK) || Regex("""\[\s*END\s*]?\s*$""", RegexOption.IGNORE_CASE).containsMatchIn(raw)
         val text = raw.replace(Regex("""\[\s*END\s*]?""", RegexOption.IGNORE_CASE), "")
+            // "[Caio looks at his calendar.]" was written once in twenty turns by the real model, and the voice would have read it aloud.
+            .replace(Regex("""\[[^\]\n]{1,120}]"""), "")
             .replace("**", "")
             // "*smiles*" is a stage direction, "*really*" in the middle of a sentence is emphasis.
             .replace(Regex("""(?<![\w,] )\*[^*\n]{1,60}\*|\*[^*\n]* [^*\n]{1,60}\*|\([^)\n]{1,60}\)"""), "")

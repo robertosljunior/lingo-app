@@ -27,6 +27,15 @@ import org.junit.Test
 import kotlin.random.Random
 
 class GroupTest {
+    /** What people do is not read aloud by their voice; a laugh is a laugh. */
+    @Test
+    fun nobodySaysWhatSomebodyDoes() {
+        val lines = GroupLines(listOf(People["grace"], People["sofia"]), "Caio", "I'm tired")
+        val said = lines.add("Grace: Which day can you leave, Caio? [Caio looks at his calendar, trying to find a slot.]\nSofia: [laughs] Take your time! [She smiles] We can wait.\n") + lines.rest()
+        assertEquals(listOf("Which day can you leave, Caio?", "Take your time!", "We can wait."), said.map { it.text })
+        assertTrue(said[1].laugh)
+    }
+
     private val book = TestData.groups
     private val invites = Regex("[?]|[{]name[}]|\\b([Tt]ell us|[Ss]ay)\\b")
     private val answers = listOf(
