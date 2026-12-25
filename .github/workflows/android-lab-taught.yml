@@ -1,6 +1,7 @@
 # Does the judge hear more once the mistakes that phoneticians marked teach it? Trials, then sound by sound, then the network with its limits. Everything
 # here may teach; the exam is android-lab-taught-exam.yml, and is held once. The rules stand in tools/lab/taught.py.
 # Two of the corpora are CC BY-NC 4.0: what comes out is not for sale, and says so in head.json.
+# The first round was 51862403795, with eight trials: nothing went on. This is the second, in which the network knows whose ruler it is asked for.
 name: Android lab · taught by marked mistakes
 
 on:
@@ -21,6 +22,7 @@ env:
   # Where everybody who may teach was heard (android-lab-marked.yml).
   HEARD: "51855353341"
   LAB: android/tools/lab
+  ROUND: "2"
 
 jobs:
   try:
@@ -28,7 +30,7 @@ jobs:
     timeout-minutes: 300
     strategy:
       fail-fast: false
-      matrix: { trial: ["teachers 7", "both", "both 7", "marked 7", "both even 7", "all even 7", "both even 7 wide", "all even 7 wide"] }
+      matrix: { trial: ["asked 7", "asked 7 wide", "asked 7 full", "asked 7 wide and voices", "asked 7 full and voices"] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

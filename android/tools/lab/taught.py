@@ -31,6 +31,15 @@ The rules, written before the first trial
   6. A difficulty passes when it went on, finds more among the Brazilians and the languages like ours taken together (interval above zero), and costs clearly
      more false alarms nowhere, no accent of natives with eight people or more excepted. Some twenty-five groups are looked at, and one of them would seem
      dearer by mere chance every other time: so the interval of each is widened for their number.
+
+The second round (ROUND=2), thought of after the first one was read (51862403795). Nothing passed there. With the marked mistakes the judge finds more of what
+phoneticians mark, 15 of 100 instead of 11, and less of what teachers mark: they forgive what phoneticians write down, and one network learns the middle of
+both. So
+  a. The network is told whose ruler it is asked for, -1 for the teachers and +1 for the phoneticians. What natives say is fine by either.
+  b. What decides are the marked and the voices, whose slips are those of Portuguese and Spanish; the prices are those of the marked, of natives, readers and
+     voices. The learners of the teachers are told apart: by the ruler of the phoneticians nobody has ever marked them.
+  c. Children keep the judge of today: no phonetician has marked one.
+  d. Rules 1, 3, 4, 5 and 6 stay as they are. The exam is still to be looked at for the first time.
 """
 from __future__ import annotations
 
@@ -52,8 +61,12 @@ import rights as R  # noqa: E402
 
 LAYER, FOLDS, SEEDS = 7, 5, 3
 EPOCHS = int(os.environ.get("EPOCHS", 40))
-I.PRICES = PRICES = (("teachers", 0.0), ("marked", 0.0), ("natives", I.RARE), ("readers", I.RARE), ("voices", I.RARE))
+ROUND = int(os.environ.get("ROUND", 1))
+PRICES = (("teachers", 0.0), ("marked", 0.0), ("natives", I.RARE), ("readers", I.RARE), ("voices", I.RARE))
 TRUTHS = ("teachers", "marked", "voices")
+if ROUND == 2:
+    PRICES, TRUTHS = PRICES[1:], TRUTHS[1:]
+I.PRICES = PRICES
 # name -> (who teaches, with the layer, each corpus counts the same, hidden units), the simplest first
 TRIALS = {
     "teachers 7": (("teachers",), True, False, 32),  # the recipe of P1-04, which the app has switched off: the control
@@ -65,7 +78,20 @@ TRIALS = {
     "both even 7 wide": (("teachers", "marked"), True, True, 96),
     "all even 7 wide": (("teachers", "marked", "readers", "natives"), True, True, 96),
 }
-MODES = ("one", "kin", "free")
+if ROUND == 2:  # whoever teaches is asked by a ruler of their own
+    ALL = ("teachers", "marked", "readers", "natives")
+    TRIALS = {"asked 7": (ALL, True, True, 32), "asked 7 wide": (ALL, True, True, 96), "asked 7 full": (ALL, "full", True, 128),
+              "asked 7 wide and voices": ((*ALL, "voices"), True, True, 96), "asked 7 full and voices": ((*ALL, "voices"), "full", True, 128)}
+MODES = ("one", "kin", "free")[ROUND - 1:]
+
+
+def ruler(d, teaching=None):
+    """Whose ruler each sound is asked by; natives, who are fine by both, teach now one and now the other."""
+    r = np.where(d.source == "teachers", -1.0, 1.0)
+    if teaching is not None:
+        both = np.isin(d.source, ("natives", "readers"))
+        r[both] = np.random.default_rng(teaching).choice((-1.0, 1.0), both.sum())
+    return r.astype(np.float32)
 
 
 # ---------------------------------------------------------------------------------- who stands where
@@ -171,15 +197,20 @@ def marks(h, trial, seed):
     """The mark of every sound: by the network that heard neither the person nor the sentence, or by the mean of all five where nobody taught."""
     who, layer, even, hidden = TRIALS[trial]
     d = h.d
-    Q = np.concatenate([d.signs, *(h.layer[0] if layer else [])], 1)
+    Q = np.concatenate([d.signs, *([d.inner([LAYER], False)] if layer == "full" else h.layer[0] if layer else []), *([ruler(d)[:, None]] if ROUND == 2 else [])], 1)
     nets, z = [], np.zeros(d.n, np.float32)
     for k in range(FOLDS):
         use = h.teaches(k, who)
+        if ROUND == 2:
+            Q[:, -1] = ruler(d, 10 * seed + k)
         nets.append(learn(Q, d.target, balance(h, use, even), d.who, use, hidden, 10 * seed + k))
+        if ROUND == 2:
+            Q[:, -1] = ruler(d)
         mine = np.flatnonzero(np.isin(d.source, who) & (h.turn == k))
         z[mine] = ask(nets[-1], Q[mine])
     rest = np.flatnonzero(~np.isin(d.source, who))
-    z[rest] = np.mean([ask(n, Q[rest]) for n in nets], 0)
+    if len(rest):
+        z[rest] = np.mean([ask(n, Q[rest]) for n in nets], 0)
     return z, nets
 
 
@@ -307,7 +338,7 @@ def try_(out, names, folders):
                 seeds[f"{name}, {mode}"].append(tell(d, fair(h, z, mode), h.judged))
             seeds[f"{name}, free, half the price"].append(tell(d, fair(h, z, "free", .5), h.judged))
         for k, v in seeds.items():
-            res[k] = {"numbers": (131 + (I.NARROW if TRIALS[name][1] else 0) + 2) * TRIALS[name][3], "seeds": v}
+            res[k] = {"numbers": (131 + (I.WIDTH if TRIALS[name][1] == "full" else I.NARROW if TRIALS[name][1] else 0) + ROUND + 1) * TRIALS[name][3], "seeds": v}
             print(f"{k:34s}", {q: round(float(np.mean([s[q] for s in v])), 2) for q in v[0]}, flush=True)
         print(f"{name}: {time.time() - t0:.0f} s", flush=True)
         json.dump(res, open(out, "w"), indent=1)
@@ -318,6 +349,7 @@ def board(out, files):
     for f in files:
         res.update(json.load(open(f)))
     keys = ["found, mean", "found, teachers", "found, marked", "found, voices", "found, by what it costs the listener", "false, teachers", "false, marked", "false, natives", "false, readers", "false, voices"]
+    keys = [k for k in keys if all(k in s for r in res.values() for s in r["seeds"])]
     print(f"{'':36s}" + "".join(f"{k.replace('found, by what it costs the listener', 'by cost')[-16:]:>18s}" for k in keys))
     for name, r in sorted(res.items(), key=lambda t: -np.mean([s["found, mean"] for s in t[1]["seeds"]])):
         print(f"{name:36s}" + "".join(f"{np.mean([s[k] for s in r['seeds']]):18.2f}" for k in keys))
@@ -406,7 +438,9 @@ def teach(out, trial, chosen, folders):
                     self.register_buffer(f"{k}{j}", torch.from_numpy(np.asarray(n[k], np.float32)))
 
         def forward(self, inner, signs, phone):
-            q = torch.cat([signs, (inner - self.mid) @ self.way], 1) if layer else signs + 0 * inner[:, :1]
+            q = torch.cat([signs, inner if layer == "full" else (inner - self.mid) @ self.way], 1) if layer else signs + 0 * inner[:, :1]
+            if ROUND == 2:  # everybody in the app is asked by the ruler of the phoneticians
+                q = torch.cat([q, torch.ones_like(q[:, :1])], 1)
             each_ = []
             for j, n in enumerate(nets):
                 g = lambda k: getattr(self, f"{k}{j}")  # noqa: B023, E731
@@ -420,12 +454,13 @@ def teach(out, trial, chosen, folders):
     torch.onnx.export(Marks().eval(), f, path, input_names=["inner", "signs", "phone"], output_names=["mark"], dynamic_axes={n: {0: "n"} for n in ("inner", "signs", "phone", "mark")}, opset_version=17, dynamo=False)
     assert not any(t.data_location == onnx.TensorProto.EXTERNAL for t in onnx.load(path).graph.initializer)
     number = lambda v: None if not np.isfinite(v) else round(float(v), 4)  # noqa: E731
-    rule = {"version": 2, "trial": trial, "layers": [LAYER], "families": {f: {age: {"mark": number(lim[f, y][0]), "habit": number(lim[f, y][1])} for age, y in (("adult", False), ("child", True))} for f in d.families},
+    rule = {"version": 2, "round": ROUND, "trial": trial, "layers": [LAYER], "families": {f: {age: {"mark": number(lim[f, y][0]), "habit": number(lim[f, y][1])} for age, y in (("adult", False), ("child", True))} for f in d.families},
             "goes on": json.load(open(chosen))["goes on"], "not for sale": R.not_for_sale(R.permitted(folders, clean=True)[0])}
     json.dump(rule, open(os.path.join(out, "head.json"), "w"), indent=1)
-    i = np.random.default_rng(1).choice(np.flatnonzero(~np.isin(d.source, TRIALS[name][0])), 3000)
+    rest = np.flatnonzero(~np.isin(d.source, TRIALS[name][0]))  # those whom all the networks have marked
+    i = np.random.default_rng(1).choice(rest if len(rest) else d.n, 3000)
     y = ort.InferenceSession(path, providers=["CPUExecutionProvider"]).run(None, {"inner": X[i], "signs": d.signs[i], "phone": d.phone[i].astype(np.int64)})[0]
-    print("exported", os.path.getsize(path), "bytes, largest difference", float(np.abs(y - z[i]).max()))
+    print("exported", os.path.getsize(path), "bytes" + (f", largest difference {float(np.abs(y - z[i]).max())}" if len(rest) else ""))
     print(json.dumps(rule))
 
 
@@ -443,6 +478,8 @@ def exam(out, folder, folders):
             v = rule["families"].get(f, {}).get(age)
             lim[f, y] = (-np.inf, 0.0) if v is None else (-np.inf if v["mark"] is None else v["mark"], np.inf if v["habit"] is None else v["habit"])
     new = told(d, z, lim)
+    if rule.get("round") == 2:
+        new = np.where(d.child, d.today, new)
     # Who is who: the archive by country and language, the readers by accent.
     about = {}
     for f in folders:
@@ -453,14 +490,14 @@ def exam(out, folder, folders):
     ours = np.isin(who, ("Brazil", "languages like ours"))
     res = {"trial": rule["trial"], "families": {}, "groups": {}}
     for f in d.families:
-        r = lead_of(d, f, [new.astype(float)] * SEEDS, base, everybody, ("teachers", "voices"))
+        r = lead_of(d, f, [new.astype(float)] * SEEDS, base, everybody, [s for s in TRUTHS if s != "marked"])
         m = ours & (d.family == f) & d.wrong
         n = int(m.sum())
         point, w = I.lead(d, new.astype(float), base, m)
         r["ours"] = {"wrong": n, "today": round(100 * float(base[m].mean()), 1) if n else None, "new": round(100 * float(new[m].mean()), 1) if n else None, "points": None if not n else [round(point, 1), *I.quant(w)]}
         b = (who == "Brazil") & (d.family == f) & d.wrong
         r["Brazil"] = {"wrong": int(b.sum()), "today": int(base[b].sum()), "new": int(new[b].sum())}
-        big = [g for g in sorted(set(who)) if len(set(d.who[who == g])) >= 8]
+        big = [g for g in sorted(set(who)) if len(set(d.who[who == g])) >= 8 and (ROUND == 1 or not g.startswith("teachers"))]
         dear = dearer(d, f, [new.astype(float)], base, everybody, big, who, .025 / len(big))
         went = f in rule["goes on"]
         r["why not"] = "did not go on" if not went else "fewer than 20 mistakes of ours" if n < 20 else "the interval holds zero" if I.quant(w)[0] <= 0 else f"clearly more false alarms among {dear}" if dear else ""

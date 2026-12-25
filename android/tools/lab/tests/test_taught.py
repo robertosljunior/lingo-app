@@ -145,6 +145,40 @@ class Taught(unittest.TestCase):
         self.assertEqual([], r["passes"])
         self.assertEqual([], self.each["goes on"])
 
+    def test_the_second_round_asks_each_by_their_own_ruler(self):
+        """Children are judged as today, the learners of the teachers have no say, and all the rest of the way is the same."""
+        import importlib
+        os.environ["ROUND"] = "2"
+        try:
+            importlib.reload(T)
+            self.assertEqual(("marked", "voices"), T.TRUTHS)
+            h = T.Heard(self.everybody(1.0, "again"))
+            r, teaching = T.ruler(h.d), T.ruler(h.d, 1)
+            self.assertEqual({-1.0}, set(r[h.d.source == "teachers"]))
+            self.assertEqual({1.0}, set(r[h.d.source != "teachers"]))
+            self.assertEqual({-1.0, 1.0}, set(teaching[h.d.source == "readers"]), "natives are fine by both")
+            self.assertEqual({1.0}, set(teaching[h.d.source == "marked"]))
+            for trial in ("asked 7", "asked 7 full"):
+                z, _ = T.marks(h, trial, 0)
+                new, today = T.tell(h.d, T.fair(h, z, "kin"), h.judged), T.tell(h.d, h.d.today, h.judged)
+                self.assertGreater(new["found, marked"], today["found, marked"] + 30, trial)
+                self.assertNotIn("false, teachers", new)
+            fold, at = h.d.folders, lambda name: os.path.join(self.dir.name, name)
+            with open(at("all.json"), "w") as f:
+                json.dump({"goes on": list(h.d.families)}, f)
+            T.teach(at("head"), "asked 7 full, kin", at("all.json"), fold)
+            rng, home = np.random.default_rng(8), at("exam")
+            T.exam(at("exam.json"), at("head"), [folder(home, "archive", "archive", [f"portuguese{n}" for n in range(20)], rng, 1.0, "all"), folder(home, "home", "at home", [f"english{n}" for n in range(12)], rng, 1.0, "all"),
+                                                 folder(home, "learners", "learner", [f"9{n:03d}" for n in range(12)], rng, 1.0, "test")])
+            with open(at("exam.json")) as f:
+                r = json.load(f)
+            self.assertEqual(["snd.ih_iy", "snd.sk", "snd.th"], sorted(r["passes"]))
+            today, new, *_ = r["groups"]["teachers, children"]["found %"]
+            self.assertEqual(today, new, "no phonetician has marked a child")
+        finally:
+            del os.environ["ROUND"]
+            importlib.reload(T)
+
     def test_a_lower_price_finds_less_and_costs_less(self):
         h = T.Heard(self.everybody(.5))
         z, _ = T.marks(h, "both 7", 0)
