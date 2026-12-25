@@ -3,6 +3,7 @@ package app.lingo.speak.talk
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Join
 import app.lingo.core.talk.Cue
+import app.lingo.core.voice.Chunk
 import app.lingo.speak.kit
 import java.util.Collections
 import kotlinx.coroutines.Dispatchers
@@ -55,14 +56,14 @@ class StageTest {
 
     @Test
     fun whileSeveralPeopleTalkAtOnce() = interrupted(
-        { who, _, _, _ -> if (who === tom) awaitCancellation() },
+        { cue, _, _, _ -> if (cue.who === tom) awaitCancellation() },
         listOf(Cue(mei, "Well, I think"), Cue(tom, "No, wait!", Join.OVER), Cue(mei, "Let me finish.", Join.OVER), Cue(null, "", sound = "pop"), Cue(tom, "Sorry.", Join.WITH)), endless = true,
     )
 
     /** A voice that does not listen to anybody and gives its pieces away until one is refused. */
     @Test
     fun whileAStubbornVoiceGoesOn() = interrupted(
-        { _, _, _, part -> withContext(Dispatchers.IO) { while (part(FloatArray(240), 24_000)) Thread.sleep(5) } }, listOf(Cue(mei, "I could go on for ever.")),
+        { _, _, _, part -> withContext(Dispatchers.IO) { while (part(Chunk(FloatArray(240), 24_000))) Thread.sleep(5) } }, listOf(Cue(mei, "I could go on for ever.")),
     )
 
     /** Undisturbed, everybody is heard, one after the other. The pretended loudspeaker takes one piece of each turn, so nobody speaks twice in a row here. */
@@ -71,9 +72,9 @@ class StageTest {
         val made = Collections.synchronizedList(ArrayList<String>())
         val lines = Collections.synchronizedList(ArrayList<String>())
         withTimeout(20_000) {
-            stage { who, text, _, part ->
-                made += "${who.name}: $text"
-                part(FloatArray(2400) { 0.1f }, 24_000)
+            stage { cue, _, _, part ->
+                made += "${cue.who!!.name}: ${cue.text}"
+                part(Chunk(FloatArray(2400) { 0.1f }, 24_000))
             }.perform(flowOf(Cue(mei, "Hello, Tom."), Cue(tom, "Fine, thanks."), Cue(mei, "Good to hear.")), 1f, { cut }) { lines += it.text }
         }
         assertEquals(listOf("Mei: Hello, Tom.", "Tom: Fine, thanks.", "Mei: Good to hear."), made.toList())

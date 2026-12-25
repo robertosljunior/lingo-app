@@ -1,0 +1,97 @@
+id	set	kind	text
+comma-01d	dev	comma	Well, that was the best film of my life.
+comma-02d	dev	comma	I waited for your call all day, you know?
+comma-03d	dev	comma	So we have a place, a cake that people can eat, and a story.
+comma-04d	dev	comma	We have a short meeting every Monday, and cake every Friday.
+comma-05d	dev	comma	To be fair, we changed the design three times.
+comma-06d	dev	comma	I think I know, but I'm not sure.
+comma-07d	dev	comma	Then we find a hotel, or we go home and try tomorrow.
+comma-08d	dev	comma	In the city, I can get soup at three in the morning.
+comma-09d	dev	comma	Technical support, how can I help you today?
+comma-10d	dev	comma	Oh, what do you have in that box?
+long-01d	dev	long	I've worked in sales for six years, and last year I trained two new people. Is that the kind of experience that you need?
+long-02d	dev	long	Welcome to the show! So, what will the world look like in a hundred years?
+long-03d	dev	long	Please unplug it, count to ten and plug it back in. Tell me what happens.
+long-04d	dev	long	It's a perfect night for a story. Tell me about something funny that happened to you.
+long-05d	dev	long	Your child is a lovely student. What does he say about school at home?
+long-06d	dev	long	To tell the truth, I want to leave my job because I've stopped learning. What would I learn here?
+question-01d	dev	question	What's the smallest first step you could take this week?
+question-02d	dev	question	What's the biggest thing that could go wrong?
+question-03d	dev	question	Is there anything inside that you need today?
+question-04d	dev	question	Would you like a bag for that?
+question-05d	dev	question	What are you going to do with all that gold?
+question-06d	dev	question	Is there anything you're afraid of?
+question-07d	dev	question	What's the reason for the delay?
+question-08d	dev	question	Who's the best player in the world right now?
+question-09d	dev	question	Did you talk to anybody who saw it?
+question-10d	dev	question	Would you like to write a card to go with it?
+short-01d	dev	short	Sugar!
+short-02d	dev	short	That was one time!
+short-03d	dev	short	With pineapple!
+short-04d	dev	short	Oh dear.
+short-05d	dev	short	Because they care!
+short-06d	dev	short	All cows look the same!
+short-07d	dev	short	You have two feet.
+short-08d	dev	short	How many do we need?
+three-01d	dev	three	Good morning, doctor. I read about it on the internet, and I think I have something very rare. What do you think it is?
+three-02d	dev	three	I'll take it! But it costs more than I wanted to pay. Can you do anything about the price?
+three-03d	dev	three	Okay, I'm doing it. Nothing is happening. How long do I have to wait?
+three-04d	dev	three	Hello, small human. I'm very hungry. What do you have today?
+two-01d	dev	two	You explain it very well! And what should I eat at the market?
+two-02d	dev	two	Welcome to Dinosaur Park! What's your favourite dinosaur?
+two-03d	dev	two	Okay, I'm so excited. Beach, mountains or a big city?
+two-04d	dev	two	Hmm. Tell me more about the first one.
+two-05d	dev	two	Three hours is nothing. I once waited eleven.
+two-06d	dev	two	Thank you! What should I buy to remember this day?
+two-07d	dev	two	If you get hungry, there's a great bakery on that corner. What kind of food do you like?
+two-08d	dev	two	I said them, and now I'm flying! How do I come down?
+two-09d	dev	two	Take one spoon in the morning and one at night. Can you repeat that for me?
+two-10d	dev	two	Here's my argument. In a small town, people know your name.
+comma-01k	kept	comma	If you could go anywhere in the world tomorrow, where would you go?
+comma-02k	kept	comma	A pet needs food, water, and somebody to clean up after it.
+comma-03k	kept	comma	I see white walls, a lot of light, very modern.
+comma-04k	kept	comma	And, more importantly, what you did about it.
+comma-05k	kept	comma	I want it to be warm, with old pictures and a big clock.
+comma-06k	kept	comma	If you could be a sea animal, which one would you be?
+comma-07k	kept	comma	Yes, I need a name, not a department.
+comma-08k	kept	comma	Who has this problem, and how do they solve it today?
+comma-09k	kept	comma	If you could have any animal in the world, what would it be?
+comma-10k	kept	comma	What will I see on the way, so I know that I'm right?
+long-01k	kept	long	It takes three days by air or three weeks by sea. Which one do you want?
+long-02k	kept	long	Can you tell me about a difficult situation at work and how you handled it?
+long-03k	kept	long	I can ask the kitchen to make it right away, or bring you something else. What would you prefer?
+long-04k	kept	long	And how do I send it to my friend Margaret? Do I need a stamp?
+long-05k	kept	long	I'm afraid we've run out of small cars. Would you be happy with a bigger one?
+long-06k	kept	long	My boss gave my project to somebody else, and nobody told me why. What would you do?
+question-01k	kept	question	What would you like for your own birthday?
+question-02k	kept	question	Where is it going to be?
+question-03k	kept	question	And what time do you need to be there?
+question-04k	kept	question	What have you tried so far?
+question-05k	kept	question	Any injuries or pain I should know about?
+question-06k	kept	question	Have you been to this country before?
+question-07k	kept	question	Is there any risk we should know about?
+question-08k	kept	question	What do people here do on Sundays?
+question-09k	kept	question	Have you got anything special coming up?
+question-10k	kept	question	What if I can't give you an answer today?
+short-01k	kept	short	So, what's for dessert?
+short-02k	kept	short	Like a hospital!
+short-03k	kept	short	Me too!
+short-04k	kept	short	Do you have any allergies?
+short-05k	kept	short	Not like a hospital!
+short-06k	kept	short	We live in a flat.
+short-07k	kept	short	When should we meet again?
+short-08k	kept	short	We are not lost.
+three-01k	kept	three	Thanks for meeting me. I've had a horrible week. Can I tell you about it?
+three-02k	kept	three	You're here! Come in! That's your room, and that's the bathroom.
+three-03k	kept	three	Thank you, teacher! Tomorrow I'll bring you a cake. I promise that it won't be a frog.
+three-04k	kept	three	Hmm. If you take two, I can do something. What do you say?
+two-01k	kept	two	Okay, let's talk about money. The beach is more expensive.
+two-02k	kept	two	You have my attention. In one sentence, what's the idea?
+two-03k	kept	two	I can't believe it's been a year! How have you been?
+two-04k	kept	two	That settles it. I can't believe we agree.
+two-05k	kept	two	That's not true! I ate a pea once.
+two-06k	kept	two	Welcome to the party! Do you have something like this in Brazil?
+two-07k	kept	two	And I look at my phone in bed until two in the morning. Is that bad for me too?
+two-08k	kept	two	I don't want vegetables! What else do you have?
+two-09k	kept	two	Quiet, quiet, it's starting! Who has the crisps?
+two-10k	kept	two	Interesting! What did you use to make it?

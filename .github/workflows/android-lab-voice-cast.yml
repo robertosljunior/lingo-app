@@ -1,0 +1,58 @@
+# Who of the app gets which voice of Phonon, and how each voice keeps the pace of a conversation. See tools/lab/voice_cast.py.
+name: Android lab · voice cast
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/voice_cast.py", ".github/workflows/android-lab-voice-cast.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voice-cast-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { part: [boys] } # and 0 to 7 for everybody: done on 24/12/2026, run 51670126754
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
+          mkdir -p model/onnx model/voices scores
+          python android/tools/lab/voice_cast.py say model ${{ matrix.part }} 8 said
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          python android/tools/lab/voice_audit.py score said sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 scores/${{ matrix.part }}.json
+          python android/tools/lab/voice_cast.py table scores
+      - uses: actions/upload-artifact@v4
+        with: { name: "scores-${{ matrix.part }}", path: scores, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "said-${{ matrix.part }}", path: said, retention-days: 60 }
+
+  table:
+    needs: say
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "scores-*", path: scores, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python android/tools/lab/voice_cast.py table scores | tee voice-cast.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-cast, path: "*.txt" }

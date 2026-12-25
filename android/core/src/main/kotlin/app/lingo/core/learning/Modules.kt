@@ -5,10 +5,15 @@ import app.lingo.core.content.Decency
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Habits
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.LinkKind
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Sound
+import app.lingo.core.speech.Stress
+import app.lingo.core.speech.StressPlace
+import app.lingo.core.speech.StressReading
+import app.lingo.core.speech.StressTip
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
@@ -92,7 +97,7 @@ data class LearningModule(
  * same lesson. There is no fixed recipe: some lessons start with a question, some with the ear, some
  * with a mistake of the learner, and [LessonFlow] changes the plan while it runs.
  */
-class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPairs, private val lexicon: Lexicon, private val random: Random = Random.Default) {
+class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPairs, private val lexicon: Lexicon, private val random: Random = Random.Default, /** Finds the strong syllable of words; without it a lesson about them is about longer words of any kind. */ private val stress: Stress? = null) {
     private val speech = ConnectedSpeech(lexicon)
 
     /** How each word of the bank sounds, looked up once: choosing sentences by where a sound is asks for thousands. */
@@ -136,7 +141,10 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
     private fun fixes(r: Request) = r.examples.filter { it.better != null && ' ' in it.said }.distinctBy { it.better }
 
     private fun steps(r: Request, shape: Shape): List<Step> {
-        val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { fits(r.skill, it) })
+        // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "guiTAR".
+        val place = if (r.skill.id == STRESS && stress != null) taught.keys.random(random) else null
+        fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else noticed(text, r.skill)
+        val pool = ArrayDeque(bank.pick(12, r.level, r.isChild, r.seenSentences, random) { s -> if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else fits(r.skill, s) })
         val fixes = ArrayDeque(fixes(r).take(3))
         // The learner's own sentences, with the word that slipped: where a sound went wrong is where it is worth having.
         val mine = ArrayDeque(if (r.skill.area == SkillArea.SOUNDS) r.examples.filter { e -> e.sentence != null && e.sentence.count { it == ' ' } in 2..12 && Decency.fits(e.sentence, r.isChild) }.distinctBy { it.sentence!!.lowercase() }.take(2) else emptyList())
@@ -149,7 +157,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         val target = r.skill.phones
         fun take(where: (BankSentence) -> Boolean = { true }): BankSentence? = pool.firstOrNull(where)?.also { pool.remove(it) }
         fun say(s: BankSentence, kind: StepKind = StepKind.SAY_SENTENCE) =
-            Step(kind, s.english, translation = s.portuguese, focus = target, words = noticed(s.english, r.skill), sentenceId = s.id).also { last = s }
+            Step(kind, s.english, translation = s.portuguese, focus = target, words = noticed(s.english), sentenceId = s.id).also { last = s }
 
         fun sentence(): Step? = take()?.let { say(it) } ?: r.skill.examples.filter { ' ' in it }.randomOrNull(random)?.let { Step(StepKind.SAY_SENTENCE, it) }
 
@@ -157,7 +165,7 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             val step: Step? = when (b) {
                 Beat.LEARN -> {
                     val real = pool.firstOrNull()?.english ?: r.skill.examples.firstOrNull() ?: r.skill.howTo
-                    Step(StepKind.LEARN, real, hint = r.skill.howTo, words = noticed(real, r.skill), chips = if (target.isEmpty()) emptyList() else r.skill.examples)
+                    Step(StepKind.LEARN, real, hint = place?.let(taught::getValue) ?: r.skill.howTo, words = noticed(real), chips = if (target.isEmpty()) emptyList() else r.skill.examples)
                 }
                 Beat.PICK -> pairPool.removeFirstOrNull()?.let { p ->
                     val frame = frames.random(random)
@@ -195,6 +203,20 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
 
     private fun carrying(text: String, skill: Skill): List<String> =
         SentenceBank.WORD.findAll(text.lowercase()).map { it.value }.distinct().filter { w -> w.length >= 3 && w !in tooSmall && skill.places(w, sounds(w)).isNotEmpty() }.toList()
+
+    /** Words of a sentence whose force falls in the same [place], told from their sounds alone: thousands of sentences are asked. */
+    private fun alike(text: String, place: StressPlace): List<String> = SentenceBank.WORD.findAll(text.lowercase()).map { it.value }.distinct().filter { w -> w.length >= 5 && w !in linking && !Habits.isLittle(w) && placeOf(w) == place }.toList()
+
+    private fun placeOf(w: String): StressPlace? {
+        val v = sounds(w).filter { it.phone.isVowel }.map { it.stress }
+        if (v.size < 2 || v.count { it == 1 } != 1) return null
+        // "TAble" is what most words of two syllables do: nobody needs a lesson for it. "ComPUter" is worth one.
+        return StressPlace.of(v.size - 1 - v.indexOf(1)).takeIf { it != StressPlace.SECOND_LAST || v.size > 2 }
+    }
+
+    /** Whether the whole story of a word can be told: "record" moves with its meaning, and of some words nobody is sure. */
+    private fun known(w: String, place: StressPlace): Boolean = explained.getOrPut(w) { stress != null && (stress.of(w) as? StressReading.Known)?.let { it.stress.place == place && StressTip.of(it.stress) != null } == true }
+    private val explained = ConcurrentHashMap<String, Boolean>()
 
     /** Which real sentences train a skill. */
     private fun fits(skill: Skill, s: BankSentence): Boolean {
@@ -255,6 +277,15 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
             ),
         )
 
+        /** Where the force falls in the words of a lesson, and what the learner is told about it. */
+        private val taught = mapOf(
+            StressPlace.LAST to "Nas palavras de hoje a força fica para o fim. A última sílaba sai mais alta e mais longa.",
+            StressPlace.SECOND_LAST to "Nas palavras de hoje a força cai na penúltima sílaba. Ela sai mais alta e mais longa, e as outras passam depressa.",
+            StressPlace.THIRD_LAST to "Nas palavras de hoje a força vem cedo, na antepenúltima sílaba. Depois dela tudo sai curto e fraco.",
+        )
+        /** In every other sentence, and hardly ever strong in it: no words to learn the strong syllable from. */
+        private val linking = setOf("about", "above", "across", "after", "again", "against", "along", "already", "although", "among", "another", "around", "because", "before", "behind", "below", "between", "during", "however", "myself", "himself", "herself", "itself", "yourself", "ourselves", "themselves", "until", "without", "within", "together", "whatever", "everything", "everybody", "everyone", "whoever", "wherever", "whenever")
+        private const val STRESS = "mel.stress"
         private const val LINK = "mel.link"
         private val linkShapes = listOf(
             Shape("ligar", Beat.LEARN, Beat.LINKED, Beat.LINKED, Beat.SHADOW, Beat.LINKED, Beat.RECALL, Beat.ANSWER),

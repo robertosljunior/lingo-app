@@ -1,0 +1,59 @@
+# Other recordings for Pocket, for the people who have no new voice: Ireland, Scotland, India (V05-33). See tools/lab/pocket_refs.py.
+name: Android lab · pocket recordings
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/pocket_refs.py", ".github/workflows/android-lab-pocket-refs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-pocket-refs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+
+jobs:
+  person:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { who: aoife, pack: en_GB-jenny_dioco-medium }
+          - { who: isla, pack: en_GB-alba-medium }
+          - { who: arjun, pack: en_US-arctic-medium }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Say the frozen lines
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnx soundfile scipy numpy
+          mkdir -p packs
+          for v in sherpa-onnx-pocket-tts-int8-2026-01-26 vits-piper-${{ matrix.pack }}-int8; do curl -fsSL --retry 5 "$TTS/$v.tar.bz2" | tar -xj -C packs; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python android/tools/lab/pocket_refs.py say ${{ matrix.who }} packs british.txt american.txt said
+      - name: Score them
+        run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p scores
+          python android/tools/lab/voice_audit.py score said sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "scores/${{ matrix.who }}.json"
+          pip install -q speechbrain==1.0.3 "huggingface_hub<1"
+          python android/tools/lab/pocket_refs.py who said "scores/${{ matrix.who }}.json" 2>&1 | grep -v -i warn
+          python android/tools/lab/pocket_refs.py table scores | tee table.txt
+          { echo '```'; cat table.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: "scores-${{ matrix.who }}", path: scores, retention-days: 60 }
+      # Voices made here from public recordings, to be listened to.
+      - uses: actions/upload-artifact@v4
+        with: { name: "said-${{ matrix.who }}", path: said, retention-days: 60 }

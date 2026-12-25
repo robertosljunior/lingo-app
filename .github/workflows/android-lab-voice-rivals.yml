@@ -1,0 +1,107 @@
+# Other voices next to the ones of the app: the same frozen lines, the same scores, and how fast they are (V05-07).
+# See tools/lab/voice_rivals.py. Everything is made here from public models; the clips are kept so that people can listen.
+name: Android lab · voice rivals
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/voice_rivals.py", "android/tools/lab/phonon.py", ".github/workflows/android-lab-voice-rivals.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voice-rivals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VOC: https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+  # Words a minute of the voices as the app uses them, from the audit (android-lab-voice-audit.yml).
+  PACE: '{"mei": 259, "olivia": 265, "tom": 259, "zoe": 258, "dorothy": 225}'
+
+jobs:
+  say:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { engine: [now, calm, phonon, phonon calm, phonon whole, pocket now, pocket repaired, kokoro, supertonic, zipvoice] }
+    steps: &both
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The models of this engine
+        env: { ENGINE: "${{ matrix.engine }}" }
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy espeakng-loader phonemizer-fork
+          mkdir -p models/refs
+          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+          case "$ENGINE" in
+            now|calm) for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_US-libritts_r; do take vits-piper-$v-medium-int8; done ;;
+            pocket*) take sherpa-onnx-pocket-tts-int8-2026-01-26 ;;
+            kokoro) take kokoro-multi-lang-v1_0 ;;
+            supertonic) take sherpa-onnx-supertonic-3-tts-int8-2026-05-11 ;;
+            zipvoice) take sherpa-onnx-zipvoice-distill-int8-zh-en-emilia; curl -fsSL --retry 5 -o models/vocos_24khz.onnx "$VOC/vocos_24khz.onnx" ;;
+          esac
+          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+      - name: Say the frozen lines and score them
+        if: github.job == 'say'
+        env: { ENGINE: "${{ matrix.engine }}" }
+        run: |
+          python android/tools/lab/voice_rivals.py say "$ENGINE" models british.txt american.txt said
+          find models -name '*.onnx*' | xargs sha256sum | tee said/models.txt
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p scores
+          python android/tools/lab/voice_audit.py score said sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "scores/$ENGINE.json"
+          python android/tools/lab/voice_rivals.py table scores
+      # An ARM server, not a phone: it runs the same instructions as one, on faster cores. It tells which engine is worth trying on a phone.
+      - name: How fast on ARM
+        if: github.job == 'arm'
+        env: { ENGINE: "${{ matrix.engine }}" }
+        run: |
+          lscpu | grep -E "Model name|Flags" | cut -c1-300
+          for n in 1 2 4; do python android/tools/lab/voice_rivals.py speed "$ENGINE" models british.txt american.txt $n | tee -a "speed-$ENGINE.txt"; done
+      - uses: actions/upload-artifact@v4
+        if: github.job == 'say'
+        with: { name: "scores-${{ matrix.engine }}", path: scores, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        if: github.job == 'say'
+        with: { name: "said-${{ matrix.engine }}", path: said, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        if: github.job == 'arm'
+        with: { name: "speed-${{ matrix.engine }}", path: "speed-*.txt", retention-days: 60 }
+
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { engine: [now, phonon, phonon whole, pocket now, pocket repaired, kokoro, supertonic, zipvoice] }
+    steps: *both
+
+  table:
+    needs: [say, arm]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "scores-*", path: scores, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "speed-*", path: speeds, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python android/tools/lab/voice_rivals.py table scores | tee voice-rivals.txt
+          echo "SPEED ON AN ARM SERVER" | tee -a voice-rivals.txt
+          cat speeds/*.txt | tee -a voice-rivals.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-rivals, path: voice-rivals.txt }

@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -37,6 +38,8 @@ import app.lingo.speak.Kit
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
@@ -74,6 +77,7 @@ fun Shell() {
     val entry by nav.currentBackStackEntryAsState()
     val here = entry?.destination
     LaunchedEffect(here) { here?.route?.let { BlackBox.note("tela: ${it.substringAfterLast('.').substringBefore('/').substringBefore('?')}") } }
+    KeepAwake(nav)
     val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
     Scaffold(
         containerColor = L.c.bg,
@@ -119,6 +123,20 @@ fun NavHostController.go(route: Any) {
 
 /** What a finger closes: two quick taps do not take the screen below away too. */
 fun NavHostController.back(): Boolean = !settled || popBackStack()
+
+/**
+ * A screen that comes back before the one above it was ever drawn is not told that the change has ended. It would stay half awake, and
+ * [go] would open nothing from it any more.
+ */
+@Composable
+fun KeepAwake(nav: NavHostController) = LaunchedEffect(nav) {
+    nav.currentBackStackEntryFlow.collectLatest {
+        delay(LONGER_THAN_A_CHANGE)
+        if (!nav.settled) nav.navigatorProvider.getNavigator(ComposeNavigator::class.java).onTransitionComplete(it)
+    }
+}
+
+private const val LONGER_THAN_A_CHANGE = 1500L
 
 private val NavHostController.settled: Boolean get() = currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false
 

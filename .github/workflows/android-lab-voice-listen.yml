@@ -1,0 +1,39 @@
+# Pairs of clips for people who listen without knowing which is which. See tools/lab/voice_listen.py.
+name: Android lab · voice listening
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/voice_listen.py", ".github/workflows/android-lab-voice-listen.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+
+jobs:
+  pairs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get install -y -q ffmpeg sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy numpy
+          mkdir -p models/refs
+          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+          for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-alba en_GB-jenny_dioco en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done
+          take sherpa-onnx-pocket-tts-int8-2026-01-26
+          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python -c "import sys; sys.path.insert(0, 'android/tools/lab'); import phonon; phonon.fetch('models/phonon')"
+          python android/tools/lab/voice_listen.py models british.txt american.txt pairs
+          ls -la pairs | head -20
+      - uses: actions/upload-artifact@v4
+        with: { name: listening-pairs, path: pairs, retention-days: 60 }

@@ -4,6 +4,7 @@ import app.lingo.core.learning.Listening
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.talk.Cue
+import app.lingo.core.voice.Line
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study.Companion.notes
 import app.lingo.speak.talk.CallPhase
@@ -64,7 +65,7 @@ class ThirdReviewedTest {
         // A quarter of a second: no slow phone is needed.
         World.slowly["Good morning"] = 250
         val olivia = People["olivia"]
-        val stage = Stage(listOf(olivia), { who, text, _, part -> kit.engines.speak(who, text, part) }, kit.sounds, kit.ambience)
+        val stage = Stage(listOf(olivia), { cue, _, pace, onChunk -> kit.engines.say(Line(cue.who!!.id, cue.text, pace = pace), onChunk) }, kit.sounds, kit.ambience)
         var cut = false
         val play = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { stage.perform(flowOf(Cue(olivia, "Good morning and welcome.")), 1f, { cut }) { } }
         while (World.making.isEmpty()) Thread.sleep(5)
@@ -78,7 +79,7 @@ class ThirdReviewedTest {
     fun controlTheStageIsFreeAfterACutWhileTheVoiceIsHeard() = runBlocking {
         World.enter()
         val olivia = People["olivia"]
-        val stage = Stage(listOf(olivia), { who, text, _, part -> kit.engines.speak(who, text, part) }, kit.sounds, kit.ambience)
+        val stage = Stage(listOf(olivia), { cue, _, pace, onChunk -> kit.engines.say(Line(cue.who!!.id, cue.text, pace = pace), onChunk) }, kit.sounds, kit.ambience)
         var cut = false
         var heard = false
         val play = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { stage.perform(flowOf(Cue(olivia, "Good morning and welcome.")), 1f, { cut }) { heard = true } }

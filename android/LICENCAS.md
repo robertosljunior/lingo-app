@@ -16,6 +16,8 @@
 | Voz da Isla | Piper en_GB alba (Universidade de Edimburgo) | CC BY 4.0 |
 | Voz do Arjun | Piper en_US arctic, só o falante `ksp` do CMU ARCTIC | livre, com o aviso da CMU (em `assets/licences/cmu-arctic.txt`) |
 | Conversa livre | Google Gemma 4 E2B, LiteRT-LM | Apache-2.0 |
+| Vozes novas, em teste (opcional) | Gradium Phonon 31M e as vozes que vêm com ele, convertidos por onnx-community | Apache-2.0 |
+| Voz Qwen, em teste (opcional) | Alibaba Qwen3-TTS 0.6B Base, convertido para ONNX por YofarDev | Apache-2.0 |
 
 ## Dentro do APK
 
@@ -48,8 +50,11 @@ O app mostra estes créditos e os textos completos das licenças em Opções, �
 
 Todas as pessoas são fictícias. Os retratos foram criados a partir de texto com Z-Image-Turbo
 (Apache-2.0); nenhuma foto de gente real foi usada. Os movimentos vieram do LivePortrait (MIT) e do
-RAFT (BSD), que rodaram uma única vez, no laboratório. O detector usado foi o YuNet (MIT), e não o
+RAFT (BSD), que rodaram uma única vez, no laboratório. Na 0.5 o BiRefNet lite (MIT) recortou cada pessoa e o LaMa
+(Apache-2.0) completou a parede atrás dela. O detector usado foi o YuNet (MIT), e não o
 InsightFace, cujos modelos são só para pesquisa.
 
-As vozes já vêm prontas dos projetos acima: nenhuma foi treinada aqui, e nenhuma imita alguém conhecido. As crianças falam
+As vozes já vêm prontas dos projetos acima: nenhuma foi treinada aqui, e nenhuma imita alguém conhecido. As seis da voz
+Qwen foram inventadas: o Qwen3-TTS VoiceDesign (Apache-2.0) leu uma descrição escrita de cada pessoa, e o app leva só os
+números que resumem o timbre (`assets/qwen`). As crianças falam
 com vozes de adultos jovens, em que o tom e a ressonância sobem juntos, como numa garganta menor.

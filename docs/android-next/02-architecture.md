@@ -1,5 +1,7 @@
 # 02 — Arquitetura e decisões (ADRs iniciais)
 
+> **Proposta inicial** · Documento histórico. Para o aplicativo nativo, consultar o [ADR 0001](adr/0001-motor-novo.md), o [mapa de engenharia atual](arquitetura-e-engenharia.md) e a [fila própria da 0.5 beta](v0.5-beta/tarefas.md).
+
 Status: proposta de implementação; homologação por gate. A decisão de plataforma não é um claim de compatibilidade/performance de modelo.
 
 ## ADR-001 — Kotlin/Compose em Android nativo

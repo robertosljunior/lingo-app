@@ -97,7 +97,7 @@ def network():
     class Links(nn.Module):
         """Hears a whole sentence once, and answers for each of its boundaries."""
 
-        def __init__(self, c=96):
+        def __init__(self, c=128):
             super().__init__()
             n, win = 512, 400
             t, k = np.arange(win), np.arange(n // 2 + 1)[:, None]
@@ -108,7 +108,7 @@ def network():
             bank = np.maximum(0, np.minimum((f - edges[:-2, None]) / (edges[1:-1] - edges[:-2])[:, None], (edges[2:, None] - f) / (edges[2:] - edges[1:-1])[:, None]))
             self.register_buffer("bank", torch.from_numpy((bank / (bank.sum(1, keepdims=True) + 1e-9)).astype(np.float32)))
             self.first = nn.Sequential(nn.Conv1d(BANDS, c, 5, padding=2), nn.ReLU())
-            self.steps = nn.Sequential(*[Block(c, d) for d in (1, 2, 4, 8, 1)])
+            self.steps = nn.Sequential(*[Block(c, d) for d in (1, 2, 4, 8, 16, 2)])
             self.sound = nn.Embedding(len(G.PHONES), 12)
             self.last = nn.Sequential(nn.Linear(3 * c + 2 * 12 + 1, 96), nn.ReLU(), nn.Dropout(.2), nn.Linear(96, 1))
             self.look = nn.Conv1d(c, 1, 1)
@@ -174,24 +174,30 @@ class Speech:
                 for j in np.flatnonzero((natural < 3) & (r.random(len(q)) < often)):
                     # The short ones are the hard ones, and the ones that a learner cannot hear alone.
                     opened[j] = r.uniform(5, 22) if (u := r.random()) < .55 else r.uniform(22, 50) if u < .9 else r.uniform(50, 90)
-            # Where each step of the new picture comes from: straight lines, with a stop at each opened boundary.
+            # Where each step of the new picture comes from, with a stop at each opened boundary. Nobody is slow evenly: a
+            # closed T may last twice as long as its neighbours and still be no pause.
             cut = (e + s) / 2
-            order = np.argsort(cut)
-            src, dst, shift = [0.0], [0.0], 0.0
-            holes = []
-            for j in order[opened[order] > 0]:
+            knots = np.arange(0, source + 41, r.integers(10, 30))
+            local = np.exp(r.normal(0, float(r.choice([0, .2, .4])) if change else 0, len(knots)))
+            x = np.arange(source + 1, dtype=float)
+            y = np.concatenate([[0], np.cumsum(np.interp(x[1:] - .5, knots, local))]) * slow
+            holes, src, dst = [], [], []
+            for j in np.flatnonzero(opened > 0):
                 # Whoever stops after a word holds its end: up to twice as long, over the last tenth of a second.
-                held = max(src[-1] + 1e-3, cut[j] - r.uniform(12, 30))
-                if r.random() < .6 and held < cut[j]:
-                    src.append(held)
-                    dst.append(held * slow + shift)
-                    shift += (cut[j] - held) * slow * r.uniform(.1, .9)
+                if r.random() < .6:
+                    held = cut[j] - r.uniform(12, 30)
+                    y = y + np.interp(x, [held, cut[j]], [0, 1]) * (cut[j] - held) * slow * r.uniform(.1, .9)
+            for j in np.flatnonzero(opened > 0):
+                y = y + (x > cut[j]) * opened[j]
+            for j in np.flatnonzero(opened > 0):
+                # The stop itself: from the end of one word to the beginning of the next nothing of the sentence is heard.
+                k = int(np.floor(cut[j]))
+                before = np.interp(cut[j], [k, k + 1], [y[k], y[k] + (y[min(k + 1, source)] - y[k] - opened[j])])
                 src += [cut[j], cut[j] + 1e-3]
-                dst += [cut[j] * slow + shift, cut[j] * slow + shift + opened[j]]
-                holes.append((dst[-2], dst[-1]))
-                shift += opened[j]
-            src.append(float(source))
-            dst.append(source * slow + shift)
+                dst += [before, before + opened[j]]
+                holes.append((before, before + opened[j]))
+            order = np.argsort(np.r_[x, src], kind="stable")
+            src, dst = np.r_[x, src][order], np.maximum.accumulate(np.r_[y, dst][order])
             steps = np.arange(long)
             m = np.interp(steps, dst, src)
             g = np.ones(long)

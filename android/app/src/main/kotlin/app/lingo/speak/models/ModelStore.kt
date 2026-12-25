@@ -39,6 +39,8 @@ data class ModelPack(
     /** Without it the app cannot listen, speak or judge. The conversation model is optional. */
     val required: Boolean,
     val licence: String, val source: String, val files: List<ModelFile>,
+    /** Never offered by itself: only whoever looks for it in the options is told about it, and asked before anything is fetched. */
+    val manual: Boolean = false,
 ) {
     val bytes: Long get() = files.sumOf { it.bytes }
 }
@@ -89,6 +91,12 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
 
     /** What still has to be fetched: an update may bring only a few new files of a pack. */
     fun left(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes }
+
+    /** The same, without what an interrupted download has brought already. */
+    fun remaining(p: ModelPack): Long = p.files.filterNot(::here).sumOf { it.bytes - part(it).length() }
+
+    /** Free space on this phone. */
+    val space: Long get() = root.usableSpace
 
     /** A finished file only gets its final name after the check, so name and size are enough here. */
     private fun here(f: ModelFile) = file(f.path).length() == f.bytes
@@ -143,8 +151,22 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
     /** One line about each pack, for the technical record. */
     fun summary(): String = catalog.packs.joinToString("; ") { p -> "${p.id} ${states.value[p.id]?.javaClass?.simpleName?.lowercase()} ${p.files.first().sha256.take(8)}" }
 
-    suspend fun download(ids: List<String>, allowMobileData: Boolean) = busy.withLock {
-        withContext(Dispatchers.IO) { ids.map { catalog[it] }.filter { left(it) > 0 }.forEach { fetch(it, allowMobileData) } }
+    /** One pack after the other. Whoever asks while another one is coming waits for their turn, and is seen to wait. */
+    suspend fun download(ids: List<String>, allowMobileData: Boolean) {
+        val asked = ids.map { catalog[it] }.filter { left(it) > 0 }
+        val waiting = asked.filter { p -> !present(p) && states.value[p.id].let { it !is PackState.Downloading && it !is PackState.Checking } }.onEach { set(it.id, PackState.Downloading(it.bytes - remaining(it), it.bytes)) }.map { it.id }.toMutableSet()
+        try {
+            busy.withLock {
+                withContext(Dispatchers.IO) {
+                    for (p in asked) {
+                        waiting -= p.id
+                        if (left(p) > 0) fetch(p, allowMobileData)
+                    }
+                }
+            }
+        } finally {
+            waiting.forEach { set(it, PackState.Missing) }
+        }
     }
 
     private suspend fun fetch(p: ModelPack, allowMobileData: Boolean) {
@@ -255,7 +277,8 @@ class ModelStore(private val context: Context, val catalog: ModelCatalog) {
         return d.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private companion object {
+    companion object {
+        /** What has to stay free on the phone after a download. */
         const val SPARE = 300L shl 20
     }
 }

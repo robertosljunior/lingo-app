@@ -1,0 +1,66 @@
+# A short call, seen and heard at once, in version 0.4 and in this one; and each of the twenty people in both. See tools/lab/avatars/scene.py.
+name: Android lab · scene
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/avatars/scene.py", ".github/workflows/android-lab-scene.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-scene-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  BEFORE: 87d67671eb0a52620b947a1f31741adb7ea97701
+
+jobs:
+  scene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: The voices
+        run: |
+          sudo apt-get install -y -q ffmpeg sonic fonts-dejavu-core > /dev/null
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 onnx soundfile scipy "numpy<2.4" pillow
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          mkdir -p models/refs
+          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+          for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-alba en_GB-jenny_dioco en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done
+          take sherpa-onnx-pocket-tts-int8-2026-01-26
+          for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python android/tools/lab/avatars/scene.py say models british.txt american.txt android/app/src/main/assets/places scene
+      - name: The acting, by the code of each version
+        run: |
+          git worktree add before "$BEFORE"
+          cp android/core/src/test/kotlin/app/lingo/core/bench/FaceBench.kt before/android/core/src/test/kotlin/app/lingo/core/bench/
+          for v in before .; do (cd $v/android && ./gradlew :core:bench --console=plain -q); done
+          act() { java -cp "$1/android/core/build/bench/*" app.lingo.core.bench.FaceBench "$2.tsv" "$(basename $2)" 30 0 "$2.$3.poses"; }
+          for f in scene/*/*.tsv; do
+            p=${f%.tsv}
+            case "$f" in
+              scene/call-0.4/*) act before $p 0.4 ;;
+              scene/call-*) act . $p 0.5 ;;
+              *) act before $p 0.4; act . $p 0.5 ;;
+            esac
+          done
+      - name: The drawing
+        run: |
+          python android/tools/lab/avatars/scene.py draw scene before/android/app/src/main/assets/people android/app/src/main/assets/people
+          mkdir -p films && mv scene/call-*.mp4 scene/everybody.mp4 films/ && ls -la films
+      - uses: actions/upload-artifact@v4
+        with: { name: scene, path: films, retention-days: 60 }

@@ -3,6 +3,7 @@ package app.lingo.speak
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -36,6 +37,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -176,16 +178,20 @@ class SecondDatabaseTest {
         fun seen(t: String) = ui.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
         ui.show { ReportScreen(ana, Report(id, fresh = true), rememberNavController()) }
         ui.waitUntil(20_000) { seen("Não foi isso que eu disse") }
+        // The last word is open while the sentence gets other words, and fewer.
+        ui.onNode(hasContentDescription("house, ", substring = true, ignoreCase = true)).performScrollTo().performClick()
+        ui.waitUntil(20_000) { seen("Ouvir minha voz") || seen("Ouvir o certo") }
+        assertFalse("a voice does not repeat what was wrong", seen("Na frase"))
         ui.onNodeWithText("Não foi isso que eu disse").performScrollTo().performClick()
         ui.waitForIdle()
-        ui.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("He lives in a small house")
+        ui.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("He lives in there")
         ui.onNodeWithText("Avaliar de novo").performScrollTo().performClick()
         ui.waitUntil(20_000) { seen("O app tinha entendido: $wrong") }
         ui.waitUntil(20_000) { kit.desk.open.value.isEmpty() }
         ui.shot("frase-corrigida")
         runBlocking {
             val t = kit.dao.turns(id).single { it.byLearner }
-            assertEquals("He lives in a small house", t.text)
+            assertEquals("He lives in there", t.text)
             assertEquals(wrong, t.heard)
             assertTrue("judged again", t.assessmentJson != null && t.grammarJson != null)
             assertTrue("the mistake was never theirs", kit.dao.allEvidence(ana.id).none { it.outcome < 0.5 })

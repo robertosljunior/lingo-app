@@ -8,7 +8,6 @@ import app.lingo.core.content.SentenceBank
 import app.lingo.core.grammar.GrammarChecker
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.grammar.PieceTokenizer
-import app.lingo.core.people.Person
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
@@ -16,15 +15,23 @@ import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
 import app.lingo.core.speech.Habits
+import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Linking
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Stress
 import app.lingo.core.speech.Tongue
 import app.lingo.core.talk.Meaning
+import app.lingo.core.talk.Names
 import app.lingo.core.talk.TurnRule
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Reason
+import app.lingo.core.voice.Said
 import app.lingo.speak.data.Profile
 import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.ModelStore
@@ -55,6 +62,15 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     private fun text(name: String) = open(name).bufferedReader().use { it.readText() }
 
     val lexicon: Lexicon by lazy { open("lexicon.bin").use(Lexicon::load) }
+
+    /** Words that are written the same and said in another way, by what they mean. */
+    val homographs: Homographs by lazy { Homographs.parse(text("homographs.txt")) }
+
+    /** Names of Brazil in the letters that the voices read best, found by listening to them: tools/lab/names_spelled.py. */
+    val namesForReaders: Map<String, String> by lazy { text("names.tsv").lines().filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t').trim() } }
+
+    /** Which syllable of a word is the strong one. */
+    val stress: Stress by lazy { Stress(lexicon, homographs) }
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
@@ -155,20 +171,37 @@ class Slot<T : Closeable>(private val name: String, private val refused: () -> U
  *
  * @param doubt asked to look at the files of a pack, because its model could not be opened
  */
-class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, private val doubt: (pack: String) -> Unit = {}) {
+class Engines(private val context: Context, private val store: ModelStore, val knowledge: Knowledge, wishes: (owner: Long) -> List<Engine> = { emptyList() }, private val doubt: (pack: String) -> Unit = {}) {
     private val threads = Runtime.getRuntime().availableProcessors().let { if (it >= 8) 4 else maxOf(2, it - 1) }
 
     private val net = Networks(context.assets, store::file)
     val ears = Slot("ouvido", { doubt("ears") }) { Ears(net, store.file("ears/tokens.txt"), threads, knowledge.tongue) }
     val phones = Slot("fonética", { doubt("phones") }) { PhoneModel(net, threads) }
     private val turn = Slot("fim da fala", { doubt("ears") }) { TurnNet(net) }
-    val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads) { knowledge.lexicon } }
+    private val voices = Slot("vozes", { doubt("voices") }) { Voices(net, store.file("voices"), context.cacheDir, threads, { knowledge.homographs }) { knowledge.lexicon } }
+    private val phonons = Slot("vozes novas", { doubt(NEW_VOICES) }) { Phonons(net, store.file(NEW_VOICES), roomy = total > 7_000_000_000L) }
+
+    /** The experiment of the options. Nothing of it is opened before somebody asks for it. */
+    val qwen = QwenStudio(context, store.file(QWEN)) { doubt(QWEN) }
+
+    /** Everything that is said goes through here. */
+    val desk = VoiceDesk(voices, phonons, wishes, installed = { e -> packOf[e]?.let(store::ready) ?: true }, others = mapOf(Engine.QWEN to qwen), spell = { name -> knowledge.namesForReaders.filterKeys { it in CALLED } + Names.forReaders(name, knowledge.namesForReaders) { it in knowledge.lexicon } })
+
+    /**
+     * Gives back everything large, so that the experiment can be heard outside of a call. Null when there is room for it now, otherwise
+     * what is in the way.
+     */
+    suspend fun roomForQwen(line: Line): Reason? {
+        if (busy) return Reason.NOT_HERE
+        if (!qwen.awake) rest()
+        return qwen.obstacle(line)
+    }
     val grammar = Slot("gramática", { doubt("grammar") }) { GrammarModel(net, knowledge.pieces, 2) }
     val guard = MindGuard(context)
     val mind = Slot("modelo de linguagem", { doubt("mind") }) { Mind(context, checkNotNull(mindFile(store)) { "no language model" }, guard) }
 
     /** The pack of the model that was being opened when the last run ended by itself, from the notes of that run. */
-    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
+    fun suspect(notes: String): String? = mapOf("ouvido" to "ears", "fim da fala" to "ears", "fonética" to "phones", "vozes" to "voices", "vozes novas" to NEW_VOICES, "voz Qwen" to QWEN, "gramática" to "grammar", "modelo de linguagem" to "mind")[Slot.opening(notes)]
 
     private fun memory() = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     private val total by lazy { memory().totalMem }
@@ -193,7 +226,7 @@ class Engines(private val context: Context, private val store: ModelStore, val k
      * rest: the ears and the voices still have to come in.
      */
     fun roomForMind(): Boolean = memory().let { m ->
-        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !voices.loaded) 700_000_000L else 0L
+        val asked = if (!mind.loaded) 1_300_000_000L + (if (guard.cpuOnly) 0L else guard.falls * 1_000_000_000L) else if (!ears.loaded || !desk.awake) 700_000_000L else 0L
         !m.lowMemory && m.availMem > asked
     }.also { if (!it) BlackBox.note("sem memória para o modelo de linguagem; ${BlackBox.memory()}") }
 
@@ -255,17 +288,8 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         return withContext(Dispatchers.Default) { knowledge.assessor.assess(text, pcm, post, strictness = who.strictness, accent = who.accent, isChild = who.isChild, ear = knowledge.ear).result }
     }
 
-    /** Speaks through [onPart] while the voice is still being made. */
-    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
-        val t = System.nanoTime()
-        var first = 0L
-        return voices.use { v ->
-            v.speak(p, text) { part, rate ->
-                if (first == 0L) first = (System.nanoTime() - t) / 1_000_000
-                onPart(part, rate)
-            }
-        }.also { BlackBox.note("voz de ${p.id}: começou em $first ms, ${tenths(it.seconds)} s em ${(System.nanoTime() - t) / 1_000_000} ms") }
-    }
+    /** Says a line through [onChunk] while it is still being made. Who says it is decided by the [desk]. */
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said = desk.say(line, onChunk)
 
     private fun tenths(s: Float) = "%.1f".format(Locale.ROOT, s)
 
@@ -287,7 +311,19 @@ class Engines(private val context: Context, private val store: ModelStore, val k
         mind.free()
         phones.free()
         freeEars()
-        voices.free()
+        desk.free()
         grammar.free()
+    }
+
+    companion object {
+        /** The pack of the voices that are still being tried, and where its files are. */
+        const val NEW_VOICES = "new-voices"
+
+        /** The pack of the experiment. */
+        const val QWEN = "qwen"
+
+        /** People of the app whose names mislead whoever reads letters. */
+        private val CALLED = setOf("aoife", "priya")
+        private val packOf = mapOf(Engine.PHONON to NEW_VOICES, Engine.QWEN to QWEN)
     }
 }

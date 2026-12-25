@@ -1,0 +1,34 @@
+# The new voices with their weights left in the file: how much memory, how fast (V05-08). See tools/lab/phonon_memory.py.
+name: Android lab · phonon memory
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/phonon_memory.py", ".github/workflows/android-lab-phonon-memory.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-phonon-memory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-latest] }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # An ARM server and an x86 one. None of them is a phone: what is compared are the ways to open the same network.
+      - run: |
+          pip install -q onnxruntime==1.32.0 onnx numpy
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          python android/tools/lab/phonon.py fetch phonon
+          python android/tools/lab/phonon_memory.py phonon | tee memory.txt
+          { echo '```'; cat memory.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

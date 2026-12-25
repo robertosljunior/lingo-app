@@ -3,10 +3,15 @@ package app.lingo.speak.speech
 import app.lingo.core.people.People
 import app.lingo.core.people.Person
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Pronunciation
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.Names
+import app.lingo.core.voice.Ability
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.WordList
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -25,7 +30,8 @@ class Sound(val pcm: FloatArray, val sampleRate: Int) {
 
 /** Ready-made voices: each pack holds one or many speakers and says any word of its list. */
 enum class Pack(val file: String, val british: Boolean) {
-    ENGLAND("british/england", true), NORTH("british/tom", true), ELDER("british/elder", true), IRELAND("british/ireland", true), SCOTLAND("british/scotland", true), AMERICA("american/america", false), WORLD("american/world", false);
+    ENGLAND("british/england", true), NORTH("british/tom", true), ELDER("british/elder", true), IRELAND("british/ireland", true), SCOTLAND("british/scotland", true),
+    AMERICA("american/america", false), WORLD("american/world", false);
 
     val words: String get() = if (british) "british/lexicon.txt" else "american/lexicon.txt"
 }
@@ -74,11 +80,14 @@ class Tremble(private val rate: Int, private val depth: Float) {
     }
 }
 
-/** Speaks as one of the people. */
-class Voices(private val net: Networks, private val dir: File, private val cache: File, private val threads: Int, private val lexicon: () -> Lexicon) : Closeable {
+/** Speaks as one of the people: the voices that every phone has. */
+class Voices(private val net: Networks, private val dir: File, private val cache: File, private val threads: Int, private val homographs: () -> Homographs, private val lexicon: () -> Lexicon) : Closeable {
     private var pocket: OfflineTts? = null
     /** The three used last: a call never needs more, and each one takes its share of memory. */
     private val packs = LinkedHashMap<Pack, OfflineTts>(8, 0.75f, true)
+
+    /** Words that sound as their sentence needs it, for British and for American lists. */
+    private val lists: Map<Boolean, WordList> by lazy { listOf(true, false).associateWith { WordList(homographs(), it) } }
 
     /** Words the packs do not have: names, and whatever turns up in a free conversation. */
     private val extra: LinkedHashMap<String, Pronunciation> by lazy {
@@ -95,12 +104,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         }
     }
 
-    /** Sentences already spoken in this session; lessons play the same one several times. */
-    private val memory = object : LinkedHashMap<String, Sound>(32, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Sound>) = size > 60
-    }
-
-    private fun throat(p: Person): Throat = CAST[p.id] ?: Throat.Speaker(Pack.ENGLAND, 58)
+    private fun throat(p: Person): Throat = throatOf(p.id)
 
     /** Loads what these people need, so the first words of a call do not wait, and lets go of the rest. */
     @Synchronized
@@ -118,11 +122,21 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         }
     }
 
-    /** People like to hear their own name: the packs learn how to say it. */
+    /** People like to hear their own name, and as it is said at home: the packs learn how to say it. */
     @Synchronized
     fun learn(name: String) {
+        if (name == learned) return
+        learned = name
+        own = Names.ownWords(name)
+        for ((w, p) in own) for ((n, q) in listOf(WordList.ownName(w) to p, WordList.ownName("$w's") to Names.possessive(p))) if (n !in extra) add(n, q)
+        lists.values.forEach { it.own = own.keys }
         for (w in SpokenText.words(Names.plain(name))) if (!knows(w)) Names.read(name.split(' ').firstOrNull { Names.plain(it).equals(w, true) } ?: w)?.let { add(w, it) }
     }
+
+    private var learned = ""
+
+    /** Who is spoken to, by the words of their name that English would say in another way. */
+    private var own: Map<String, Pronunciation> = emptyMap()
 
     private fun knows(word: String) = word.lowercase() in extra || word in lexicon()
 
@@ -133,51 +147,52 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         packs.clear()
     }
 
-    /** Hands over audio and its sample rate as it is produced; [onPart] returns false to stop, e.g. when the call ends. */
+    /**
+     * Hands over sound as it is made, until [wanted] or [onChunk] say no.
+     *
+     * @param said what to read; @param pace 1 is how people talk to each other
+     */
     @Synchronized
-    fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound {
-        val key = "${p.id}|$text"
-        memory[key]?.let {
-            onPart(it.pcm, it.sampleRate)
-            return it
-        }
-        val throat = throat(p)
-        val clear = Names.plain(text)
-        val said = if (throat is Throat.Speaker) sayable(clear) else clear
-        val tts = if (throat is Throat.Speaker) pack(throat.pack) else pocket()
-        val rate = if (throat is Throat.Speaker) (tts.sampleRate() * throat.pitch).toInt() else tts.sampleRate()
-        val gain = throat.gain
-        val shake = (throat as? Throat.Speaker)?.shake?.takeIf { it > 0 }?.let { Tremble(rate, it) }
-        val whole = ArrayList<FloatArray>()
-        var stopped = false
+    fun speak(p: Person, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) = when (val t = throat(p)) {
+        is Throat.Speaker -> read(t, said, pace, wanted, onChunk)
+        is Throat.Recording -> act(t, said, pace, wanted, onChunk)
+    }
+
+    /**
+     * As in 0.4, for whoever listened liked that better than a calmer way with a breath between the sentences (V05-08). Only who asks for
+     * another pace gets it from the voice itself now: stretched by the player it sounds like a machine (V05-04).
+     */
+    private fun read(t: Throat.Speaker, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
+        val text = lists.getValue(t.pack.british).write(sayable(Names.plain(said)))
+        val tts = pack(t.pack)
+        // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
+        val rate = (tts.sampleRate() * t.pitch).toInt()
+        val shake = t.shake.takeIf { it > 0 }?.let { Tremble(rate, it) }
+        val own = pace.coerceIn(PACES)
+        make(tts, text, GenerationConfig(silenceScale = SHORT, speed = t.pace * own / t.pitch, sid = t.id), wanted) { onChunk(Chunk((shake?.apply(it) ?: it).louder(t.gain), rate, pace / own)) }
+    }
+
+    /** The two that read letters. Their pace is their own: the player has to do what is left. */
+    private fun act(t: Throat.Recording, said: String, pace: Float, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) {
+        val tts = pocket()
+        // The table that took the place of the encoder only wants to know who speaks.
+        val who = GenerationConfig(referenceAudio = floatArrayOf(t.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280"))
+        make(tts, Names.plain(said), who, wanted) { onChunk(Chunk(it.louder(t.gain), tts.sampleRate(), pace)) }
+    }
+
+    private fun make(tts: OfflineTts, text: String, how: GenerationConfig, wanted: () -> Boolean, onPart: (FloatArray) -> Boolean) {
         var problem: Throwable? = null
         // An exception must never travel through the native code that calls this: it would end the app.
-        val take: (FloatArray) -> Int = { part ->
-            val ready = (shake?.apply(part) ?: part).louder(gain)
-            whole += ready
-            val go = !stopped && try {
-                onPart(ready, rate)
+        tts.generateWithConfigAndCallback(text, how) { part ->
+            val go = problem == null && wanted() && try {
+                onPart(part)
             } catch (e: Throwable) {
                 problem = e
                 false
             }
-            if (!go) stopped = true
             if (go) 1 else 0
         }
-        when (throat) {
-            // Spoken slower and played faster by the same amount: the speed stays, the throat gets smaller.
-            is Throat.Speaker -> tts.generateWithCallback(said, throat.id, throat.pace / throat.pitch, take)
-            // The table that took the place of the encoder only wants to know who speaks.
-            is Throat.Recording -> tts.generateWithConfigAndCallback(said, GenerationConfig(referenceAudio = floatArrayOf(throat.number.toFloat()), referenceSampleRate = tts.sampleRate(), extra = mapOf("max_frames" to "280")), take)
-        }
         problem?.let { throw it }
-        val pcm = FloatArray(whole.sumOf { it.size })
-        var at = 0
-        for (w in whole) {
-            w.copyInto(pcm, at)
-            at += w.size
-        }
-        return Sound(pcm, rate).also { if (!stopped) memory[key] = it }
     }
 
     private fun FloatArray.louder(g: Float): FloatArray = if (g == 1f) this else FloatArray(size) { (this[it] * g).coerceIn(-1f, 1f) }
@@ -192,10 +207,6 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         }
         return said
     }
-
-    /** Something short that was already voiced, ready this instant; null when there is nothing. */
-    @Synchronized
-    fun ready(p: Person, text: String): Sound? = memory["${p.id}|$text"]
 
     /** Two of its files are smaller stand-ins, see tools/lab/slim_pocket.py: it takes 240 MB instead of 560. */
     private fun pocket(): OfflineTts = pocket ?: File(dir, "pocket").let { d ->
@@ -235,9 +246,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         val out = File(cache, if (p.british) "words-british.txt" else "words-american.txt")
         out.outputStream().buffered(1 shl 16).use { o ->
             File(dir, p.words).inputStream().use { it.copyTo(o) }
-            for ((w, s) in extra) {
-                o.write("$w || ${Names.symbols(s, p.british)}\n".toByteArray())
-            }
+            for ((w, s) in lists.getValue(p.british).names + extra) o.write("$w || ${Names.symbols(s, p.british)}\n".toByteArray())
         }
         return out
     }
@@ -247,7 +256,6 @@ class Voices(private val net: Networks, private val dir: File, private val cache
         packs.values.forEach { it.release() }
         pocket = null
         packs.clear()
-        memory.clear()
     }
 
     /** How the library behind the voices uses memory. It only takes this from a file, and ends the app if there is none: it is written every time. */
@@ -257,8 +265,19 @@ class Voices(private val net: Networks, private val dir: File, private val cache
     }
 
     companion object {
-        /** Whether the voice of [p] can say "didja": the two that read letters instead of a word list make something else of it. */
-        fun melts(p: Person): Boolean = CAST[p.id] !is Throat.Recording
+        /** What the voices of a list do by themselves without sounding drunk or breathless; the player does the rest. */
+        private val PACES = 0.55f..1.5f
+
+        /** How much is left of a silence inside a text. */
+        private const val SHORT = 0.2f
+
+        fun throatOf(id: String): Throat = CAST[id] ?: Throat.Speaker(Pack.ENGLAND, 58)
+
+        /** What the voice of somebody can do. The two that read letters make something else of "didja", and have one pace. */
+        fun ability(id: String): Ability = when (val t = throatOf(id)) {
+            is Throat.Recording -> Ability(Engine.POCKET, "pocket-2-${t.number}", streams = true)
+            is Throat.Speaker -> Ability(Engine.PIPER, "piper-3-${t.pack}-${t.id}", melts = true, paces = PACES)
+        }
 
         /**
          * Who speaks with which voice. Chosen by tools/lab/cast_people.py among the best of a thousand:
@@ -266,7 +285,7 @@ class Voices(private val net: Networks, private val dir: File, private val cache
          * everybody to the same loudness; the packs differ by up to ten decibels.
          */
         val CAST: Map<String, Throat> = mapOf(
-            "grace" to Throat.Recording(0, 0.68f), "marcus" to Throat.Recording(1, 0.45f),
+            "grace" to Throat.Recording(0, 0.84f), "marcus" to Throat.Recording(1, 0.75f),
             "olivia" to Throat.Speaker(Pack.ENGLAND, 85, gain = 1.26f),
             "priya" to Throat.Speaker(Pack.ENGLAND, 68),
             "lindiwe" to Throat.Speaker(Pack.ENGLAND, 73, gain = 1.5f),

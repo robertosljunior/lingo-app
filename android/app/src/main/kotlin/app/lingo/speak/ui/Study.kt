@@ -387,11 +387,16 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
             Toggle("Interromper falando (experimental)", "Só com fone de ouvido: comece a falar, e a pessoa para e escuta. Sem fone, toque na tela. Ainda não foi provado num celular de verdade.", up) { v -> scope.launch { kit.settings.setSpeakingUp(p.id, v) } }
             val still by remember { kit.settings.still }.collectAsStateWithLifecycle(false)
             Toggle("Rosto parado", "Nas ligações, a pessoa aparece numa foto que não se mexe. Gasta menos bateria.", still) { v -> scope.launch { kit.settings.setStill(v) } }
+            val expressive by remember(p.id) { kit.settings.expressive(p.id) }.collectAsStateWithLifecycle(false)
+            Toggle("Rosto acompanha a cena (teste)", "Quem fala com você sorri mais numa boa notícia, ergue a sobrancelha numa pergunta e fala mais claro quando explica. Depende só da cena, nunca de como você está. Ainda não foi conferido por pessoas.", expressive) { v -> scope.launch { kit.settings.setExpressive(p.id, v) } }
             Toggle("Fala do dia a dia", "“Did you” soa como “didja”: as vozes falam assim, e as aulas mostram embaixo da frase. Devagar, elas dizem cada palavra.", melted) { v -> scope.launch { kit.settings.setMelted(p.id, v) } }
             Toggle("Guardar as gravações de ${p.name}", "Para ouvir as falas nos relatórios. Ficam 30 dias, só neste celular. Desligar apaga as que já existem.", keep) { v -> kit.scope.launch { kit.keepVoice(p, v) } }
             Text("Minutos por dia", style = T.label, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             Buttons { listOf(5, 10, 20, 30).forEach { m -> Choice("$m", p.minutesPerDay == m) { save(p.copy(minutesPerDay = m)) } } }
         }
+
+        NewVoices(p) { nav.go(Models) }
+        QwenOption(p)
 
         if (facts.isNotEmpty()) {
             Section("O que lembram de você")
@@ -402,7 +407,7 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 
         Section("Partes do Lingo")
         LaunchedEffect(Unit) { kit.store.refresh() }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { kit.store.catalog.packs.filter { !it.manual }.forEach { k -> PackRow(k, states[k.id] ?: PackState.Missing) { nav.go(Models) } } }
 
         Section("Cópia de segurança")
         var note by remember { mutableStateOf<String?>(null) }
@@ -460,13 +465,13 @@ fun OptionsScreen(p: Profile, nav: NavHostController) {
 }
 
 @Composable
-private fun Toggle(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     // The whole line is the switch: easier to hit, and read aloud as one thing.
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).toggleable(on, enabled, Role.Switch, onValueChange = onChange).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = T.label)
+            Text(title, style = T.label, color = if (enabled) L.c.ink else L.c.soft)
             Text(text, style = T.small, color = L.c.soft)
         }
-        Switch(on, null)
+        Switch(on, null, enabled = enabled)
     }
 }

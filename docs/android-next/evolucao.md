@@ -72,11 +72,11 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 31 | Resultado por fronteira | **Falta** | em parte · pronto no app, **desligado** até a medida passar no critério (147) |
+| 31 | Resultado por fronteira | **Falta** | feito na 0.4.0 · ligado: a medida passou no critério (147) |
 | 32 | Possível e observado | **Falta.** Só há a regra do texto | em parte · `79987d0`: o texto diz onde pode ligar, o som diz se ligou, e a dúvida não conta. Desligado até a medida passar |
-| 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | em parte · medida em laboratório com nativos, vozes e alunos; ainda não passa (147) |
+| 33 | Medir continuidade | **Falta.** `pauseBeforeMs` ignora menos de 250 ms | feito na 0.4.0 · medida com nativos, vozes e alunos; passou por pouco na fala lenta (147) |
 | 34 | Pausa pelo contexto | **Falta** | feito: uma pausa entre duas ideias (“… | because it was raining”) não conta como ligação perdida nem como pausa errada; no meio de uma ideia, conta |
-| 35 | Consoante e vogal | **Parte.** Marcada no texto | em parte · cada junção é julgada sozinha, só a primeira que falhou é mostrada, e o trecho pode ser ouvido; ligado junto com a medida (147) |
+| 35 | Consoante e vogal | **Parte.** Marcada no texto | em parte · cada junção é julgada sozinha, só a primeira que falhou é mostrada, e o trecho pode ser ouvido; ligado na 0.4.0 (147) |
 | 36 | Vogal e vogal | **Parte.** Marcada no texto | feito · “go‿out” e “see‿it” mostram a passagem possível; com ou sem o W e o Y é inglês bom, e ninguém precisa fabricar um som (`TogetherTest`) |
 | 37 | Consoantes iguais | **Parte.** Um som só já é aceito | feito · um som só serve às duas palavras (“big game”), dizer os dois também vale, e nada é contado duas vezes |
 | 38 | Assimilação e elisão | **Parte.** Variantes aceitas; sem controles | feito · os 322 pares de palavras do banco que podem se misturar foram ditos misturados, e nenhuma palavra é acusada; falar palavra por palavra vale igual; “think” dito “sink” continua erro |
@@ -87,7 +87,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 
 | Nº | Melhoria | Encontrado | Situação |
 |---|---|---|---|
-| 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada junto com a medida (147) |
+| 41 | “Falar em blocos” | **Falta** | em parte · aula “Ligar as palavras” feita com as frases em que as palavras saíram separadas; ligada na 0.4.0 (147) |
 | 42 | Leitura clara e fala espontânea | **Defeito.** A tela mostra “wanna” e a voz lê “want to” | feito · `everyday.py`, dois exames com 15 vozes: 20 formas são entendidas tão bem quanto as duas palavras, e só elas são faladas e escritas; três que passaram no primeiro exame (“lotta”, “aboutcher”, “getcher”) não passaram nos dois juntos e saíram |
 | 43 | Ouvir antes de ler | **Falta** | feito: a partir do A2, parte das frases de melodia é ouvida antes de aparecer |
 | 44 | Comparação com a própria voz | **Parte.** Toca uma palavra; não compara tentativas | feito: a primeira e a última tentativa lado a lado, para ouvir, com as notas e as palavras juntas |
@@ -96,7 +96,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 47 | Ritmo e grupos de sentido | **Parte.** `Chunks.split` existe; sem marca de pausa | feito: frases longas mostram onde respirar, com uma barra diferente do arco; se quase todas as pausas quebram uma ideia, o relatório diz, com um exemplo |
 | 48 | Ênfase que muda a mensagem | **Falta** | medido, fora do app: nenhuma das vozes prontas destaca uma palavra a pedido. Com maiúsculas, asteriscos ou pausas, em 6 vozes de cada tipo, o pico da melodia não vai para “blue” em “I asked for the BLUE one”. Sem uma voz que faça a diferença, não há contraste para ouvir |
 | 49 | Entonação por intenção | **Parte.** Perguntas com “wh” já ficam de fora; o resto depende de pontuação adivinhada | feito · numa conversa o final da frase nunca é erro; lendo, pergunta que desce e afirmação que sobe são só pistas fracas |
-| 50 | Provar transferência | **Falta** | em parte · a página de cada habilidade separa “Conversando”, “Lendo em voz alta” e “De ouvido”; medir a ligação entre palavras numa conversa depende da rede nova (147) |
+| 50 | Provar transferência | **Falta** | em parte · a página de cada habilidade separa “Conversando”, “Lendo em voz alta” e “De ouvido”; a ligação entre palavras já é ouvida nas conversas desde a 0.4.0 (147); falta provar com o tempo que o treino chega à conversa |
 
 ## F · Avaliação confiável para brasileiros (P1)
 
@@ -180,7 +180,7 @@ porque são o que de fato aconteceu, e por isso entram no primeiro lote (itens 1
 | 101 | Explicar palavras e refazer a pergunta quando alguém pede (“What do you mean by…?”) | celular do dono | feito · `105a247`: também em grupo, com o português na tela |
 | 102 | Nota só com fala suficiente, com a margem de erro à vista | celular do dono | feito · `ee96031` |
 | 103 | Sílaba forte maior e em cor nas palavras de treino: “GEnius” | pedido do dono | feito · em todas as frases das aulas e revisões, em maiúsculas para não depender só da cor |
-| 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | feito nas aulas · arcos em toda frase; “did you → didja” liga e desliga em Opções, e a tela mostra só o que as vozes dizem. Na ligação e no relatório depende da medida (147) |
+| 104 | Marcas de ligação sempre que possível, com opção de ver a assimilação (“did you → didja”) | pedido do dono | feito nas aulas · arcos em toda frase; “did you → didja” liga e desliga em Opções, e a tela mostra só o que as vozes dizem. No relatório da ligação desde a 0.4.0 (147) |
 | 105 | Botões que quebram linha com letra grande | celular do dono | feito · `ee96031` |
 | 106 | Aulas de som destacam o som no lugar certo da palavra | celular do dono | feito · `ee96031` |
 | 107 | A vogal de apoio pesa na nota da palavra | celular do dono | feito · `ee96031` |
@@ -237,7 +237,7 @@ que falhava. Os testes ficaram no projeto (`ReviewTest`, `ReviewedTest`). “Ant
 | 144 | O segundo ouvido também nas notas, não só nos avisos | concordância com professores por som: 0,69 → 0,72 em adultos, 0,62 → 0,66 em crianças | feito · `91141e7` e o exame completo dos arquivos do app (execução 51607104430): dos sons que os professores acharam errados, os adultos têm 63% marcados em vez de 54%, sem mais marcas injustas (5,4%); em crianças 60% em vez de 62%, com menos marcas injustas (3,7% em vez de 4,2%) |
 | 145 | Um peso do segundo ouvido para cada tipo de troca | trocas achadas: 57% → 60% | feito · peso próprio para cada troca: 53,5% → 55,9% das trocas achadas com os mesmos alarmes (medida nova, com as regras novas) |
 | 146 | Corretor de gramática treinado com fala real de alunos | hoje corrige 38% dos erros de entrevistas de verdade | medido e recusado: a rede treinada no Colab corrige 269 em vez de 253 de 567 erros, mas mexe em 84 frases certas em vez de 50. A atual continua |
-| 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte. A primeira rede acha 76%, com 0,3% a 0,8% de engano em nativos (1,8% devagar) | **ainda fora do app**. Critério: achar 80% e errar no máximo 3%. Segundo treino, mais longo, na fila. O gabarito foi corrigido em 24/12: em 157 de 3.735 junções “ligadas” a própria voz sintética fazia pausa, de 105 ms em média |
+| 147 | Rede que ouve se duas palavras se tocaram | a regra pelo volume acha só 15% a 37% das pausas de 80 ms, quando a fala lenta é julgada à parte. A primeira rede, com limites próprios para a fala lenta, acha 85,3% e 80,2%, com 1,3% de engano em nativos por tipo de encontro (2,6% devagar) | feito na 0.4.0 · critério: achar 80% e errar no máximo 3%. Outros três treinos ficaram piores e não entraram, ver [a prova](evidence/2026-12-24-versao-0.4.md). O gabarito foi corrigido em 24/12: em 157 de 3.735 junções “ligadas” a própria voz sintética fazia pausa, de 105 ms em média |
 | 149 | “Snow” dito “znow”, “small” dito “zmall” | nos 33 brasileiros aparece em 30% das vezes, e o ouvido atual acharia 88% deles com 5% de alarme falso; o app não tinha essa regra | feito · acha 75% dos “znow” com 1,2 alarme em mil palavras; na próxima medida, com o ouvido novo, de novo |
 | 148 | Saber quando a pessoa terminou de falar pelo jeito da voz, não só pelo silêncio | não medido | feito · uma rede pronta (Smart Turn, 9 MB) ouve a melodia, e as palavras confirmam. Em conversas reais de 60 pessoas os cortes no meio da frase caem de 9,7% para 6,9%; em 249 alunos, de 7,1% para 3,0%, com a mesma espera (execução 51548008656, régua fixada antes) |
 
@@ -328,6 +328,14 @@ projeto (`PretendWorld`), e agora cada envio joga 23 situações de uma ligaçã
 | 201 | “I'm hungry. What is there?”: só a segunda frase era lida, e ela sozinha diz pouco | a pergunta é lida também com o que veio antes |
 | 202 | A nuvem baixava todas as bibliotecas a cada envio, até ser recusada, e usava um Java mais velho do que o modelo de linguagem pede | guardadas entre as execuções, com paciência, e o mesmo Java do computador |
 | 203 | O laboratório da fala examinava limites sorteados de novo a cada vez, e não os do app: duas rodadas iguais deram 43% e 39% nas palavrinhas | examina os próprios arquivos do app; limites novos só quando pedidos |
+
+### Para depois da 0.5 beta, 25/12/2026
+
+| Nº | O quê | Situação |
+|---|---|---|
+| 204 | O juiz dos sons lê só o que a rede fonética escreve, e ela ouve mais do que escreve | provado em laboratório: com a sexta camada, acha 84,6% dos sons errados de adultos em vez de 77,3%, com os mesmos alarmes falsos ([V05-21](evidence/V05-21.md)) |
+| 205 | Nenhum conjunto público tem brasileiros com a sílaba forte marcada por gente | falta gravar e marcar; sem isso o app não avalia a força da palavra |
+| 206 | As vozes que leem letras dizem muitos verbos como o substantivo (“conTRACT” sai “CONtract”) | hoje outra pessoa dá o exemplo ([V05-20](evidence/V05-20.md)); uma voz que aceite a pronúncia por escrito resolveria |
 
 ## Entregas
 
@@ -453,3 +461,12 @@ emulador nenhum, então a causa continua sem prova. A escuta das ligações entr
 
 **Como desfazer.** Instalar a 0.2.1 por cima não funciona, porque o banco mudou no lote 3: é preciso ter guardado
 uma cópia antes de atualizar (Opções), desinstalar e restaurar. No código, `git revert` da junção; a rede publicada pode ficar, porque nada antigo a usa.
+
+### Lotes 6 e 7 · A 0.4 e a 0.5 beta
+
+Juntados na `main` e publicados em 25/12/2026, por ordem do dono, como 0.5.0-beta. A 0.4 ouve se as palavras se juntaram
+([relatório](evidence/2026-12-24-versao-0.4.md)). A 0.5 trata de vozes, sílaba forte e rostos. A voz Qwen está congelada desde 25/12/2026, por decisão do dono. O que entrou, o que ficou como experiência e o que
+não passou está no [parecer](evidence/V05-41.md), e cada tarefa na [matriz](evidence/V05-00.md).
+
+**Provas.** Três pessoas escutaram às cegas; o resto é teste automático, laboratório e celular virtual. **Lacunas.** Celular de verdade, doze
+ouvintes, e brasileiros com a sílaba forte marcada por gente. **Como desfazer.** [V05-38](evidence/V05-38.md): o banco é o mesmo da 0.3.

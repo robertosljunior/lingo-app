@@ -5,12 +5,15 @@ import android.os.Looper
 import android.os.SharedMemory
 import android.system.Os
 import android.system.OsConstants
-import app.lingo.core.people.People
+import app.lingo.core.voice.Engine as Kind
+import app.lingo.core.voice.Line
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Wav
 import app.lingo.speak.speech.Ears
+import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Networks
 import app.lingo.speak.speech.PhoneModel
+import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Mind
 import app.lingo.speak.talk.mindFile
 import com.google.ai.edge.litertlm.Backend
@@ -26,11 +29,11 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Makes the app fall on purpose, to see whether the black box tells the truth, and measures parts of
@@ -87,18 +90,20 @@ object Lab {
     /** How much memory do the voices keep, one after the other, and how long do they take? */
     private suspend fun voices(kit: Kit) {
         val texts = listOf("Hello! How are you today?", "I was going to the station when it started to rain, so I ran into a small cafe, ordered a hot chocolate, and waited for almost an hour until the sun came out again.", "That sounds like a lovely idea. What time do you want to meet?")
-        for (p in listOf("grace", "marcus", "olivia", "tom", "mei", "aoife", "dorothy")) {
-            kit.engines.voices.free()
+        val usual = listOf("grace", "marcus", "olivia", "tom", "mei", "aoife", "dorothy").map { it to Voices.ability(it).engine }
+        val trial = if (kit.store.ready(Engines.NEW_VOICES)) listOf("grace", "marcus", "olivia", "tom", "zoe").map { it to Kind.PHONON } else emptyList()
+        for ((p, engine) in usual + trial) {
+            kit.engines.desk.free()
             delay(400)
             val before = BlackBox.held()
             val out = StringBuilder()
             for (text in texts) {
                 val t = System.nanoTime()
                 var first = 0L
-                val s = kit.engines.speak(People[p], text) { _, _ -> if (first == 0L) first = (System.nanoTime() - t) / 1_000_000; true }
+                val s = kit.engines.desk.preview(engine, Line(p, text)) { if (first == 0L) first = (System.nanoTime() - t) / 1_000_000; true }
                 out.append(" | %.1f s em %d ms, começo %d, guarda %d MB".format(s.seconds, (System.nanoTime() - t) / 1_000_000, first, BlackBox.held() - before))
             }
-            BlackBox.note("lab voices: $p$out")
+            BlackBox.note("lab voices: $p, $engine$out")
         }
         BlackBox.note("lab voices: fim, ${BlackBox.memory()}")
     }

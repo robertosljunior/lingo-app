@@ -11,7 +11,7 @@ import org.junit.Test
  * Questions that another model wrote without seeing how the scenes expect them (tools/lab/ask.py), read by hand: only what
  * somebody could ask who does not know the answer yet stayed, with the facts that answer it, or none.
  *
- * The even scenes taught [Answers] its weights. The odd ones were read after those were fixed, and they judge.
+ * The first even scenes taught [Answers] its weights. The odd ones, and thirty more, were read after those were fixed, and judge.
  */
 class AskedTest {
     private class Tally(var right: Int = 0, var wrong: Int = 0, var admitted: Int = 0, var fine: Int = 0, var odd: Int = 0) {
@@ -47,7 +47,7 @@ class AskedTest {
 
     @Test
     fun whoeverAsksInTheirOwnWordsGetsAnAnswer() {
-        for (t in listOf(ask("asked-even.tsv"), ask("asked-odd.tsv"))) {
+        for (t in listOf(ask("asked-even.tsv"), ask("asked-odd.tsv"), ask("asked-more.tsv"))) {
             assertTrue("$t", t.right * 100 >= 45 * t.asked)
             assertTrue("a wrong answer is worse than none: $t", t.wrong * 100 <= 2 * t.asked)
             assertTrue("$t", t.odd * 100 <= 14 * (t.fine + t.odd))

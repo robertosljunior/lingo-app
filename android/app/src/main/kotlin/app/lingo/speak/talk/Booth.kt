@@ -13,6 +13,11 @@ import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.talk.TurnDetector
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Line
+import app.lingo.core.voice.Purpose
+import app.lingo.core.voice.Said
 import app.lingo.speak.Kit
 import app.lingo.speak.audio.Hearing
 import app.lingo.speak.audio.Pause
@@ -25,6 +30,11 @@ import app.lingo.speak.speech.Sound
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +49,10 @@ interface Senses {
     suspend fun transcribe(pcm: FloatArray): String
     suspend fun check(sentence: String): GrammarResult
     suspend fun judge(text: String, pcm: FloatArray, who: Profile): SpeechAssessment
-    suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean): Sound
+    suspend fun say(line: Line, onChunk: (Chunk) -> Boolean): Said
+
+    /** The line in this kind of voice and in no other. */
+    suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean): Said
 }
 
 /** The microphone, the ears and the voices of this phone. */
@@ -48,7 +61,8 @@ class PhoneSenses(private val kit: Kit) : Senses {
     override suspend fun transcribe(pcm: FloatArray) = kit.engines.transcribe(pcm)
     override suspend fun check(sentence: String) = kit.engines.check(sentence)
     override suspend fun judge(text: String, pcm: FloatArray, who: Profile) = kit.engines.judge(text, pcm, who)
-    override suspend fun speak(p: Person, text: String, onPart: (FloatArray, Int) -> Boolean) = kit.engines.speak(p, text, onPart)
+    override suspend fun say(line: Line, onChunk: (Chunk) -> Boolean) = kit.engines.say(line, onChunk)
+    override suspend fun preview(engine: Engine, line: Line, onChunk: (Chunk) -> Boolean) = kit.engines.desk.preview(engine, line, onChunk)
 }
 
 /** One try at saying something, fully looked at. */
@@ -87,7 +101,9 @@ class Take(
 class Booth(private val kit: Kit, private val who: Profile) {
     enum class State { IDLE, SPEAKING, LISTENING, JUDGING }
 
-    private val speaker = Speaker()
+    /** What is heard now. Every sentence has a player of its own: what a stopped one still writes never gets into the next. */
+    private var speaker: Speaker? = null
+    private val stand = Any()
     private val now = MutableStateFlow(State.IDLE)
     private val ear = MutableStateFlow(Hearing(0f, false, 0))
     private val trouble = MutableStateFlow<String?>(null)
@@ -111,6 +127,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
     private suspend fun <R> alone(s: State, excuse: String, work: suspend (current: () -> Boolean) -> R): R? {
         val mine = turn.incrementAndGet()
         val current = { turn.get() == mine }
+        // Whoever records next would have the end of the sentence before in the microphone.
+        silence()
         // Music stays silent from the first sentence until the lesson is closed, not only while a voice is heard.
         if (taken || ticket?.let(kit.quiet::holds) != true) {
             taken = false
@@ -132,31 +150,94 @@ class Booth(private val kit: Kit, private val who: Profile) {
         }
     }
 
+    /** Opening a player takes a moment. If somebody stops everything in that moment, it is closed at once and nothing is heard. */
+    private fun open(rate: Int, stretch: Float, current: () -> Boolean): Speaker? = synchronized(stand) {
+        if (!current()) return null
+        speaker?.close()
+        Speaker().also {
+            it.open(rate, stretch)
+            speaker = it
+        }
+    }
+
+    private fun silence() = synchronized(stand) {
+        speaker?.close()
+        speaker = null
+    }
+
     private fun rest() {
-        speaker.close()
+        silence()
         now.value = State.IDLE
         ear.value = Hearing(0f, false, 0)
     }
 
-    suspend fun say(p: Person, text: String, slow: Boolean = false) {
-        alone(State.SPEAKING, NO_SOUND) { current ->
-            var open = false
-            kit.senses.speak(p, text) { part, rate ->
-                if (!open && current()) {
-                    open = true
-                    speaker.open(rate, if (slow) 0.72f else who.voiceSpeed)
-                }
-                current() && speaker.write(part)
+    /**
+     * @param slow for who wants to hear every sound: slower than this learner is usually spoken to
+     * @param natural as people melt it, "whatcha wanna do?", while the screen shows every word
+     */
+    suspend fun say(p: Person, text: String, slow: Boolean = false, natural: Boolean = false) {
+        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.say(line(p, text, slow, natural), it) } }
+    }
+
+    /** [text] in one kind of voice, for whoever compares; null when that voice could not say it. Another [reading] is made anew. */
+    suspend fun preview(p: Person, text: String, engine: Engine, reading: Int = 0): Said? =
+        alone(State.SPEAKING, NO_SOUND) { current -> hear(current) { kit.senses.preview(engine, line(p, text, slow = false, natural = false).copy(purpose = Purpose.PREVIEW, reading = reading), it) } }
+
+    /**
+     * The voice makes the sound on one side and the player takes it on the other. In one line of work the voice would stand still while
+     * its pieces are heard: it could never be ahead, and its time would count the listening too. Never on the thread of the screen.
+     * Null when somebody stopped it.
+     */
+    private suspend fun <R : Any> hear(current: () -> Boolean, make: suspend ((Chunk) -> Boolean) -> R): R? = coroutineScope {
+        val parts = Channel<Chunk>(Channel.UNLIMITED)
+        val player = launch(Dispatchers.IO) {
+            var out: Speaker? = null
+            for (c in parts) {
+                if (!current()) break
+                val s = out ?: open(c.rate, c.stretch, current) ?: break
+                out = s
+                if (!s.write(c.pcm)) break
             }
-            if (current()) speaker.finish()
+            if (current()) out?.finish()
+        }
+        val maker = async {
+            try {
+                make { c -> current() && parts.trySend(c).isSuccess }
+            } finally {
+                parts.close()
+            }
+        }
+        // Whoever stops the sound does not wait for the rest of the sentence to be made.
+        val guard = launch {
+            while (current()) delay(40)
+            maker.cancel()
+        }
+        try {
+            maker.await().also { player.join() }
+        } catch (e: CancellationException) {
+            // Only the sentence was cancelled, or everything around it as well?
+            ensureActive()
+            null
+        } finally {
+            guard.cancel()
         }
     }
 
+    /** Wakes the voice that will teach here, so that the first sentence does not wait for it. */
+    suspend fun wake(p: Person) = kit.engines.desk.prepare(listOf(line(p, "Hello there.", slow = false, natural = false)), who.name)
+
+    private fun line(p: Person, text: String, slow: Boolean, natural: Boolean) = Line(
+        p.id, text, if (natural) kit.knowledge.connected.of(text).voiced ?: text else text, if (slow) minOf(SLOWLY, who.voiceSpeed * 0.82f) else who.voiceSpeed,
+        purpose = if (text.trim().any { it == ' ' }) Purpose.LESSON else Purpose.WORD, owner = who.id,
+    )
+
     suspend fun play(s: Sound) {
         alone(State.SPEAKING, NO_SOUND) { current ->
-            speaker.open(s.sampleRate)
-            withContext(Dispatchers.IO) { speaker.write(s.pcm) }
-            if (current()) speaker.finish()
+            withContext(Dispatchers.IO) {
+                val out = open(s.sampleRate, 1f, current) ?: return@withContext
+                out.write(s.pcm)
+                if (current()) out.finish()
+            }
         }
     }
 
@@ -223,6 +304,8 @@ class Booth(private val kit: Kit, private val who: Profile) {
     }
 
     private companion object {
+        /** About 130 words a minute. */
+        const val SLOWLY = 0.72f
         const val NO_SOUND = "Não consegui tocar o som agora. Tente de novo."
         const val NO_EARS = "Não consegui ouvir. Feche outros apps que usam o microfone e tente de novo."
     }

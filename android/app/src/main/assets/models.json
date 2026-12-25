@@ -230,6 +230,171 @@
    ]
   },
   {
+   "id": "new-voices",
+   "title": "Vozes novas (teste)",
+   "about": "Outra voz para 14 das 20 pessoas, que respira e começa a falar mais cedo. Você escolhe quando usar.",
+   "required": false,
+   "licence": "Apache-2.0",
+   "source": "Gradium Phonon 31M, convertido por onnx-community",
+   "files": [
+    {
+     "path": "new-voices/flow_lm.onnx",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/4f0cda7c60dddb4862d0e68ff9ff60c32ffdc9f4/onnx/flow_lm.onnx",
+     "bytes": 120089751,
+     "sha256": "27f933db151b81d30606b27f9a490dc9d73d93a4ee302c4f5ac29401fa858974"
+    },
+    {
+     "path": "new-voices/mimi_decoder.onnx",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/4f0cda7c60dddb4862d0e68ff9ff60c32ffdc9f4/onnx/mimi_decoder.onnx",
+     "bytes": 41267821,
+     "sha256": "842ba85dc849f9ed19d2a34dfaed2985fde729de75c7647f6033707454ec1d3d"
+    },
+    {
+     "path": "new-voices/tokenizer.json",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/4f0cda7c60dddb4862d0e68ff9ff60c32ffdc9f4/tokenizer.json",
+     "bytes": 303009,
+     "sha256": "401de2690406fccc33f139921ba2d4fc22784b5c32f52c7b6db33ff0f635bf4a"
+    },
+    {
+     "path": "new-voices/4SZHfMpw-p46Ywgs.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/4SZHfMpw-p46Ywgs.bin",
+     "bytes": 256000,
+     "sha256": "331b969dbe31746edfdff9937fa8c27029d21c1fb3f41a6aa3dee6def0d17ce2"
+    },
+    {
+     "path": "new-voices/qIxlZ7Ei8KvWlyQH.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/qIxlZ7Ei8KvWlyQH.bin",
+     "bytes": 256000,
+     "sha256": "1b81d1228569972a7abeb81a854d34f18f37c1f6f7243a02b31c184308ebbae7"
+    },
+    {
+     "path": "new-voices/NbpkqMVS3CJeq2j8.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/NbpkqMVS3CJeq2j8.bin",
+     "bytes": 256000,
+     "sha256": "2023c0fddede488a609b911803345ebc333b406fbfb39d3444fae5c7459000db"
+    },
+    {
+     "path": "new-voices/nGzMHMPAWGaJFHOo.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/nGzMHMPAWGaJFHOo.bin",
+     "bytes": 256000,
+     "sha256": "a5e6eadb0436a229373833fe0cb790d3317e04ab227d4c8fbd2e3e68411dd329"
+    },
+    {
+     "path": "new-voices/bXwrkHhURL1VFJdG.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/bXwrkHhURL1VFJdG.bin",
+     "bytes": 256000,
+     "sha256": "6c0812d2a2da1659202b46b8e08c68708a6ba30cf684ffc05737a1e7eda01383"
+    },
+    {
+     "path": "new-voices/vjFyp2BcCyTlUmYb.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/vjFyp2BcCyTlUmYb.bin",
+     "bytes": 256000,
+     "sha256": "a2bbd50a8587c0236c0d84ed81e10d91bce89ff92bb6604f830c4dcc0fc294e2"
+    },
+    {
+     "path": "new-voices/4rdlkbxRv4m3UQTW.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/4rdlkbxRv4m3UQTW.bin",
+     "bytes": 256000,
+     "sha256": "482b029ec4158c4eb6276d502b034dae7696cc5315e4355e05626c79509bd121"
+    },
+    {
+     "path": "new-voices/gDT1nz7Ie36ZhL-C.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/gDT1nz7Ie36ZhL-C.bin",
+     "bytes": 256000,
+     "sha256": "3158772a170e412789815f86182f953c8b55abf1d657817b7d0c4fa80498a06c"
+    },
+    {
+     "path": "new-voices/GgfEkEJtxZR7gnpy.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/GgfEkEJtxZR7gnpy.bin",
+     "bytes": 256000,
+     "sha256": "ad1c36dc0e9a601ee13c75a418314263b7555ab44ee4428490c27c36d9b0ffa6"
+    },
+    {
+     "path": "new-voices/YyKcxPG7iIgS3jsK.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/YyKcxPG7iIgS3jsK.bin",
+     "bytes": 256000,
+     "sha256": "f73e14157996adc0b4269acbe3d5b6d7d069e814452edd811686aaa913090af4"
+    },
+    {
+     "path": "new-voices/Bla6SbVMczYnOhfK.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/Bla6SbVMczYnOhfK.bin",
+     "bytes": 256000,
+     "sha256": "d9291d795d2b3b3ca5aaf0d61c44b378918c840824e7c0bc41cfb63e5b0c560b"
+    },
+    {
+     "path": "new-voices/D6COLz20Hw7uh3UK.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/D6COLz20Hw7uh3UK.bin",
+     "bytes": 256000,
+     "sha256": "4e119d030b3b57af65846c41097ffa5a61359d338a95867e5179542a800d38a7"
+    },
+    {
+     "path": "new-voices/NIWIOv5vTi5eRMj8.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/NIWIOv5vTi5eRMj8.bin",
+     "bytes": 256000,
+     "sha256": "762de2a472be583d3e358ad1c1e3fca0e16e7d0be7c96c70ff5116ce7437e633"
+    },
+    {
+     "path": "new-voices/y9bQqIDnyxwqK01t.bin",
+     "url": "https://huggingface.co/onnx-community/phonon-31m-en-ONNX/resolve/56191e76bdb2564dc2e3eef862504172abf748a4/voices/y9bQqIDnyxwqK01t.bin",
+     "bytes": 256000,
+     "sha256": "67398bd736ee16da7c4311f7810b5e4c31f7470780e36538f1a9ad5574f857ea"
+    }
+   ]
+  },
+  {
+   "id": "qwen",
+   "title": "Voz Qwen (beta)",
+   "about": "Um experimento: uma voz maior para seis das pessoas dos Estados Unidos. É lenta demais para ligações na maioria dos celulares.",
+   "required": false,
+   "licence": "Apache-2.0",
+   "source": "Alibaba Qwen3-TTS 0.6B Base, convertido por YofarDev",
+   "manual": true,
+   "files": [
+    {
+     "path": "qwen/config.json",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/config.json",
+     "bytes": 1264,
+     "sha256": "2cc8bf82a3b269ae51ff7eab681d4d2396a7c65e6bda7d9f96dc069f2e600cea"
+    },
+    {
+     "path": "qwen/tokenizer/merges.txt",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/tokenizer/merges.txt",
+     "bytes": 1671839,
+     "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"
+    },
+    {
+     "path": "qwen/text_embeddings.q8",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/text_embeddings.q8",
+     "bytes": 156190220,
+     "sha256": "6a21d229cb6d5f6172b6b6124937bd199866472eed87137059ea723d2a29e67d"
+    },
+    {
+     "path": "qwen/codec_embeddings.bin",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/codec_embeddings.bin",
+     "bytes": 524288,
+     "sha256": "9f687a006568c4fdf23ad03443fa9ef83c8c80b5b97c05392d06feef1044548a"
+    },
+    {
+     "path": "qwen/vocoder.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/vocoder.onnx",
+     "bytes": 231473971,
+     "sha256": "0a18bef4a7cb3f160d6720a992f2b1fe21ff26c11ab4589a47d79da3e819140a"
+    },
+    {
+     "path": "qwen/int4/talker.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/int4/talker.onnx",
+     "bytes": 279333288,
+     "sha256": "bc52d3e9d3407171082b6074f8415d2ccc7e9dd5b109606dd5a5b60bf80d526d"
+    },
+    {
+     "path": "qwen/int4/code_predictor.onnx",
+     "url": "https://huggingface.co/Yofardev/qwen3-tts-0.6b-base-onnx/resolve/6022d84331574fd74994d253b77702492743fb42/int4/code_predictor.onnx",
+     "bytes": 143242285,
+     "sha256": "f333eaa1e11040bbe95b6bb25ef1143760ce643e8e10003201a95bc8d6e59b73"
+    }
+   ]
+  },
+  {
    "id": "mind",
    "title": "Conversa livre",
    "about": "Conversas sem roteiro e cenas criadas com as suas palavras. Pede um celular com 6 GB de memória ou mais.",

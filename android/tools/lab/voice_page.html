@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De que jeito a palavra foi dita?</title>
+<style>
+:root { --bg: #f5f6fc; --card: #fff; --ink: #11162b; --soft: #565d78; --line: #dcdfee; --blue: #2442e0; --light: #e3e7fd; color-scheme: light dark }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1122; --card: #171c33; --ink: #eef0fb; --soft: #aab0cb; --line: #2c3354; --blue: #8ea0ff; --light: #232b52 } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 system-ui, sans-serif }
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: .4em 0 }
+p { margin: .6em 0 }
+.soft { color: var(--soft) }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; margin: 16px 0 }
+.text { font-size: 1.45rem; line-height: 1.35 }
+.text b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 }
+button { font: inherit; font-weight: 600; min-height: 56px; width: 100%; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 10px 12px; cursor: pointer }
+button.sound { background: var(--light); border-color: transparent }
+button.main { background: var(--blue); color: #fff; border-color: transparent }
+@media (prefers-color-scheme: dark) { button.main { color: #0d1122 } }
+button.on { outline: 3px solid var(--blue); outline-offset: 2px }
+button:disabled { opacity: .45; cursor: default }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px }
+progress { width: 100%; height: 10px; accent-color: var(--blue) }
+textarea { width: 100%; font: 14px/1.4 ui-monospace, monospace; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 10px }
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script>
+"use strict";
+const cards = /*CARDS*/[];
+const place = "lingo-v05-20-" + cards.map(c => c.n).join("").length + "-" + cards.length;
+let answers = {}, at = -1;
+try { answers = JSON.parse(localStorage.getItem(place)) || {}; } catch (e) { }
+const main = document.getElementById("main"), player = new Audio();
+const el = (tag, set = {}, ...inside) => { const e = Object.assign(document.createElement(tag), set); e.append(...inside); return e; };
+const keep = () => { try { localStorage.setItem(place, JSON.stringify(answers)); } catch (e) { } };
+const next = () => cards.findIndex((c, i) => !(i in answers));
+
+function begin() {
+  const done = Object.keys(answers).length;
+  main.replaceChildren(
+    el("h1", { textContent: "De que jeito a palavra foi dita?" }),
+    el("p", { textContent: `São ${cards.length} frases curtas em inglês, e leva uns ${Math.max(2, Math.round(cards.length / 4))} minutos. Dá para parar e continuar depois neste mesmo aparelho.` }),
+    el("p", { textContent: "Em cada frase uma palavra está sublinhada. Ouça primeiro A e B: são os dois jeitos de dizer essa palavra. Depois ouça a voz do Lingo e diga com qual dos dois ela se parece." }),
+    el("p", { className: "soft", textContent: "Não é prova. O computador já deu a opinião dele, e pode estar errado: por isso precisamos do seu ouvido. Se não der para saber, diga que não deu. Fone de ouvido ajuda." }),
+    el("button", { className: "main", textContent: done ? "Continuar" : "Começar", onclick: () => show(next()) }));
+}
+
+function show(i) {
+  if (i < 0) return end();
+  at = i;
+  const c = cards[i], heard = new Set(), picks = [];
+  const play = (which, b) => {
+    player.src = c[which];
+    player.play();
+    heard.add(which);
+    document.querySelectorAll("button.sound").forEach(x => x.classList.toggle("on", x === b));
+    if (heard.size === 3) picks.forEach(x => x.disabled = false);
+  };
+  const sound = (which, text) => { const b = el("button", { className: "sound", textContent: "▶ " + text }); b.onclick = () => play(which, b); return b; };
+  const pick = (value, text) => { const b = el("button", { textContent: text, disabled: true, onclick: () => { answers[i] = value; keep(); player.pause(); show(next()); } }); picks.push(b); return b; };
+  main.replaceChildren(
+    el("p", { className: "soft", textContent: `Frase ${Object.keys(answers).length + 1} de ${cards.length}` }),
+    el("progress", { max: cards.length, value: Object.keys(answers).length }),
+    el("div", { className: "card" },
+      el("p", { className: "text", lang: "en" }, c.t[0], el("b", { textContent: c.t[1] }), c.t[2]),
+      el("p", { className: "soft", textContent: "1. Os dois jeitos" }),
+      el("div", { className: "row" }, sound("a", "Jeito A"), sound("b", "Jeito B")),
+      el("p", { className: "soft", textContent: "2. A voz do Lingo" }),
+      sound("x", "Ouvir a voz")),
+    el("p", { textContent: "Com qual ela se parece?" }),
+    el("div", { className: "row" }, pick("a", "Com A"), pick("b", "Com B")),
+    el("div", { className: "row" }, pick("?", "Não sei"), pick("n", "Nenhum dos dois")));
+  window.scrollTo(0, 0);
+}
+
+function end() {
+  const count = { w: [0, 0], r: [0, 0] };
+  let lost = 0;
+  cards.forEach((c, i) => {
+    const x = answers[i];
+    if (x !== "a" && x !== "b") return lost++;
+    const wrong = x !== c.k[0], q = count[c.k[1]];
+    q[1]++;
+    if (wrong === (c.k[1] === "w")) q[0]++;
+  });
+  const line = "V05-20;" + cards.map((c, i) => c.n + "=" + (answers[i] || "") + c.k[0]).join(";");
+  const box = el("textarea", { readOnly: true, rows: 5, value: line });
+  main.replaceChildren(
+    el("h1", { textContent: "Pronto, e obrigado!" }),
+    el("div", { className: "card" },
+      el("p", { textContent: `O computador tinha marcado ${count.w[1]} destas frases como erradas. Você concordou em ${count.w[0]}.` }),
+      el("p", { textContent: `Ele não viu problema em ${count.r[1]}. Você também não em ${count.r[0]}.` }),
+      el("p", { className: "soft", textContent: `Em ${lost} você não se decidiu, e tudo bem.` })),
+    el("p", { textContent: "Copie esta linha e mande para quem cuida do app. Ela só tem as suas respostas." }),
+    box,
+    el("button", { className: "main", textContent: "Copiar", onclick: async e => { try { await navigator.clipboard.writeText(line); } catch (x) { box.select(); document.execCommand("copy"); } e.target.textContent = "Copiado"; } }),
+    el("p"),
+    el("button", { textContent: "Começar de novo", onclick: () => { answers = {}; keep(); begin(); } }));
+}
+begin();
+</script>
+</body>
+</html>

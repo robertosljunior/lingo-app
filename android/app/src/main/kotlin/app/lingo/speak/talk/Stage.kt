@@ -6,6 +6,9 @@ import app.lingo.core.talk.Actor
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Mouth
+import app.lingo.core.voice.Chunk
+import app.lingo.core.voice.Intent
+import app.lingo.core.voice.pace
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Sounds
 import app.lingo.speak.audio.Speaker
@@ -49,10 +52,10 @@ class Seat(val person: Person) {
     }
 }
 
-/** Turns a line into sound and gives it away piece by piece, until a piece is refused. */
+/** Turns a cue into sound and gives it away piece by piece, until a piece is refused. */
 fun interface Voicing {
-    /** @param natural as people say it when they talk, "whatcha wanna do?" */
-    suspend fun say(who: Person, text: String, natural: Boolean, onPart: (FloatArray, Int) -> Boolean)
+    /** @param natural as people say it when they talk, "whatcha wanna do?"; @param pace 1 is how people talk to each other */
+    suspend fun say(cue: Cue, natural: Boolean, pace: Float, onChunk: (Chunk) -> Boolean)
 }
 
 /**
@@ -74,7 +77,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     fun hush() = seats.forEach { it.close() }
 
     private class Take(val cue: Cue) {
-        val parts = Channel<Pair<FloatArray, Int>>(Channel.UNLIMITED)
+        val parts = Channel<Chunk>(Channel.UNLIMITED)
         @Volatile var complete = false
     }
 
@@ -112,9 +115,10 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     /**
      * Performs [cues] until the last one is heard or [cut] says so; [onLine] is called when a line starts.
      *
+     * @param pace how fast people talk to this learner; the voices do as much of it as they can by themselves
      * @param natural the voices melt what people melt, "whatcha wanna do?", while the captions show every word
      */
-    suspend fun perform(cues: Flow<Cue>, speed: Float, cut: () -> Boolean, natural: Boolean = false, onLine: (Cue) -> Unit) = coroutineScope {
+    suspend fun perform(cues: Flow<Cue>, pace: Float, cut: () -> Boolean, natural: Boolean = false, onLine: (Cue) -> Unit) = coroutineScope {
         val takes = Channel<Take>(Channel.UNLIMITED)
         val maker = launch {
             val written = Channel<Cue>(Channel.UNLIMITED)
@@ -125,9 +129,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             for (c in written) {
                 val t = Take(c)
                 if (takes.trySend(t).isFailure) break
-                val who = c.who
                 try {
-                    if (who != null && c.text.isNotEmpty()) voices.say(who, c.text, natural) { pcm, rate -> !cut() && t.parts.trySend(pcm to rate).isSuccess }
+                    if (c.who != null && c.text.isNotEmpty()) voices.say(c, natural, pace * c.intent.pace) { chunk -> !cut() && t.parts.trySend(chunk).isSuccess }
                 } finally {
                     // Also when somebody interrupts while the voice is being made: whoever plays this line waits for its end.
                     t.complete = true
@@ -184,7 +187,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             if (cut()) break
             val run = Run(seat)
             run.add(t)
-            run.job = launch { play(run, speed, cut, onLine) }
+            run.job = launch { play(run, cut, onLine) }
             runs.removeAll { !it.job.isActive }
             runs += run
             last = run
@@ -196,9 +199,10 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         maker.cancel()
     }
 
-    private suspend fun CoroutineScope.play(run: Run, speed: Float, cut: () -> Boolean, onLine: (Cue) -> Unit) {
+    private suspend fun CoroutineScope.play(run: Run, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
         var open = false
+        var before: Chunk? = null
         // Between two lines of one person there may be seconds, while the next one is thought of: nobody is speaking then.
         val silences = launch {
             var quiet = 0
@@ -216,10 +220,18 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             run.each { t ->
                 var started = false
-                for ((pcm, rate) in t.parts) {
+                for (chunk in t.parts) {
                     if (cut()) return@each false
+                    // Another voice had to help out in the middle of a turn: what is on its way is heard first, then the player starts anew.
+                    val b = before
+                    if (open && b != null && (b.rate != chunk.rate || b.stretch != chunk.stretch)) {
+                        seat.voice.finish()
+                        if (cut()) return@each false
+                        withContext(Dispatchers.IO) { seat.voice.open(chunk.rate, chunk.stretch) }
+                    }
+                    before = chunk
                     if (!open) {
-                        withContext(Dispatchers.IO) { seat.voice.open(rate, speed) }
+                        withContext(Dispatchers.IO) { seat.voice.open(chunk.rate, chunk.stretch) }
                         open = true
                         seat.actor.turn(if (greeting) Mood.GREETING else Mood.SPEAKING)
                         speakingNow.update { it + seat.person.id }
@@ -227,9 +239,11 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                     }
                     if (!started) {
                         started = true
+                        // The face means it when the words are heard, not when they were written.
+                        seat.actor.feel(t.cue.intent)
                         onLine(t.cue)
                     }
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm) }) return@each false
                 }
                 true
             }
@@ -237,6 +251,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         } finally {
             silences.cancel()
             speakingNow.update { it - seat.person.id }
+            seat.actor.feel(Intent.PLAIN)
             if (open) seat.actor.turn(Mood.LISTENING)
         }
     }

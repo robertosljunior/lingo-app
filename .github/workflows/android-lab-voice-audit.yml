@@ -1,0 +1,88 @@
+# Where do the voices of the app lose their naturalness? One change at a time, next to the app as it is (V05-04).
+# See tools/lab/voice_audit.py. The numbers say where to listen first; only people can approve a voice.
+name: Android lab · voice audit
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/voice_audit.py", "android/tools/lab/data/voice_lines.tsv", ".github/workflows/android-lab-voice-audit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voice-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+
+jobs:
+  person:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 11
+      matrix:
+        include:
+          - { who: olivia, pack: en_GB-vctk-medium }
+          - { who: lily, pack: en_GB-vctk-medium }
+          - { who: tom, pack: en_GB-northern_english_male-medium }
+          - { who: dorothy, pack: en_GB-cori-medium }
+          - { who: aoife, pack: en_GB-jenny_dioco-medium }
+          - { who: isla, pack: en_GB-alba-medium }
+          - { who: arjun, pack: en_US-arctic-medium }
+          - { who: mei, pack: en_US-libritts_r-medium }
+          - { who: zoe, pack: en_US-libritts_r-medium }
+          - { who: grace, pack: pocket }
+          - { who: marcus, pack: pocket }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Say the frozen lines, one change at a time
+        env: { WHO: "${{ matrix.who }}", PACK: "${{ matrix.pack }}" }
+        run: |
+          sudo apt-get install -y -qq sonic > /dev/null
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy espeakng-loader phonemizer-fork
+          mkdir -p packs/refs
+          if [ $PACK = pocket ]; then
+            for v in sherpa-onnx-pocket-tts-int8-2026-01-26 sherpa-onnx-pocket-tts-2026-01-26; do curl -fsSL --retry 5 "$TTS/$v.tar.bz2" | tar -xj -C packs; done
+            for w in grace marcus; do curl -fsSL --retry 5 -o packs/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done
+          else
+            for v in vits-piper-$PACK-int8 vits-piper-$PACK; do curl -fsSL --retry 5 "$TTS/$v.tar.bz2" | tar -xj -C packs; done
+          fi
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          sha256sum packs/*/*.onnx | tee packs.txt
+          python android/tools/lab/voice_audit.py say $WHO packs british.txt american.txt said
+      - name: Score them
+        run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p scores
+          python android/tools/lab/voice_audit.py score said sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "scores/${{ matrix.who }}.json"
+          python android/tools/lab/voice_audit.py table scores
+      - uses: actions/upload-artifact@v4
+        with: { name: "scores-${{ matrix.who }}", path: scores, retention-days: 30 }
+      # Synthetic voices only: to be listened to by people, without the names of the changes.
+      - uses: actions/upload-artifact@v4
+        with: { name: "said-${{ matrix.who }}", path: said, retention-days: 30 }
+
+  table:
+    needs: person
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "scores-*", path: scores, merge-multiple: true }
+      - run: pip install -q numpy && python android/tools/lab/voice_audit.py table scores | tee voice-audit.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-audit, path: voice-audit.txt }

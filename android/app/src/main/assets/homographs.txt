@@ -1,0 +1,268 @@
+# Words that are written the same and said in another way, by what they are in the sentence (V05-16, V05-17). Format:
+# word | role, role | how it is said, in the alphabet of the dictionary | Portuguese | an example in which it has this role
+#   roles: noun, verb, adj, past (a verb in the past), name of a use such as "auxiliary". The first line of a word is the commonest use.
+# word = how it is said ; another way that is heard too
+#   for words that have several ways without another meaning: the first is taught, the others are right as well
+# American forms, as in the dictionary of the app. The voices from Britain and Ireland turn them into their own sounds.
+
+# --- the strong syllable moves: nouns at the beginning, verbs at the end
+record | noun, adj | R EH1 K ER0 D | registro, recorde | I kept a record of the call.
+record | verb | R IH0 K AO1 R D | gravar | Please record the call.
+present | noun, adj | P R EH1 Z AH0 N T | presente | It's a birthday present.
+present | verb | P R IH0 Z EH1 N T | apresentar | They will present the results.
+project | noun | P R AA1 JH EH0 K T | projeto | Our school project is about rivers.
+project | verb | P R AH0 JH EH1 K T | projetar | They project the film on the wall.
+object | noun | AA1 B JH EH0 K T | objeto | What is that strange object?
+object | verb | AH0 B JH EH1 K T | ser contra | Nobody will object to a day off.
+subject | noun, adj | S AH1 B JH IH0 K T | assunto, matéria | What's your favourite subject?
+subject | verb | S AH0 B JH EH1 K T | submeter | Don't subject them to that noise.
+contract | noun | K AA1 N T R AE2 K T | contrato | Read the contract first.
+contract | verb | K AH0 N T R AE1 K T | encolher, contrair | Metals contract in the cold.
+content | noun | K AA1 N T EH0 N T | conteúdo | I like the content of this page.
+content | adj | K AH0 N T EH1 N T | satisfeito | She is content with her life.
+contest | noun | K AA1 N T EH0 S T | concurso | She won the singing contest.
+contest | verb | K AH0 N T EH1 S T | contestar | They will contest the decision.
+contrast | noun | K AA1 N T R AE0 S T | contraste | I love the contrast of colours.
+contrast | verb | K AH0 N T R AE1 S T | contrastar | These colours contrast with the wall.
+conflict | noun | K AA1 N F L IH0 K T | conflito | They want to end the conflict.
+conflict | verb | K AH0 N F L IH1 K T | bater, não combinar | The two dates conflict with each other.
+conduct | noun | K AA1 N D AH0 K T | conduta | The club has a code of conduct.
+conduct | verb | K AH0 N D AH1 K T | conduzir | She will conduct the interview.
+convert | verb | K AH0 N V ER1 T | converter | Can you convert this into dollars?
+convert | noun | K AA1 N V ER0 T | convertido | He is a convert to tea.
+convict | noun | K AA1 N V IH0 K T | condenado | The convict ran away.
+convict | verb | K AH0 N V IH1 K T | condenar | They could not convict him.
+compound | noun, adj | K AA1 M P AW0 N D | composto | Water is a compound.
+compound | verb | K AH0 M P AW1 N D | piorar | That will compound the problem.
+compact | adj, noun | K AA1 M P AE0 K T | compacto | I'd like a compact car.
+compact | verb | K AH0 M P AE1 K T | compactar | They compact the rubbish.
+console | noun | K AA1 N S OW0 L | console | He has an old game console.
+console | verb | K AH0 N S OW1 L | consolar | Nothing could console her.
+decrease | verb | D IH0 K R IY1 S | diminuir | Prices will decrease soon.
+decrease | noun | D IY1 K R IY2 S | redução | We saw a decrease in sales.
+increase | verb | IH0 N K R IY1 S | aumentar | They want to increase the price.
+increase | noun | IH1 N K R IY2 S | aumento | We saw an increase in sales.
+desert | noun, adj | D EH1 Z ER0 T | deserto | It never rains in the desert.
+desert | verb | D IH0 Z ER1 T | abandonar | Don't desert your friends.
+discount | noun | D IH1 S K AW2 N T | desconto | Can I get a discount?
+discount | verb | D IH0 S K AW1 N T | descartar | Don't discount the idea yet.
+escort | noun | EH1 S K AO2 R T | escolta | The bus had a police escort.
+escort | verb | IH0 S K AO1 R T | acompanhar | I will escort you to the door.
+export | noun | EH1 K S P AO2 R T | exportação | Coffee is their main export.
+export | verb | IH0 K S P AO1 R T | exportar | They export coffee.
+import | noun | IH1 M P AO2 R T | importação | This cheese is an import.
+import | verb | IH0 M P AO1 R T | importar | They import cheese.
+extract | noun | EH1 K S T R AE2 K T | trecho, extrato | She read an extract from her book.
+extract | verb | IH0 K S T R AE1 K T | extrair | The dentist had to extract a tooth.
+impact | noun | IH1 M P AE2 K T | impacto | The film had a big impact on me.
+impact | verb | IH0 M P AE1 K T | afetar | This will impact everybody.
+insert | verb | IH0 N S ER1 T | inserir | Please insert your card.
+insert | noun | IH1 N S ER2 T | encarte | There is an insert in the magazine.
+insult | noun | IH1 N S AH2 L T | insulto | That was an insult.
+insult | verb | IH0 N S AH1 L T | insultar | I didn't want to insult him.
+invalid | adj | IH0 N V AE1 L AH0 D | inválido | Your ticket is invalid.
+invalid | noun | IH1 N V AH0 L IH0 D | pessoa doente | He treated her like an invalid.
+minute | noun | M IH1 N AH0 T | minuto | Wait a minute, please.
+minute | adj | M AY0 N UW1 T | minúsculo | The difference is minute.
+perfect | adj, noun | P ER1 F IH0 K T | perfeito | It's a perfect day.
+perfect | verb | P ER0 F EH1 K T | aperfeiçoar | I want to perfect my English.
+permit | verb | P ER0 M IH1 T | permitir | They don't permit photos here.
+permit | noun | P ER1 M IH2 T | autorização | You need a permit to fish here.
+produce | verb | P R AH0 D UW1 S | produzir | They produce a lot of milk.
+produce | noun | P R OW1 D UW0 S | frutas e verduras | We buy fresh produce at the market.
+progress | noun | P R AA1 G R EH2 S | progresso | You are making progress.
+progress | verb | P R AH0 G R EH1 S | progredir | We can't progress without help.
+protest | noun | P R OW1 T EH2 S T | protesto | There was a protest downtown.
+protest | verb | P R AH0 T EH1 S T | protestar | They came to protest against the law.
+rebel | noun | R EH1 B AH0 L | rebelde | He was a rebel at school.
+rebel | verb | R IH0 B EH1 L | rebelar-se | Teenagers often rebel.
+refund | noun | R IY1 F AH2 N D | reembolso | I'd like a refund, please.
+refund | verb | R IH0 F AH1 N D | reembolsar | We will refund your money.
+refuse | verb | R IH0 F Y UW1 Z | recusar | I refuse to believe that.
+refuse | noun | R EH1 F Y UW2 S | lixo | The refuse is collected on Mondays.
+reject | verb | R IH0 JH EH1 K T | rejeitar | Did they reject your idea?
+reject | noun | R IY1 JH EH0 K T | refugo | This cup is a factory reject.
+segment | noun | S EH1 G M AH0 N T | parte | This is my favourite segment of the show.
+segment | verb | S EH0 G M EH1 N T | dividir | They segment the market by age.
+survey | noun | S ER1 V EY2 | pesquisa | Could you answer a short survey?
+survey | verb | S ER0 V EY1 | examinar | They came to survey the land.
+suspect | noun, adj | S AH1 S P EH2 K T | suspeito | The police have a suspect.
+suspect | verb | S AH0 S P EH1 K T | suspeitar | I suspect that he's late again.
+transfer | noun | T R AE1 N S F ER0 | transferência | The transfer takes two days.
+transfer | verb | T R AE0 N S F ER1 | transferir | I need to transfer some money.
+transport | noun | T R AE1 N S P AO0 R T | transporte | Public transport is good here.
+transport | verb | T R AE0 N S P AO1 R T | transportar | They transport fruit by train.
+update | noun | AH1 P D EY2 T | atualização | Is there any update?
+update | verb | AH0 P D EY1 T | atualizar | I need to update the app.
+upgrade | noun | AH1 P G R EY2 D | melhoria | We got a free upgrade.
+upgrade | verb | AH0 P G R EY1 D | melhorar | You should upgrade your phone.
+upset | adj, verb | AH0 P S EH1 T | chateado, chatear | Why are you so upset?
+upset | noun | AH1 P S EH2 T | contratempo | It was a big upset in the cup.
+ally | noun | AE1 L AY0 | aliado | She is my best ally.
+ally | verb | AH0 L AY1 | aliar-se | They will ally with their neighbours.
+attribute | noun | AE1 T R AH0 B Y UW2 T | qualidade | Patience is her best attribute.
+attribute | verb | AH0 T R IH1 B Y UW0 T | atribuir | I attribute my success to luck.
+addict | noun | AE1 D IH0 K T | viciado | I'm a coffee addict.
+addict | verb | AH0 D IH1 K T | viciar | These games addict people.
+abstract | adj, noun | AE1 B S T R AE2 K T | abstrato | I don't understand abstract art.
+abstract | verb | AE0 B S T R AE1 K T | extrair | They abstract the main ideas.
+combat | noun | K AA1 M B AE0 T | combate | He was hurt in combat.
+combat | verb | K AH0 M B AE1 T | combater | We must combat hunger.
+defect | noun | D IY1 F EH0 K T | defeito | This phone has a defect.
+defect | verb | D IH0 F EH1 K T | desertar | He tried to defect.
+digest | verb | D AY0 JH EH1 S T | digerir | I need time to digest the news.
+digest | noun | D AY1 JH EH0 S T | resumo | I read a digest of the news.
+exploit | verb | IH0 K S P L OY1 T | explorar | They exploit their workers.
+exploit | noun | EH1 K S P L OY2 T | façanha | Everybody talks about his last exploit.
+torment | noun | T AO1 R M EH2 N T | tormento | The noise was a torment.
+torment | verb | T AO0 R M EH1 N T | atormentar | Don't torment the cat.
+overflow | verb | OW2 V ER0 F L OW1 | transbordar | The bath will overflow.
+overflow | noun | OW1 V ER0 F L OW2 | excesso | They opened a room for the overflow.
+rewrite | verb | R IY0 R AY1 T | reescrever | I had to rewrite the letter.
+rewrite | noun | R IY1 R AY2 T | nova versão | The script needs a rewrite.
+recall | verb | R IH0 K AO1 L | lembrar | I can't recall his name.
+recall | noun | R IY1 K AO2 L | chamada para troca | There was a recall of that car.
+resume | verb | R IH0 Z UW1 M | retomar | We will resume after lunch.
+resume | noun | R EH1 Z AH0 M EY2 | currículo | Send us your resume.
+construct | verb | K AH0 N S T R AH1 K T | construir | They will construct a bridge.
+construct | noun | K AA1 N S T R AH0 K T | conceito | Time is a human construct.
+
+# --- the strong syllable stays, and a sound changes. The voices need it: "Where do you live?" is not said like "live music"
+live | verb | L IH1 V | morar, viver | Where do you live?
+live | adj | L AY1 V | ao vivo | I love live music.
+lives | verb | L IH1 V Z | mora, vive | She lives near here.
+lives | noun | L AY1 V Z | vidas | Dogs change our lives.
+use | verb | Y UW1 Z | usar | Can I use your phone?
+use | noun | Y UW1 S | uso | It's no use.
+uses | verb | Y UW1 Z IH0 Z | usa | He uses my computer.
+uses | noun | Y UW1 S IH0 Z | usos | A knife has many uses.
+close | verb | K L OW1 Z | fechar | Please close the door.
+close | adj | K L OW1 S | perto | We are close friends.
+excuse | verb | IH0 K S K Y UW1 Z | desculpar | Excuse me, is this seat free?
+excuse | noun | IH0 K S K Y UW1 S | desculpa | That's a good excuse.
+house | noun | HH AW1 S | casa | We live in a small house.
+house | verb | HH AW1 Z | abrigar | This building will house a school.
+abuse | noun | AH0 B Y UW1 S | abuso | We must stop the abuse of animals.
+abuse | verb | AH0 B Y UW1 Z | abusar | Don't abuse my patience.
+read | verb | R IY1 D | ler | I read every night.
+read | past | R EH1 D | leu, li, lido | I read it yesterday.
+lead | verb, noun | L IY1 D | liderar | Who will lead the team?
+lead | metal | L EH1 D | chumbo | The pipe was made of lead.
+wind | noun | W IH1 N D | vento | The wind is cold today.
+wind | verb | W AY1 N D | dar corda | I have to wind the clock.
+tear | noun | T IH1 R | lágrima | I saw a tear on her face.
+tear | verb | T EH1 R | rasgar | Don't tear the paper.
+tears | noun | T IH1 R Z | lágrimas | She was in tears.
+tears | verb | T EH1 R Z | rasga | He tears every letter up.
+separate | adj | S EH1 P R AH0 T | separado | We have separate rooms.
+separate | verb | S EH1 P ER0 EY2 T | separar | Please separate the eggs.
+estimate | noun | EH1 S T AH0 M AH0 T | orçamento | Can you give me an estimate?
+estimate | verb | EH1 S T AH0 M EY2 T | estimar | They estimate the cost.
+graduate | noun | G R AE1 JH AH0 W AH0 T | formado | He's a graduate of this school.
+graduate | verb | G R AE1 JH AH0 W EY2 T | formar-se | I will graduate next year.
+used | verb | Y UW1 Z D | usado, usou | I used your phone.
+used | habit | Y UW1 S T | costumava | I used to live here.
+
+# --- one meaning and several ways to say it. The first is taught
+address = AH0 D R EH1 S ; AE1 D R EH2 S
+research = R IY0 S ER1 CH ; R IY1 S ER0 CH
+adult = AH0 D AH1 L T ; AE1 D AH0 L T
+adults = AH0 D AH1 L T S ; AE1 D AH0 L T S
+detail = D IY1 T EY0 L ; D IH0 T EY1 L
+details = D IY1 T EY0 L Z ; D IH0 T EY1 L Z
+finance = F AY1 N AE2 N S ; F AH0 N AE1 N S
+decade = D EH1 K EY0 D ; D EH0 K EY1 D
+decades = D EH1 K EY0 D Z ; D EH0 K EY1 D Z
+essay = EH1 S EY2 ; EH0 S EY1
+accent = AE1 K S EH2 N T
+romance = R OW0 M AE1 N S ; R OW1 M AE0 N S
+costume = K AA1 S T UW0 M ; K AA0 S T UW1 M
+debut = D EY0 B Y UW1 ; D EY1 B Y UW0
+inside = IH2 N S AY1 D ; IH1 N S AY2 D
+outside = AW2 T S AY1 D ; AW1 T S AY2 D
+sometimes = S AH1 M T AY2 M Z ; S AH0 M T AY1 M Z
+into = IH1 N T UW0 ; IH0 N T UW1
+yourself = Y ER0 S EH1 L F
+yourselves = Y ER0 S EH1 L V Z
+information = IH2 N F ER0 M EY1 SH AH0 N
+cannot = K AE1 N AA0 T ; K AH0 N AA1 T
+effect = IH0 F EH1 K T
+effects = IH0 F EH1 K T S
+effective = IH0 F EH1 K T IH0 V
+museum = M Y UW0 Z IY1 AH0 M
+museums = M Y UW0 Z IY1 AH0 M Z
+emergency = IH0 M ER1 JH AH0 N S IY0
+emotion = IH0 M OW1 SH AH0 N
+emotions = IH0 M OW1 SH AH0 N Z
+emotional = IH0 M OW1 SH AH0 N AH0 L
+eleven = IH0 L EH1 V AH0 N
+thirteen = TH ER2 T IY1 N ; TH ER1 T IY2 N
+fourteen = F AO2 R T IY1 N ; F AO1 R T IY2 N
+fifteen = F IH0 F T IY1 N ; F IH1 F T IY2 N
+sixteen = S IH0 K S T IY1 N ; S IH1 K S T IY2 N
+seventeen = S EH2 V AH0 N T IY1 N ; S EH1 V AH0 N T IY2 N
+eighteen = EY0 T IY1 N ; EY1 T IY2 N
+nineteen = N AY0 N T IY1 N ; N AY1 N T IY2 N
+complex = K AA1 M P L EH0 K S ; K AH0 M P L EH1 K S
+concert = K AA1 N S ER0 T
+concerts = K AA1 N S ER0 T S
+begun = B IH0 G AH1 N
+unfair = AH0 N F EH1 R
+concrete = K AA1 N K R IY0 T ; K AH0 N K R IY1 T
+combine = K AH0 M B AY1 N
+contents = K AA1 N T EH0 N T S
+allies = AE1 L AY0 Z
+umbrella = AH0 M B R EH1 L AH0
+submarine = S AH1 B M ER0 IY2 N ; S AH2 B M ER0 IY1 N
+automobile = AO1 T AH0 M OW0 B IY2 L ; AO2 T AH0 M OW0 B IY1 L
+navigation = N AE2 V AH0 G EY1 SH AH0 N
+hostile = HH AA1 S T AH0 L
+forbidden = F ER0 B IH1 D AH0 N
+upright = AH1 P R AY2 T
+reset = R IY0 S EH1 T
+engineer = EH2 N JH AH0 N IH1 R
+engineers = EH2 N JH AH0 N IH1 R Z
+engineering = EH2 N JH AH0 N IH1 R IH0 NG
+baseball = B EY1 S B AO2 L
+downtown = D AW2 N T AW1 N ; D AW1 N T AW2 N
+overnight = OW2 V ER0 N AY1 T
+overseas = OW2 V ER0 S IY1 Z
+everyday = EH1 V R IY0 D EY2
+worldwide = W ER2 L D W AY1 D
+nearby = N IH2 R B AY1
+somewhat = S AH1 M W AH2 T
+buffet = B AH0 F EY1 ; B AH1 F EY0
+advertisement = AE2 D V ER0 T AY1 Z M AH0 N T ; AH0 D V ER1 T AH0 Z M AH0 N T
+comparable = K AA1 M P ER0 AH0 B AH0 L ; K AH0 M P EH1 R AH0 B AH0 L
+politically = P AH0 L IH1 T IH0 K L IY0
+pianist = P IY0 AE1 N AH0 S T ; P IY1 AH0 N IH0 S T
+translate = T R AE0 N Z L EY1 T ; T R AE1 N Z L EY2 T
+discharge = D IH0 S CH AA1 R JH
+elena = EH1 L AH0 N AA0 ; AH0 L EY1 N AH0
+instagram = IH1 N S T AH0 G R AE2 M
+okay = OW2 K EY1
+
+# --- the dictionary puts their force where nobody says it, or says only the rarer way. Found by comparing it with the word
+# lists of the voices, tools/lab/voice_check.py, and settled by hand (V05-20)
+aluminium = AE2 L Y AH0 M IH1 N IY0 AH0 M
+celebratory = S EH1 L AH0 B R AH0 T AO2 R IY0 ; S AH0 L EH1 B R AH0 T AO2 R IY0
+circulation = S ER2 K Y AH0 L EY1 SH AH0 N
+cyclone = S AY1 K L OW2 N
+interpreting = IH0 N T ER1 P R AH0 T IH0 NG
+overcome = OW2 V ER0 K AH1 M
+overcoming = OW2 V ER0 K AH1 M IH0 NG
+overheating = OW2 V ER0 HH IY1 T IH0 NG
+overrun = OW2 V ER0 R AH1 N
+overtake = OW2 V ER0 T EY1 K
+overturned = OW2 V ER0 T ER1 N D
+pomegranate = P AA1 M AH0 G R AE2 N AH0 T
+portuguese = P AO2 R CH AH0 G IY1 Z ; P AO1 R CH AH0 G IY2 Z
+recognizable = R EH1 K AH0 G N AY2 Z AH0 B AH0 L ; R EH2 K AH0 G N AY1 Z AH0 B AH0 L
+superhero = S UW1 P ER0 HH IH2 R OW0
+superpower = S UW1 P ER0 P AW2 ER0
+underage = AH2 N D ER0 EY1 JH
+underwater = AH2 N D ER0 W AO1 T ER0
+wikipedia = W IH2 K IH0 P IY1 D IY0 AH0
+indoors = IH2 N D AO1 R Z
+outdated = AW2 T D EY1 T IH0 D
+nevermind = N EH2 V ER0 M AY1 N D

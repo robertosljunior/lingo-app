@@ -26,7 +26,8 @@ jobs:
   apks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env: { PUBLISHED: android-v0.2.1 }
+    # The version that is published, and 0.4.0, which waits for its review.
+    env: { PUBLISHED: android-v0.3.0, BEFORE: 87d67671eb0a52620b947a1f31741adb7ea97701 }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -40,9 +41,10 @@ jobs:
           echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
           echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
           git worktree add old "$PUBLISHED"
-          for v in old .; do
+          git worktree add before "$BEFORE"
+          for v in old before .; do
             (cd $v/android && ./gradlew :app:assembleDebug --console=plain -q)
-            n=$([ $v = old ] && echo old || echo new)
+            n=$([ $v = . ] && echo new || echo $v)
             cp $v/android/app/build/outputs/apk/debug/app-x86_64-debug.apk apks/$n.apk && cp $v/android/app/src/main/assets/models.json apks/$n-models.json
           done
           ls -la apks
@@ -60,6 +62,11 @@ jobs:
           - { name: free-6144, memory: 6144, letters: "1.0", how: "" }
           - { name: free-8192, memory: 8192, letters: "1.0", how: "" }
           - { name: guided-6144, memory: 6144, letters: "1.35", how: "--no-mind" }
+          # The only one that shows moving faces: the others are told, as test phones are, to show no animations.
+          - { name: faces-6144, memory: 6144, letters: "1.0", how: "--no-mind --faces --new-voices" }
+          # The voices that are still being tried, next to the language model.
+          - { name: voices-8192, memory: 8192, letters: "1.0", how: "--new-voices" }
+          # The Qwen voice is frozen since 2026-12-25 and no longer tried. "--no-mind --qwen" on 8192 MB is how it was.
           # Twenty minutes with the language model, for whoever asked for long days.
           - { name: long-8192, memory: 8192, letters: "1.0", how: "--long" }
     steps:
@@ -95,6 +102,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: adb shell wm size 540x1200 && adb shell wm density 210 && adb shell settings put system font_scale ${{ matrix.letters }} && python drive/drive.py app.apk models.json mic "phone-${{ matrix.name }}" ${{ matrix.how }}
+      - name: Pictures of the films, one every fifth of a second, and thirty in a row
+        if: always() && contains(matrix.how, '--faces')
+        run: |
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          for f in phone-*/film-*.mp4; do
+            ffmpeg -v error -y -i "$f" -vf "fps=5,scale=180:-1,tile=20x10" -frames:v 1 "${f%.mp4}.jpg" || true
+            for at in 6 20; do ffmpeg -v error -y -ss $at -i "$f" -vf "scale=360:-1,crop=360:460:0:0,tile=10x3" -frames:v 1 "${f%.mp4}-row-$at.jpg" || true; done
+          done
+          ls -la phone-*
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "phone-${{ matrix.name }}", path: "phone-*", retention-days: 14 }
@@ -102,7 +118,10 @@ jobs:
   update:
     needs: apks
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { from: [old, before] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -134,7 +153,94 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/update.py old.apk old-models.json new.apk new-models.json mic phone-update
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/update.py ${{ matrix.from }}.apk ${{ matrix.from }}-models.json new.apk new-models.json mic phone-update
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: phone-update, path: "phone-update", retention-days: 14 }
+        with: { name: "phone-update-${{ matrix.from }}", path: "phone-update", retention-days: 14 }
+
+  # Two lessons and the review of the next day: the learner of the lab says what the screen shows. See tools/lab/phone/lesson.py.
+  lesson:
+    needs: apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: usual, how: "" }
+          - { name: voices, how: "--new-voices" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Room for the models and the phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The voice of the learner
+        run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
+      - uses: actions/download-artifact@v4
+        with: { name: apks }
+      - run: cp -r android/tools/lab/phone drive && ls -la *.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 14000M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/lesson.py new.apk new-models.json "$VOICE" words.txt phone-lesson ${{ matrix.how }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "phone-lesson-${{ matrix.name }}", path: "phone-lesson", retention-days: 14 }
+
+  # 0.4 and this version on one machine, one after the other and back again: is anybody slower, or larger? See tools/lab/phone/compare.py.
+  compare:
+    needs: apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Room for the models and the phone
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: What the learner says
+        run: |
+          pip install -q sherpa-onnx==2.0.4 soundfile scipy numpy
+          curl -fsSL --retry 5 "$TTS/$VOICE.tar.bz2" | tar -xj
+          curl -fsSL --retry 5 -o words.txt https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/voice-british-lexicon.txt
+          python android/tools/lab/phone/learner.py "$VOICE" words.txt mic
+      - uses: actions/download-artifact@v4
+        with: { name: apks }
+      - run: cp -r android/tools/lab/phone drive && ls -la *.apk mic | head -40
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 14000M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: adb shell wm size 540x1200 && adb shell wm density 210 && python drive/compare.py before.apk before-models.json new.apk new-models.json mic phone-compare | tee compare.txt && tail -14 compare.txt >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: phone-compare, path: "phone-compare", retention-days: 30 }

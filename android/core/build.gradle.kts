@@ -17,6 +17,9 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
+    // The voices are written against the interface of ONNX Runtime alone. The app brings its Android library, the tests and the
+    // laboratory the one for computers: the very code of the app speaks there as well.
+    compileOnly(libs.onnxruntime.jvm)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.onnxruntime.jvm) // the second ear of the app also runs in the tests
