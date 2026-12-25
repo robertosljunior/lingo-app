@@ -1,0 +1,122 @@
+# Does every voice of the app say words as the app teaches them? What it says wrongly it may not be the example for. See
+# tools/lab/voice_check.py. The answer goes into android/app/src/main/assets/voice-blocks.txt, by hand, after somebody read it.
+name: Android lab · voice check
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths: ["android/tools/lab/voice_check.py", "android/core/src/test/kotlin/app/lingo/core/bench/SayingBench.kt", ".github/workflows/android-lab-voice-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-voice-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  # What the screens teach, written down by the code of the app itself, and what the word lists of the voices say about it.
+  taught:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          (cd android && ./gradlew :core:bench --console=plain -q)
+          java -cp "android/core/build/bench/*" app.lingo.core.bench.SayingBench $A taught
+          head -4 taught/*.tsv
+          pip install -q numpy
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          python $LAB/voice_check.py lists british.txt american.txt taught taught/lists.json
+      - uses: actions/upload-artifact@v4
+        with: { name: taught, path: taught, retention-days: 60 }
+
+  hear:
+    needs: taught
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        # Everybody with the voice of today, and whoever has one with the new one.
+        who:
+          - olivia priya lindiwe
+          - amina lily rohan
+          - tom dorothy aoife
+          - isla arjun mei
+          - sofia leila elena
+          - zoe noah camila
+          - grace marcus
+          - phonon:grace phonon:marcus phonon:mei
+          - phonon:sofia phonon:leila phonon:elena
+          - phonon:olivia phonon:priya phonon:lindiwe
+          - phonon:amina phonon:tom phonon:dorothy
+          - phonon:arjun phonon:zoe phonon:camila
+          - phonon:noah phonon:lily phonon:rohan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: taught, path: taught }
+      - env: { WHO: "${{ matrix.who }}" }
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime==1.32.0 soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/android-models-1/phone-en.int8.onnx"
+          curl -fsSL --retry 5 -o british.txt "$REL/android-models-1/voice-british-lexicon.txt"
+          curl -fsSL --retry 5 -o american.txt "$REL/android-models-2/voice-american-lexicon.txt"
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p models/refs models/phonon/onnx models/phonon/voices heard
+          take() { curl -fsSL --retry 5 "$TTS/$1.tar.bz2" | tar -xj -C models; }
+          case "$WHO" in
+            phonon:*) ;;
+            grace*)
+              take sherpa-onnx-pocket-tts-int8-2026-01-26
+              for w in grace marcus; do curl -fsSL --retry 5 -o models/refs/$w.wav "$REL/android-models-1/voice-$w.wav"; done ;;
+            *) for v in en_GB-vctk en_GB-northern_english_male en_GB-cori en_GB-jenny_dioco en_GB-alba en_US-libritts_r en_US-arctic; do take vits-piper-$v-medium-int8; done ;;
+          esac
+          if [ -f $LAB/candidates/force.onnx ]; then export FORCE=$PWD/$LAB/candidates/force.onnx; fi
+          for w in $WHO; do
+            python $LAB/voice_check.py say "$w" models british.txt american.txt taught said
+            python $LAB/voice_check.py hear said phone.onnx $A/lexicon.bin sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8 "heard/${w/:/-}.json"
+            python $LAB/voice_check.py keep said "listen/${w/:/-}" && rm -r said
+          done
+          echo "NAME=$(echo ${{ matrix.who }} | tr ' :' '--')" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: "heard-${{ env.NAME }}", path: heard, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "listen-${{ env.NAME }}", path: listen, retention-days: 60 }
+
+  decide:
+    needs: hear
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: taught, path: taught }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "heard-*", path: heard, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          cp $A/voice-blocks.txt voice-blocks.txt
+          python $LAB/voice_check.py decide taught/lists.json heard voice-blocks.txt | tee voice-check.txt
+          grep -v '^#' voice-blocks.txt | cut -d'|' -f1 | sort | uniq -c
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-check, path: "voice-*.*", retention-days: 60 }

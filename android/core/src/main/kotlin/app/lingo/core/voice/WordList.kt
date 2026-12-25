@@ -2,6 +2,7 @@ package app.lingo.core.voice
 
 import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.Lexicon
+import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Pronunciation
 
 /**
@@ -13,8 +14,8 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
     /** What has to stand in the list besides ordinary words. The same every time: a voice reads its list only once. */
     val names: Map<String, Pronunciation> by lazy {
         buildMap {
-            for (w in homographs.all) if (w.all(Char::isLetter)) homographs.readings(w).forEachIndexed { k, r -> put(name(w, k), r.said) }
-            for ((w, said) in strong) put(name(w, STRONG), Lexicon.pronunciation(if (british) said.removeSuffix(" R") else said))
+            for (w in homographs.all) if (w.all(Char::isLetter)) homographs.readings(w).forEachIndexed { k, r -> put(name(w, k), if (british) r.said.inEngland() else r.said) }
+            for ((w, said) in strong) put(name(w, STRONG), Lexicon.pronunciation(if (british && w in round) said.replace("AH1", "AA1") else said).let { if (british) it.inEngland() else it })
         }
     }
 
@@ -34,7 +35,7 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
             val named = when {
                 w in own || w.removeSuffix("'s") in own -> ownName(w)
                 !w.all(Char::isLetter) -> null
-                w in homographs.all -> homographs.inSentence(words, i, ::pause)?.let { r -> name(w, homographs.readings(w).indexOf(r)) }
+                w in homographs.all -> (homographs.inSentence(words, i, ::pause) ?: homographs.inExample(words, i))?.let { r -> name(w, homographs.readings(w).indexOf(r)) }
                 // Little words are blurred in the middle of a sentence, and whole when it ends with them: "What are you waiting for?"
                 w in strong && pause(i) && i > 0 && !pause(i - 1) -> name(w, STRONG)
                 else -> null
@@ -59,6 +60,9 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
         /** Whether [word] is one of those names, for who counts or shows words. */
         fun isName(word: String) = Regex("[a-z]+xq[a-z]").matches(word.lowercase())
 
+        /** Little words with the round o of England. */
+        private val round = setOf("of", "from", "was")
+
         /** How little words sound at the end of a sentence. */
         private val strong = mapOf(
             "for" to "F AO1 R", "of" to "AH1 V", "to" to "T UW1", "at" to "AE1 T", "from" to "F R AH1 M", "can" to "K AE1 N", "do" to "D UW1", "does" to "D AH1 Z", "was" to "W AH1 Z", "were" to "W ER1",
@@ -67,6 +71,25 @@ class WordList(private val homographs: Homographs, /** An "r" at the end is not 
         )
     }
 }
+
+/**
+ * The dictionary is American. In England "contest" has a round o, and an r is only heard before a vowel: "tear" ends like "here",
+ * and "separate" keeps its r. Good for the words with two readings; "father" would need another vowel.
+ */
+internal fun Pronunciation.inEngland() = Pronunciation(
+    sounds.flatMapIndexed { i, s ->
+        fun vowel(k: Int) = sounds.getOrNull(k)?.phone?.isVowel == true
+        val fades = sounds.getOrNull(i + 1)?.phone == Phone.R && !vowel(i + 2)
+        when {
+            s.phone == Phone.R && vowel(i - 1) && !vowel(i + 1) -> emptyList()
+            s.phone == Phone.ER && vowel(i + 1) -> listOf(s, Lexicon.sound("R"))
+            s.phone == Phone.AA && s.symbol != "ɔː" && !fades -> listOf(s.copy(symbol = "ɒ"))
+            fades && (s.phone == Phone.IH || s.phone == Phone.IY) -> listOf(s.copy(symbol = "iə"))
+            fades && (s.phone == Phone.EH || s.phone == Phone.EY) -> listOf(s.copy(symbol = "eə"))
+            else -> listOf(s)
+        }
+    },
+)
 
 /**
  * How a voice that says one sentence at a time breathes. Its library cuts long silences short; here every sentence is said by

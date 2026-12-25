@@ -1,0 +1,693 @@
+# What the voices of the app say wrongly, found by tools/lab/voice_check.py in the sound they really make (V05-20).
+# Such a voice may talk with the learner, but it is not the example for that word: see core/speech/VoiceBlocks.kt. Format:
+# voice | word | why          the voice puts its strong syllable somewhere else than the screen shows, or does not say it
+# voice | word:role | why     only when the word is that: "where do you live" is the verb, "live music" the adjective
+# voice | "sentence" | why    a word of it is missing, or it means something else
+# A voice is "piper england 85", "pocket 0" or "phonon <its file>". "words british" is the list that all British voices of Piper read;
+# for words with two readings the text tells it which one is meant: core/voice/WordList.kt.
+phonon 4SZHfMpw-p46Ywgs | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | insult:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | progress:verb | soa como a outra leitura em 3 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 4SZHfMpw-p46Ywgs | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | decrease:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | impact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | refund:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | reject:noun | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon 6PWnV0Nq4wu7RVBT | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | excuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | exploit:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | impact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | upgrade:verb | soa como a outra leitura em 4 de 4 vezes
+phonon Bla6SbVMczYnOhfK | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | discount:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | excuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | project:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon D6COLz20Hw7uh3UK | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | construct:noun | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | reject:noun | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | upgrade:verb | soa como a outra leitura em 4 de 4 vezes
+phonon GgfEkEJtxZR7gnpy | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | "The cello is a string instrument." | não se ouve “the”: Bacello is a string instrument.
+phonon NIWIOv5vTi5eRMj8 | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | excuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | impact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | insult:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | project:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NIWIOv5vTi5eRMj8 | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | project:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon NbpkqMVS3CJeq2j8 | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | "She can't swim." | não se ouve “can't” devagar: She can swim.
+phonon PvPzJDkSRwW4LuQK | "She can’t swim." | não se ouve “can't” devagar: She can swim.
+phonon PvPzJDkSRwW4LuQK | abuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | excuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | read:past | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon PvPzJDkSRwW4LuQK | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | "I could see it." | não se ouve “it” devagar: I could see.
+phonon QXNr0SvkukLB4wPq | "It was cold." | não se ouve “was” devagar: It won't?
+phonon QXNr0SvkukLB4wPq | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | impact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | project:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | record:noun | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | refund:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | subject:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | upgrade:verb | soa como a outra leitura em 4 de 4 vezes
+phonon QXNr0SvkukLB4wPq | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | decrease:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | exploit:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | progress:verb | soa como a outra leitura em 3 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | refund:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | reject:noun | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | tear:noun | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon YyKcxPG7iIgS3jsK | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | contest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | exploit:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | insult:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon bXwrkHhURL1VFJdG | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | decrease:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | torment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon dME3IWyZBvmh1n1q | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | impact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon gDT1nz7Ie36ZhL-C | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | content:adjective | soa como a outra leitura em 3 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | contest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | exploit:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | project:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | refund:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon nGzMHMPAWGaJFHOo | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | abuse:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | contest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | segment:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | transfer:noun | soa como a outra leitura em 4 de 4 vezes
+phonon qIxlZ7Ei8KvWlyQH | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | update:verb | soa como a outra leitura em 4 de 4 vezes
+phonon uem82D50GRv2Dwma | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | compact:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | compound:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | console:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | exploit:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | insult:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | object:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | progress:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | tears:verb | soa como a outra leitura em 4 de 4 vezes
+phonon vjFyp2BcCyTlUmYb | wind:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | addict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | ally:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | combat:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | conflict:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | construct:noun | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | content:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | contract:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | contrast:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | convert:noun | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | decrease:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | desert:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | escort:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | export:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | house:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | import:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | invalid:noun | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | lead:metal | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | minute:adjective | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | perfect:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | protest:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | read:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | rebel:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | refund:verb | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | refuse:noun | soa como a outra leitura em 4 de 4 vezes
+phonon y9bQqIDnyxwqK01t | segment:verb | soa como a outra leitura em 4 de 4 vezes
+piper elder 0 | "They're interesting people." | não se ouve “are”: They interesting people.
+piper england 100 | "They import cheese." | não se ouve “they”: In Portuguese
+piper england 43 | "We're doing our duty." | não se ouve “are”: We do our duty.
+piper england 68 | "Who's your teacher?" | não se ouve “who”: Is your teacher?
+piper england 85 | "I need time to digest the news." | não se ouve “i”: Any time to digest the news.
+piper england 85 | "I'm still waiting." | não se ouve “i”: and still waiting.
+piper england 85 | "They aren't late." | não se ouve “aren't”: They are light.
+piper england 85 | "They import cheese." | não se ouve “they”: Then Portuguese.
+piper england 89 | "Could you answer a short survey?" | não se ouve “a”: Could you answer short Survey?
+piper ireland 0 | "It was the only category that fitted it." | não se ouve “fitted”: It was the only category that visitors.
+piper ireland 0 | "The bus had a police escort." | não se ouve “the”: Bus had a police escort.
+piper ireland 0 | "The doctor seemed concerned." | não se ouve “the”: Doctor seemed concerned.
+piper ireland 0 | "The students all laughed." | não se ouve “laughed”: Students all.
+piper scotland 0 | "I'll tell him that you called." | não se ouve “will”: I tell him that you called.
+piper world 3 | "Pick it up." | não se ouve “pick”: Ticket up.
+pocket 0 | "I like the content of this page." | não se ouve “i”: Like the content of this page.
+pocket 0 | "I'll tell him that you called." | não se ouve “i”: Oh tell him that you called.
+pocket 0 | "The two dates conflict with each other." | não se ouve “the”: Tadites conflict with each other.
+pocket 0 | addict:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | ally:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | combat:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | conflict:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | contract:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | contrast:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | estimate:verb | soa como a outra leitura em 1 de 2 vezes
+pocket 0 | export:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | import:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | lead:metal | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | minute:adjective | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | progress:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | read:past | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | resume:noun | soa como a outra leitura em 2 de 2 vezes
+pocket 0 | tear:verb | soa como a outra leitura em 1 de 2 vezes
+pocket 0 | upgrade:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | "Did they arrive?" | não se ouve “did”: They arrive.
+pocket 1 | "I like children." | não se ouve “i”: like children.
+pocket 1 | "I read a digest of the news." | não se ouve “i”: Read a digest of the news.
+pocket 1 | "I read every night." | não se ouve “i”: Bread every night.
+pocket 1 | "Take my umbrella." | não se ouve “take”: My umbrella.
+pocket 1 | "The victory is ours." | não se ouve “the”: Victory is ours.
+pocket 1 | "They are late." | não se ouve “they”: Verily.
+pocket 1 | "Who runs this hotel?" | não se ouve “who”: Runs this hotel?
+pocket 1 | addict:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | ally:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | combat:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | compact:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | compound:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | conflict:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | contract:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | contrast:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | export:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | house:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | impact:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | import:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | invalid:adjective | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | lead:metal | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | minute:adjective | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | progress:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | read:past | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | resume:noun | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | segment:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | tears:verb | soa como a outra leitura em 2 de 2 vezes
+pocket 1 | transport:verb | soa como a outra leitura em 2 de 2 vezes
+words american | alternate | força em outro lugar do que em AL·ter·nate: ɔːltˈɜːnət
+words american | anime | força em outro lugar do que em a·ni·ME: ˈænɪmˌeɪ
+words american | audiovisual | força em outro lugar do que em au·di·o·VI·su·al: ˈɔːdɪˌoʊvɪʒˌuːəl
+words american | cafe | força em outro lugar do que em ca·FE: kˈæfeɪ
+words american | cannot | força em outro lugar do que em CAN·not: kænˈɑːt
+words american | centenary | força em outro lugar do que em CEN·te·na·ry: sɛntˈiːnɛɹi
+words american | decreasing | força em outro lugar do que em de·CREA·sing: dˈiːkɹiːsɪŋ
+words american | detail | força em outro lugar do que em DE·tail: diːtˈeɪl
+words american | details | força em outro lugar do que em DE·tails: diːtˈeɪlz
+words american | donate | força em outro lugar do que em DO·nate: doʊnˈeɪt
+words american | donated | força em outro lugar do que em DO·na·ted: doʊnˈeɪɾᵻd
+words american | downtown | força em outro lugar do que em down·TOWN: dˈaʊntaʊn
+words american | eighteen | força em outro lugar do que em eigh·TEEN: ˈeɪtiːn
+words american | fifteen | força em outro lugar do que em fif·TEEN: fˈɪftiːn
+words american | fifteenth | força em outro lugar do que em fif·TEENTH: fˈɪftiːnθ
+words american | figurines | força em outro lugar do que em fig·ur·INES: fˈɪɡjʊɹɹˌiːnz
+words american | frustrate | força em outro lugar do que em FRU·strate: fɹʌstɹˈeɪt
+words american | frustrated | força em outro lugar do que em FRU·stra·ted: fɹʌstɹˈeɪɾᵻd
+words american | frustrating | força em outro lugar do que em FRU·stra·ting: fɹʌstɹˈeɪɾɪŋ
+words american | furthermore | força em outro lugar do que em FUR·ther·more: fˌɜːðɚmˈɔːɹ
+words american | goodbyes | força em outro lugar do que em good·BYES: ɡˈʊdbaɪz
+words american | hydrated | força em outro lugar do que em HY·dra·ted: haɪdɹˈeɪɾᵻd
+words american | interrupt | força em outro lugar do que em in·terr·UPT: ˈɪntɚɹˌʌpt
+words american | kangaroos | força em outro lugar do que em kan·gar·OOS: kˈæŋɡɐɹˌuːz
+words american | kathleen | força em outro lugar do que em kath·LEEN: kˈæθliːn
+words american | locate | força em outro lugar do que em LO·cate: loʊkˈeɪt
+words american | located | força em outro lugar do que em LO·ca·ted: loʊkˈeɪɾᵻd
+words american | magazine | força em outro lugar do que em MA·ga·zine: mˌæɡɐzˈiːn
+words american | magazines | força em outro lugar do que em MA·ga·zines: mˌæɡɐzˈiːnz
+words american | mayonnaise | força em outro lugar do que em MAY·on·naise: mˌeɪənˈeɪz
+words american | millionaire | força em outro lugar do que em mill·io·NAIRE: mˌɪliənˈɛɹ
+words american | millionaires | força em outro lugar do que em mill·io·NAIRES: mˌɪliənˈɛɹz
+words american | moustache | força em outro lugar do que em MOU·stache: məstˈæʃ
+words american | ourselves | força em outro lugar do que em our·SELVES: aʊɚsˈɛlvz
+words american | outgoing | força em outro lugar do que em OUT·go·ing: aʊtɡˈoʊɪŋ
+words american | outreach | força em outro lugar do que em OU·treach: aʊtɹˈiːtʃ
+words american | overboard | força em outro lugar do que em O·ver·board: ˌoʊvɚbˈɔːɹd
+words american | overcast | força em outro lugar do que em O·ver·cast: ˌoʊvɚkˈæst
+words american | perfume | força em outro lugar do que em per·FUME: pˈɜːfjuːm
+words american | pianist | força em outro lugar do que em pi·AN·ist: pˈiənɪst
+words american | pietro | força em outro lugar do que em pi·ET·ro: pˈaɪətɹoʊ
+words american | protesters | força em outro lugar do que em PRO·te·sters: pɹətˈɛstɚz
+words american | researchers | força em outro lugar do que em RE·sear·chers: ɹᵻsˈɜːtʃɚz
+words american | resource | força em outro lugar do que em RE·source: ɹᵻsˈɔːɹs
+words american | resources | força em outro lugar do que em RE·sour·ces: ɹᵻsˈɔːɹsᵻz
+words american | seventeen | força em outro lugar do que em se·ven·TEEN: sˈɛvəntˌiːn
+words american | sixteen | força em outro lugar do que em six·TEEN: sˈɪkstiːn
+words american | sixteenth | força em outro lugar do que em six·TEENTH: sˈɪkstiːnθ
+words american | sofia | força em outro lugar do que em so·FI·a: sˈoʊfiə
+words american | southeastern | força em outro lugar do que em sou·THEA·stern: sˈaʊθiːstɚn
+words american | spectators | força em outro lugar do que em SPEC·ta·tors: spɛktˈeɪɾɚz
+words american | thirteen | força em outro lugar do que em thir·TEEN: θˈɜːtiːn
+words american | triathlon | força em outro lugar do que em tri·ATH·lon: tɹˈaɪæθlən
+words american | ulysses | força em outro lugar do que em u·LYS·ses: jˈuːlɪsˌiːz
+words american | underpants | força em outro lugar do que em UN·der·pants: ˌʌndɚpˈænts
+words british | adult | força em outro lugar do que em a·DULT: ˈædʌlt
+words british | adults | força em outro lugar do que em a·DULTS: ˈædʌlts
+words british | advertisement | força em outro lugar do que em ad·ver·TISE·ment: ɐdvˈɜːtɪsmənt
+words british | alternate | força em outro lugar do que em AL·ter·nate: ɔːltˈɜːnət
+words british | anime | força em outro lugar do que em a·ni·ME: ˈænɪmˌeɪ
+words british | aristocrat | força em outro lugar do que em ar·IS·to·crat: ˈæɹɪstˌɒkɹæt
+words british | audiovisual | força em outro lugar do que em au·di·o·VI·su·al: ˈɔːdɪˌəʊvɪʒˌuːəl
+words british | brochure | força em outro lugar do que em bro·CHURE: bɹˈəʊʃɐ
+words british | cafe | força em outro lugar do que em ca·FE: kˈæfeɪ
+words british | caffeine | força em outro lugar do que em caf·FEINE: kˈæfiːn
+words british | centenary | força em outro lugar do que em CEN·te·na·ry: sɛntˈiːnəɹɪ
+words british | debris | força em outro lugar do que em de·BRIS: dˈɛbɹiː
+words british | decreasing | força em outro lugar do que em de·CREA·sing: dˈiːkɹiːsɪŋ
+words british | detailed | força em outro lugar do que em de·TAILED: dˈiːteɪld
+words british | donate | força em outro lugar do que em DO·nate: dəʊnˈeɪt
+words british | donated | força em outro lugar do que em DO·na·ted: dəʊnˈeɪtɪd
+words british | downtown | força em outro lugar do que em down·TOWN: dˈaʊntaʊn
+words british | eighteen | força em outro lugar do que em eigh·TEEN: ˈeɪtiːn
+words british | fifteen | força em outro lugar do que em fif·TEEN: fˈɪftiːn
+words british | fifteenth | força em outro lugar do que em fif·TEENTH: fˈɪftiːnθ
+words british | figurines | força em outro lugar do que em fig·ur·INES: fˈɪɡjɔːɹˌiːnz
+words british | frustrate | força em outro lugar do que em FRU·strate: fɹʌstɹˈeɪt
+words british | frustrated | força em outro lugar do que em FRU·stra·ted: fɹʌstɹˈeɪtɪd
+words british | frustrating | força em outro lugar do que em FRU·stra·ting: fɹʌstɹˈeɪtɪŋ
+words british | furthermore | força em outro lugar do que em FUR·ther·more: fˌɜːðəmˈɔː
+words british | garage | força em outro lugar do que em gar·AGE: ɡˈæɹɪdʒ
+words british | goodbyes | força em outro lugar do que em good·BYES: ɡˈʊdbaɪz
+words british | hydrated | força em outro lugar do que em HY·dra·ted: haɪdɹˈeɪtɪd
+words british | interrupt | força em outro lugar do que em in·terr·UPT: ˈɪntəɹˌʌpt
+words british | kangaroos | força em outro lugar do que em kan·gar·OOS: kˈæŋɡɐɹˌuːz
+words british | kathleen | força em outro lugar do que em kath·LEEN: kˈæθliːn
+words british | laboratories | força em outro lugar do que em LA·bora·to·ries: lɐbˈɒɹətɹɪz
+words british | laboratory | força em outro lugar do que em LA·bora·to·ry: lɐbˈɒɹətɹɪ
+words british | locate | força em outro lugar do que em LO·cate: ləʊkˈeɪt
+words british | located | força em outro lugar do que em LO·ca·ted: ləʊkˈeɪtɪd
+words british | magazine | força em outro lugar do que em MA·ga·zine: mˌæɡɐzˈiːn
+words british | magazines | força em outro lugar do que em MA·ga·zines: mˌæɡɐzˈiːnz
+words british | massage | força em outro lugar do que em mas·SAGE: mˈæsɑːʒ
+words british | mayonnaise | força em outro lugar do que em MAY·on·naise: mˌeɪənˈeɪz
+words british | millionaire | força em outro lugar do que em mill·io·NAIRE: mˌɪliənˈeə
+words british | millionaires | força em outro lugar do que em mill·io·NAIRES: mˌɪliənˈeəz
+words british | moustache | força em outro lugar do que em MOU·stache: məstˈɑːʃ
+words british | narrator | força em outro lugar do que em NAR·ra·tor: nɐɹˈeɪtɐ
+words british | nearby | força em outro lugar do que em near·BY: niəbˈaɪ
+words british | ourselves | força em outro lugar do que em our·SELVES: aʊəsˈɛlvz
+words british | outgoing | força em outro lugar do que em OUT·go·ing: aʊtɡˈəʊɪŋ
+words british | outreach | força em outro lugar do que em OU·treach: aʊtɹˈiːtʃ
+words british | overboard | força em outro lugar do que em O·ver·board: ˌəʊvəbˈɔːd
+words british | overcast | força em outro lugar do que em O·ver·cast: ˌəʊvəkˈɑːst
+words british | perfume | força em outro lugar do que em per·FUME: pˈɜːfjuːm
+words british | pianist | força em outro lugar do que em pi·AN·ist: pˈiənɪst
+words british | pietro | força em outro lugar do que em pi·ET·ro: pˈaɪətɹəʊ
+words british | protesters | força em outro lugar do que em PRO·te·sters: pɹətˈɛstəz
+words british | researchers | força em outro lugar do que em RE·sear·chers: ɹɪsˈɜːtʃəz
+words british | resource | força em outro lugar do que em RE·source: ɹɪzˈɔːs
+words british | resources | força em outro lugar do que em RE·sour·ces: ɹɪzˈɔːsɪz
+words british | seventeen | força em outro lugar do que em se·ven·TEEN: sˈɛvəntˌiːn
+words british | sixteen | força em outro lugar do que em six·TEEN: sˈɪkstiːn
+words british | sixteenth | força em outro lugar do que em six·TEENTH: sˈɪkstiːnθ
+words british | sofia | força em outro lugar do que em so·FI·a: sˈəʊfɪɐ
+words british | southeastern | força em outro lugar do que em sou·THEA·stern: sˈaʊθiːstən
+words british | spectators | força em outro lugar do que em SPEC·ta·tors: spɛktˈeɪtəz
+words british | thereafter | força em outro lugar do que em the·REAF·ter: ðeəɹˈɑːftɐ
+words british | thirteen | força em outro lugar do que em thir·TEEN: θˈɜːtiːn
+words british | triathlon | força em outro lugar do que em tri·ATH·lon: tɹˈaɪæθlən
+words british | ulysses | força em outro lugar do que em u·LYS·ses: jˈuːlɪsˌiːz
+words british | underpants | força em outro lugar do que em UN·der·pants: ˌʌndəpˈɑːnts
+words british | vibrating | força em outro lugar do que em VI·bra·ting: vaɪbɹˈeɪtɪŋ
+words british | weekend | força em outro lugar do que em WEE·kend: wiːkˈɛnd
+words british | weekends | força em outro lugar do que em WEE·kends: wiːkˈɛndz
+words british | wherever | força em outro lugar do que em whe·RE·ver: weəɹˈɛvɐ

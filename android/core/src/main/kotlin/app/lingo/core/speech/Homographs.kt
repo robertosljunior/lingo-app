@@ -47,6 +47,9 @@ class Homographs private constructor(private val words: Map<String, List<Reading
         }
     }
 
+    /** The reading that a sentence was written for, when it is one of the examples of the list: "Metals contract in the cold" tells no rule. */
+    fun inExample(sentence: List<String>, at: Int): Reading? = readings(sentence[at]).firstOrNull { r -> ConnectedSpeech.word.findAll(r.example).map { plain(it.value) }.toList() == sentence.map(::plain) }
+
     /** What stands before and after a word says whether something is done or named there. */
     private fun context(word: String, before: String?, before2: String?, before3: String?, next: String?): Role? {
         val ends = word.endsWith("s") && (word !in words || word.dropLast(1) in words)

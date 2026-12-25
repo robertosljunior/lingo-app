@@ -261,6 +261,10 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
     LaunchedEffect(captions) { session.captions(captions) }
     var word by rememberSaveable { mutableStateOf<String?>(null) }
 
+    /** The caption in which it was touched, and who had said it: that voice is the one to hear it from. */
+    var wordIn by rememberSaveable { mutableStateOf<String?>(null) }
+    var wordBy by rememberSaveable { mutableStateOf<String?>(null) }
+
     /** Half a sentence, kept while a word of the captions is looked up. */
     var typed by rememberSaveable { mutableStateOf("") }
     var goalsOpen by rememberSaveable { mutableStateOf(false) }
@@ -355,7 +359,7 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
                     val early = mode == CaptionMode.AFTER && v.phase == CallPhase.SPEAKING
                     if (captions && early) Text("Ouça primeiro. A legenda vem depois.", style = T.body, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
                     if (captions && !early) {
-                        v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) { w -> word = w; session.pause() } }
+                        v.captions.takeLast(if (hinting) 1 else 2).forEach { c -> Line(c, cast.takeIf { group }, Modifier.fillMaxWidth().padding(top = 4.dp)) { w -> word = w; wordIn = c.text; wordBy = c.who; session.pause() } }
                         if (v.turns < 2 && v.phase == CallPhase.LISTENING && v.captions.isNotEmpty() && !hinting) Text("Toque numa palavra para ver o que significa.", style = T.small, color = Color(0x99FFFFFF), modifier = Modifier.padding(top = 4.dp))
                     }
                     v.notice?.let { Text(it, style = T.small, color = Color(0xFFFFD98A), modifier = Modifier.padding(top = 8.dp)) }
@@ -401,7 +405,8 @@ private fun LiveCall(p: Profile, json: String, onReport: (Long) -> Unit, onLeave
             val notes = remember(w) { kit.knowledge.situations.talk(session.scenario.situation.id)?.words ?: kit.knowledge.groups[session.scenario.situation.id]?.words.orEmpty() }
             val note = notes.firstOrNull { n -> n.word.split(' ').any { it.equals(w, true) } }?.let { "${it.word} = ${it.portuguese}" }
                 ?: cast.flatMap { it.localWords }.firstOrNull { l -> l.word.split(' ').any { it.equals(w, true) } }?.let { "${it.word} = ${it.meaning}" }
-            WordSheet(w, note, p, cast.first(), "Voltar à ligação") { word = null; session.resume() }
+            val sentence = remember(w, wordIn) { wordIn?.let { kit.saying.sentence(w, it) } }
+            WordSheet(w, note, p, cast.firstOrNull { it.name == wordBy } ?: cast.first(), "Voltar à ligação", sentence) { word = null; session.resume() }
         }
         if (tuning) NoisePanel(noise, session.scenario.soundsLike.title, onPick = { n -> scope.launch { kit.settings.setNoise(p.id, n) } }, onClose = { tuning = false })
         if (leaving) {

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import androidx.room.withTransaction
 import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Timbre
 import app.lingo.speak.audio.Ambience
 import app.lingo.speak.audio.Listener
 import app.lingo.speak.audio.Quiet
@@ -20,6 +21,9 @@ import app.lingo.speak.models.ModelStore
 import app.lingo.speak.models.PackState
 import app.lingo.speak.speech.Engines
 import app.lingo.speak.speech.Knowledge
+import app.lingo.speak.speech.Qwens
+import app.lingo.speak.speech.Saying
+import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Desk
 import app.lingo.speak.talk.PhoneSenses
 import app.lingo.speak.talk.Senses
@@ -59,6 +63,12 @@ class Kit(val app: Application) {
     val engines = Engines(app, store, knowledge, wishes = { owner -> listOfNotNull(Engine.QWEN.takeIf { owner in qwenFor.value }, Engine.PHONON.takeIf { newVoices.value }) }) { pack -> scope.launch { store.verify(pack) } }
     val recordings = File(app.filesDir, "recordings").apply { mkdirs() }
     private val together: suspend (suspend () -> Unit) -> Unit = { work -> db.withTransaction { work() } }
+
+    /** With what voices somebody may be heard here now, whoever is learning. */
+    private fun heardWith(person: String): Set<Engine> = setOfNotNull(
+        Voices.ability(person).engine, Engine.PHONON.takeIf { newVoices.value && person in Timbre.CAST && store.ready(Engines.NEW_VOICES) }, Engine.QWEN.takeIf { qwenFor.value.isNotEmpty() && person in Qwens.CAST },
+    )
+    val saying = Saying(app, knowledge, ::heardWith)
     val study = Study(dao, settings, knowledge, recordings, together)
 
     init {

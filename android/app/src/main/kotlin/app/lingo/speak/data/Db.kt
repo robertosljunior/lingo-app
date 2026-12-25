@@ -251,6 +251,9 @@ interface LingoDao {
     @Query("DELETE FROM module WHERE id = :id") suspend fun deleteModule(id: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertReviews(r: List<ReviewRow>)
+
+    /** What was to come back later than [by] comes back then. */
+    @Query("UPDATE review SET due = :by WHERE profileId = :p AND text = :text COLLATE NOCASE AND due > :by") suspend fun sooner(p: Long, text: String, by: Long)
     @Update suspend fun update(r: ReviewRow)
     @Query("SELECT * FROM review WHERE profileId = :p AND due <= :now ORDER BY due LIMIT :n") suspend fun due(p: Long, now: Long, n: Int): List<ReviewRow>
     @Query("SELECT COUNT(*) FROM review WHERE profileId = :p AND due <= :now") fun dueCount(p: Long, now: Long): Flow<Int>

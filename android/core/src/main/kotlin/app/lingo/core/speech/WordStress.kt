@@ -81,7 +81,8 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
     fun inSentence(text: String): List<StressReading> {
         val at = ConnectedSpeech.word.findAll(text).toList()
         val words = at.map { it.value }
-        return words.mapIndexed { i, w -> inSentence(words, i) { k -> text.substring(at[k].range.last + 1, at[k + 1].range.first).isNotBlank() } ?: of(w) }
+        // An arc and a bar show how the words are said; only what is written is a pause between two thoughts.
+        return words.mapIndexed { i, w -> inSentence(words, i) { k -> text.substring(at[k].range.last + 1, at[k + 1].range.first).any { !it.isWhitespace() && it != ConnectedSpeech.JOIN && it != ConnectedSpeech.BREATH } } ?: of(w) }
     }
 
     private fun inSentence(words: List<String>, at: Int, pause: (Int) -> Boolean): StressReading? {
@@ -90,7 +91,8 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
     }
 
     /** All these ways mean the same. The first is taught, if the force falls on the same syllable in all, or a book has settled it. */
-    private fun certain(word: String, ways: List<Pronunciation>, source: StressSource): StressReading {
+    private fun certain(word: String, all: List<Pronunciation>, source: StressSource): StressReading {
+        val ways = all.map { asOne(word, it) }
         val first = ways.first()
         if (first.syllables == 1) return StressReading.OneSyllable(word, first)
         val strong = strong(first)
@@ -117,6 +119,16 @@ class Stress(private val lexicon: Lexicon, private val homographs: Homographs) {
 
         /** "Café" as "cafe", also when its accent is a letter of its own, and a typographic apostrophe as a plain one. */
         internal fun plain(w: String): String = if (w.all { it.code < 128 }) w.lowercase() else marks.replace(Normalizer.normalize(w, Normalizer.Form.NFD), "").lowercase().replace('’', '\'')
+
+        /**
+         * The dictionary counts two syllables in "fire" and "hour" and three in "require". Nobody claps twice for them, and a last E
+         * that is not heard would be shown as a syllable of its own. "Flower" and "diary" write theirs, and keep them.
+         */
+        private fun asOne(word: String, p: Pronunciation): Pronunciation {
+            val w = plain(word)
+            if ("ire" !in w && "yre" !in w && "our" !in w) return p
+            return Pronunciation(p.sounds.mapIndexed { i, s -> if (s.phone == Phone.ER && s.stress <= 0 && i > 0 && (p.sounds[i - 1].phone == Phone.AY || p.sounds[i - 1].phone == Phone.AW)) Lexicon.sound("R") else s })
+        }
 
         /** The letters of each syllable of [word], accents included. */
         fun cuts(word: String, p: Pronunciation): List<IntRange>? = StrongSyllable.cuts(plain(word), p)?.map { asWritten(word, it) ?: return null }

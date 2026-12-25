@@ -3,8 +3,6 @@ package app.lingo.speak.ui
 import app.lingo.core.speech.LinksHeard
 import androidx.compose.ui.text.AnnotatedString
 import app.lingo.speak.Kit
-import app.lingo.core.speech.StrongSyllable
-import app.lingo.core.speech.Lexicon
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
 import android.Manifest
@@ -88,12 +86,19 @@ import app.lingo.core.people.Person
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Place
 import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.EvenVolume
+import app.lingo.core.speech.FocusPair
+import app.lingo.core.speech.Force
+import app.lingo.core.speech.SentencePlan
 import app.lingo.core.speech.SpokenForm
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.SpokenText
+import app.lingo.core.speech.Stress
+import app.lingo.core.speech.StressReading
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewTask
+import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.Take
@@ -240,11 +245,26 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
 
     // At normal speed the voice says what is written under the sentence, "didja see it?"; slowly it says every word.
     val melted by remember(p.id) { kit.settings.melted(p.id) }.collectAsStateWithLifecycle(true)
-    fun say(text: String = s.text, slow: Boolean = s.slow) {
+    fun say(text: String = s.text, slow: Boolean = s.slow, by: Person? = null) {
         job?.cancel()
         booth.hush()
+        // The teacher gives way to somebody whose voice reads this very sentence right; it has to be heard in any case.
+        val who = by ?: kit.saying.example(teacher, text, p.isChild) ?: teacher
         val natural = melted && !slow && s.kind != StepKind.LISTEN_PICK && s.kind != StepKind.WORDS
-        job = scope.launch { booth.say(teacher, text, slow, natural) }
+        job = scope.launch { booth.say(who, text, slow, natural) }
+    }
+    fun mine(t: Take, from: Int = 0, to: Int = Int.MAX_VALUE) {
+        job?.cancel()
+        booth.hush()
+        job = scope.launch { booth.playMine(EvenVolume.of(t.pcm, MIC_RATE), from, to) }
+    }
+    // One thing at a time about the melody, and only in lessons about it.
+    val rhythm: ((SentencePlan) -> String)? = remember(m.skillId) {
+        when (m.skillId) {
+            "mel.question", "mel.statement" -> { plan -> plan.groups.lastOrNull()?.tune?.hint.orEmpty() }
+            "mel.expressive", "mel.slow", "mel.fast", "mel.pauses" -> { plan -> plan.hint }
+            else -> null
+        }
     }
     fun listen() {
         if (booth.state.value == Booth.State.LISTENING) return booth.done() // what is, not what the screen still shows
@@ -283,11 +303,15 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
             when (s.kind) {
                 StepKind.LEARN -> {
                     Text(m.skill.problem, style = T.body, color = L.c.soft)
-                    Panel(Modifier.padding(vertical = 14.dp), color = L.c.accentSoft) { Text(m.skill.howTo, style = T.strong) }
-                    Sentence(kit, s, p.id)
-                    QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
+                    Panel(Modifier.padding(vertical = 14.dp), color = L.c.accentSoft) { Text(s.hint ?: m.skill.howTo, style = T.strong) }
+                    Sentence(kit, s, p.id, rhythm)
+                    val word = s.words.firstOrNull()?.takeIf { m.skillId == "mel.stress" }
+                    if (word == null) QuietButton("Ouvir", Modifier.padding(top = 12.dp), Icons.Sound) { say() }
+                    // The word in the sentence it was met in: both can be heard, and the sentence comes first.
+                    else StrongCard(remember(word, s.text) { kit.saying.reading(word, s.text) }, teacher, p.isChild, Modifier.padding(top = 18.dp), s.text) { who, text, slow -> say(text, slow, who) }
+                    if (m.skillId == "mel.expressive") FocusCard(remember { FocusPair.all.random() }, Modifier.padding(top = 18.dp))
                     val chips = s.chips.ifEmpty { s.words }
-                    if (chips.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
+                    if (chips.isNotEmpty() && word == null) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { chips.forEach { w -> Choice(w, false, icon = Icons.Sound) { say(w) } } }
                     m.examples.firstOrNull()?.let { e -> Text(if (e.sentence == null) "Você disse: ${e.said}" else "Escapou em “${e.said}”, quando você disse: ${e.sentence}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 18.dp)) }
                 }
                 StepKind.LISTEN_PICK -> {
@@ -340,13 +364,13 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     QuietButton("Mostrar a frase", Modifier.padding(top = 12.dp)) { shown = true }
                 }
                 else -> {
-                    if (s.kind == StepKind.WORDS) Text(highlighted(s.words.joinToString("   "), emptyList(), kit.knowledge.lexicon), style = T.speech, color = L.c.ink) else Sentence(kit, s, p.id)
+                    if (s.kind == StepKind.WORDS) Text(highlighted(s.words.joinToString("   "), emptyList(), kit.saying.stress), style = T.speech, color = L.c.ink) else Sentence(kit, s, p.id, rhythm)
                     s.translation?.takeIf { s.kind != StepKind.CHUNK }?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                     s.hint?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
             // The first and the last try next to each other: hearing the difference teaches more than a number.
-            if (takes.size >= 2 && s.kind != StepKind.ANSWER) Compare(takes.first(), takes.last(), kit.knowledge.connected, Modifier.padding(top = 14.dp)) { t -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm) } }
+            if (takes.size >= 2 && s.kind != StepKind.ANSWER) Compare(takes.first(), takes.last(), kit.knowledge.connected, Modifier.padding(top = 14.dp)) { t -> mine(t) }
             if (s.kind !in setOf(StepKind.LEARN, StepKind.LISTEN_PICK, StepKind.MINI_CALL)) {
                 Buttons(Modifier.padding(top = 14.dp)) {
                     if (open) {
@@ -355,7 +379,7 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
                     }
                 }
                 take?.let { t -> if (t.key != null) FormFound(t, s, Modifier.padding(top = 18.dp)) { said -> takes[takes.lastIndex] = t.confirmed(said); confirmed = true } }
-                take?.let { t -> Outcome(t, s, Modifier.padding(top = 18.dp), onHearWord = { say(it) }, onHearMe = { a, b -> job?.cancel(); booth.hush(); job = scope.launch { booth.playMine(t.pcm, a, b) } }) }
+                take?.let { t -> Outcome(t, s, teacher, p.isChild, Modifier.padding(top = 18.dp), onSay = { who, text, slow -> say(text, slow, who) }, onHearMe = { a, b -> mine(t, a, b) }) }
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -405,12 +429,19 @@ private fun title(k: StepKind, m: LearningModule): String = when (k) {
 /** Whoever teaches says what is written under the sentence. */
 private fun teacherOf(p: Profile): Person = People.cast.filter { (p.isChild || !it.child) && Voices.ability(it.id).melts }.random()
 
-/** A sentence as it is said: the strong syllable of each word stands out, arcs show which words stick together, and, if wanted, what melts is written below. */
+/**
+ * A sentence as it is said: the strong syllable of each word stands out, arcs show which words stick together, and, if wanted, what melts is written below.
+ *
+ * @param rhythm for lessons about the melody of a sentence: what is weak in it steps back, one word stands out, and one thing to do is said about it
+ */
 @Composable
-internal fun Sentence(kit: Kit, s: Step, profile: Long) {
+internal fun Sentence(kit: Kit, s: Step, profile: Long, rhythm: ((SentencePlan) -> String)? = null) {
     val melted by remember(profile) { kit.settings.melted(profile) }.collectAsStateWithLifecycle(true)
     val f = remember(s.text) { kit.knowledge.connected.of(s.text) }
-    Text(highlighted(s.spoken ?: f.marked, s.words, kit.knowledge.lexicon), style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = f.aloud(s.text) })
+    val plan = remember(s.text, rhythm != null) { if (rhythm != null) kit.saying.planner.of(s.text) else null }
+    Text(highlighted(s.spoken ?: f.marked, s.words, kit.saying.stress, plan), style = T.speech, color = L.c.ink, modifier = Modifier.semantics { contentDescription = f.aloud(s.text) + plan?.aloud?.takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty() })
+    val todo = plan?.let { rhythm!!(it) }.orEmpty()
+    if (todo.isNotEmpty() && s.hint == null) Text(todo, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
     if (ConnectedSpeech.BREATH in (s.spoken ?: f.marked)) Text("A barra | é um bom lugar para respirar.", style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
     val sounds = f.voiced.takeIf { melted }
     if (sounds != null) Text("Na fala: $sounds", style = T.strong, color = L.c.soft, modifier = Modifier.padding(top = 10.dp))
@@ -422,37 +453,38 @@ internal fun SpokenForm.aloud(text: String): String {
     return if (pairs.isEmpty()) text else "$text Ligue as palavras: $pairs."
 }
 
-/** One word with its strong syllable. */
+/** @param plan how the sentence is said, for lessons about its melody: what is weak steps back, and one word stands out */
 @Composable
-internal fun strongly(word: String, lexicon: Lexicon) = highlighted(word, emptyList(), lexicon)
-
-@Composable
-private fun highlighted(text: String, words: List<String>, lexicon: Lexicon): AnnotatedString {
+private fun highlighted(text: String, words: List<String>, stress: Stress, plan: SentencePlan? = null): AnnotatedString {
     val c = L.c
     // The microphone redraws the screen thirty times a second; the dictionary is asked once.
-    return remember(text, words, c) { marked(text, words, lexicon, c) }
+    return remember(text, words, plan, c) { marked(text, words, stress, c, plan) }
 }
 
-private fun marked(text: String, words: List<String>, lexicon: Lexicon, c: Palette) = buildAnnotatedString {
+internal fun marked(text: String, words: List<String>, stress: Stress, c: Palette, plan: SentencePlan? = null) = buildAnnotatedString {
     val low = words.map { it.lowercase() }.toSet()
     val strong = SpanStyle(color = c.accent, fontWeight = FontWeight.Bold, fontSize = 1.12.em)
+    // Each word as it is said here: "please reCORD it", but "I kept a REcord".
+    val readings = stress.inSentence(text)
     var at = 0
-    for (m in ConnectedSpeech.word.findAll(text)) {
+    for ((i, m) in ConnectedSpeech.word.findAll(text).withIndex()) {
         val gap = text.substring(at, m.range.first)
         if (ConnectedSpeech.JOIN in gap) withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(gap) }
         else if (ConnectedSpeech.BREATH in gap) withStyle(SpanStyle(color = c.soft)) { append(gap) }
         else append(gap)
         val w = m.value
-        val trained = w.lowercase() in low
-        val syllable = lexicon.find(w)?.pronunciations?.let { StrongSyllable.of(w, it) }
+        val force = plan?.words?.getOrNull(i)?.force
+        val trained = w.lowercase() in low || i == plan?.focus
+        val syllable = (readings[i] as? StressReading.Known)?.stress?.letters
         when {
+            force == Force.WEAK -> withStyle(SpanStyle(color = c.soft, fontSize = 0.9.em)) { append(w) }
             // GEnius: larger, bold, in colour and in capitals, so it does not depend on seeing the colour.
             syllable != null -> withStyle(SpanStyle(fontWeight = if (trained) FontWeight.Bold else null, textDecoration = if (trained) TextDecoration.Underline else null)) {
                 append(w.substring(0, syllable.first))
                 withStyle(strong) { append(w.substring(syllable).uppercase()) }
                 append(w.substring(syllable.last + 1))
             }
-            trained -> withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) { append(w) }
+            trained -> withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold, textDecoration = if (plan != null) TextDecoration.Underline else null)) { append(w) }
             else -> append(w)
         }
         at = m.range.last + 1
@@ -512,9 +544,9 @@ private fun Compare(first: Take, last: Take, connected: ConnectedSpeech, modifie
     }
 }
 
-/** The result of one try: the sentence itself carries the marks. */
+/** The result of one try: the sentence itself carries the marks. @param voice whom the words are heard from, @param onSay says a text as somebody, slowly if wanted */
 @Composable
-private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit) {
+private fun Outcome(t: Take, s: Step, voice: Person, child: Boolean, modifier: Modifier = Modifier, onSay: (Person, String, Boolean) -> Unit, onHearMe: (Int, Int) -> Unit) {
     var open by remember(t) { mutableStateOf<Int?>(null) }
     Panel(modifier) {
         val a = t.assessed
@@ -537,7 +569,8 @@ private fun Outcome(t: Take, s: Step, modifier: Modifier = Modifier, onHearWord:
             SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open, links.byWord) { open = if (open == it) null else it }
             Linked(links, Modifier.padding(top = 8.dp))
             if (t.missing.isNotEmpty() && s.kind != StepKind.ANSWER) Text("Faltou: ${t.missing.distinct().take(4).joinToString(", ")}", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp))
-            open?.let { i -> val w = a.words[i]; WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = { onHearMe(w.startMs, w.endMs) }) }
+            // The whole sentence is the example only where it was given: a free answer may be a wrong one.
+            open?.let { i -> WordAgain(a, i, a.text.takeIf { s.kind != StepKind.ANSWER }, voice, child, Modifier.padding(top = 10.dp), onSay) { onHearMe(a.words[i].startMs, a.words[i].endMs) } }
         }
         t.grammar?.takeIf { !it.isCorrect }?.let { Correction(it, Modifier.padding(top = 14.dp)) }
     }
@@ -630,12 +663,12 @@ fun ReviewScreen(p: Profile, nav: NavHostController) = WithMic({ nav.back() }) {
                         val start = if (t.row.kind == ReviewKind.USE) "Use “${t.row.text}”." else "Comece com “${t.sentence.substringBefore(' ')}…”."
                         Text("$start A frase tem ${t.sentence.count { it == ' ' } + 1} palavras.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp))
                     } else {
-                        Text(highlighted(t.sentence, listOf(t.row.text), kit.knowledge.lexicon), style = T.speech, color = L.c.ink)
+                        Text(highlighted(t.sentence, listOf(t.row.text), kit.saying.stress), style = T.speech, color = L.c.ink)
                         t.translation?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 8.dp)) }
                     }
                     if (hidden) QuietButton("Mostrar a frase", Modifier.padding(top = 14.dp)) { shown = true }
-                    else QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(teacher, t.sentence) } }
-                    take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), Modifier.padding(top = 18.dp), { w -> scope.launch { booth.say(teacher, w) } }, { a, b -> scope.launch { booth.playMine(x.pcm, a, b) } }) }
+                    else QuietButton("Ouvir", Modifier.padding(top = 14.dp), Icons.Sound) { scope.launch { booth.say(kit.saying.example(teacher, t.sentence, p.isChild) ?: teacher, t.sentence) } }
+                    take?.let { x -> Outcome(x, Step(StepKind.SAY_SENTENCE, t.sentence), teacher, p.isChild, Modifier.padding(top = 18.dp), { who, text, slow -> scope.launch { booth.say(who, text, slow) } }, { a, b -> scope.launch { booth.playMine(EvenVolume.of(x.pcm, MIC_RATE), a, b) } }) }
                 }
                 SayBar(state, hearing.level, take != null, problem, onMic = {
                     if (state == Booth.State.LISTENING) booth.done() else scope.launch {

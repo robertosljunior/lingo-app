@@ -93,6 +93,21 @@ class WordStressTest {
         assertEquals("BACK·ward KITCH·en BLEE·ding OTH·er O·ver AN·y", "backward kitchen bleeding other over any".split(' ').joinToString(" ") { known(it).shown!! })
     }
 
+    /** "Doncha wanna go?" is for the voice alone. What is shown and explained is what is written, and a word like that that somebody writes has its own strong syllable. */
+    @Test
+    fun reducedForms() {
+        val text = "Don't you want to go? Please record it."
+        val form = ConnectedSpeech(TestData.lexicon).of(text)
+        assertTrue("the voice melts it: ${form.voiced}", form.voiced!!.contains("wanna"))
+        val written = ConnectedSpeech.word.findAll(text).map { it.value }.toList()
+        assertEquals("a reading for each written word, and for no other", written.size, stress.inSentence(text).size)
+        assertEquals("with the arcs as well", written, ConnectedSpeech.word.findAll(form.marked).map { it.value }.toList())
+        assertEquals("re·CORD", shown(form.marked, "record"))
+        assertEquals("GON·na", known("gonna").shown)
+        assertEquals("WAN·na", known("wanna").shown)
+        assertTrue("what no dictionary has is not explained", stress.of("whatcha") is StressReading.Unsure)
+    }
+
     /** Every common word: the cuts hold together, each syllable has its vowel, and only one is strong. */
     @Test
     fun commonWordsHoldTogether() {

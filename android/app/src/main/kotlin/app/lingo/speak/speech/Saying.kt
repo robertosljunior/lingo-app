@@ -1,0 +1,75 @@
+package app.lingo.speak.speech
+
+import android.content.Context
+import app.lingo.core.people.People
+import app.lingo.core.people.Person
+import app.lingo.core.speech.ConnectedSpeech
+import app.lingo.core.speech.Role
+import app.lingo.core.speech.SentencePlanner
+import app.lingo.core.speech.Stress
+import app.lingo.core.speech.StressReading
+import app.lingo.core.speech.VoiceBlocks
+import app.lingo.core.voice.Breath
+import app.lingo.core.voice.Engine
+import app.lingo.core.voice.Timbre
+
+/**
+ * How words and sentences are said, for the screens that explain it: the strong syllable, the rhythm, and whose voice may be the
+ * example. All of it comes from the text and from files of the app; nothing here has listened to the learner.
+ *
+ * @param heardWith the kinds of voices with which somebody may be heard on this phone at the moment: the one that was asked for, and
+ *   the usual one, which helps out. An example has to be right in all of them: which one speaks is decided later
+ * @param given what each voice says wrongly, for tests; otherwise the list of the app
+ */
+class Saying(private val context: Context, private val knowledge: Knowledge, private val heardWith: (person: String) -> Set<Engine>, given: VoiceBlocks? = null) {
+    val stress: Stress get() = knowledge.stress
+    val planner: SentencePlanner by lazy { SentencePlanner(stress, knowledge.connected) }
+
+    /** What each voice was caught saying wrongly, see tools/lab/voice_check.py. */
+    private val blocks: VoiceBlocks by lazy { given ?: VoiceBlocks.parse(context.assets.open("voice-blocks.txt").bufferedReader().use { it.readText() }) }
+
+    /** The word [word] as it is said in [sentence]; by itself without one, or when it stands there twice and is said in two ways. */
+    fun reading(word: String, sentence: String? = null): StressReading {
+        val there = sentence?.let { s -> ConnectedSpeech.word.findAll(s).map { it.value }.zip(stress.inSentence(s).asSequence()).filter { (w, _) -> w.equals(word, true) }.map { it.second }.toList() }.orEmpty()
+        val strong = there.map { (it as? StressReading.Known)?.stress?.strong }.distinct()
+        return there.firstOrNull()?.takeIf { strong.size == 1 } ?: stress.of(word)
+    }
+
+    /**
+     * The one sentence of [text] in which [word] stands, for whoever touched it in a long caption: that one is explained and heard,
+     * and not the whole turn. Null when several have the word and it is not the same in all of them.
+     */
+    fun sentence(word: String, text: String): String? {
+        val some = Breath.sentences(text).filter { s -> ConnectedSpeech.word.findAll(s).any { it.value.equals(word, true) } }
+        return some.firstOrNull()?.takeIf { some.map { s -> (reading(word, s) as? StressReading.Known)?.stress?.strong }.distinct().size == 1 }
+    }
+
+    /**
+     * Whoever says [text] as it is meant: [asked], if that voice may be its example, or else somebody of the same accent, or anybody.
+     * Null when no voice of the app says it right: then it is better read than heard.
+     */
+    fun example(asked: Person, text: String, child: Boolean): Person? {
+        val at = ConnectedSpeech.word.findAll(text).toList()
+        val words = at.map { it.value }
+        fun pause(i: Int) = i == at.lastIndex || text.substring(at[i].range.last + 1, at[i + 1].range.first).any { it != ' ' }
+        val role: (Int) -> Role? = { i -> (knowledge.homographs.inSentence(words, i, ::pause) ?: knowledge.homographs.inExample(words, i))?.roles?.firstOrNull() }
+        // A voice that nobody has examined may say what can only be said in one way.
+        val oneWay by lazy { words.none { w -> knowledge.homographs.readings(w).map { it.said }.distinct().size > 1 } }
+        fun right(p: Person) = heardWith(p.id).all { e -> names(p, e)?.all { blocks.says(it, text, role) } ?: oneWay }
+        if (right(asked)) return asked
+        return People.cast.filter { it.id != asked.id && (child || !it.child) && right(it) }.sortedBy { (if (it.accent == asked.accent) 0 else 2) + if (it.female == asked.female) 0 else 1 }.firstOrNull()
+    }
+
+    companion object {
+        /** What voice-blocks.txt calls the voice that [p] has of this kind; null for a kind that was never examined. */
+        fun names(p: Person, engine: Engine): List<String>? = when (engine) {
+            Engine.PIPER, Engine.POCKET -> when (val t = Voices.throatOf(p.id)) {
+                is Throat.Recording -> listOf("pocket ${t.number}")
+                // Whoever reads a list of words says what the list says: its faults are those of everybody who reads it.
+                is Throat.Speaker -> listOf("piper ${t.pack.name.lowercase()} ${t.id}", "words " + if (t.pack.british) "british" else "american")
+            }
+            Engine.PHONON -> listOfNotNull(Timbre.CAST[p.id]?.let { "phonon ${it.voice}" })
+            Engine.QWEN -> null
+        }
+    }
+}

@@ -31,6 +31,16 @@ class WordListTest {
         assertEquals("The train leaves at ten, doesn't it?", list.write("The train leaves at ten, doesn't it?"))
     }
 
+    /** What is shown as an example has to be heard as one, also where the neighbours of the word say nothing. */
+    @Test
+    fun everyExampleIsSaidAsWhatItIsAnExampleOf() {
+        for (w in homographs.all) homographs.readings(w).forEachIndexed { k, r ->
+            val words = Regex("[\\p{L}'’]+").findAll(list.write(r.example)).map { it.value.lowercase() }.toList()
+            assertTrue("$w in “${r.example}”: $words", WordList.name(w, k) in words)
+        }
+        assertEquals("no example, and nothing tells", "Contract.", list.write("Contract."))
+    }
+
     @Test
     fun littleWordsAreWholeAtTheEnd() {
         assertTrue(said("What are you waiting for?").getValue("for").startsWith("f ɔː' "))
@@ -39,6 +49,18 @@ class WordListTest {
         assertEquals("What are you waiting forxqz? I'm here for you.", list.write("What are you waiting for? I'm here for you."))
         assertEquals("alone it is no end of a sentence", "To?", list.write("To?"))
         assertEquals("Can you, please?", list.write("Can you, please?"))
+    }
+
+    /** Heard by tools/lab/voice_check.py: "ðˈɛ" for "there" was hardly understood, and "ˈɛkspˈɔːɹt" had two strong syllables. */
+    @Test
+    fun aNameIsWrittenLikeTheWordsOfItsVoice() {
+        val england = WordList(homographs, british = true)
+        fun marks(l: WordList, name: String, british: Boolean) = Names.symbols(l.names.getValue(name), british).replace(" ", "")
+        for ((name, marks) in listOf("therexqz" to "ðˈeə", "tearxqa" to "tˈiə", "tearxqb" to "tˈeə", "recordxqb" to "ɹɪkˈɔːd", "contestxqa" to "kˈɒntɛst", "fromxqz" to "fɹˈɒm", "arexqz" to "ˈɑː", "exportxqa" to "ˈɛkspˌɔːt", "separatexqb" to "sˈɛpəɹˌeɪt"))
+            assertEquals(name, marks, marks(england, name, true))
+        for ((name, marks) in listOf("therexqz" to "ðˈɛɹ", "tearxqa" to "tˈɪɹ", "recordxqb" to "ɹɪkˈɔːɹd", "contestxqa" to "kˈɑːntɛst", "fromxqz" to "fɹˈʌm", "exportxqa" to "ˈɛkspˌɔːɹt"))
+            assertEquals(name, marks, marks(list, name, false))
+        for ((l, british) in listOf(england to true, list to false)) for ((name, p) in l.names) assertEquals("$name has one strong syllable", 1, Names.symbols(p, british).count { it == 'ˈ' })
     }
 
     /** A name that a voice does not have in its list would be skipped in silence. */

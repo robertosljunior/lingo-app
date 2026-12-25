@@ -50,10 +50,12 @@ import app.lingo.core.learning.Fairness
 import app.lingo.core.learning.LearningModule
 import app.lingo.core.learning.Listening
 import app.lingo.core.people.People
+import app.lingo.core.people.Person
 import app.lingo.core.scenario.Prompts
 import app.lingo.core.scenario.Scenario
 import app.lingo.core.scenario.names
 import app.lingo.core.speech.Breaths
+import app.lingo.core.speech.EvenVolume
 import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.SpeechAssessment
@@ -67,6 +69,7 @@ import app.lingo.speak.data.Study.Companion.notes
 import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.data.Study.Companion.speech
 import app.lingo.speak.data.TurnRow
+import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.talk.Booth
 import app.lingo.speak.talk.message
 import java.io.File
@@ -203,8 +206,8 @@ fun ReportScreen(p: Profile, r: Report, nav: NavHostController) {
                 val before = d.turns.lastOrNull { it.position < t.position && !it.byLearner }?.text
                 // In a group the names are already in the text, one line each.
                 TurnCard(t, if (group) before?.lines()?.takeLast(3)?.joinToString("\n") else before?.let { "${person.name}: $it" },
-                    onHearWord = { w -> scope.launch { booth.say(person, w) } },
-                    onHearMe = { a, b -> t.audio?.let { f -> scope.launch { File(kit.recordings, f).takeIf { it.exists() }?.let { booth.playMine(Wav.read(it).pcm, a, b) } } } },
+                    voice = person, child = p.isChild, onSay = { who, text, slow -> scope.launch { booth.say(who, text, slow) } },
+                    onHearMe = { a, b -> t.audio?.let { f -> scope.launch { File(kit.recordings, f).takeIf { it.exists() }?.let { booth.playMine(EvenVolume.of(Wav.read(it).pcm, MIC_RATE), a, b) } } } },
                     onHearBetter = { x -> scope.launch { booth.say(person, x) } },
                     // Only what is finished can be counted anew, and only a recording can be heard again.
                     onPutRight = if (!waiting && t.audio != null) ({ text -> kit.desk.again(p, s.id, t.position, text) }) else null,
@@ -380,7 +383,7 @@ fun ModuleCard(m: LearningModule, begun: Boolean = false, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit, onPutRight: ((String) -> Unit)? = null) {
+private fun TurnCard(t: TurnRow, before: String?, voice: Person, child: Boolean, onSay: (Person, String, Boolean) -> Unit, onHearMe: (Int, Int) -> Unit, onHearBetter: (String) -> Unit, onPutRight: ((String) -> Unit)? = null) {
     var writing by remember(t.id) { mutableStateOf<String?>(null) }
     var open by remember(t.id) { mutableStateOf<Int?>(null) }
     val speech = remember(t.assessmentJson) { t.speech() }
@@ -393,7 +396,8 @@ private fun TurnCard(t: TurnRow, before: String?, onHearWord: (String) -> Unit, 
                 SpokenLine(speech.words, speech.text, selected = open, links = remember(speech) { LinksHeard.of(connected, speech).byWord }) { open = if (open == it) null else it }
                 open?.let { i ->
                     val w = speech.words[i]
-                    WordDetail(w, Modifier.padding(top = 10.dp), onHear = { onHearWord(w.word) }, onHearMe = if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)
+                    // A voice repeats what the learner said only when it was right.
+                    WordAgain(speech, i, speech.text.takeIf { grammar?.isCorrect == true }, voice, child, Modifier.padding(top = 10.dp), onSay, if (t.audio != null) ({ onHearMe(w.startMs, w.endMs) }) else null)
                 }
             }
             is SpeechAssessment.NotAssessed -> {
