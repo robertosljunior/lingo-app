@@ -451,11 +451,11 @@ def speak_up(watch, recordings):
     sh("input keyevent BACK")
     time.sleep(2)
     for _ in range(4):
-        if find("Atender") is not None:
+        if find("Atender", exact=True) is not None:
             break
         scroll()
     before = len(log())
-    tap("Atender")
+    tap("Atender", exact=True)
     ended = talk(watch, "up", len(long))
     now = log()[before:]
     stopped = now.count("começou a falar por cima")
@@ -505,10 +505,10 @@ def answer_suggested():
     """The call that the first screen suggests; its button may be below the edge."""
     tap("Hoje")
     for _ in range(4):
-        if find("Atender") is not None:
+        if find("Atender", exact=True) is not None:
             break
         scroll()
-    tap("Atender")
+    tap("Atender", exact=True)
 
 
 def usual(watch, mind, recordings):
@@ -524,7 +524,7 @@ def usual(watch, mind, recordings):
     answer_suggested()
     if tap("Desligar", wait=6):
         time.sleep(2)
-        tap("Atender")
+        tap("Atender", exact=True)
     ok.append(talk(watch, "second", 5, trials=trials))
     if mind:
         # The language model reads the conversation once more; what it finds joins the open report.
@@ -593,9 +593,9 @@ def seek(*texts, times=20):
 
 
 def look(*texts, times=3):
-    """Brings one of [texts] into sight, a little further down or up: a panel grows and shrinks with what it has to say."""
-    for up in (False, True):
-        for _ in range(times * (2 if up else 1)):
+    """Brings one of [texts] into sight, a little further down or up: a panel grows and shrinks with what it has to say. In vain it ends where it began."""
+    for up, far in ((False, times), (True, times * 2), (False, times)):
+        for _ in range(far):
             n = find(*texts)
             if n is not None:
                 return n

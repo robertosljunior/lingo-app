@@ -49,7 +49,9 @@ def sentence():
     gap = next((t for t, _ in seen if "__" in t), None)
     if gap:
         return plain(re.sub(r"_+", " ", gap.split("  ")[0]))
-    left = [t for t, _ in seen if " " in t and not PORTUGUESE.search(t) and re.match(r"[A-Z“\"]", t) and re.search(r"[a-z]", t)]
+    english = [t for t, _ in seen if " " in t and not PORTUGUESE.search(t) and re.search(r"[a-z]", t)]
+    # "on your mouth" is a piece of a sentence, and has no capital.
+    left = [t for t in english if re.match(r"[A-Z“\"]", t)] or [t for t in english if re.fullmatch(r"[a-z' ]+", t)]
     return plain(max(left, key=len)) if left else None
 
 
@@ -240,7 +242,9 @@ def main():
     home()
     D.tap("Praticar", wait=60)
     due = D.look("Dizer de novo") is not None
-    r["what was promised is there the next day"] = due
+    # A sentence said badly may be mended in the lesson itself, piece by piece. Only what the lesson wrote down has to come back.
+    r["sentences that were promised"] = today["review"]
+    r["what was promised is there the next day"] = due == (today["review"] > 0)
     if due:
         D.tap("Dizer de novo")
         time.sleep(5)
@@ -261,8 +265,8 @@ def main():
     D.note(json.dumps(r, indent=1, ensure_ascii=False))
     json.dump(r, open(os.path.join(D.OUT, "lesson.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
     # What was said badly is judged as well, and is what comes back.
-    parts = [r["a lesson about the strong syllable"], r["a lesson about a sound"], r.get("the review", {})]
-    good = offline and r["falls"] == 0 and all(p.get("ended") and p["judged"] == p["said"] > 0 for p in parts) and end["session"] >= today["session"] + 1 >= 3
+    parts = [r["a lesson about the strong syllable"], r["a lesson about a sound"], *([r["the review"]] if due else [])]
+    good = offline and r["falls"] == 0 and all(p.get("ended") and p["judged"] == p["said"] > 0 for p in parts) and r["what was promised is there the next day"] and end["session"] >= today["session"] + due >= 2
     D.note("LESSONS AND REVIEWS HOLD" if good else "SOMETHING IS WRONG WITH THE LESSONS")
     sys.exit(0 if good else 1)
 

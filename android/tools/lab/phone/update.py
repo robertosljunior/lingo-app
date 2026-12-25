@@ -116,10 +116,10 @@ def recordings(folder):
 def call(watch, name, turns):
     D.tap("Hoje")
     for _ in range(4):
-        if D.find("Atender") is not None:
+        if D.find("Atender", exact=True) is not None:
             break
         D.scroll()
-    D.tap("Atender")
+    D.tap("Atender", exact=True)
     return D.talk(watch, name, turns)
 
 
@@ -127,11 +127,11 @@ def abandoned(watch):
     """Hangs up and stops the app in the same breath."""
     D.tap("Hoje")
     for _ in range(4):
-        if D.find("Atender") is not None:
+        if D.find("Atender", exact=True) is not None:
             break
         D.scroll()
     base = D.used()
-    D.tap("Atender")
+    D.tap("Atender", exact=True)
     end = time.time() + 300
     while D.used() - base < 3 and time.time() < end:
         time.sleep(1)
