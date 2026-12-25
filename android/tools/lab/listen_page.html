@@ -1,0 +1,190 @@
+<title>Ouvir o Lingo: conversas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Gabarito:wght@600;700&display=swap">
+<style>
+/* Three short sittings, one question at a time, thumb-sized controls. Colours and type are the app's own. */
+:root {
+  --bg: #f5f6fb; --surface: #ffffff; --raised: #eceef7; --ink: #11162a; --soft: #565e78; --line: #dde1ee;
+  --accent: #2443e0; --on-accent: #ffffff; --accent-soft: #e3e8ff; --good: #0b7a54; --miss: #be3227;
+  --display: "Gabarito", "Trebuchet MS", system-ui, sans-serif; --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c1020; --surface: #161b31; --raised: #202744; --ink: #f0f2fc; --soft: #a6aecb; --line: #2c3454;
+  --accent: #93a7ff; --on-accent: #0b1440; --accent-soft: #253066; --good: #5adbaa; --miss: #ff9486; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c1020; --surface: #161b31; --raised: #202744; --ink: #f0f2fc; --soft: #a6aecb; --line: #2c3454;
+  --accent: #93a7ff; --on-accent: #0b1440; --accent-soft: #253066; --good: #5adbaa; --miss: #ff9486; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 400 17px/1.5 var(--text); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px }
+main { max-width: 34rem; margin: 0 auto; display: grid; gap: 20px }
+section { display: grid; gap: 16px }
+h1 { font: 700 1.75rem/1.15 var(--display); margin: 0; text-wrap: balance }
+h2 { font: 600 1.25rem/1.3 var(--display); margin: 0; text-wrap: balance }
+p { margin: 0 }
+.soft { color: var(--soft) }
+.small { font-size: .92rem }
+button { font: 600 1rem/1.25 var(--text); color: var(--ink); background: var(--raised); border: 1px solid transparent; border-radius: 14px; min-height: 52px; padding: 12px 18px; cursor: pointer }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+button:disabled { opacity: .45; cursor: default }
+.go { background: var(--accent); color: var(--on-accent) }
+.row { display: flex; flex-wrap: wrap; gap: 10px }
+.row > * { flex: 1 1 9rem }
+.sitting { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 10px; text-align: left; width: 100% }
+.sitting b { font: 600 1.15rem/1.3 var(--display) }
+.sitting span { font-weight: 400 }
+progress { width: 100%; height: 8px; accent-color: var(--accent) }
+.bar { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums }
+.phrase { font: 600 1.35rem/1.35 var(--display); text-wrap: balance }
+.play { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 68px; background: var(--surface); border-color: var(--line); position: relative; overflow: hidden; width: 100% }
+.play::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--done, 0) * 100%); background: var(--accent) }
+.play.on { border-color: var(--accent) }
+.play.heard .tick { visibility: visible }
+.tick { color: var(--good); visibility: hidden }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.person { display: flex; align-items: center; gap: 14px }
+.person img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--raised) }
+.sound { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center }
+.sound label { display: flex; gap: 8px; align-items: center; min-height: 52px; padding: 0 6px }
+.sound input, .odd input { width: 24px; height: 24px; accent-color: var(--miss); flex: none; margin: 0 }
+.odd label { display: flex; gap: 10px; align-items: center; min-height: 44px }
+fieldset { border: 0; margin: 0; padding: 0 }
+.side { display: grid; gap: 8px }
+.skip { display: flex; gap: 10px }
+.skip button { flex: 1; min-height: 44px; padding: 8px }
+.note { background: var(--raised); border-radius: 14px; padding: 12px 16px }
+.bad { color: var(--miss) }
+</style>
+<main>
+  <header>
+    <h1>As conversas do Lingo soam como gente?</h1>
+    <p class="soft" style="margin-top:8px">São três rodadas curtas. Faça uma, pare, volte outro dia: tudo fica guardado. Fone de ouvido ajuda.</p>
+  </header>
+  <section id="start">
+    <h2>Quem está ouvindo?</h2>
+    <p class="soft small">Cada pessoa usa um número, sem nome.</p>
+    <div class="row" id="who"></div>
+  </section>
+  <section id="menu" hidden></section>
+  <section id="test" hidden></section>
+  <p class="note small" id="trouble" role="status" hidden></p>
+</main>
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, set, ...inside) => { const e = Object.assign(document.createElement(tag), set || {}); e.append(...inside); return e; };
+const audio = new Audio();
+let db = null, me = null, all = { moods: {}, signs: {}, scenes: {} }, now = null, version = 0;
+const WAYS = [["plain", "Normal"], ["welcome", "Acolhedor"], ["joy", "Alegre"], ["surprised", "Surpreso"]];
+
+function tell(text, bad) { const t = $("trouble"); t.textContent = text || ""; t.hidden = !text; t.classList.toggle("bad", !!bad); }
+
+/** One button plays one sound; a second touch stops it. */
+function player(src, label, ended) {
+  const tick = el("span", { className: "tick", textContent: "ouvido" }), sign = el("span", { textContent: "▶" });
+  const b = el("button", { className: "play", type: "button" }, sign, el("span", { textContent: label }), tick);
+  b.onclick = () => {
+    const mine = now === b;
+    quiet();
+    if (mine) return;
+    now = b; b.classList.add("on"); sign.textContent = "■";
+    audio.src = src;
+    audio.ontimeupdate = () => { if (audio.duration) b.style.setProperty("--done", audio.currentTime / audio.duration); };
+    audio.onended = () => { quiet(); b.classList.add("heard"); if (ended) ended(); };
+    audio.play().catch(() => { quiet(); tell("Não consegui tocar este som. Toque de novo.", true); });
+  };
+  b.rest = () => { b.classList.remove("on"); sign.textContent = "▶"; b.style.setProperty("--done", 0); };
+  return b;
+}
+function quiet() { audio.pause(); audio.ontimeupdate = audio.onended = null; if (now) now.rest(); now = null; }
+
+/** The same person always gets things in the same order, two people in different ones. */
+function shuffled(list, salt) {
+  const out = list.slice();
+  let s = me * 7919 + salt * 101 + 17;
+  for (let i = out.length - 1; i > 0; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
+const SITTINGS = [
+  { key: "moods", name: "1. Que jeito é este?", about: "Uma frase curta. Você diz como a pessoa soa.", minutes: 3, items: () => shuffled(DATA.moods, 1), one: mood },
+  { key: "signs", name: "2. Quem só escuta", about: "“Mm-hmm”, “right”, uma risadinha. Você marca o que soa estranho.", minutes: 5, items: () => DATA.people, one: person },
+  { key: "scenes", name: "3. Duas conversas", about: "A mesma cena, de dois jeitos. Qual parece gente conversando?", minutes: DATA.scenes.length * 3, items: () => shuffled(DATA.scenes, 3), one: scene },
+];
+
+function menu() {
+  quiet(); tell("");
+  $("start").hidden = true; $("test").hidden = true; $("menu").hidden = false;
+  $("menu").replaceChildren(el("h2", { textContent: "Ouvinte " + me }), ...SITTINGS.map(s => {
+    const n = s.items().length, done = Object.keys(all[s.key]).length;
+    return el("button", { className: "sitting", type: "button", onclick: () => go(s) }, el("b", { textContent: s.name }), el("span", { textContent: s.about }),
+      el("progress", { max: n, value: done }), el("span", { className: "soft small", textContent: done >= n ? "Pronto, obrigado! Dá para refazer." : done ? `${done} de ${n}. Continuar` : `${n} para ouvir, uns ${s.minutes} minutos` }));
+  }), el("button", { type: "button", textContent: "Outra pessoa vai ouvir", onclick: () => { $("menu").hidden = true; $("start").hidden = false; } }));
+}
+function go(s) {
+  const items = s.items(), next = items.findIndex(i => !(i.id in all[s.key]));
+  show(s, items, next < 0 ? 0 : next);
+}
+function show(s, items, at) {
+  quiet();
+  if (at >= items.length) return menu();
+  $("menu").hidden = true; $("test").hidden = false;
+  const answer = async value => { all[s.key][items[at].id] = value; show(s, items, at + 1); await save(); };
+  $("test").replaceChildren(
+    el("div", { className: "bar soft small" }, el("span", { textContent: s.name }), el("span", { textContent: `${at + 1} de ${items.length}` })),
+    el("progress", { max: items.length, value: at }), ...s.one(items[at], answer),
+    el("div", { className: "row" }, el("button", { type: "button", textContent: "Voltar um", disabled: at === 0, onclick: () => show(s, items, at - 1) }), el("button", { type: "button", textContent: "Parar por agora", onclick: menu })));
+  scrollTo(0, 0);
+}
+
+function mood(m, answer) {
+  const picks = [...WAYS, ["?", "Não sei dizer"]].map(([k, name]) => el("button", { type: "button", textContent: name, disabled: true, onclick: () => answer(k) }));
+  return [el("p", { className: "phrase", lang: "en", textContent: m.text }), player(m.file, "Ouvir " + m.name, () => picks.forEach(p => p.disabled = false)),
+    el("h2", { textContent: "Como " + m.name + " soa?" }), el("p", { className: "soft small", textContent: "A frase não ajuda, de propósito. Vale o tom da voz." }), el("div", { className: "choices" }, ...picks)];
+}
+
+function person(p, answer) {
+  const odd = new Set(all.signs[p.id] || []), next = el("button", { type: "button", className: "go", textContent: "Pronto", disabled: true, onclick: () => answer([...odd]) });
+  let left = p.sounds.length;
+  const rows = p.sounds.map(s => {
+    let once = false;
+    const box = el("input", { type: "checkbox", checked: odd.has(s.name), onchange: e => e.target.checked ? odd.add(s.name) : odd.delete(s.name) });
+    return el("div", { className: "sound" }, player(s.file, s.says, () => { if (!once) { once = true; if (--left <= 0) next.disabled = false; } }), el("label", {}, box, "estranho"));
+  });
+  return [el("div", { className: "person" }, el("img", { src: p.face, alt: "" }), el("div", {}, el("h2", { textContent: p.name }), el("p", { className: "soft small", textContent: "Ouça primeiro a voz, depois os sons." }))),
+    player(p.voice, "A voz de " + p.name), ...rows, el("p", { className: "soft small", textContent: "Marque o que parece outra pessoa, robô ou um som esquisito. Se está bom, não marque nada." }), next];
+}
+
+function scene(c, answer) {
+  const picks = [["a", "Lado A"], ["b", "Lado B"], ["same", "Tanto faz"]].map(([k, name]) => el("button", { type: "button", textContent: name, disabled: true, onclick: () => answer({ pick: k, rude: rude.filter(r => r.box.checked).map(r => r.side) }) }));
+  const heard = new Set(), rude = ["a", "b"].map(side => ({ side, box: el("input", { type: "checkbox" }) }));
+  const skip = by => () => { if (now) audio.currentTime = Math.max(0, Math.min((audio.duration || 0) - .2, audio.currentTime + by)); };
+  const sides = c.sides.map((f, i) => player(f, "Lado " + "AB"[i], () => { heard.add(i); if (heard.size === 2) picks.forEach(p => p.disabled = false); }));
+  return [el("p", { className: "phrase", textContent: c.name }), el("p", { className: "soft small", textContent: c.about }), ...sides,
+    el("div", { className: "skip" }, el("button", { type: "button", textContent: "Voltar 5 s", onclick: skip(-5) }), el("button", { type: "button", textContent: "Avançar 5 s", onclick: skip(5) })),
+    el("h2", { textContent: "Qual parece mais gente conversando?" }), el("div", { className: "choices" }, ...picks),
+    el("fieldset", { className: "odd" }, el("legend", { className: "soft small", textContent: "Em alguma delas alguém atrapalhou ou foi mal-educado?" }), ...rude.map((r, i) => el("label", {}, r.box, "No lado " + "AB"[i])))];
+}
+
+async function save() {
+  try {
+    if (!db) throw new Error("no store");
+    await db.doc("listeners/c" + me).set({ ...all, updated: new Date().toISOString() });
+    tell("");
+  } catch (e) { tell("Não consegui guardar agora. A resposta fica nesta tela, e tento de novo na próxima.", true); }
+}
+async function begin(n) {
+  me = n; tell("Abrindo as respostas de antes…");
+  try {
+    const snap = await Promise.race([db.doc("listeners/c" + n).get(), new Promise((_, no) => setTimeout(() => no(new Error("late")), 10000))]);
+    const d = snap.exists ? JSON.parse(JSON.stringify(snap.data())) : {};
+    all = { moods: d.moods || {}, signs: d.signs || {}, scenes: d.scenes || {} };
+    menu();
+  } catch (e) { tell("Não consegui ler as respostas de antes. Feche a página e abra de novo.", true); }
+}
+for (let n = 1; n <= 6; n++) $("who").append(el("button", { type: "button", textContent: "Ouvinte " + n, disabled: true, onclick: () => begin(n) }));
+(async () => {
+  db = window.claude?.use ? await window.claude.use("db") : null;
+  if (!db) return tell("Entre na sua conta do Claude para responder: sem isso não há onde guardar as respostas.", true);
+  document.querySelectorAll("#who button").forEach(b => b.disabled = false);
+})();
+</script>
