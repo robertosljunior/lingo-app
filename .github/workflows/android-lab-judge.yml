@@ -1,6 +1,7 @@
 # The judge of the sounds as it is, before people it never heard: does it still decide what was frozen in tools/lab/data, and what does
 # it get right and wrong, sound by sound? Nothing is set or taught here. See tools/lab/judge.py.
 # The recordings of the Speech Accent Archive (CC BY-NC-SA 4.0) are only an exam: they stay on the machine that judges them, never in an artifact.
+# On pos05/06-marked-errors it was held after connected speech and the accents (51855353428), and once more after "we'll" and "her" (C1).
 name: Android lab · judge
 
 on:

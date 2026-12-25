@@ -1,6 +1,6 @@
 {
  "judge": "0.5.0-beta com as trilhas da P1-05, a fala ligada, os sotaques e a leitura pela escrita (C1, C3)",
- "commit": "2ccb0cde040c382772081d9de7a62006d56687b6",
+ "commit": "3e4f69fc494313d4dbe4cfa0a86c6bf5da882f7a",
  "phonetic network": {
   "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
   "bytes": 355019830,
@@ -14,7 +14,7 @@
  },
  "limits": {
   "android/app/src/main/assets/calibration.json": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51",
-  "android/app/src/main/assets/habits.json": "eb678b06a8ce6b106fc5b3144d650f369f4f77c311fa93b128e3f52280cd5c66",
+  "android/app/src/main/assets/habits.json": "9c9032f5dfe28c758a93d9470a00a972717e029864d49dddb37cc1ab5060e153",
   "android/app/src/main/assets/links.json": "fec10a18f888975f6e1482501c454dbd329fefdfdaf411d64f0cb2f133f27a8d",
   "android/app/src/main/assets/tongue.json": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a",
   "android/app/src/main/assets/lexicon.bin": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11",
@@ -34,7 +34,7 @@
   "android/core/src/main/kotlin/app/lingo/core/speech/Meeting.kt": "273c467c75ac36cddb0d2feb419916a9c30156ae96f21dc8f9f8adfc5633e3c2",
   "android/core/src/main/kotlin/app/lingo/core/speech/Phone.kt": "349af0dcc48fcd8cce06d515d3a1994d65d4e801354862bb32f96e14276fb61b",
   "android/core/src/main/kotlin/app/lingo/core/speech/PitchTracker.kt": "b66db12f0b74026f6dfef291d397e63bc00d33cd021ce46770029347659579cd",
-  "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "a40f12aa214f5cf0518aa47328b085f18f8ba82ad71ade4b1b6a1a6d81db4355",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "541761778a40836a6a66367b79d2df3d015153639bd99fc9d78391a853a0d2e9",
   "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "ec9ee9d2ba2196068093c5ae3e1bb8e5e6ea1687a1daac4c59ef0caef4d013f7",
   "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt": "80d4484eae2286d586c993cd64453ff252db46d1cc3f8a961e632f3600f4a3fc",
   "android/core/src/main/kotlin/app/lingo/core/speech/ScoringFeatures.kt": "c531dbfb2a4ae74b45292a950f4e30ff31f5d1850fb64b1384cd2a24cf01c5df",
