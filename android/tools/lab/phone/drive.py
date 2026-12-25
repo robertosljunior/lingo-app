@@ -644,16 +644,19 @@ def experiment(watch):
     tap("A de hoje", wait=10)
     until("Falou o", wait=120)
     tap("A do Qwen", wait=10)
-    r["it speaks"] = until("Falou o Qwen3-TTS", wait=300) is not None
+    # Without the instructions that phones have for such networks this machine is some fifty times slower than an ARM server.
+    until("Falou o Qwen3-TTS", "Parei de esperar", "Não consegui", wait=1000)
+    r["it speaks"] = bool(re.search(r"prévia, voz: pedida QWEN, falou QWEN, nova, .* Whole", log()))
     shot("qwen-spoke")
     watch.stage = "qwen, measure"
     tap("Medir neste celular", wait=10)
     time.sleep(4)
     shot("qwen-measures")
-    until("serve só para comparar", "dá conta: ela começa", "não funcionou bem", "medir até o fim", wait=900)
+    until("serve só para comparar", "dá conta: ela começa", "ela não serve", "Parei de esperar", wait=1800)
     shot("qwen-measured")
     found = re.findall(r"voz Qwen medida neste celular: (.*)", log())
     r["what this phone can do with it"] = found[-1] if found else None
+    seek("Usar voz Qwen", times=4)
     state, fits = switch("Usar voz Qwen"), bool(found) and found[-1].startswith("CALLS")
     r["it can be turned on only if it keeps up"] = state == (False, fits)
     if found and not fits:

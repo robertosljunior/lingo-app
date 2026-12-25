@@ -79,6 +79,9 @@ class Kit(val app: Application) {
         if (!on) study.forgetVoice(p)
     }
 
+    /** This is a phone of the laboratory, which has recordings for a microphone: some of those are fifty times slower than a real one. */
+    val lab: Boolean get() = BuildConfig.DEBUG && File(app.filesDir, "mic").isDirectory
+
     /** The call that is going on, 0 when none. */
     val calling = MutableStateFlow(0L)
 

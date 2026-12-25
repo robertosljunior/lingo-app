@@ -80,10 +80,15 @@ def who(folder, scores):
     """Where a network that knows accents places each voice, and how alike its own lines are to one that knows people."""
     import soundfile as sf
     import torch
+    import torchaudio
     from scipy.signal import resample_poly
+    # The library asks for something that newer versions of torchaudio do not have, and needs nothing of it.
+    if not hasattr(torchaudio, "list_audio_backends"):
+        torchaudio.list_audio_backends = lambda: ["soundfile"]
     from speechbrain.inference.classifiers import EncoderClassifier
-    accents = EncoderClassifier.from_hparams("Jzuluaga/accent-id-commonaccent_ecapa", savedir="accents")
-    people = EncoderClassifier.from_hparams("speechbrain/spkrec-ecapa-voxceleb", savedir="people")
+    from speechbrain.utils.fetching import LocalStrategy
+    net = lambda name, here: EncoderClassifier.from_hparams(os.environ.get(here, name), savedir=os.environ.get(here, here.lower()), local_strategy=LocalStrategy.COPY)  # noqa: E731
+    accents, people = net("Jzuluaga/accent-id-commonaccent_ecapa", "ACCENTS"), net("speechbrain/spkrec-ecapa-voxceleb", "PEOPLE")
     rows = json.load(open(scores))
     hear = lambda f: torch.from_numpy(resample_poly(*(lambda x, r: (x, 16000 // np.gcd(16000, r), r // np.gcd(16000, r)))(*sf.read(f, dtype="float32"))).astype(np.float32))[None]  # noqa: E731
     label = accents.hparams.label_encoder.decode_ndim

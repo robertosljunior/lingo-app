@@ -23,18 +23,22 @@ class Trial(val firstMs: Long, val wholeMs: Long, val seconds: Float, val silent
         /** Whoever calls waits so long for the first word, no longer. The same limit as in the plan of version 0.5. */
         const val FIRST_MS = 1500L
 
-        /** Fewer lines than this prove nothing. */
+        /** Fewer good lines than this prove nothing. */
         const val LINES = 3
 
+        /** So many seconds of work for one of speech are no preview any more. */
+        const val HOPELESS = 10f
+
         /**
-         * Judges by the worst of [warm] lines that nobody had prepared: one that stops in the middle spoils a call, whatever the others did.
+         * Judges by the worst of [warm] lines that nobody had prepared: one that stops in the middle spoils a call, whatever the others
+         * did. For the same reason one bad line settles it, and nobody has to wait for the rest; null while only good ones came, and
+         * too few of them.
          */
-        fun judge(warm: List<Trial>): Fit = when {
-            warm.size < LINES || warm.any { it.silent || it.seconds <= 0f } -> Fit.NOWHERE
-            warm.all { it.firstMs <= FIRST_MS && it.ratio < 1f } -> Fit.CALLS
-            // Ten seconds of work for one of speech is no preview any more.
-            warm.all { it.ratio < 10f } -> Fit.PREVIEW
-            else -> Fit.NOWHERE
+        fun judge(warm: List<Trial>): Fit? = when {
+            warm.any { it.silent || it.seconds <= 0f || it.ratio >= HOPELESS } -> Fit.NOWHERE
+            warm.any { it.firstMs > FIRST_MS || it.ratio >= 1f } -> Fit.PREVIEW
+            warm.size < LINES -> null
+            else -> Fit.CALLS
         }
     }
 }

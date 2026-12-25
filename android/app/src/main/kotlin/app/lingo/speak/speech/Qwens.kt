@@ -157,14 +157,23 @@ class QwenStudio(private val context: Context, dir: File, doubt: () -> Unit) : S
     override suspend fun free() = slot.free()
     override suspend fun make(line: Line, said: String, ability: Ability, wanted: () -> Boolean, onChunk: (Chunk) -> Boolean) = guard.around { slot.useSuspending { it.make(line, said, ability, wanted, onChunk) } }
 
-    /** What several [lines] say about this phone, the first of which only warmed it up. Null when there were too few to tell anything. */
+    /**
+     * What the [lines] of a trial say about this phone so far. The first only warms it up, unless it is hopeless already. Null while
+     * nobody can tell.
+     */
     fun judge(lines: List<Said>): Fit? {
-        val warm = lines.drop(1).map { Trial(it.firstMs, it.wholeMs, it.seconds, silent = it.ending != Ending.Whole) }
-        if (warm.size < Trial.LINES) return null
-        val fit = Trial.judge(warm)
+        val all = lines.map { Trial(it.firstMs, it.wholeMs, it.seconds, silent = it.ending != Ending.Whole) }
+        val warm = if (all.firstOrNull()?.let { it.ratio >= Trial.HOPELESS } == true) all.take(1) else all.drop(1)
+        val fit = Trial.judge(warm) ?: return null
         memo.measured(QwenMemo.Measured(fit, warm.maxOf { it.firstMs }, warm.maxOf { it.ratio }.takeIf { it.isFinite() } ?: 0f))
         BlackBox.note("voz Qwen medida neste celular: $fit, ${summary()}")
         return fit
+    }
+
+    /** Somebody waited as long as anybody would, and it had not finished one sentence. */
+    fun hopeless(waitedMs: Long) {
+        memo.measured(QwenMemo.Measured(Fit.NOWHERE, waitedMs, 0f))
+        BlackBox.note("voz Qwen medida neste celular: ${Fit.NOWHERE}, nenhuma frase inteira em ${waitedMs / 1000} s")
     }
 
     /** It did not keep up in a real talk, whatever the trial said: from here on it is only for comparing, until somebody measures again. */

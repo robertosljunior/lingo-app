@@ -227,6 +227,7 @@ class QwenOptionTest {
         val s = studio()
         assertEquals(Reason.UNTESTED, s.obstacle(line))
         assertNull("too few to tell", s.judge(List(3) { said(800, 2000, 4f) }))
+        assertNull("the first line only wakes it up", s.judge(listOf(said(4000, 9000, 4f))))
         assertEquals(Reason.UNTESTED, s.obstacle(line))
         assertEquals("the first line only wakes it up", Fit.CALLS, s.judge(listOf(said(4000, 9000, 4f)) + List(3) { said(800 + it * 100L, 3000, 4f) }))
         assertNull(s.obstacle(line))
@@ -239,6 +240,10 @@ class QwenOptionTest {
         assertEquals(Fit.PREVIEW, s.judge(List(4) { said(800, 8000, 4f) }))
         assertNull("it may still be compared", s.obstacle(line.copy(purpose = Purpose.PREVIEW)))
         assertEquals(Fit.NOWHERE, s.judge(List(4) { said(800, 8000, 4f, if (it == 2) Ending.Failed("only silence", false) else Ending.Whole) }))
+        assertEquals("one line that takes minutes is enough", Fit.NOWHERE, s.judge(listOf(said(46_000, 223_000, 2.3f))))
+        s.judge(List(4) { said(800, 2000, 4f) })
+        s.hopeless(90_000)
+        assertEquals(Reason.TOO_SLOW, studio().obstacle(line))
         s.memo.clear()
         assertEquals(Reason.UNTESTED, studio().obstacle(line))
     }

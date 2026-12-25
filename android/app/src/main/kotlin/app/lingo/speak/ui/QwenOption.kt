@@ -27,6 +27,7 @@ import app.lingo.core.voice.Line
 import app.lingo.core.voice.Purpose
 import app.lingo.core.voice.Said
 import app.lingo.speak.data.Profile
+import app.lingo.speak.diagnostics.BlackBox
 import app.lingo.speak.models.DownloadService
 import app.lingo.speak.models.ModelPack
 import app.lingo.speak.models.ModelStore
@@ -37,8 +38,10 @@ import app.lingo.speak.speech.Qwens
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything the panel of the experiment shows; see [QwenPanel]. */
 internal class QwenLook(
@@ -145,12 +148,12 @@ internal fun QwenPanel(x: QwenLook, act: QwenDeeds) {
 private fun seconds(ms: Long) = String.format(Locale.GERMANY, "%.1f s", ms / 1000f)
 
 private fun verdict(m: QwenMemo.Measured?): String {
-    if (m == null) return "Ainda não se sabe se este celular dá conta dela. A medida leva perto de um minuto: ela diz quatro frases."
+    if (m == null) return "Ainda não se sabe se este celular dá conta dela. Para medir, ela diz até quatro frases, e para assim que a resposta for clara."
     val work = String.format(Locale.GERMANY, "%.1f s", m.ratio)
     return when (m.fit) {
         Fit.CALLS -> "Este celular dá conta: ela começa em ${seconds(m.firstMs)} e leva $work para fazer cada segundo de fala."
         Fit.PREVIEW -> "Neste celular ela serve só para comparar. Leva $work para fazer cada segundo de fala, e numa ligação a voz falharia."
-        Fit.NOWHERE -> "Neste celular ela não funcionou bem."
+        Fit.NOWHERE -> "Neste celular ela não serve: demora demais, ou não sai som."
     }
 }
 
@@ -158,6 +161,8 @@ private fun verdict(m: QwenMemo.Measured?): String {
 private val TRIAL = listOf(
     "Hi there! It's so nice to hear your voice again.", "So, what did you do after work yesterday?", "I was going to call you earlier, but the train was late and my phone was nearly dead.", "That sounds great. Tell me more about it, and don't leave anything out!",
 )
+/** Nobody waits longer than this for one sentence, in milliseconds. */
+private const val PATIENCE = 90_000L
 private const val SAMPLE = "Hi! It's good to see you. So, what would you like to talk about today?"
 
 /** The experiment as this phone has it at the moment, for [p]. */
@@ -202,7 +207,36 @@ internal fun QwenOption(p: Profile) {
         }
     }
 
-    suspend fun room(): Boolean = kit.engines.roomForQwen(Line(who.id, SAMPLE, purpose = Purpose.PREVIEW, owner = p.id)).let { why -> why?.let { note = it.text }; why == null }
+    /** Gives it room and opens it, so that what is measured later is only speaking. */
+    suspend fun room(): Boolean {
+        note = "Preparando a voz. Pode levar um pouco."
+        kit.engines.roomForQwen(Line(who.id, SAMPLE, purpose = Purpose.PREVIEW, owner = p.id))?.let {
+            note = it.text
+            return false
+        }
+        return try {
+            studio.wake()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            BlackBox.note("a voz Qwen não abriu", e)
+            note = "Não consegui abrir essa voz. Se faltar um arquivo, o botão de baixar volta a aparecer aqui."
+            false
+        }
+    }
+
+    /** One line in that voice, for as long as anybody would wait; null when it had not finished by then, or could not say it. */
+    suspend fun hear(text: String, reading: Int = 0): Said? {
+        val patience = if (kit.lab) 15 * 60_000L else PATIENCE
+        var over = false
+        val said = withTimeoutOrNull(patience) { booth.preview(who, text, Engine.QWEN, reading).also { over = true } }
+        if (!over) {
+            studio.hopeless(patience)
+            note = "Parei de esperar: em ${patience / 1000} segundos ela não tinha terminado a frase."
+        }
+        return said
+    }
     fun tell(s: Said?) = if (s == null) "Não consegui tocar essa voz agora." else "Falou o ${s.spoke.title}." + if (s.kept) "" else " Começou em ${seconds(s.firstMs)} e ficou pronta em ${seconds(s.wholeMs)}."
 
     fun size(b: Long) = Formatter.formatShortFileSize(context, b)
@@ -219,8 +253,9 @@ internal fun QwenOption(p: Profile) {
             override fun stop() = DownloadService.stop(context)
             override fun today() = begin { note = tell(booth.preview(who, SAMPLE, Voices.ability(who.id).engine)) }
             override fun theOther() = begin {
-                note = "Preparando a voz. Pode levar alguns segundos."
-                if (room()) note = tell(booth.preview(who, SAMPLE, Engine.QWEN))
+                if (!room()) return@begin
+                val said = hear(SAMPLE)
+                if (said != null || booth.problem.value != null) note = tell(said)
             }
 
             override fun somebodyElse() {
@@ -236,9 +271,11 @@ internal fun QwenOption(p: Profile) {
                 val reading = (System.currentTimeMillis() / 1000).toInt()
                 for ((i, text) in TRIAL.withIndex()) {
                     line = i
-                    heard += booth.preview(who, text, Engine.QWEN, reading) ?: break
+                    note = null
+                    heard += hear(text, reading) ?: return@begin
+                    // One bad line settles it: nobody has to wait for the others.
+                    if (studio.judge(heard) != null) return@begin
                 }
-                if (studio.judge(heard) == null) note = "Não consegui medir até o fim. Tente de novo."
             }
 
             override fun turn(on: Boolean) {

@@ -101,7 +101,10 @@ class VoiceDesk(
     private val speaking = Speaking(
         Router(facts), facts::usual, makers, kept, clock = clock,
         failed = { engine, why ->
-            if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else late[engine] = MOST_LATE
+            if (why != Reason.TOO_SLOW) falls.merge(engine, 1, Int::plus) else {
+                late[engine] = MOST_LATE
+                others[engine]?.late()
+            }
             BlackBox.note("a voz ${engine.title} falhou: $why")
         },
         note = { said ->

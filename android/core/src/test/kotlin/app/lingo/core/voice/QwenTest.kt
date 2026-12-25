@@ -312,7 +312,10 @@ class QwenTest {
         assertEquals(Fit.CALLS, Trial.judge(listOf(t(900, .7f), t(1400, .9f), t(1000, .8f))))
         assertEquals("one that cannot keep up spoils it", Fit.PREVIEW, Trial.judge(listOf(t(900, .7f), t(1400, 1.1f), t(1000, .8f))))
         assertEquals(Fit.PREVIEW, Trial.judge(listOf(t(1600, .7f), t(900, .7f), t(900, .7f))))
-        assertEquals("two lines prove nothing", Fit.NOWHERE, Trial.judge(listOf(t(900, .7f), t(900, .7f))))
+        assertEquals("two good lines prove nothing", null, Trial.judge(listOf(t(900, .7f), t(900, .7f))))
+        assertEquals(null, Trial.judge(emptyList()))
+        assertEquals("a slow one is enough", Fit.PREVIEW, Trial.judge(listOf(t(900, 1.3f))))
+        assertEquals("nobody waits for four lines that take minutes", Fit.NOWHERE, Trial.judge(listOf(t(46_000, 97f))))
         assertEquals(Fit.NOWHERE, Trial.judge(listOf(t(900, .7f), t(900, .7f), t(900, .7f, silent = true))))
         assertEquals(Fit.NOWHERE, Trial.judge(listOf(t(900, 12f), t(900, .7f), t(900, .7f))))
     }
