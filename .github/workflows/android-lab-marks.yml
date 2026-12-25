@@ -22,7 +22,7 @@ env:
   LAB: android/tools/lab
   # The app before the pauses, the hesitations and the reductions got tracks of their own (P1-05).
   BEFORE: 8dfcef6
-  # A run that has fetched the recordings today: the volunteers who give them away are not asked twice.
+  # A run that has fetched the recordings: the volunteers who give them away are not asked twice. It keeps them for a day.
   FETCHED: "51751305584"
 
 jobs:
@@ -79,6 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
+      fail-fast: false
       matrix: { part: [teachers-0, teachers-1, teachers-2, teachers-3, natives-0, natives-1] }
     steps:
       - uses: actions/checkout@v4

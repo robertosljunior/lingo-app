@@ -814,21 +814,24 @@ def cost(whole, opened, small):
     nets = {"as it is": session(whole, 2), "with inner answers": session(opened, 2)}
     h = session(small, 2)
     wide = next(i.shape[1] for i in h.get_inputs() if i.name == "inner")
-    for seconds in (2, 6, 12):
+    # Two seconds twice: what is slow only at the beginning is a machine that is warming up, and no price of the head.
+    for seconds in (2, 6, 12, 2):
         x = rng.normal(0, 1, (1, 16000 * seconds)).astype(np.float32)
         times = {k: [] for k in nets}
-        for _ in range(9):
-            for k, s in nets.items():
+        for turn in range(16):
+            for k in list(nets) if turn % 2 else list(nets)[::-1]:
                 t = time.perf_counter()
-                s.run(None, {"audio": x})
-                times[k].append(time.perf_counter() - t)
+                nets[k].run(None, {"audio": x})
+                if turn > 2:
+                    times[k].append(time.perf_counter() - t)
         n = 12 * seconds
         t = time.perf_counter()
         for _ in range(20):
             h.run(None, {"inner": rng.normal(0, 1, (n, wide)).astype(np.float32), "signs": np.zeros((n, SIGNS), np.float32), "phone": np.zeros(n, np.int64)})
         one = (time.perf_counter() - t) / 20
         a, b = (np.median(times[k]) * 1000 for k in nets)
-        print(f"{seconds:3d} s of speech: the network {a:.0f} ms as it is, {b:.0f} ms with inner answers ({100 * (b - a) / a:+.1f}%); the head {one * 1000:.1f} ms for {n} sounds")
+        (a0, a1), (b0, b1) = (np.quantile(times[k], (.25, .75)) * 1000 for k in nets)
+        print(f"{seconds:3d} s of speech: the network {a:.0f} ms as it is ({a0:.0f} to {a1:.0f}), {b:.0f} ms with inner answers ({b0:.0f} to {b1:.0f}; {100 * (b - a) / a:+.1f}%); the head {one * 1000:.1f} ms for {n} sounds")
     print("size of the head:", os.path.getsize(small), "bytes; most memory of this process:", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, "MB")
 
 

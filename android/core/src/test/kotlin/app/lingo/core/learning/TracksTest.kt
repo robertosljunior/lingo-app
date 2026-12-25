@@ -214,7 +214,7 @@ class TracksTest {
         val wrong = ArrayList<String>()
         for ((text, arpa) in listOf(
             "She kept the gift at home." to "SH IY | K EH P T AH:%d | (300) DH AH | G IH F T | AE T | HH OW M", "I like the plastic cup." to "AY | L AY K | DH AH | P L AE S T IH K AH:%d | (400) K AH P", "We like fresh fish." to "W IY | L AY K | F R EH SH AH:%d | (300) F IH SH",
-            "My dog can swim." to "M AY | D AO G AH:%d | (700) K AE N | S W IH M", "Is the train late?" to "IH Z | DH AH | T R EY N AH:%d | (300) L EY T",
+            "My dog can swim." to "M AY | D AO G AH:%d | (700) K AE N | S W IH M", "Is the train late?" to "IH Z | DH AH | T R EY N AH:%d | (300) L EY T", "She kept the gift at home." to "SH IY | K EH P T AH:%d | DH AH | G IH F T | AE T | HH OW M",
         )) for ((ms, told) in listOf(60 to true, 80 to true, 120 to true, 260 to false, 320 to false, 500 to false)) {
             val heard = ArrayList<Int>()
             val a = Spoken(arpa.format(ms)).judged(text, Spoken.gaps(), witness = object : Witness {
@@ -226,6 +226,18 @@ class TracksTest {
             for (h in heard) close("$text, how long it was", ms, h, maxOf(40, ms / 6))
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** Nobody thinks with an "ee", and before an S the length of a vowel says nothing: "big-ee" and "eschool" are told however long they are. */
+    @Test
+    fun bigueeAndEschoolAreHeardHoweverLong() {
+        val missed = ArrayList<String>()
+        for ((text, arpa) in listOf("I like the big cake." to "AY | L AY K | DH AH | B IH G IY:%d | (300) K EY K", "We work late." to "W IY | W ER K IY:%d | (300) L EY T", "That school is big." to "DH AE T | EH:%d S K UW L | IH Z | B IH G", "We like Spain." to "W IY | L AY K | IH:%d S P EY N"))
+            for (ms in listOf(60, 120, 260, 320)) {
+                val a = Spoken(arpa.format(ms)).judged(text, Spoken.gaps()) as? SpeechAssessment.Assessed
+                if (a == null || a.words.none { w -> w.sounds.any { it.extraVowel != null } }) missed += "$text, $ms ms"
+            }
+        assertTrue(missed.joinToString("; "), missed.isEmpty())
     }
 
     // -- reductions, and other people's English -------------------------------------------------------

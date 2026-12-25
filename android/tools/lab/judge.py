@@ -51,7 +51,7 @@ PARTS = {
     "networks": [A + n for n in ("ear.onnx", "links.onnx", "tongue.onnx", "slim/phones/phone-en.int8.slim")],
     "limits": [A + n for n in ("calibration.json", "habits.json", "links.json", "tongue.json", "lexicon.bin", "homographs.txt")],
     "alignment and rules": [C + f"speech/{n}.kt" for n in (
-        "Breaths Calibration ConnectedSpeech CtcScorer Habits Homographs LetterToSound Lexicon Linking LinksHeard Phone PitchTracker Pronouncer PronunciationAssessor Reductions ScoringFeatures ShipAndSheep SpeechAssessment "
+        "Breaths Calibration ConnectedSpeech CtcScorer Habits Homographs LetterToSound Lexicon Linking LinksHeard Meeting Phone PitchTracker Pronouncer PronunciationAssessor Reductions ScoringFeatures ShipAndSheep SpeechAssessment "
         "SpokenText Tongue").split()] + [C + f"learning/{n}.kt" for n in ("SoundDiagnosis", "Skill")],
     "exam": [f"android/tools/lab/{n}.py" for n in ("brazilians", "ctc_gop", "habits")] + ["android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt"],
 }

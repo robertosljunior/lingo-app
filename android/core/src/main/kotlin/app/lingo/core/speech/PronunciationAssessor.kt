@@ -13,8 +13,10 @@ class AlignedSentence(val sounds: List<Sound>, val wordOf: IntArray, val spans: 
  *
  * @param signs what each sound was marked by, one row for each sound of the alignment, see [ScoringFeatures]: whoever judges the same speech in
  *   another way begins with the same numbers
+ * @param slipped at which of these sounds a habit of Portuguese was found, see [Habits]
+ * @param excused which of them were heard as another sound that is as right there, see [Meeting]
  */
-class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?, val signs: Array<FloatArray>? = null)
+class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentence?, val signs: Array<FloatArray>? = null, val slipped: BooleanArray? = null, val excused: BooleanArray? = null)
 
 /**
  * Judges how a sentence was said. Pure Kotlin: the acoustic model runs elsewhere and hands over
@@ -95,10 +97,14 @@ class PronunciationAssessor(
             val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
             slip?.takeIf { (it.certain || !careful) && it.habit.becomes !in twins[i] && !(it.habit.becomes == null && doubled(i)) }
         }
+        val excused = BooleanArray(seq.size) { i ->
+            if (slips[i] != null || twins[i].isEmpty() && !doubled(i)) return@BooleanArray false
+            val other = Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
+            other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal)
+        }
         val phoneScores = rows.mapIndexed { i, x ->
             val mark = min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0)
-            val other = if (twins[i].isEmpty() && !doubled(i)) null else Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
-            if (other != null && slips[i] == null && (other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal))) max(mark, FINE) else mark
+            if (excused[i]) max(mark, FINE) else mark
         }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
         val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
@@ -147,7 +153,7 @@ class PronunciationAssessor(
             modelVersion = version,
             normal = if (strictness == Strictness.ADVANCED) marks(Strictness.NORMAL) else null,
         )
-        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows)
+        return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows, BooleanArray(seq.size) { slips[it] != null }, excused)
     }
 
     /** Keeps, for every word, the accepted pronunciation that fits the audio best. */
@@ -284,9 +290,10 @@ class PronunciationAssessor(
     }
 
     /**
-     * Whether the vowel that was added stands right at sound [i] and is as short as Portuguese makes it: "eschool", "plastic-uh … cup". Somebody who
-     * thinks puts one between two words as well: the "uh" that comes a moment later, or that a consonant runs into and that is held until the next
-     * word comes, "kept-uhhh the". That is no support vowel, and no mistake.
+     * Whether the vowel that was added belongs to sound [i], as in "eschool", "bigui" and "plastic-uh … cup". Somebody who thinks puts one between two words as
+     * well: the "uh" that comes a moment later, or that a consonant runs into and that is held until the next word comes, "kept-uhhh the". That is no
+     * support vowel, and no mistake. Only "uh" and "eh" are said like that, and only after a word does their length tell the one from the other: before an S
+     * it does not (tools/lab/thinking.py).
      */
     private fun attached(i: Int, where: SoundResult.ExtraVowel, seq: IntArray, ratios: CtcRatios, post: PhonePosteriors, pitch: PitchTrack, witness: Witness?): Boolean {
         val after = where == SoundResult.ExtraVowel.AFTER
@@ -301,7 +308,7 @@ class PronunciationAssessor(
         val near = ((if (after) own.start - mine.end else mine.start - own.end) * post.frameMs).toInt()
         val held = held(own, from, until, pitch, post.frameMs)
         witness?.lasts(i, vowel, near, held, ((if (after) until - own.end else own.start - from) * post.frameMs).toInt())
-        return near < PAUSE_MS && held < THINKING_MS
+        return near < PAUSE_MS && !(after && vowel in thinking && held >= THINKING_MS)
     }
 
     /**
@@ -345,7 +352,13 @@ class PronunciationAssessor(
         /** What a support vowel leaves of the sound it leans on, when the word is marked. */
         private const val EXTRA_VOWEL = 0.8
         internal const val HARDER = 1.5
-        /** The vowel that Portuguese puts in is short. From here on it is somebody thinking. */
+        /** What "uh" and "eh" are made of. A long "big-ee" is nobody thinking. */
+        private val thinking = setOf(Phone.AH, Phone.EH)
+
+        /**
+         * The vowel that Portuguese puts after a word is short. From here on it is somebody thinking: one "uh" in five was taken for such a vowel, and with
+         * this limit it is one in fourteen (1,221 of them in the AMI meetings).
+         */
         private const val THINKING_MS = 200
 
         /** A vowel is over when it is this much softer than it was. */
