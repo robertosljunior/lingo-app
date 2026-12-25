@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Badges
+import app.lingo.core.learning.DayGoal
 import app.lingo.core.learning.EarAndMouth
 import app.lingo.core.learning.Evidence
 import app.lingo.core.learning.LearnerModel
@@ -61,7 +62,6 @@ import app.lingo.core.learning.SkillArea
 import app.lingo.core.learning.SkillState
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.Streak
-import app.lingo.core.learning.WeekReview
 import app.lingo.core.people.People
 import app.lingo.core.scenario.Noise
 import app.lingo.core.scenario.Prompts
@@ -78,6 +78,7 @@ import app.lingo.speak.data.Study.Companion.scenario
 import app.lingo.speak.data.ThemeChoice
 import app.lingo.speak.models.PackState
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -225,14 +226,21 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
 
         Section("Sua semana")
         Panel {
-            val most = maxOf(days.takeLast(7).maxOfOrNull { it.speakingMs } ?: 0, 60_000)
+            val goal = DayGoal.speakingMs(p.minutesPerDay)
+            val most = maxOf(days.takeLast(7).maxOfOrNull { it.speakingMs } ?: 0, goal)
+            val met = DayGoal.reached(days.associate { it.epochDay to it.speakingMs }, p.minutesPerDay, today)
+            Text("Sua meta: ${p.minutesPerDay} minutos por dia, com uns ${DayGoal.speakingMinutes(p.minutesPerDay)} da sua voz.", style = T.strong)
+            Text(if (met == 0) "Nestes 7 dias ela ainda não foi alcançada. Dá para mudar em Opções." else if (met == 1) "Alcançada em 1 dos últimos 7 dias." else "Alcançada em $met dos últimos 7 dias.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
             Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Streak.week(today).forEach { d ->
                     val row = days.firstOrNull { it.epochDay == d.toEpochDay() }
                     val ms = row?.speakingMs ?: 0
                     Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.Bottom, Alignment.CenterHorizontally) {
                         if (ms >= 30_000) Text("${(ms + 30_000) / 60_000}", style = T.small, color = L.c.soft)
-                        Box(Modifier.size(26.dp, (78 * ms / most).toInt().coerceAtLeast(5).dp).clip(RoundedCornerShape(8.dp)).background(if (row != null && row.xp > 0) L.c.accent else L.c.raised))
+                        Box(Modifier.size(26.dp, (78 * ms / most).toInt().coerceAtLeast(5).dp).clip(RoundedCornerShape(8.dp)).background(if (row != null && (row.xp > 0 || ms > 0)) L.c.accent else L.c.raised), Alignment.TopCenter) {
+                            // A day on which the goal was reached is told by a sign, and not by its height alone.
+                            if (ms >= goal) Icon(Icons.Check, "meta alcançada", Modifier.padding(top = 4.dp).size(18.dp), L.c.onAccent)
+                        }
                         Text(d.dayOfWeek.getDisplayName(TextStyle.SHORT, PT).take(if (tight()) 1 else 3), style = T.small, color = if (d.toEpochDay() == today) L.c.ink else L.c.soft, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
@@ -245,7 +253,7 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
             if (opening?.isActive != true) opening = scope.launch { nav.go(Lesson(kit.study.lessonFor(p, skill, slips))) }
         }
         val week by produceState<Study.Week?>(null, sessions.size, rows) { value = kit.study.week(p) }
-        week?.let { w -> WeekStory(w, Modifier.padding(top = 10.dp)) { a -> train(a.skill, a.slips) } }
+        week?.let { w -> WeekStory(w, today, Modifier.padding(top = 10.dp)) { skill, slips -> train(skill, slips) } }
 
         val vowels by produceState<ShipAndSheep?>(null, sessions.size) { value = kit.study.shipAndSheep(p) }
         vowels?.let { v -> TwoVowels(v, Modifier.padding(top = 10.dp)) { train(Skills[SHIP]!!, null) } }
@@ -293,14 +301,23 @@ fun ProgressScreen(p: Profile, nav: NavHostController) {
 
 /** What got better, what came back and what came out best: for whoever studies, and for the parent who asks how it is going. */
 @Composable
-private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (WeekReview.Again) -> Unit) {
+private fun WeekStory(w: Study.Week, today: Long, modifier: Modifier = Modifier, onTrain: (Skill, Int?) -> Unit) {
     fun tenths(x: Double) = (x * 10).roundToInt()
     Column(modifier, Arrangement.spacedBy(10.dp)) {
         w.review.better.forEach { b ->
             Panel(color = L.c.goodSoft) {
                 Text("Melhorou: ${b.skill.title}", style = T.heading)
                 Text("Antes saía bem em ${tenths(b.before)} de cada 10 vezes. Esta semana, em ${tenths(b.now)}.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
-                b.example?.let { Text("“$it”", style = T.body, modifier = Modifier.padding(top = 6.dp)) }
+                // The same thing twice, in the learner's own words: how it was, and how it is.
+                b.was?.takeIf { it != b.example }?.let { Text("Antes escapou em “$it”", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 6.dp)) }
+                b.example?.let { Text("Agora saiu bem: “$it”", style = T.strong, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        }
+        if (w.remembered.isNotEmpty()) Panel(color = L.c.goodSoft) {
+            Text("Você ainda lembrava", style = T.heading)
+            w.remembered.forEach { r ->
+                Text("“${r.text}”", style = T.strong, modifier = Modifier.padding(top = 6.dp))
+                Text(if (r.afterDays == 0) "Voltou na revisão e saiu de cabeça." else if (r.afterDays == 1) "De cabeça, um dia depois." else "De cabeça, ${r.afterDays} dias depois.", style = T.small, color = L.c.soft)
             }
         }
         w.review.again.forEach { a ->
@@ -310,7 +327,7 @@ private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (We
                 val said = a.said
                 if (a.better != null && said != null) Text("“$said” → “${a.better}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
                 else if (said != null) Text(if (a.sentence != null) "Em “${said.lowercase()}”, na frase “${a.sentence}”" else "Em “${said.lowercase()}”", style = T.body, modifier = Modifier.padding(top = 6.dp))
-                QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(a) }
+                QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(a.skill, a.slips) }
             }
         }
         w.best?.let { (text, m) ->
@@ -318,6 +335,20 @@ private fun WeekStory(w: Study.Week, modifier: Modifier = Modifier, onTrain: (We
                 Text("Sua melhor frase da semana", style = T.heading)
                 Text("“$text”", style = T.speech, modifier = Modifier.padding(top = 6.dp))
                 Text(if (LocalNumbers.current) "$m pontos" else verdict(m), style = T.small, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        val next = w.lesson
+        val coming = w.coming
+        if (next != null || coming != null) Panel {
+            Text("O que vem agora", style = T.heading)
+            coming?.let { c ->
+                val day = if (c.epochDay <= today + 1) "Amanhã" else LocalDate.ofEpochDay(c.epochDay).let { d -> (if (c.epochDay <= today + 6) d.dayOfWeek.getDisplayName(TextStyle.FULL, PT) else d.format(DateTimeFormatter.ofPattern("d 'de' MMMM", PT))).let { if (c.epochDay <= today + 6) it.replaceFirstChar(Char::uppercase) else "Em $it" } }
+                Text(if (c.count == 1) "$day volta uma frase: “${c.first}”" else "$day voltam ${c.count} frases. A primeira: “${c.first}”", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp))
+            }
+            next?.let { (skill, why) ->
+                Text("Uma aula curta: ${skill.title}", style = T.strong, modifier = Modifier.padding(top = 10.dp))
+                why?.let { Text("Porque escapou: $it", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 2.dp)) }
+                QuietButton("Treinar agora", Modifier.padding(top = 12.dp), Icons.School) { onTrain(skill, null) }
             }
         }
         if (w.sentences > 0) Text(

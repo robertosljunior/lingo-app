@@ -6,6 +6,8 @@ import app.lingo.core.learning.Badge
 import app.lingo.core.learning.Badges
 import app.lingo.core.learning.Begun
 import app.lingo.core.learning.CallSummary
+import app.lingo.core.learning.CameBack
+import app.lingo.core.learning.Coming
 import app.lingo.core.learning.DayPlanner
 import app.lingo.core.learning.EarTraining
 import app.lingo.core.learning.Evidence
@@ -576,7 +578,8 @@ class Study(
         t.sentenceId?.let { dao.insertSeen(listOf(SeenRow(p.id, it))) }
         val fix = r.skillId?.takeIf { r.kind == ReviewKind.FIX }?.let { listOf(Evidence(it, if (score >= 70) 1.0 else 0.3, 0.4, Setting.READING, now)) }.orEmpty()
         learn(p, sitting, speech?.let { EvidenceMaker.fromSpeech(it, Setting.READING, now) }.orEmpty() + fix)
-        sitting?.let { dao.session(it) }?.takeIf { it.endedAt == 0L }?.let { dao.update(it.copy(turns = it.turns + 1, speakingMs = maxOf(it.speakingMs, speakingMs))) }
+        val back = CameBack(t.sentence, score, if (r.last == 0L) 0 else (Streak.today(now, zone) - Streak.today(r.last, zone)).toInt().coerceAtLeast(0))
+        sitting?.let { dao.session(it) }?.takeIf { it.endedAt == 0L }?.let { dao.update(it.copy(turns = it.turns + 1, speakingMs = maxOf(it.speakingMs, speakingMs), notesJson = json.encodeToString(cameBack, it.cameBack() + back))) }
     }
 
     /**
@@ -605,16 +608,38 @@ class Study(
 
     // -- progress --------------------------------------------------------------------------------
 
-    /** The last seven days. @param before how many sentences there were in the seven days before them */
-    class Week(val review: WeekReview, val sentences: Int, val before: Int, /** The sentence that came out best, and its mark. */ val best: Pair<String, Int>?)
+    /** The last seven days, today with them. @param before how many sentences there were in the seven days before them */
+    class Week(
+        val review: WeekReview, val sentences: Int, val before: Int, /** The sentence that came out best, and its mark. */ val best: Pair<String, Int>?,
+        /** Sentences of the review that were still there. */
+        val remembered: List<CameBack> = emptyList(),
+        /** What comes back next. */
+        val coming: Coming? = null,
+        /** The lesson that would help most now, and something that was really said and shows why. */
+        val lesson: Pair<Skill, String?>? = null,
+    )
+
+    /** The first moment of the day [ago] days before today, where the learner is. */
+    private fun dayStart(ago: Long): Long = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().minusDays(ago).atStartOfDay(zone).toInstant().toEpochMilli()
 
     suspend fun week(p: Profile): Week = withContext(Dispatchers.Default) {
         val now = clock()
-        val week = 7 * 86_400_000L
-        val evidence = dao.evidenceSince(p.id, now - 5 * week).map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }
-        val turns = dao.turnsSince(p.id, now - week)
+        val evidence = dao.evidenceSince(p.id, dayStart(34)).map { Evidence(it.skillId, it.outcome, it.weight, it.setting, it.atMillis, it.said, it.better, it.sentence) }
+        val turns = dao.turnsSince(p.id, dayStart(6))
         val best = turns.mapNotNull { t -> (t.speech() as? SpeechAssessment.Assessed)?.takeIf { it.words.size >= 6 && it.scores.overall >= 80 && t.grammar()?.isCorrect != false }?.let { t.text to it.scores.overall } }.maxByOrNull { it.second }
-        Week(WeekReview.of(evidence, now), turns.size, dao.turnsSince(p.id, now - 2 * week).size - turns.size, best)
+        val review = WeekReview.of(evidence, now, zone)
+        val coming = Coming.of(dao.coming(p.id, now).map { Streak.today(it.due, zone) to (if (it.kind == ReviewKind.USE) it.text else inPortuguese(it.text) ?: it.said ?: it.text) })
+        // What came back twice is told with its own button; otherwise the lesson that is suggested for today.
+        val next = needs(p).firstOrNull()?.skill?.takeIf { review.again.isEmpty() }?.let { s -> s to dao.slips(p.id, s.id, 1).firstOrNull()?.let { e -> if (e.better != null && s.area == SkillArea.GRAMMAR) "“${e.said}” → “${e.better}”" else e.sentence?.let { "“${e.said}”, em “$it”" } ?: "“${e.said}”" } }
+        Week(review, turns.size, dao.turnsSince(p.id, dayStart(13)).size - turns.size, best, CameBack.best(dao.reviewsSince(p.id, dayStart(6)).flatMap { it.cameBack() }), coming, next)
+    }
+
+    private fun inPortuguese(english: String): String? = knowledge.sentences.sentences.firstOrNull { it.english == english }?.portuguese
+
+    /** The clearest thing that went wrong in one call, for a short practice right after it; null when nothing did, or nothing is sure. */
+    suspend fun worthPractising(p: Profile, session: Long): Pair<Skill, String>? = withContext(Dispatchers.Default) {
+        dao.evidenceOf(session).filter { it.profileId == p.id && it.outcome < 0.5 && it.weight >= 0.5 && it.said != null }.mapNotNull { e -> Skills[e.skillId]?.let { it to e } }
+            .maxByOrNull { (s, e) -> e.weight * s.impact }?.let { (s, e) -> s to (if (e.better != null && s.area == SkillArea.GRAMMAR) "“${e.said}” → “${e.better}”" else e.sentence?.let { "“${e.said!!.lowercase()}” escapou em “$it”" } ?: "“${e.said!!.lowercase()}” escapou") }
     }
 
     suspend fun stats(p: Profile): PlayerStats {
@@ -651,6 +676,10 @@ class Study(
         fun TurnRow.grammar(): GrammarResult? = grammarJson?.let { runCatching { json.decodeFromString(GrammarResult.serializer(), it) }.getOrNull() }
         fun SessionRow.notes(): CallNotes = notesJson?.let { runCatching { json.decodeFromString(CallNotes.serializer(), it) }.getOrNull() } ?: CallNotes()
         fun SessionRow.scenario(): Scenario? = scenarioJson?.let { runCatching { json.decodeFromString(Scenario.serializer(), it) }.getOrNull() }
+        private val cameBack = ListSerializer(CameBack.serializer())
+
+        /** What was said in a sitting of reviews; empty for those of older versions. */
+        fun SessionRow.cameBack(): List<CameBack> = notesJson?.takeIf { kind == SessionKind.REVIEW }?.let { runCatching { json.decodeFromString(cameBack, it) }.getOrNull() }.orEmpty()
         fun skill(id: String): Skill? = Skills[id]
         val profiles = ListSerializer(Profile.serializer())
     }

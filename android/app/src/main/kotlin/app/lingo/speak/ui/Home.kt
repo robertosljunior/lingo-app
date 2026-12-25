@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import app.lingo.core.learning.Begun
+import app.lingo.core.learning.DayGoal
 import app.lingo.core.learning.NextUp
 import app.lingo.core.learning.PlanItem
 import app.lingo.core.learning.Streak
@@ -122,8 +123,8 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Picture(p.name, p.picture, 48.dp, Modifier.clip(CircleShape).clickable(role = Role.Button) { nav.go(Options) }.semantics { contentDescription = "Perfil e opções" })
         }
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Meter(spoken / (p.minutesPerDay * 60_000f * 0.4f), Modifier.weight(1f))
-            Text("${spoken / 60_000} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
+            Meter(spoken / DayGoal.speakingMs(p.minutesPerDay).toFloat(), Modifier.weight(1f))
+            Text("${spoken / 60_000} de ${DayGoal.speakingMinutes(p.minutesPerDay)} min falando hoje", style = T.small, color = L.c.soft, modifier = Modifier.padding(start = 12.dp))
         }
 
         val fell by BlackBox.unseen.collectAsStateWithLifecycle()
@@ -151,7 +152,8 @@ fun HomeScreen(p: Profile, nav: NavHostController) {
             Panel(Modifier.padding(top = 20.dp), color = L.c.closeSoft) {
                 Text(if (interrupted.size == 1) "A ligação com ${s.scenario()?.cast?.names() ?: "alguém"} ficou sem relatório" else "${interrupted.size} ligações ficaram sem relatório", style = T.strong, color = L.c.ink)
                 Text("O que você falou está salvo.", style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                BigButton(if (interrupted.size == 1) "Ver o relatório" else "Preparar os relatórios", Modifier.fillMaxWidth()) {
+                // Looking back is no exercise: the large button stays with what comes next.
+                QuietButton(if (interrupted.size == 1) "Ver o relatório" else "Preparar os relatórios") {
                     interrupted.forEach { kit.desk.take(p, it.id) }
                     nav.go(Report(s.id, true))
                 }

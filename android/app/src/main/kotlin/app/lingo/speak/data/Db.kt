@@ -259,6 +259,8 @@ interface LingoDao {
     @Update suspend fun update(r: ReviewRow)
     @Query("SELECT * FROM review WHERE profileId = :p AND due <= :now ORDER BY due LIMIT :n") suspend fun due(p: Long, now: Long, n: Int): List<ReviewRow>
     @Query("SELECT COUNT(*) FROM review WHERE profileId = :p AND due <= :now") fun dueCount(p: Long, now: Long): Flow<Int>
+    @Query("SELECT * FROM review WHERE profileId = :p AND due > :now ORDER BY due LIMIT 60") suspend fun coming(p: Long, now: Long): List<ReviewRow>
+    @Query("SELECT * FROM session WHERE profileId = :p AND kind = 'REVIEW' AND startedAt >= :since AND notesJson IS NOT NULL") suspend fun reviewsSince(p: Long, since: Long): List<SessionRow>
     @Query("SELECT COUNT(*) FROM review WHERE profileId = :p") fun reviewCount(p: Long): Flow<Int>
     @Query("DELETE FROM review WHERE id = :id") suspend fun deleteReview(id: Long)
 
