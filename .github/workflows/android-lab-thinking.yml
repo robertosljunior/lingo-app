@@ -1,10 +1,11 @@
 # Is the "uh" of somebody who thinks taken for the vowel that Portuguese adds to a word (P1-05)? Real talk from the AMI meetings (CC BY 4.0), and next to it
 # people who read aloud. Only people who may teach (tools/lab/data/speech_sources.json): this is where the limit is set. See tools/lab/thinking.py.
+# On pos05/06-marked-errors only the talk is heard again: what is natives' talk told since the judge knows connected speech (Meeting.kt)?
 name: Android lab · thinking
 
 on:
   push:
-    branches: ["pos05/p1-pronunciation"]
+    branches: ["pos05/p1-pronunciation", "pos05/06-marked-errors"]
     paths: [".github/workflows/android-lab-thinking.yml"]
   workflow_dispatch:
 
@@ -26,6 +27,7 @@ env:
 
 jobs:
   recordings:
+    if: ${{ github.ref != 'refs/heads/pos05/06-marked-errors' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -102,6 +104,7 @@ jobs:
 
   aloud:
     needs: [bench, recordings]
+    if: ${{ github.ref != 'refs/heads/pos05/06-marked-errors' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
