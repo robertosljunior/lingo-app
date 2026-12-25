@@ -148,5 +148,6 @@ class CallControlsTest {
         assertEquals(0, left)
         assertEquals(listOf("I would like a coffee, please."), runBlocking { kit.dao.turns(report) }.filter { it.byLearner }.map { it.text })
         until("the marks") { runBlocking { kit.dao.session(report)!!.endedAt > 0 } }
+        untilTheLineIsFree()
     }
 }
