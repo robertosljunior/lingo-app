@@ -491,7 +491,7 @@ class Study(
      * the first one gets it. It counts for the day on which it was done.
      */
     private suspend fun settle(row: SessionRow, speakingMs: Long = 0) {
-        dao.deleteSession(row.id)
+        if (dao.deleteSession(row.id) == 0) return
         val d = row.notesJson?.let { runCatching { json.decodeFromString(LessonDraft.serializer(), it) }.getOrNull() } ?: return
         val p = dao.profileNow(row.profileId) ?: return
         val module = row.moduleId?.let { dao.module(it) }?.takeIf { it.doneAt == 0L && it.profileId == p.id } ?: return
@@ -614,7 +614,10 @@ class Study(
 
     /** @param at when the last sentence was said; for a sitting that was cut off nobody knows, and it counts for the day on which it began */
     private suspend fun endReviews(row: SessionRow, at: Long = row.startedAt) {
-        if (row.turns == 0) return dao.deleteSession(row.id)
+        if (row.turns == 0) {
+            dao.deleteSession(row.id)
+            return
+        }
         val xp = Xp.forReview(row.turns)
         dao.addToDay(row.profileId, Streak.today(at, zone), xp, row.speakingMs, 0, 0)
         dao.update(row.copy(endedAt = at, xp = xp))

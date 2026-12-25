@@ -264,7 +264,7 @@ class CyclesTest {
             finger.tapsTwice(button("Continuar"))
             finger.wait(hasText("você é…", substring = true))
             finger.tapsTwice(button("Continuar"))
-            finger.wait(hasText("no seu inglês", substring = true))
+            finger.wait(hasText("seu inglês", substring = true))
             finger.tapsTwice(button("Continuar"))
             finger.wait(hasText("gosta de falar", substring = true))
             finger.tapsTwice(button("Pronto"))

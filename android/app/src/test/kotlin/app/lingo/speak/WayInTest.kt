@@ -146,6 +146,9 @@ class WayInTest(private val name: String, private val letters: Float) {
         tap("Atender", hasText("Atender") and hasClickAction())
         oneTap()
         told("something new, from the first screen to the ring", buttons().take(6).joinToString(" | "))
+        // Nobody stays on the line behind the back of the next test.
+        tap("Desligar")
+        ui.waitUntil(20_000) { kit.calling.value == 0L }
     }
 
     @Test

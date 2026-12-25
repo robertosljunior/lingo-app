@@ -3,8 +3,6 @@ package app.lingo.speak
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -85,8 +83,6 @@ class MovingTest {
         ui.waitUntil(20_000) { place(1) != null }
         ui.waitForIdle()
     }
-
-    private fun texts() = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString(" ") { it.text }.take(40) }
 
     private fun skip() = ui.onNode(touchable("Pular")).performClick()
 
@@ -180,6 +176,7 @@ class MovingTest {
     /** The app goes to the back while a step is on its way, and comes again. */
     @Test
     fun awayInTheMiddleOfAStep() {
+        kit.senses = PretendSenses(kit, Said(bank[2].english, 95))
         open()
         ui.mainClock.autoAdvance = false
         skip()
@@ -188,7 +185,7 @@ class MovingTest {
         ui.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         ui.mainClock.autoAdvance = true
         ui.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        runCatching { ui.waitUntil(20_000) { place(2) != null && place(1) == null } }.onFailure { error("the screen shows ${texts()}, ${place(1)}, ${place(2)}") }
+        ui.waitUntil(20_000) { place(2) != null && place(1) == null }
         assertEquals(listOf(2), drafts())
         ui.waitForIdle()
         ui.mainClock.advanceTimeBy(500)

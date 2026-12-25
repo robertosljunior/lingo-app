@@ -36,6 +36,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+private fun flight(): Scenario = kit.knowledge.groups.scenes.first { it.situation.title == "Voo atrasado" }.let { Scenario(it.situation, "marcus", opener = "", others = listOf("zoe"), place = it.place) }
+
+/** A call as the battery left it: rung, asked, answered, and answered again. */
+private fun cutOff(ana: Profile): Long = runBlocking {
+    val id = kit.study.startCall(ana, flight())
+    kit.study.addTurn(id, 0, false, "Marcus: Three hours is nothing. I once waited eleven.\nZoe: You're not helping, Dad. Ana, what did the screen say?")
+    kit.study.addTurn(id, 1, true, "It says that we have to wait for two hours", FloatArray(16_000))
+    kit.study.addTurn(id, 2, false, "Zoe: Two hours! Ana, what can we do until then?")
+    id
+}
+
 /** A call whose line was cut goes on (P2-03): the same scene from where it was, with everything that was said, counted once. */
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -43,7 +54,7 @@ import org.robolectric.annotation.Config
     instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
 )
 class GoingOnTest {
-    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private lateinit var ana: Profile
 
     @Before
@@ -104,21 +115,10 @@ class GoingOnTest {
         assertTrue("Ana: It says two hours" in GoingOn.soFar(said, people, "Ana"))
     }
 
-    private fun flight(): Scenario = kit.knowledge.groups.scenes.first { it.situation.title == "Voo atrasado" }.let { Scenario(it.situation, "marcus", opener = "", others = listOf("zoe"), place = it.place) }
-
-    /** A call as the battery left it: rung, asked, answered, and answered again. */
-    private fun cutOff(): Long = runBlocking {
-        val id = kit.study.startCall(ana, flight())
-        kit.study.addTurn(id, 0, false, "Marcus: Three hours is nothing. I once waited eleven.\nZoe: You're not helping, Dad. Ana, what did the screen say?")
-        kit.study.addTurn(id, 1, true, "It says that we have to wait for two hours", FloatArray(16_000))
-        kit.study.addTurn(id, 2, false, "Zoe: Two hours! Ana, what can we do until then?")
-        id
-    }
-
     /** The real session: the same row, the same goals, the next number, and one report at the end. */
     @Test
     fun theCallGoesOn() {
-        val id = cutOff()
+        val id = cutOff(ana)
         val c = RealCall(ana, flight(), id)
         fun turns() = runBlocking { kit.dao.turns(id) }
         try {
@@ -145,7 +145,7 @@ class GoingOnTest {
     /** Taken up again and left before anybody has said a word: nothing of what was there is lost. */
     @Test
     fun hangingUpAtOnceLosesNothing() {
-        val id = cutOff()
+        val id = cutOff(ana)
         repeat(3) {
             val c = RealCall(ana, flight(), id)
             c.session.start()
@@ -156,12 +156,26 @@ class GoingOnTest {
             assertEquals(0L, runBlocking { kit.dao.session(id) }!!.endedAt)
         }
     }
+}
 
-    /** From the first screen, with a finger. */
+/** The same from the first screen, with a finger. */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    shadows = [PretendVoice::class, PretendSpeaker::class, PretendEars::class, PretendAmbience::class, PretendMind::class, PretendTalk::class],
+    instrumentedPackages = ["com.k2fsa.sherpa.onnx", "app.lingo.speak.speech.Ears", "app.lingo.speak.audio.Speaker", "app.lingo.speak.audio.Ambience", "app.lingo.speak.talk.Mind"],
+)
+class GoingOnFromTheFirstScreenTest {
+    /** Whatever waits for the database goes on where the screen lives, as on a phone: only there may another screen be opened. */
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>(StandardTestDispatcher())
+
     @Test
     fun theFirstScreenOffersIt() {
+        allowMicrophone()
+        World.enter()
+        everythingIsHere()
+        val ana = runBlocking { newProfile() }
         Settings.Global.putFloat(ui.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        val id = cutOff()
+        val id = cutOff(ana)
         fun seen(text: String) = ui.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
         ui.show { Shell() }
         ui.waitUntil(20_000) { seen("A ligação caiu no meio") }
@@ -174,6 +188,8 @@ class GoingOnTest {
         ui.onNodeWithText("Continuar a ligação").performClick()
         ui.waitUntil(30_000) { seen("Marcus e Zoe") && ui.onAllNodes(hasContentDescription("Desligar")).fetchSemanticsNodes().isNotEmpty() }
         ui.waitUntil(30_000) { kit.calling.value == id }
+        // What the call has read is on the screen a moment later.
+        ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
         // Back while it still rings: nothing is lost, and it waits as before.
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }

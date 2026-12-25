@@ -174,10 +174,13 @@ fun settled(what: Any?): () -> Boolean {
     return done::get
 }
 
-fun NavHostController.tab(route: Any) = navigate(route) {
-    popUpTo(graph.startDestinationId) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/** Whoever hangs up with two quick taps finds the tabs under the second one: it opens none of them. */
+fun NavHostController.tab(route: Any) {
+    if (settled) navigate(route) {
+        popUpTo(graph.startDestinationId) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /** A page of a tab. What the [bar] at the bottom has taken, the keyboard does not take again. */
