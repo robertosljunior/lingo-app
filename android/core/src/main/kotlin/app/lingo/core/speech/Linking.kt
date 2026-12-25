@@ -43,7 +43,10 @@ class Linking(private val ear: LinkEar, limits: String) {
     /** For each word, how it met the one before it. Null for the first word and where a sound was not found. */
     fun touches(pcm: FloatArray, sounds: List<Phone>, wordOf: IntArray, spans: List<FrameSpan>): List<Touch?> {
         val at = boundaries(sounds, wordOf, spans)
-        val heard = ear.listen(pcm, at.filterNotNull()).iterator()
+        val there = at.filterNotNull()
+        // A word by itself meets nobody, and no network can be asked about nothing.
+        if (there.isEmpty()) return at.map { null }
+        val heard = ear.listen(pcm, there).iterator()
         val k = if (pace(spans) >= limits.slow) 1 else 0
         return at.map { b -> if (b == null) null else heard.next().let { if (it > limits.apart[k]) Touch.APART else if (it < limits.joined[k]) Touch.JOINED else Touch.UNSURE } }
     }
