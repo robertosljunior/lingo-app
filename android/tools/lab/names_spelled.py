@@ -115,11 +115,10 @@ def search(table, folder, out, *voices):
 def pocket(table, better, folder, out):
     import voice_rivals as R
     judge, voices = Judge(None, ()), R.pocket(folder, True)
-    found = {n: (form, float(mark), float(typed)) for n, form, mark, typed in (l.rstrip("
-").split("	") for l in open(better, encoding="utf8"))}
+    cells = lambda path: [l.split("\t") for l in open(path, encoding="utf8").read().splitlines() if l]  # noqa: E731
+    found = {n: (form, float(mark), float(typed)) for n, form, mark, typed in cells(better)}
     told, lines = collections.defaultdict(list), []
-    for name, sounds, kind, plain, spelled, _ in (l.rstrip("
-").split("	") for l in open(table, encoding="utf8")):
+    for name, sounds, kind, plain, spelled, _ in cells(table):
         if name not in found:
             continue
         form, mark, typed = found[name]
@@ -129,12 +128,9 @@ def pocket(table, better, folder, out):
             told[k].append(got[f])
         # The found form stays, unless these two say it clearly worse than the name as it was typed and the others hardly gain by it.
         pick = form if got[form] >= got[name] - .2 or mark - typed > got[name] - got[form] else name
-        lines.append(f"{plain.lower()}	{pick}")
+        lines.append(f"{plain.lower()}\t{pick}")
         print(name, kind, "typed", f"{got[name]:.2f}", "found", form, f"{got[form]:.2f}", "spelled", f"{got[spelled]:.2f}", "->", pick, flush=True)
-    open(out, "w", encoding="utf8", newline="
-").write("
-".join(lines) + "
-")
+    open(out, "w", encoding="utf8", newline="\n").write("\n".join(lines) + "\n")
     print(len(lines), "names, by Grace and Marcus:", ", ".join(f"{k} {np.mean(v):.2f}" for k, v in told.items()))
 
 
