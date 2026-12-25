@@ -79,6 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
+      fail-fast: false
       matrix: { part: [teachers-0, teachers-1, teachers-2, teachers-3, natives-0, natives-1] }
     steps:
       - uses: actions/checkout@v4
