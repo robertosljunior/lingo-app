@@ -20,7 +20,10 @@ The rules, written before the first result
   2. At the limit no more than 1 of 100 sayings of natives is accused, all together and in each family of accents with 60 sayings or more, and no more than
      3 of 100 of the voices that read well. "Sure" is where that is 1 of 400 and 1 of 100. Counted on the safe side, as habits.py does.
   3. What finds less than a third of its slips at that price is not told at all.
-  4. Checked once. A way stays when natives who had no say are accused in no more than 2 of 100 sayings and at least a third of the slips is found; the ways
+  4. (Added after the first look at learners, before the check.) Only what somebody has counted in Brazilians is told: the number stands with the trap in
+     SpellingTraps.kt. In L2-ARCTIC and EpaDB 6 of 154 good sayings of "know", "knee" and "knew" were accused of a K. Among people of whom half do it, such
+     an alarm is right nearly always; of a K before "know" nobody has ever told in a Brazilian, and there it would nearly always be wrong.
+  5. Checked once. A way stays when natives who had no say are accused in no more than 2 of 100 sayings and at least a third of the slips is found; the ways
      that share a limit are checked together.
 """
 from __future__ import annotations
@@ -55,6 +58,13 @@ def ways(path):
         place, sound = how.split(" ")
         out[w].append((trap, place[0] == "+", int(place[1:]), sound))
     return out
+
+
+def counted():
+    """The traps of which somebody has counted how often Brazilians walk into them."""
+    s = open(os.path.join(HERE, "..", "..", "core", "src", "main", "kotlin", "app", "lingo", "core", "speech", "SpellingTraps.kt"), encoding="utf8").read()
+    texts = r'"(?:[^"\\]|\\.)*"'
+    return {m.group(1) for m in re.finditer(r'\n +Trap\(\s*"([^"]+)", ' + texts + ", " + texts + r", (\d+|null),", s) if m.group(2) != "null"}
 
 
 def voices(folder, lexpath, bank, table, out, part, shard, shards):
@@ -179,7 +189,7 @@ def decide(out, folders):
     for w, v in by.items():
         if w not in own:
             kin[v[0].added] += v
-    res = []
+    res, brazilian = [], counted()
     for name, v, them in [(f"{t}>{s}", by[t, s], [(t, s)]) for t, s in sorted(own)] + [("a sound more, the others" if a else "another sound, the others", v, sorted({r.way for r in v})) for a, v in sorted(kin.items())]:
         slips, right, homes = split(v)
         if len(slips) < SLIPS:
@@ -190,7 +200,8 @@ def decide(out, folders):
         print(f"{name:30s} finds {100 * found:3.0f}% ({pc(slips, w, f, t)}; sure {pc(slips, w, f, sure)}), natives accused {pc(natives, w, f, t)}, right voices {pc(right, w, f, t)} | limit {t:.2f} sure {sure:.2f} weight {w} floor {f}"
               + ("" if found >= LEAST else "   NOT TOLD") + (f" | {', '.join('>'.join(x) for x in them)}" if len(them) > 1 else ""))
         if found >= LEAST:
-            res += [{"trap": a, "sound": b, "limit": round(t, 2), "sure": round(max(sure, t), 2) if np.isfinite(sure) else 99.0, "weight": w, "floor": f, "found": round(found, 3), "alone": len(them) == 1} for a, b in them]
+            print("      never counted in Brazilians, and not told:", ", ".join(sorted({a for a, _ in them} - brazilian)) or "-")
+            res += [{"trap": a, "sound": b, "limit": round(t, 2), "sure": round(max(sure, t), 2) if np.isfinite(sure) else 99.0, "weight": w, "floor": f, "found": round(found, 3), "alone": len(them) == 1} for a, b in them if a in brazilian]
     json.dump(res, open(out, "w", encoding="utf8"), indent=1)
     print(len(res), "ways of misreading are told")
 

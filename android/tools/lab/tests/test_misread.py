@@ -43,7 +43,7 @@ class Misread(unittest.TestCase):
     def test_rare_ways_share_a_limit_with_their_kind(self):
         kept, seen, permitted = M.seen, None, M.R.permitted
         some = rows("slips", 40, 2, 3) + rows("right", 40, -6, -3) + rows("Ireland", 100, -6, -3)
-        some += rows("slips", 9, 2, 3, ("b", "B")) + rows("slips", 14, 2, 3, ("k", "K")) + rows("right", 23, -6, -3, ("b", "B")) + rows("Ireland", 90, -6, -3, ("k", "K"))
+        some += rows("slips", 9, 2, 3, ("b", "B")) + rows("slips", 9, 2, 3, ("k", "K")) + rows("slips", 9, 2, 3, ("gu", "W")) + rows("right", 23, -6, -3, ("b", "B")) + rows("Ireland", 90, -6, -3, ("k", "K"))
         some += rows("slips", 12, 2, 3, ("ou", "AW"), False)  # too few, and alone in their kind
         with tempfile.TemporaryDirectory() as d:
             try:
@@ -53,9 +53,14 @@ class Misread(unittest.TestCase):
                 M.seen, M.R.permitted = kept, permitted
             with open(os.path.join(d, "out.json")) as f:
                 told = {(l["trap"], l["sound"]): l for l in json.load(f)}
-        self.assertEqual({("l", "L"), ("b", "B"), ("k", "K")}, set(told))
+        self.assertEqual({("l", "L"), ("b", "B"), ("gu", "W")}, set(told), "a K before “know” was never counted in a Brazilian")
         self.assertTrue(told["l", "L"]["alone"])
-        self.assertEqual(told["b", "B"]["limit"], told["k", "K"]["limit"])
+        self.assertEqual(told["b", "B"]["limit"], told["gu", "W"]["limit"])
+
+    def test_only_what_was_counted_in_brazilians(self):
+        c = M.counted()
+        self.assertTrue({"l", "b", "au", "ou", "ate", "ous", "s", "tion", "ea", "gu", "ui", "ei"} <= c, c)
+        self.assertFalse({"k", "w", "h", "p", "g", "t", "s mudo", "age"} & c, c)
 
     def test_the_table_of_the_app_is_read_as_the_app_reads_it(self):
         t = M.ways(os.path.join(M.HERE, "..", "..", "app", "src", "main", "assets", "misread.txt"))

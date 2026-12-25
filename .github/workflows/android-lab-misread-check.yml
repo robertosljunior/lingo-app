@@ -1,0 +1,103 @@
+# The limits for words that were read letter by letter, asked once of whoever had no say in them: voices and sentences with odd numbers, the 28 readers of VCTK
+# who are kept for exams, and LibriSpeech test-clean. What stays and what goes is decided by rule 5 of tools/lab/misread.py.
+name: Android lab · read letter by letter, once
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-misread-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-misread-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  TTS: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+  VCTK: https://huggingface.co/datasets/sanchit-gandhi/vctk
+  AT: 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  hear:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { part: [voices-0, voices-1, voices-2, voices-3, held-0, held-1, held-2, held-3, held-4, held-5, held-6, held-7, held-8, natives-0, natives-1, natives-2] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      # Fetched by android-lab-marked-exam.yml: the mirrors are not asked again.
+      - if: startsWith(matrix.part, 'natives')
+        uses: actions/cache/restore@v4
+        with: { path: speech, key: exam-speech-1, fail-on-cache-miss: true }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q sherpa-onnx==2.0.4 onnxruntime soundfile scipy numpy pyarrow
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          H="heard/$PART"; mkdir -p "$H"
+          kind=${PART%-*}; n=${PART##*-}
+          case $kind in
+            voices)
+              curl -fsSL --retry 5 "$TTS/vits-piper-en_US-libritts_r-medium.tar.bz2" | tar -xj
+              python $LAB/misread.py voices vits-piper-en_US-libritts_r-medium $A/lexicon.bin $A/sentences.bin $A/misread.txt "$H" check $n 4 ;;
+            held)
+              mkdir parts
+              curl -fsSL --retry 5 "https://huggingface.co/api/datasets/${VCTK##*/datasets/}/tree/$AT/data" | python -c "import json,sys; print('\n'.join(sorted(f['path'] for f in json.load(sys.stdin))[$n::9]))" > names.txt
+              while read -r f; do curl -fsSL --retry 5 -o "parts/${f##*/}" "$VCTK/resolve/$AT/$f"; done < names.txt
+              python $LAB/accents.py held "$H" parts/*.parquet
+              rm -r parts ;;
+            natives)
+              mkdir libri && tar -xf speech/natives.tar -C libri
+              python $LAB/habits.py natives libri $A/lexicon.bin "$H" 2620 $n 3 ;;
+          esac
+          java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "$H/list.jsonl" "$H/heard.jsonl"
+          rm "$H"/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "once-${{ matrix.part }}", path: heard, retention-days: 30 }
+
+  check:
+    needs: hear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "once-*", path: heard, merge-multiple: true }
+      - shell: bash -eo pipefail {0}
+        run: |
+          pip install -q numpy
+          mkdir report
+          python $LAB/misread.py check $A/misread.json heard/* | tee report/check.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: misread-check, path: report }

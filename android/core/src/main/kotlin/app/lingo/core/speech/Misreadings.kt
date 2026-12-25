@@ -52,6 +52,9 @@ class Misreadings(table: Sequence<String>, limits: String) {
     /** Whether the lab has measured this way of misreading: about the others the app knows nothing, neither good nor bad. */
     fun measured(m: Misread): Boolean = (m.trap to m.sound) in limits
 
+    /** Only then can it be said that a word was read well. "Walk" has two ways of going wrong, and the one with a U, "uóuk", sounds too much like the English of the English. */
+    fun hearsAll(word: String): Boolean = of(word).all(::measured)
+
     /**
      * @param gain how much better the misread word explains the recording than the right one, in nats
      * @param ear what the second ear heard at the sound that gives it away

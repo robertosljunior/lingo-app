@@ -44,6 +44,24 @@ class MisreadingsTest {
         assertEquals("said with an L where it belongs", emptyMap<String, ReadAsWritten>(), read("I need some milk now.", "AY | N IY D | S AH M | M IH L K | N AW"))
     }
 
+    /** The limits of the app itself, from tools/lab/misread.py: what they hear, and what they cannot hear and therefore never call good. */
+    @Test
+    fun theLimitsOfTheApp() {
+        val app = Misreadings(table.asSequence(), TestData.asset("misread.json").readText())
+        fun word(text: String, arpa: String, w: String) = (Spoken(arpa).judged(text, misreadings = app) as SpeechAssessment.Assessed).words.first { it.word.equals(w, true) }
+        for ((text, bad, good) in listOf(
+            Triple("The author is here.", "DH AH | AW TH ER | IH Z | HH IY R", "DH AH | AA TH ER | IH Z | HH IY R"), Triple("My head is fine.", "M AY | HH IY D | IH Z | F AY N", "M AY | HH EH D | IH Z | F AY N"),
+            Triple("It is a private room.", "IH T | IH Z | AH | P R AY V EY T | R UW M", "IH T | IH Z | AH | P R AY V AH T | R UW M"), Triple("My country is big.", "M AY | K AW N T R IY | IH Z | B IH G", "M AY | K AH N T R IY | IH Z | B IH G"),
+        )) {
+            val w = SpokenText.words(text).first { SpellingTraps.of(it) != null }
+            assertEquals("$text, misread", true, word(text, bad, w).readAs?.certain)
+            word(text, good, w).let { assertEquals("$text, read well", null to true, it.readAs to it.readWell) }
+            assertTrue("the word pays for it", word(text, bad, w).score!! < word(text, good, w).score!!)
+        }
+        word("We walk to work now.", "W IY | W AA K | T UW | W ER K | N AW", "walk").let { assertEquals("nobody can tell “uóuk”, and nobody is praised for it", null to false, it.readAs to it.readWell) }
+        assertEquals("never counted in Brazilians", emptyList<String>(), table.map { it.split('\t') }.filter { SpellingTraps[it[1]].measured == null }.map { it[0] }.filter { w -> app.of(w).any { m -> SpellingTraps[m.trap].measured == null && app.measured(m) } })
+    }
+
     /** A way of misreading that the lab has not measured is heard by nobody, and without the table nothing changes. */
     @Test
     fun whatWasNotMeasuredIsNotTold() {
