@@ -113,7 +113,7 @@ class CallSession(private val kit: Kit, private val who: Profile, val scenario: 
     private val quiet = kit.quiet
     private val ambience = kit.ambience
     private val people: List<Person> = scenario.cast
-    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace), onChunk) }, kit.sounds, ambience)
+    val stage = Stage(people, { cue, natural, pace, onChunk -> engines.say(line(cue.who!!, cue.text, natural, pace), onChunk) }, kit.sounds, ambience, kit.murmurs)
 
     /** What somebody says on this call. The captions show [text], whatever melts on the way. */
     private fun line(p: Person, text: String, natural: Boolean = false, pace: Float = who.voiceSpeed) =

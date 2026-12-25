@@ -89,7 +89,7 @@ class Kit(val app: Application) {
     val quiet = Quiet(app)
     val sounds = Sounds(app)
     val ambience = Ambience(app, sounds)
-    val murmurs = Murmurs(app)
+    val murmurs = Murmurs(app, sounds)
 
     /** Whether the voice of a learner stays on this phone. A no is a no for what is already there too. */
     suspend fun keepVoice(p: Profile, on: Boolean) {

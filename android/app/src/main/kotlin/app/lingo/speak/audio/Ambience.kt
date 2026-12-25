@@ -39,6 +39,9 @@ class Sounds(private val context: Context) {
         return runCatching { decode("places/$name.ogg") }.recoverCatching { decode("places/$name.ogg") }.onFailure { BlackBox.note("som $name", it) }.getOrNull()?.also { synchronized(memory) { memory[name] = it } }
     }
 
+    /** Any other recording of the app, for whoever keeps it. */
+    fun read(path: String): ShortArray? = runCatching { decode(path) }.recoverCatching { decode(path) }.onFailure { BlackBox.note("som $path", it) }.getOrNull()
+
     fun take(kind: String, i: Int): ShortArray? = load("${kind}_$i")
 
     /** Only if it was loaded before: whoever is playing cannot stop to read a file. */

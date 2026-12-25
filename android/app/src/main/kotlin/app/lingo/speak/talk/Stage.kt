@@ -1,5 +1,9 @@
 package app.lingo.speak.talk
 
+import app.lingo.core.floor.Act
+import app.lingo.core.floor.Breaths
+import app.lingo.core.floor.Clauses
+import app.lingo.core.floor.Murmur
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Join
 import app.lingo.core.talk.Actor
@@ -42,15 +46,19 @@ class Seat(val person: Person) {
     internal val voice = Speaker()
     internal val laughter = Speaker()
 
+    /** "Mm-hmm", while somebody else is speaking. */
+    internal val aside = Speaker()
+
     fun mouth(): Mouth {
         val a = voice.mouth()
-        val b = laughter.mouth()
+        val b = laughter.mouth().let { b -> aside.mouth().let { c -> if (c.open > b.open) c else b } }
         return if (b.open > a.open) b else a
     }
 
     internal fun close() {
         voice.close()
         laughter.close()
+        aside.close()
     }
 }
 
@@ -60,11 +68,20 @@ fun interface Voicing {
     suspend fun say(cue: Cue, natural: Boolean, pace: Float, onChunk: (Chunk) -> Boolean)
 }
 
+/** A short sound at [RATE] samples a second, or null when it is not there. */
+fun interface Quietly {
+    suspend fun sound(name: String): FloatArray?
+
+    companion object {
+        const val RATE = 24_000
+    }
+}
+
 /**
  * Plays what one or several people say. Each line becomes sound while the one before it is heard, so
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
-class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience) {
+class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience, /** The short sounds of whoever listens, by name. */ private val quiet: Quietly = Quietly { null }) {
     val seats: List<Seat> = people.map(::Seat)
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
@@ -178,6 +195,14 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                 c.sound?.let { ambience.play(it) }
                 continue
             }
+            // A nod, or a cheer when somebody has finished: over in a moment, and nobody waits for it.
+            if (c.text.isEmpty() && !c.laugh || c.clip != null) {
+                runs.onEach { it.close() }.map { it.job }.joinAll()
+                if (cut()) break
+                laughs += launch { aside(seat, c.clip, 1f, cut) }
+                delay(AFTER_A_SIGN)
+                continue
+            }
             val same = last
             if (c.join == Join.AFTER && !c.laugh && same != null && same.seat === seat && !same.closed && same.job.isActive) {
                 same.add(t)
@@ -223,6 +248,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     private suspend fun CoroutineScope.play(run: Run, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
         val at = seats.indexOf(seat)
+        val murmurs = ArrayList<Job>()
         var open = false
         var whole = false
         var before: Chunk? = null
@@ -244,6 +270,8 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         try {
             run.each { t ->
                 var started = false
+                val m = t.cue.murmur
+                val breaths = m?.let { Breaths(Clauses.of(t.cue.text).size) }
                 for (chunk in t.parts) {
                     if (cut()) return@each false
                     // Another voice had to help out in the middle of a turn: what is on its way is heard first, then the player starts anew.
@@ -267,9 +295,13 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         // The face means it when the words are heard, not when they were written.
                         seat.actor.feel(t.cue.intent)
                         onLine(t.cue)
+                        if (m != null) murmurs += launch { murmur(m, breaths!!, seat, cut) }
                     }
                     t.time?.give(chunk)
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm) }) return@each false
+                    breaths?.add(chunk)
+                    // The one who gives way gets quieter with every word.
+                    val pcm = if (t.cue.act == Act.YIELD) chunk.pcm.fading() else chunk.pcm
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(pcm) }) return@each false
                 }
                 true
             }
@@ -277,12 +309,56 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             whole = !cut()
         } finally {
             silences.cancel()
+            murmurs.forEach { it.cancel() }
             clock.closed(at, whole)
             speakingNow.update { it - seat.person.id }
             seat.actor.feel(Intent.PLAIN)
             if (open) seat.actor.turn(Mood.LISTENING)
         }
     }
+
+    /**
+     * Somebody who listens does what the plan allows them in a pause of what [speaker] is saying, if the sound has a pause there and there
+     * is still time to meet it. Otherwise they nod: a sound in the wrong place is worse than none.
+     */
+    private suspend fun murmur(m: Murmur, breaths: Breaths, speaker: Seat, cut: () -> Boolean) {
+        val who = seats.firstOrNull { it.person.id == m.who.id } ?: return
+        val line = progress(speaker.person.id)?.line
+        while (!cut()) {
+            val p = progress(speaker.person.id)
+            if (p == null || p.line != line) return
+            val b = breaths.behind(m.after, p.whole)
+            if (b == null && !p.whole) {
+                delay(LOOK)
+                continue
+            }
+            // Their own player needs a moment as well: they begin so much earlier.
+            val wait = if (b == null) 0 else b.from + INTO_THE_PAUSE - p.heard - p.delay
+            if (b != null && wait > LOOK) {
+                delay((wait - LOOK / 2).coerceAtMost(LOOK * 4))
+                continue
+            }
+            val fits = b != null && wait > -b.lasts / 3 && m.lasts <= b.lasts + COVERS && who.person.id !in speakingNow.value
+            aside(who, m.clip.takeIf { fits }, SOFTLY, cut)
+            return
+        }
+    }
+
+    /** A short sound of [seat], under whatever is being said, and a nod with it. */
+    private suspend fun aside(seat: Seat, clip: String?, gain: Float, cut: () -> Boolean) {
+        seat.actor.nod()
+        val pcm = clip?.let { quiet.sound(it) } ?: return
+        if (cut()) return
+        val soft = FloatArray(pcm.size) { i -> pcm[i] * gain * minOf(1f, i / FADE, (pcm.size - 1 - i) / FADE) }
+        withContext(Dispatchers.IO) {
+            seat.aside.open(Quietly.RATE)
+            seat.aside.write(soft)
+        }
+        if (cut()) seat.aside.close() else seat.aside.finish()
+    }
+
+    /** Down to a third of the voice, evenly. */
+    private fun FloatArray.fading() = FloatArray(size) { this[it] * (0.85f - 0.55f * it / size) }
 
     private suspend fun laugh(seat: Seat, cut: () -> Boolean) {
         val l = LAUGHS[seat.person.id] ?: return
@@ -311,6 +387,13 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         /** How often it is looked whether somebody is still heard, and after how much silence they are not, in milliseconds. */
         private const val LOOK = 60L
         private const val SILENT = 240L
+
+        /** A murmur begins so far into the pause, may lie under so much of the next words, and is 9 dB softer than who speaks. */
+        private const val INTO_THE_PAUSE = 40
+        private const val COVERS = 180
+        private const val SOFTLY = 0.355f
+        private const val FADE = 0.012f * Quietly.RATE
+        private const val AFTER_A_SIGN = 260L
 
         /** Sounds that only exist inside games and scenes, read before the scene starts. */
         val SCENE_SOUNDS = listOf("pop", "dig", "hurt", "levelup", "beep", "coin", "win", "zip", "chime")
