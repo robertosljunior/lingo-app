@@ -1,0 +1,188 @@
+# Qwen3-TTS as the experiment of version 0.5: what the official models can do, invented voices for the people of the app, and the engine
+# in Kotlin with the code of the app itself, measured on servers. See tools/lab/qwen.py. An ARM server is not a phone: its cores are
+# faster and never get hot. What a phone can do is only known when a phone has done it.
+name: Android lab · qwen
+
+on:
+  push:
+    branches: ["android-next/**"]
+    paths:
+      - "android/tools/lab/qwen.py"
+      - "android/tools/lab/data/qwen_people.tsv"
+      - "android/core/src/main/kotlin/app/lingo/core/voice/Qwen*.kt"
+      - "android/core/src/test/kotlin/app/lingo/core/bench/QwenBench.kt"
+      - ".github/workflows/android-lab-qwen.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-qwen-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ASR: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2
+  PARAKEET: sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # The Java of Ubuntu itself: on 24 December 2026 the makers of Temurin took their download service offline because of a security
+      # incident, and asked not to be tried again by machines.
+      - run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q openjdk-21-jdk-headless > /dev/null && echo "JAVA_HOME=$(dirname "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/javac)")")" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd android && ./gradlew :core:test --tests '*QwenTest' :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 7, compression-level: 0 }
+
+  # Voices described in words, by the largest of the official models. They change only when the descriptions do.
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        people: ["grace marcus olivia priya lindiwe", "amina lily rohan tom dorothy", "aoife isla arjun mei sofia", "leila elena zoe noah camila"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: made
+        uses: actions/cache@v4
+        with: { path: voices, key: "qwen-voices-1-${{ matrix.people }}-${{ hashFiles('android/tools/lab/data/qwen_people.tsv') }}" }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts==0.1.1 sherpa-onnx==2.0.4 soundfile scipy numpy
+          python -c "from huggingface_hub import snapshot_download as d; d('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', revision='5ecdb67327fd37bb2e042aab12ff7391903235d3', local_dir='design')"
+          python android/tools/lab/qwen.py design design tries ${{ matrix.people }}
+          rm -rf design
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          python android/tools/lab/voice_audit.py score tries "$PARAKEET" scores.json
+          mkdir -p voices
+          python android/tools/lab/qwen.py choose scores.json tries voices | tee "voices/choice-${{ strategy.job-index }}.txt"
+          python android/tools/lab/qwen.py fetch pack encoders > /dev/null
+          python android/tools/lab/qwen.py encode pack voices voices
+      - run: ls -la voices; cat voices/choice-*.txt || true
+      - uses: actions/upload-artifact@v4
+        with: { name: "voices-${{ strategy.job-index }}", path: voices, retention-days: 60 }
+
+  # The official programme with its ready-made speakers: which of its parameters do anything. Answered once (run 51674728620), and only
+  # asked again on purpose.
+  official:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arm: "0.6B CustomVoice", model: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, revision: 85e237c12c027371202489a0ec509ded67b5e4b5 }
+          - { arm: "1.7B CustomVoice", model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, revision: 0c0e3051f131929182e2c023b9537f8b1c68adfe }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts==0.1.1 sherpa-onnx==2.0.4 soundfile scipy numpy
+          python -c "from huggingface_hub import snapshot_download as d; d('${{ matrix.model }}', revision='${{ matrix.revision }}', local_dir='model')"
+          python android/tools/lab/qwen.py official "${{ matrix.arm }}" model said | tee "official.txt"
+          rm -rf model
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p scores && python android/tools/lab/voice_audit.py score said "$PARAKEET" "scores/${{ matrix.arm }}.json"
+          python android/tools/lab/qwen.py table scores | tee -a official.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "scores-${{ matrix.arm }}", path: scores, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "official-${{ matrix.arm }}", path: official.txt, retention-days: 60 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "said-${{ matrix.arm }}", path: said, retention-days: 60 }
+
+  engine:
+    needs: [jar, design]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-latest] }
+    env: { LINGO_QWEN: "${{ github.workspace }}/pack", LINES: android/tools/lab/data/voice_lines.tsv, ON: "${{ matrix.on == 'ubuntu-latest' && 'x86' || 'arm' }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q openjdk-21-jre-headless > /dev/null && echo "$(dirname "$(readlink -f /usr/lib/jvm/java-21-openjdk-*/bin/java)")" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "voices-*", path: pack/voices, merge-multiple: true }
+      - name: The converted model, every file checked
+        run: |
+          pip install -q onnxruntime==1.32.0 tokenizers==0.23.3 numpy soundfile
+          python android/tools/lab/qwen.py fetch pack int4 int8
+          lscpu | grep -E "Model name|^CPU\(s\)"; free -g | head -2
+      - name: Two programmes, the same codes
+        shell: bash
+        run: |
+          python android/tools/lab/qwen.py golden pack pack/voices int4 pack/golden.json
+          java -cp "bench/*" org.junit.runner.JUnitCore app.lingo.core.voice.QwenTest | grep -v "^	at " | tee "same-$ON.txt"
+      - name: How fast, and how much memory
+        run: |
+          run() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench "$@"; }
+          echo "ON $ON: $(lscpu | grep 'Model name' | sed 's/.*: *//'), $(nproc) cores" | tee "speed-$ON.txt"
+          say() { run speed pack pack/voices "$LINES" $1 $2 usual "$3" | tee -a "speed-$ON.txt"; }
+          say int4 2+2 "int4, 2 threads for each half"
+          # The other server is only here to speak the lines; what it does in a second says little about a phone.
+          if [ $ON = arm ]; then
+            for n in 1+1 1+2 1+3 2+3 4+4; do say int4 $n "int4, $n threads"; done
+            say int8 2+2 "int8, 2 threads for each half"
+            run load pack int4 2 300 & load=$!
+            sleep 20
+            say int4 1+2 "int4, 1+2 threads, a language model beside it"
+            kill $load || true
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "speed-${{ matrix.on }}", path: "speed-*.txt", retention-days: 60 }
+      - name: The frozen lines, with everybody's voice
+        if: matrix.on == 'ubuntu-latest'
+        run: |
+          say() { java -Xmx1g -cp "bench/*" app.lingo.core.bench.QwenBench say pack pack/voices "$LINES" "said/$1 $2" $1 2+2 $2 $3 $4; }
+          say int4 light 8 grace,marcus,olivia,priya,lindiwe,amina,lily,rohan,tom,dorothy,aoife,isla,arjun,mei,sofia,leila,elena,zoe,noah,camila
+          say int4 whole 8 grace,marcus,olivia,lily,tom,dorothy,aoife,arjun,mei,noah
+          say int8 light 8 grace,marcus,olivia,lily,tom,dorothy,aoife,arjun,mei,noah
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sherpa-onnx==2.0.4 scipy
+          curl -fsSL --retry 5 "$ASR" | tar -xj
+          mkdir -p scores
+          for d in said/*; do python android/tools/lab/voice_audit.py score "$d" "$PARAKEET" "scores/$(basename "$d").json"; done
+          python android/tools/lab/qwen.py table scores "speed-$ON.txt"
+      - if: matrix.on == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with: { name: scores-engine, path: scores, retention-days: 60 }
+      - if: matrix.on == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with: { name: said-engine, path: said, retention-days: 60 }
+
+  table:
+    needs: [official, engine]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "scores-*", path: scores, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "speed-*", path: speeds, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python android/tools/lab/qwen.py table scores speeds/*.txt | tee qwen.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: qwen, path: qwen.txt }
