@@ -1,6 +1,8 @@
-"""A nervous finger on a virtual phone: every way a hundred times, with double taps, back, and the app closed by force. (P2-08)
+"""A nervous finger on a virtual phone: every way again and again, with double taps, back, and the app closed by force. (P2-08)
 
-usage: python cycles.py <.apk> <models.json> <voice pack> <word list> <out> [times]
+usage: python cycles.py <.apk> <models.json> <voice pack> <word list> <out> [calls=100] [lessons=100] [learners=100]
+
+A hundred calls take a quarter of an hour, a hundred lessons fifty minutes, a hundred changes of learner half an hour.
 
 - a lesson is opened from the first screen, one step of it is done, and it is closed; every tenth time the app is killed instead. After each
   time the database has to say: one step further, and no evidence twice.
@@ -28,6 +30,8 @@ HOME = "falando hoje"
 
 def double(n):
     """Two taps on the same place. The phone needs a moment to begin each of them, so both are asked for at once: they arrive some 50 to 200 ms apart."""
+    if n is None:
+        return
     x, y = D.middle(n)
     D.sh(f"input tap {x} {y} & input tap {x} {y} & wait")
 
@@ -293,7 +297,7 @@ def learners(times):
 
 def main():
     apk, catalog, pack, words, D.OUT = sys.argv[1:6]
-    times = int(sys.argv[6]) if len(sys.argv) > 6 else 100
+    times = {"calls": 100, "lessons": 100, "learners": 100} | {k: int(n) for k, n in (a.split("=") for a in sys.argv[6:])}
     os.makedirs(D.OUT, exist_ok=True)
     who = L.Learner(pack, words)
     print(D.adb("install", "-r", "-g", apk, timeout=600).stdout.decode())
@@ -321,7 +325,7 @@ def main():
             D.sh("input tap %d %d" % D.middle(n))
         time.sleep(3)
     r = {"without the internet": offline}
-    for name, way in (("a call", lambda: calls(times)), ("a lesson", lambda: lessons(who, times)), ("two learners", lambda: learners(times // 2))):
+    for name, way in (("a call", lambda: calls(times["calls"])), ("a lesson", lambda: lessons(who, times["lessons"])), ("two learners", lambda: learners(times["learners"]))):
         pictures(reset=True)
         began = time.time()
         r[name] = way()
@@ -332,7 +336,7 @@ def main():
     r["falls"] = len(re.findall(r"FATAL EXCEPTION|ANR in " + D.APP, D.sh("logcat -d -b all | grep -E 'FATAL EXCEPTION|ANR in' | tail -5")))
     open(os.path.join(D.OUT, "app.log"), "w", encoding="utf8").write(D.log())
     json.dump(r, open(os.path.join(D.OUT, "cycles.json"), "w", encoding="utf8"), indent=1, ensure_ascii=False)
-    good = r["falls"] == 0 and not any(r[w]["wrong"] for w in ("a call", "a lesson", "two learners")) and r["a lesson"]["times"] == times
+    good = r["falls"] == 0 and not any(r[w]["wrong"] for w in ("a call", "a lesson", "two learners")) and [r[w]["times"] for w in ("a call", "a lesson", "two learners")] == list(times.values())
     D.note("NOTHING WAS LOST OR COUNTED TWICE" if good else "SOMETHING IS WRONG", json.dumps(r, indent=1, ensure_ascii=False))
     sys.exit(0 if good else 1)
 

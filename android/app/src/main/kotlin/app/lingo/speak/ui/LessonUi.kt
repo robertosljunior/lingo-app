@@ -213,7 +213,8 @@ private fun Running(p: Profile, m: LearningModule, from: Int, nav: NavHostContro
                     calling = true
                     scope.launch {
                         val call = kit.study.call(p).copy(focusSkillIds = listOf(m.skillId))
-                        points = finish()
+                        // Whoever goes back at this moment has still finished the lesson.
+                        points = kit.scope.async { finish() }.await()
                         nav.navigate(ringing(call)) { popUpTo<Lesson> { inclusive = true } }
                     }
                 }

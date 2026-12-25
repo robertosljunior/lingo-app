@@ -126,16 +126,17 @@ fun NewProfileScreen(first: Boolean, onDone: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(20.dp))
         }
-        // The button stays where it is from one question to the next: a double tap answers one of them, and makes one learner.
+        // The button stays where it is from one question to the next: a double tap answers one of them, and makes one learner. A busy
+        // phone hands over both taps before it draws anything, so what was answered is remembered at once.
         val ready = settled(page)
-        var made by remember { mutableStateOf(false) }
+        var answered by remember(page) { mutableStateOf(false) }
         BigButton(if (page < 3) "Continuar" else "Pronto", Modifier.fillMaxWidth().padding(bottom = 16.dp), enabled = name.isNotBlank()) {
-            if (made || !ready()) return@BigButton
+            if (answered || !ready()) return@BigButton
+            answered = true
             keyboard.clearFocus()
             if (page < 3) {
                 page++
             } else {
-                made = true
                 scope.launch {
                     val id = kit.dao.insert(Profile(name = name.trim(), isChild = child, picture = picture, level = level + 0.2, minutesPerDay = minutes, domains = domains, voiceSpeed = if (level == 1) 0.88f else 1f, createdAt = System.currentTimeMillis()))
                     kit.settings.setCurrentProfile(id)

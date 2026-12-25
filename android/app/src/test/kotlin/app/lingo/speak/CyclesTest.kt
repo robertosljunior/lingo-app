@@ -283,10 +283,37 @@ class CyclesTest {
             everythingIsHere()
             finger.tapsTwice(button("Pronto"))
             finger.wait(hasText("Bia$i"))
+            val here = runBlocking { kit.dao.profiles().first() }
+            assertEquals("time ${i + 1}", listOf("Ana", "Bia$i"), here.map { it.name })
+            // And goes again, or the row of faces would leave the screen.
+            runBlocking { kit.settings.setCurrentProfile(ana.id); kit.dao.deleteProfile(here.last().id) }
+            finger.wait(hasText("Ana"))
             finger.tapsTwice(button("Perfil e opções"))
         }
-        assertEquals(listOf("Ana") + List(times) { "Bia$it" }, runBlocking { kit.dao.profiles().first() }.map { it.name })
         println("CYCLES a new learner: $times times, one each")
+    }
+
+    /** A phone that is busy hands over both taps before it draws the next picture: found on the virtual phone, which is slow. */
+    @Test
+    fun bothTapsBeforeTheNextPicture() {
+        runBlocking { kit.dao.deleteProfile(ana.id); kit.settings.setCurrentProfile(0) }
+        ui.show { Shell() }
+        finger.wait(hasSetTextAction())
+        ui.onNode(hasSetTextAction()).performTextInput("Bia")
+        fun both(text: String) {
+            ui.mainClock.advanceTimeBy(500)
+            ui.waitForIdle()
+            val tap = ui.onNode(button(text)).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+            ui.runOnUiThread { tap(); tap() }
+            ui.waitForIdle()
+        }
+        for (next in listOf("você é…", "seu inglês", "gosta de falar")) {
+            both("Continuar")
+            finger.wait(hasText(next, substring = true))
+        }
+        both("Pronto")
+        finger.wait(hasText("falando hoje", substring = true))
+        assertEquals(listOf("Bia"), runBlocking { kit.dao.profiles().first() }.map { it.name })
     }
 
     /** The battery, the system or somebody in a hurry: at any moment of a lesson the app is gone, and another one begins. */

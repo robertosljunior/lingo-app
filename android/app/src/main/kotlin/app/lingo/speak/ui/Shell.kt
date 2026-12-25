@@ -1,5 +1,7 @@
 package app.lingo.speak.ui
 
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
@@ -83,6 +87,7 @@ private fun Pages() {
     val here = entry?.destination
     LaunchedEffect(here) { here?.route?.let { BlackBox.note("tela: ${it.substringAfterLast('.').substringBefore('/').substringBefore('?')}") } }
     KeepAwake(nav)
+    BackAtOnce(nav)
     val onTab = tabs.any { t -> here?.hasRoute(t.route::class) == true }
     val still = LocalStill.current
     // Whoever hangs up with two quick taps finds the tabs under the second one: it opens none of them.
@@ -153,6 +158,29 @@ fun KeepAwake(nav: NavHostController) = LaunchedEffect(nav) {
             last = t
         }
         if (!nav.settled) nav.navigatorProvider.getNavigator(ComposeNavigator::class.java).onTransitionComplete(it)
+    }
+}
+
+/**
+ * Back in the very moment of a tap, before anything was drawn: the pages themselves only listen for it from the next picture on, and
+ * the whole app would close. Where they listen, or where there is no way back, this does nothing.
+ */
+@Composable
+private fun BackAtOnce(nav: NavHostController) {
+    val phone = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher ?: return
+    DisposableEffect(nav, phone) {
+        val back = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                nav.popBackStack()
+            }
+        }
+        val follow = NavController.OnDestinationChangedListener { n, _, _ -> back.isEnabled = n.previousBackStackEntry != null }
+        phone.addCallback(back)
+        nav.addOnDestinationChangedListener(follow)
+        onDispose {
+            nav.removeOnDestinationChangedListener(follow)
+            back.remove()
+        }
     }
 }
 
