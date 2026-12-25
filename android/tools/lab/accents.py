@@ -231,7 +231,9 @@ def archive(folder, ear, out, shard, shards):
                     more = [said[y][0] for y in ([place[i] - 1, place[i] + 1] if place[i] is not None else []) if 0 <= y < len(said) and y not in place]
                     mine.append([B.MEANT[i][0], s[0] if s else "-", "".join(f"{ord(c):04x} " for c in s[1]).strip() if s else "", more])
                 truth.append(mine)
-            shelf.add(x[cuts[k]:cuts[k + 1]], " ".join(q for q, _ in B.WORDS[start:w]), kind="archive", home=bool(p.accent), who=p.name, piece=k, accent=p.accent, language=p.language, country=p.country, odd=odd(p.name), **({"truth": truth} if said else {}))
+            shelf.add(x[cuts[k]:cuts[k + 1]], " ".join(q for q, _ in B.WORDS[start:w]), kind="archive", home=bool(p.accent), who=p.name, piece=k, accent=p.accent, language=p.language, country=p.country, odd=odd(p.name), **({"truth": truth} if said else {}),
+                      # There are ten Americans for every Australian: of theirs a quarter of the numbers will do.
+                      **({"keep": .25} if p.accent == AT_HOME else {}))
     shelf.close()
 
 
