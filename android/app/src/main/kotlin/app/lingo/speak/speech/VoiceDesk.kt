@@ -66,13 +66,13 @@ class VoiceDesk(
 
     /**
      * Whether anything is won by leaving a voice that is too slow for the [usual] one. What earlier calls have shown decides, and
-     * not this one: nobody changes their voice twice while somebody listens. Pocket took three to six times as long as Phonon on
-     * every machine of the lab (V05-07).
+     * not this one: nobody changes their voice twice while somebody listens. Where this phone has shown nothing yet, the machines of
+     * the lab did, see [WORK]: a voice that is as heavy and only begins to speak later is no help.
      */
     private fun helps(usual: Engine, slow: Engine): Boolean {
         val a = known[usual]
         val b = known[slow]
-        return if (a != null && b != null) a < b else usual != Engine.POCKET
+        return if (a != null && b != null) a < b * CLEARLY else WORK.getValue(usual) < WORK.getValue(slow) * CLEARLY
     }
 
     private val facts = object : VoiceFacts {
@@ -226,5 +226,9 @@ class VoiceDesk(
     private companion object {
         const val MOST_FALLS = 3
         const val MOST_LATE = 3
+        const val CLEARLY = 0.7f
+
+        /** Work for a second of sound, next to that of the voices that read a list, as it was measured on servers with the processor of a phone (V05-07, V05-10). */
+        val WORK = mapOf(Engine.PIPER to 1f, Engine.PHONON to 1.2f, Engine.POCKET to 4f, Engine.QWEN to 8f)
     }
 }

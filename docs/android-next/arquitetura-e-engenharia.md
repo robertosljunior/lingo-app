@@ -116,7 +116,7 @@ flowchart LR
 | [app/models](../../android/app/src/main/kotlin/app/lingo/speak/models/ModelStore.kt) | Um pacote `manual` não aparece na instalação nem é baixado ou consertado sozinho | `PackTest` |
 | [app/ui](../../android/app/src/main/kotlin/app/lingo/speak/ui) | `VoiceOptions` e `QwenOption` comparam, ligam e apagam vozes. `Strong` explica a sílaba forte | `QwenOptionTest`, `StrongWordsTest`, letras grandes |
 | [tools/lab](../../android/tools/lab) | Vozes: `voice_audit`, `voice_rivals`, `voice_cast`, `voice_listen`, `voice_large`, `phonon`, `phonon_memory`, `qwen`, `pocket_refs`, `names_spelled`, `voice_check`. Rostos: `avatars/film`, `avatars/settle` | textos congelados, ver [V05-02](evidence/V05-02.md) |
-| [Telefone virtual](../../.github/workflows/android-lab-phone.yml) | `drive.py` usa o app, também com rostos, vozes novas e Qwen baixado pelo próprio app. `update.py` instala por cima da 0.3.0 e da 0.4.0 com dois perfis. `compare.py` mede 0.4 e 0.5 na mesma máquina | cada um diz o que não prova |
+| [Telefone virtual](../../.github/workflows/android-lab-phone.yml) | `drive.py` usa o app, também com rostos, vozes novas e Qwen baixado pelo próprio app. `update.py` instala por cima da 0.3.0 e da 0.4.0 com dois perfis. `compare.py` mede 0.4 e 0.5 na mesma máquina. `lesson.py` faz duas aulas e a revisão do dia seguinte, dizendo o que a tela mostra | cada um diz o que não prova |
 
 **Diagnosticar uma voz.** Opções diz quem fala e por quê. No registro técnico, cada fala tem uma linha: `voz: pedida PHONON, falou PIPER (TOO_SLOW), nova, começou em 420 ms, 2,1 s em 900 ms, Whole`. O motivo está em `Reason`. `a voz esperou por 1,2 s de som` é o `HeadStart`; `voz Qwen medida neste celular` é a prova do Qwen.
 

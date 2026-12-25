@@ -347,22 +347,36 @@ class VoiceDeskTest {
     @Test
     fun aVoiceThatIsTooSlowGivesWayOnlyToAQuickerOne() {
         val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 0.5f, Engine.POCKET to 3f)
-        p.call("olivia")
-        assertEquals(listOf(Engine.PHONON, Engine.PHONON, Engine.PHONON, Engine.PIPER, Engine.PIPER, Engine.PIPER, Engine.PIPER), p.talk("olivia", 7))
+        p.call("olivia", "isla")
+        // Wherever it was measured the usual voice was as heavy, and it speaks later: nobody is sent there on a guess.
+        assertEquals(List(7) { Engine.PHONON }, p.talk("olivia", 7))
+        // Isla has no new voice. By her this phone shows that it is quicker with the usual one, and within a call nothing changes for it.
+        assertEquals(List(3) { Engine.PIPER }, p.talk("isla", 3))
+        assertEquals(Engine.PHONON, p.talk("olivia").single())
+        p.call("olivia", "grace")
+        assertEquals("the next call knows it", Engine.PIPER, p.talk("olivia").single())
+        assertEquals(Reason.TOO_SLOW, p.desk.choose(line.copy(person = "olivia")).because)
         // The other voice of Grace is heavier than the new one on every machine that was measured.
         assertEquals(Engine.PHONON, p.talk("grace").single())
-        assertEquals(Reason.TOO_SLOW, p.desk.choose(line.copy(person = "olivia")).because)
-        p.call("olivia")
-        assertEquals("the next call remembers it", Engine.PIPER, p.talk("olivia").single())
+    }
+
+    /** The large voice stumbles: there everybody else is quicker, and nobody has to show it first. */
+    @Test
+    fun theHeavyVoiceGivesWayAtOnce() {
+        wish = listOf(Engine.QWEN)
+        val p = SlowPhone(Engine.QWEN to 1.5f, Engine.POCKET to 0.8f)
+        p.call("grace")
+        assertEquals(List(3) { Engine.QWEN } + List(2) { Engine.POCKET }, p.talk("grace", 5))
     }
 
     @Test
-    fun onAPhoneWhereEverythingIsSlowTheNewVoicesComeBackWithTheNextCall() {
-        val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 2.5f, Engine.POCKET to 5f)
+    fun onAPhoneWhereEverythingIsSlowTheNewVoicesStay() {
+        val p = SlowPhone(Engine.PHONON to 1.5f, Engine.PIPER to 1.4f, Engine.POCKET to 5f)
+        p.call("olivia", "isla")
+        assertEquals(List(5) { Engine.PHONON }, p.talk("olivia", 5))
+        p.talk("isla", 3)
         p.call("olivia")
-        assertEquals("within a call nobody changes the voice twice", List(3) { Engine.PHONON } + List(5) { Engine.PIPER }, p.talk("olivia", 8))
-        p.call("olivia")
-        assertEquals(List(4) { Engine.PHONON }, p.talk("olivia", 4))
+        assertEquals("a little quicker is no reason", List(4) { Engine.PHONON }, p.talk("olivia", 4))
     }
 
     @Test
