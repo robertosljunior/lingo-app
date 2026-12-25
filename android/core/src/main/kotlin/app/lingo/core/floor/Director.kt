@@ -4,6 +4,7 @@ import app.lingo.core.people.Person
 import app.lingo.core.scenario.Join
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.talk.Cue
+import app.lingo.core.talk.Gist
 import app.lingo.core.voice.Intent
 import kotlin.random.Random
 
@@ -74,10 +75,12 @@ class Director(
         repeat(MOST_ADDED) {
             val l = last ?: return out
             if (hasAsked || asks(l)) return out
-            val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id))
-            val said = moves.filter { it.act != Act.WAIT }.map(::cue)
-            if (said.isEmpty()) return out
-            said.forEach { out += play(it) }
+            val moves = floor.on(Ended(now), repartee.wishes(floor, l.who!!.id)).filter { it.act != Act.WAIT }
+            if (moves.isEmpty()) return out
+            for (m in moves) {
+                out += play(cue(m))
+                if (m.act == Act.OBJECT) out += answered(m.wish.idea)
+            }
         }
         return out
     }
@@ -134,6 +137,8 @@ class Director(
         if (other == a.who || b.laugh || b.join != Join.AFTER || b.act != null || b.react != null) return false
         val rest = a.text.substring(opening(a.text) ?: return false)
         // Whoever is spoken to does not cut, an agreement needs no permission, and nobody calls the learner only to be cut off.
+        // And whoever answers what is still to come cannot have begun before it: "that's not a bed" follows "he has made a bed".
+        if (stems(rest).any { it in stems(b.text) }) return false
         if (rest.contains(other.name) || b.text.contains(learner) || agreeing.containsMatchIn(b.text) || SpokenText.words(b.text).size < 5) return false
         return repartee.eager(other.id)
     }
@@ -207,10 +212,11 @@ class Director(
             floor.on(Topic(now, c.question?.let { "${it.matter}.${it.about}" } ?: "turn $turns"))
         }
         val out = listOf(if (murmur == null) c else c.copy(murmur = murmur))
-        // Nobody leaves a doubt in the air: whoever had the idea says something to it before the scene goes on.
-        val reply = if (c.act == Act.OBJECT && written.react != null) floor.on(Ended(now), repartee.answers(floor, written.react)).firstOrNull { it.act == Act.ANSWER } else null
-        return if (reply == null) out else out + play(cue(reply))
+        return if (c.act == Act.OBJECT && written.react != null) out + answered(written.react) else out
     }
+
+    /** Nobody leaves a doubt in the air: whoever had the idea says something to it before anything else. */
+    private fun answered(matter: String?): List<Cue> = matter?.let { m -> floor.on(Ended(now), repartee.answers(floor, m)).firstOrNull { it.act == Act.ANSWER } }?.let { play(cue(it)) }.orEmpty()
 
     /** Behind the [i]th piece there was something to listen to, more of it comes, and nobody is being asked anything. */
     private fun listening(clauses: List<Clause>, i: Int): Boolean {
@@ -219,6 +225,8 @@ class Director(
         val sentence = rest.take(rest.indexOfFirst { it.mark in ".!?…" }.let { if (it < 0) rest.size else it + 1 })
         return said >= HEARD_ENOUGH && SpokenText.words(clauses[i].text).size >= 3 && rest.sumOf { SpokenText.words(it.text).size } >= 3 && clauses[i].mark != '?' && sentence.none { it.mark == '?' } && (clauses[i].text + sentence.joinToString { it.text }).let { !it.contains(learner) }
     }
+
+    private fun stems(text: String): Set<String> = Gist.content(SpokenText.words(text).joinToString(" ") { it.lowercase() }).map(Gist::stem).toSet()
 
     /** The question of a line, without what stands before it. */
     private fun question(text: String): String = text.split(Regex("(?<=[.!?])\\s+")).lastOrNull { it.endsWith("?") } ?: text

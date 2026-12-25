@@ -31,7 +31,7 @@ class IdeasDump {
         ),
         "Quatro dias livres" to mapOf(
             "yes" to listOf("Yes, the lake is perfect for me.", "On Friday, after work.", "I can bring some games.", "I like reading when it rains.", "The quiet mornings.", "See you soon!"),
-            "no" to listOf("No, I don't like the lake. Let's go to the beach.", "On Friday, after work.", "I can bring some games.", "I like reading when it rains.", "The sea.", "See you soon!"),
+            "no" to listOf("No, I'd rather stay at home this time.", "I'm tired.", "I can cook something.", "I like reading when it rains.", "The quiet mornings.", "See you soon!"),
         ),
         "Cinco minutos para decidir" to mapOf(
             "yes" to listOf("Yes, let's go ahead.", "Because everything is ready.", "In June, please.", "It is enough for me.", "I need one more person.", "Thank you."),

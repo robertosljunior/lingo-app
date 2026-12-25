@@ -20,6 +20,7 @@
 # {pilot.store/one store}            what was settled, or these words as long as nothing was
 # At the end of a line: [+pilot] proposes it  [-pilot] takes it back  [=pilot] closes it  [?pilot.store] asks it
 # [react pilot] takes it up: the line that is written is one way to do it   [if pilot] [if not pilot] [if pilot.store] only then
+# [if lively] only when somebody sees to it that they answer each other, [if not lively] only in the plain talk: that one stays as it always was
 # [joke] [good news] [hard news]     what the others may answer it with
 # mode: pressure                     somebody asks for a straight answer, of a grown-up who turned that on; for everybody else it is a meeting
 
@@ -35,10 +36,16 @@ words: build, dig, wood, night, careful
 = strange | not normal, a bit funny | estranho
 thing: a castle / a tree house / a tall tower / a house under the water
 find: a cave full of gold / a lost treasure map / a baby dragon / a secret door
+% house = build it together
+%+ house: Yes, {by}! And I make the door.
+%- house: That needs a lot of stone, {by}. => I'm fast. Very fast.
+%~ house: Okay, not that. What do you want to build, {name}?
+%? house what: What do you want to build, {name}? => castle: +our castle ; tree house, tree: +our tree house ; tower: +our tower ; house, home: +our house ; wall: +our wall ; boat, ship: +our boat ; school: +our school
+%= house: So it's {house.what/our house}. Let's go!
 A: Okay, we are all in! {name}, can you hear us?
 B~ Hi, {name}! You're on my team!
 ! pop
-B: So, what are we building? I want {thing}!
+B: So, what are we building? I want {thing}! [+house] [?house.what]
 ? castle|house|tower|tree => A: Yes, {name}! Best idea ever.
 ? don't know|not sure => B: That's fine. We can start with a wall.
 --
@@ -70,7 +77,8 @@ B~ Mine! I saw it first!
 A: We share everything, remember? {name}, what should we do with it?
 ? sell|keep|share|open|use => A: Good plan. I'm writing that down.
 --
-A: Look at our house! It's a little bit... strange.
+A: Look at our house! It's a little bit... strange. [if not lively]
+A: Look at {house.what/our house}! It's a little bit... strange. [if lively]
 B= It's beautiful!
 A: [laugh] Okay, okay, it's beautiful. {name}, what do you like most about it?
 --
@@ -339,11 +347,18 @@ words: surprise, cake, invite, hide, keep a secret
 = candles | little lights made of wax, on a cake | velas
 = shout | say something very loudly | gritar
 who: Tom / Priya / Elena / Sofia
+% party = have a surprise party
+%+ party: I love it, {by}. If we have a surprise party, I'll do the music.
+%- party: I don't know, {by}. What if it isn't a surprise any more? => Then it's just a party. Also good.
+%~ party: Okay, no party. What can we do for the birthday, {name}?
+%? party place: Where should we do it, {name}? => my house, my place, my flat, my home: +at your house ; park: +in the park ; beach: +at the beach ; restaurant: +at a restaurant ; garden: +in the garden ; bar, cafe: +at the cafe ; house, home: +at home
+%? party bring: What can you bring, {name}? => cake: the cake ; music, songs, playlist: the music ; drinks, juice: the drinks ; food, snacks, sandwiches, sandwich: the food ; balloons: the balloons ; games: the games
+%= party: So the party is {party.place/a secret}. Even from us.
 A: Shh, {name}! Can anybody hear us? This is a secret.
-B: It's {who}'s birthday next week, and we're planning a surprise party!
+B: It's {who}'s birthday next week, and we're planning a surprise party! [+party]
 A~ Shh! Not so loud!
 B: Sorry. A surprise party.
-A: {name}, where should we do it?
+A: {name}, where should we do it? [?party.place]
 ? house|home|my place => B: Perfect. Nobody will think of that.
 ? park|beach|restaurant|garden|bar => A: Ooh, I like that. If it doesn't rain.
 --
@@ -352,7 +367,7 @@ A: No!
 B= Why not?
 A: Because last year your cake was a rock with candles.
 B: [laugh] It was a little hard. A little.
-A: {name}, what can you bring?
+A: {name}, what can you bring? [?party.bring]
 ? cake => A: You bring the cake! Thank you. Thank you so much.
 ? music|songs|playlist => B: Yes! We need good music.
 ? drinks|juice|food|snacks|balloons => A: Great, one thing less on my list.
@@ -375,7 +390,8 @@ B: Not a good singing voice.
 *= [laugh]
 A: {name}, what's the best present you've ever got?
 --
-A: So we have a place, a cake that people can eat, and a story.
+A: So we have a place, a cake that people can eat, and a story. [if not lively]
+A: So it's {party.place/a secret place}, you bring {party.bring/something nice}, and we have a story. [if lively]
 B: I'm so excited! I won't sleep!
 A: {name}, one last thing. What do we all shout when the door opens?
 
@@ -445,6 +461,15 @@ words: funny, scary, boring, actor, popcorn
 = fall asleep | start to sleep | pegar no sono
 = moustache | hair between the nose and the mouth | bigode
 = fridge | the cold box for food in the kitchen | geladeira
+% film = watch the one about the fridge
+%+ film: Okay, now I'm curious, {by}. And I'm making popcorn.
+%+ film: Good one, {by}. It can't be worse than last week.
+%+ film: Yes! If we watch that one, I'll bring a blanket.
+%- film: A whole film about a fridge, {by}? => It's short. And the fridge is very funny.
+%- film: I'm not sure, {by}. What if I fall asleep? => You always do. We'll wake you up.
+%~ film: Okay, no fridge tonight. What do you want to watch, {name}?
+%? film pick: Is it the fridge tonight, {name}? => fridge, first one, that one: +the one about the fridge ; dinosaur, dinosaurs: the one with dinosaurs ; space: the one about space ; cars, action: the one with the cars ; another, other, something else: another one
+%= film: Good. So it's {film.pick/the one about the fridge}.
 A: Okay, film night! What do we want? Something funny?
 B: Something with dinosaurs!
 A~ We watched dinosaurs last week.
@@ -455,13 +480,17 @@ A: {name}, what kind of films do you like?
 ? action|adventure => B: Yes! Cars, jumps, everything!
 ? love|romantic|romance => A: Aww. I'll bring the tissues.
 --
-B: I found one. It's about a man who talks to his fridge.
+B: I found one. It's about a man who talks to his fridge. [+film]
 A: And what does the fridge say?
 B: It's a very cold story.
 *= [laugh]
-A: {name}, tell us about a good film you saw.
+A: Okay, now I'm curious. And I'm making popcorn. [react film] [if lively]
+A: {name}, tell us about a good film you saw. [if not lively]
+A: So, is it the fridge tonight, {name}, or something else? [?film.pick] [if lively]
 --
-A: That sounds good. How long is it? I always fall asleep.
+A: That sounds good. How long is it? I always fall asleep. [if not lively]
+A: Okay, {film.pick/the one about the fridge}. How long is it? I always fall asleep. [if lively] [if film]
+A: Okay, no fridge. But not a long one, please. I always fall asleep. [if lively] [if not film]
 B= You do! You always do!
 A: I don't sleep. I watch with my eyes closed.
 B: {name}, do you ever fall asleep in front of the TV?
@@ -498,11 +527,21 @@ words: pet, feed, walk, cute, noisy
 = take care of | give it food, water and love | cuidar de
 = flat | a home in a building, with other homes | apartamento
 = pony | a very small horse | pônei
+% pet = get a pet
+%+ pet: Well, {by}, if we get a pet, you clean up after it.
+%+ pet: I like animals too, {by}. A quiet one, maybe.
+%- pet: I'm not sure, {by}. Who gets up at six to feed it? => Me! I get up at six. Sometimes.
+%- pet: It's a small flat, {by}. Where does it sleep? => In my bed, of course!
+%~ pet: Okay, no pet this year. What would you do, {name}?
+%? pet kind: What pet is good for a small home, {name}? => cat, cats, kitten: +a cat ; dog, dogs, puppy: +a dog ; fish: +a fish ; bird, birds: +a bird ; hamster: +a hamster ; rabbit: +a rabbit ; turtle: +a turtle
+%? pet yes: Should I say yes, {name}? => yes, sure, of course, say yes: +yes ; no, not: -no
+%= pet: So it's {pet.kind/a small one}. I can't believe it.
 A: {name}, help me, please. {B} wants a pet.
-B~ I want a pony!
+B~ I want a pony! [+pet]
 A: We live in a flat.
 B: A small pony!
-A: {name}, what pet is good for a small home?
+A: Well, if we get a pet, you clean up after it. [react pet] [if lively]
+A: {name}, what pet is good for a small home? [?pet.kind]
 ? cat => B: A cat is good. But can I ride it?
 ? dog => B: A dog! Yes! Please, please, please!
 ? fish => A: Fish! Quiet and clean. I like it.
@@ -533,11 +572,13 @@ A: You know what? I like that name.
 B= Me too!
 A: Oh. We agree. That never happens.
 B: So is it a yes? Say yes, say yes!
-A: {name}, should I say yes?
+A: {name}, should I say yes? [?pet.yes]
 ? yes|sure|of course|say yes => B: Yay! You're my best friend!
 ? no|not => B: Noooo! {name}, why?
 --
-A: All right. We start with a small one.
+A: All right. We start with a small one. [if not lively]
+A: All right. We get {pet.kind/a small one}. [if lively] [if pet]
+A: Sorry, {B}. Not this year. [if lively] [if not pet]
 B: And next year, the pony.
 A: {name}, please never talk to {B} about elephants. What's your favourite animal, by the way?
 
@@ -653,6 +694,14 @@ words: deadline, delay, finish, priority, on track
 = realistic | something that can really happen | realista
 = sum up | say the important things in a few words | resumir
 = client | the person who pays for the work | cliente
+% date = say the end of the month
+%+ date: That works for me, {by}. If we say the end of the month, I can still sleep.
+%+ date: Good, {by}. Then there's time to test it.
+%- date: This month, {by}? That's nine working days. => Nine days and a lot of coffee. It works.
+%- date: I'm worried, {by}. The client changed their mind three times. => Then we write the date down, and they sign it.
+%~ date: So that date is off. What date is realistic for you, {name}?
+%? date when: Is that realistic for you, {name}? => two weeks, more time, more weeks, next month: two weeks more ; yes, sure, think so, of course, realistic, fine: +the end of the month ; no, not, hard, difficult: two weeks more
+%= date: Okay, it's {date.when/the end of the month}. Everybody write it down.
 A: Good morning, everyone. Can you all see my screen?
 B: We can see your holiday photos, {A}.
 A= Oh! Sorry! One second.
@@ -677,16 +726,18 @@ B= Friday? This Friday?
 A: This Friday. {name}, what could we show them?
 ? page|design|part|first|demo|prototype => B: That's a good idea. I can make it look nice by Thursday.
 --
-A: So, a new date. I was thinking of the end of the month.
+A: So, a new date. I was thinking of the end of the month. [+date]
 B: Which month?
 A: This one, {B}!
 *= [laugh]
-A: {name}, is that realistic for you? Be honest.
+B: That works for me. If we say the end of the month, I can still sleep. [react date] [if lively]
+A: {name}, is that realistic for you? Be honest. [?date.when]
 ? yes|sure|ok|think so => A: Excellent. I'm writing it down before you change your mind.
 ? no|not|hard|difficult => A: Thank you for being honest. Then let's say two weeks more.
 --
 A: Great. Let me check if I understood. Who can sum up the plan?
 B~ Not me, I'm eating.
+B: But I know the date. It's {date.when/the end of the month}. [if lively] [if date.when]
 A: {name}, would you do it? Just two or three sentences.
 
 ## work | Entrevista com duas pessoas | meeting | a candidate for the job | 4 | adult | leila+priya, grace+leila, priya+tom, elena+marcus, arjun+leila
@@ -945,8 +996,14 @@ words: cheese, slice, without, thirsty, share
 = pineapple | a big yellow fruit with green leaves on top | abacaxi
 = pea | a very small, round, green vegetable | ervilha
 = waiter | the man who brings the food | garçom
+% big = get one big pizza for all of us
+%+ big: Good idea, {by}. If we get one big pizza, we can share.
+%- big: One pizza, {by}? I could eat that alone. => Then we order another one later.
+%~ big: Okay, not a big one. What do we get, {name}?
+%? big count: One or two, {name}? => two, three: two pizzas ; one, big one: +one big pizza
+%= big: So it's {big.count/one big pizza}. I can smell it already.
 ! dishes
-A: I'm so hungry. Let's get one big pizza for all of us.
+A: I'm so hungry. Let's get one big pizza for all of us. [+big]
 B~ With pineapple!
 A: No pineapple. Never pineapple.
 B: You're no fun. {name}, what do you like on your pizza?
@@ -962,7 +1019,7 @@ A: [laugh] One pea! In your whole life!
 B: Can we get two pizzas? One for me, and one for you.
 A: How hungry are you?
 B: I could eat the table.
-A: {name}, one or two?
+A: {name}, one or two? [?big.count]
 ? one => A: One. Let's be reasonable.
 ? two|three => B: Two! The people have spoken!
 --
@@ -971,7 +1028,8 @@ A: And drinks? {name}, something cold?
 --
 A: Here comes the waiter. {name}, your English is great, so you order for us!
 B~ Say please!
-A: Say all of it: the pizza, the drinks, everything.
+A: Say all of it: the pizza, the drinks, everything. [if not lively]
+A: Say all of it: {big.count/the pizza}, the drinks, everything. [if lively]
 --
 ! glass
 B: This is so good. This is the best day of my life.
@@ -993,6 +1051,14 @@ words: delayed, gate, boarding, cancelled, luggage
 @ Why is the flight late? | What is happening? | Why do we have to wait? | What is the problem with the plane? | Why is it late? | Is it because of the weather? | What is the reason? => B: Bad weather, they say. I can see the sun from here.
 @ What did they say? | What did you hear? | What did the lady say? | Did you understand the message? | What did they say about our flight? | Can you repeat what they said? => A: Something about the gate. Or the cake. I'm not sure.
 @ Is our plane here yet? | Where is our plane? | Is that our plane? | Is the plane here? | Has our plane arrived? | Which plane is ours? | Where does that plane go? => A: Not yet. That one is going to Iceland. We're not.
+% hotel = find a hotel if they cancel it
+%+ hotel: Good plan, {by}. In a hotel we all get a bed.
+%+ hotel: Yes, {by}. A hotel with breakfast, please.
+%- hotel: Every hotel here will be full, {by}. => Then we ask for one with a big sofa.
+%- hotel: That's expensive, {by}. => The airline pays. I read it on my ticket.
+%~ hotel: Okay, no hotel. What would you do, {name}?
+%? hotel plan: What would you do, {name}? => hotel: +find a hotel ; home, bus, train, car: go home ; stay, airport, floor, wait: sleep on this floor ; cousin, friend, sister, brother: sleep at somebody's house
+%= hotel: So if they cancel it, we {hotel.plan/find a hotel}.
 A: {name}, over here! Did you hear? The flight is delayed.
 B: Again! First one hour, now three!
 A~ Three hours is nothing. I once waited eleven.
@@ -1020,15 +1086,16 @@ A: {name}, can you ask that lady at the desk? What will you say to her?
 ? excuse|could|when|gate|sorry|please => B: That was perfect. So polite!
 --
 B: What if they cancel it?
-A: Then we find a hotel, or we go home and try tomorrow.
+A: Then we find a hotel, or we go home and try tomorrow. [+hotel]
 B~ I'm not going home. I have already said goodbye to my plants.
-A: [laugh] {name}, what would you do?
+A: [laugh] {name}, what would you do? [?hotel.plan]
 ? hotel|home|stay|bus|car|train => A: Agreed. That's the plan, then.
 --
 ! chime
 B: That's us! Gate twelve! Run!
 A: Walk, {B}. They won't leave without the pilot.
 B= Run!
+B: You see? We don't have to {hotel.plan/find a hotel}! [if lively] [if hotel.plan]
 A: {name}, tell us when we land: what's the first thing you want to do there?
 
 ## travel | Perdidos na estrada | car | the one with the map | 2 | all | marcus+zoe, sofia+grace, tom+dorothy, leila+grace, aoife+olivia, isla+lindiwe
@@ -1091,14 +1158,25 @@ words: rather, cheaper, crowded, relax, adventure
 = corridor | the long, narrow place between the rooms | corredor
 = settles it | now it is decided | está decidido
 = calm | quiet, not nervous | calmo
+% trip = go to the beach
+%? trip place: What do you prefer, {name}? => beach, sea: +the beach ; mountain, mountains: the mountains
+%~ trip: Okay, no beach. Where would you go, {name}?
+% both = find a place with both
+%+ both: I love it, {by}. Sand in the morning, fresh air at night.
+%+ both: That's clever, {by}. If we find a place with both, nobody has to be right.
+%- both: Does that exist, {by}? I've never seen sand on a mountain. => It must exist somewhere. I'll look at a map.
+%- both: That sounds expensive, {by}. => Not in May. Nobody goes in May.
+%~ both: Then it's one or the other again. Beach or mountains, {name}?
+%= both: So it's a place with both. Nobody touch it now.
 A: Right, we need to decide today. Beach or mountains?
-B= Beach!
+B= Beach! [+trip]
 C= Mountains!
-A: [laugh] Every year. Every single year. {name}, you're the only calm person here. What do you prefer?
+A: [laugh] Every year. Every single year. {name}, you're the only calm person here. What do you prefer? [?trip.place]
 ? beach|sea => B: Yes! That's what I'm talking about!
 ? mountain|mountains => C: Thank you! Fresh air, no sand in my sandwich.
 ? both|city|don't => A: Oh no, a third opinion.
 --
+A: So {name} says {trip.place/the beach}. That helps. [if lively] [if trip.place]
 B: Think about it. Sun, sea, and nothing to do.
 A: Nothing to do for a week? I'd go crazy.
 B~ That's called a holiday, {A}.
@@ -1119,8 +1197,8 @@ B= It rains on mountains too!
 A: {name}, help. How can we have a good trip and not spend too much?
 ? camp|friend|cook|cheap|early|bus => C: That's actually smart.
 --
-B: What if we choose a place with both? A mountain next to the sea.
-A: Does that exist?
+B: What if we choose a place with both? A mountain next to the sea. [+both]
+A: Does that exist? [react both]
 B: {name}, you know the world. Is there a place like that in your country?
 ? rio|brazil|yes|santa|florianopolis => A: Brazil! Why didn't we think of Brazil?
 --

@@ -189,6 +189,8 @@ class DirectorTest {
                         assertTrue("nothing to nod at yet: ${q.text}, $w", pieces.take(m.after).sumOf { SpokenText.words(it.text).size } >= 5)
                         assertFalse("over what the learner is asked: ${q.text}, $w", pieces[m.after].text.let { "Caio" in it || it.endsWith("?") } || "Caio" in pieces[m.after - 1].text)
                     }
+                    // Nobody answers what they have not heard yet.
+                    if (q.act == Act.HOLD) assertFalse("before it was said, $w", "bed" in cues[i + 1].text && "bed" in cues.drop(i + 2).firstOrNull { it.act == null }?.text.orEmpty())
                     if (q.act == Act.HOLD) assertFalse("the learner was called and nobody asked them anything, $w", "Caio" in cues[i - 1].text)
                     if (q.act == Act.CLARIFY || q.act == Act.PRESS) assertFalse("twice the same name: ${q.text}", names.containsMatchIn(q.text))
                     assertFalse("a sentence begins small: ${q.text}, $w", Regex("[a-z][.!?] [a-z]").containsMatchIn(q.text))

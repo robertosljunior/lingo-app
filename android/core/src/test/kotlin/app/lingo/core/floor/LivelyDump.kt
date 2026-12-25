@@ -30,14 +30,26 @@ class LivelyDump {
         "O projeto atrasado" to (null to listOf("I think we need one more week.", "The design took too long.", "I can call the client.", "No, I'll do it today.", "Yes, that's better.", "Okay, thank you.")),
     )
 
+    /** Scenes of before that have got something to decide: once is enough to read them. */
+    private val more = mapOf(
+        "O mundo de blocos" to listOf("Let's make a tree house!", "I bring wood.", "Close the door!", "I don't like spiders.", "Let's share it.", "I like the door."),
+        "Festa surpresa" to listOf("We can do it at my house.", "I can bring the music.", "Say you are at the dentist.", "She is sleeping.", "A book from my sister.", "Surprise!"),
+        "Que filme vamos ver?" to listOf("I like funny films.", "Yes, the fridge!", "Yes, always.", "Salt, please.", "I'm very quiet.", "It was good. The next one about space."),
+        "Um bichinho novo" to listOf("A cat is better.", "Yes, I have a dog.", "Give it food every day.", "Call him Max.", "Yes, say yes!", "I like dogs."),
+        "O projeto atrasado" to listOf("The design changed three times.", "The payments page.", "I need more time.", "We can show the first page.", "Yes, that's fine for me.", "We finish it at the end of the month."),
+        "Uma pizza para todos" to listOf("I like cheese.", "I don't eat meat.", "Two, please.", "Water for me.", "Two pizzas and three waters, please.", "This pizza!"),
+        "Voo atrasado" to listOf("It says three hours.", "Let's play cards.", "Eight hours, at the hospital.", "Excuse me, when does our plane leave?", "I'd find a hotel.", "I want to swim."),
+        "Praia ou montanha?" to listOf("I prefer the mountains.", "I like walking.", "A monkey stole my lunch.", "We can cook at home.", "Yes, near my city.", "In May, all of us."),
+    )
+
     @Test
     fun dump() {
         val plays = ArrayList<Play>()
-        for ((title, x) in answers) {
+        for ((title, x) in answers + more.mapValues { null to it.value }) {
             val scene = TestData.groups.scenes.first { it.situation.title == title }
             val cast = x.first ?: scene.casts.first()
             val people = cast.map { People[it] }
-            for (seed in 1..3) for (way in listOf("written", "lively")) {
+            for (seed in 1..if (title in more) 1 else 3) for (way in listOf("written", "lively")) {
                 val lively = way == "lively"
                 val ideas = Ledger()
                 val talk = GroupTalk(scene, people, "Caio", Random(seed), TestData.meaning, ideas, directed = lively)
@@ -67,7 +79,7 @@ class LivelyDump {
                 plays += Play(title, cast, seed, way, out)
             }
         }
-        assertTrue(plays.size == answers.size * 6 && plays.all { it.lines.size > 8 })
+        assertTrue(plays.all { it.lines.size > 8 })
         File("build/lively.json").apply { parentFile.mkdirs() }.writeText(Json { prettyPrint = true }.encodeToString(plays))
     }
 }

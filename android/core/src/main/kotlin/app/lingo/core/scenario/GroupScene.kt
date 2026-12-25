@@ -22,6 +22,8 @@ data class Mark(val kind: Kind, val matter: String = "", val about: String = "")
     }
 
     companion object {
+        /** In "[if lively]": only when somebody sees to it that people answer each other, see [app.lingo.core.floor.Director]. */
+        const val LIVELY = "lively"
         private val form = Regex("\\s*\\[(?:(joke|good news|hard news)|(\\+|-|=|\\?|react |if not |if )([a-z]+)(?:\\.([a-z]+))?)]")
 
         /** The marks of a line, and the line without them. */

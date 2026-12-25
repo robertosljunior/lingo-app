@@ -130,7 +130,7 @@ class GroupTalk(
         val text = words.joinToString(" ")
         called = cast.firstOrNull { p -> words.any { it == p.name.lowercase() } }
         hears(heard)
-        if (words.isEmpty()) return Answer(say(notHeard) + Cue(asker, question), slow = true)
+        if (words.isEmpty()) return Answer(say(notHeard) + repeated(), slow = true)
         recalled?.let { a -> if (!lost(heard) && !Talk.leaving(heard)) return after(a, heard) }
         if (leaving(heard)) return finish(emptyList())
         val parts = Gist.sentences(heard)
@@ -138,17 +138,17 @@ class GroupTalk(
         // Word for word a question of the scene: "What did you say?" is what one asks here, not a wish to hear it again.
         val expected = facts.expected(heard, at) ?: parts.firstNotNullOfOrNull { facts.expected(it, at) }
         if (expected == null) when {
-            Talk.asksAgain(text, scene.situation.leads, sure = echo != null) -> return Answer(listOf(Cue(asker, "Of course. $question")), slow = true)
-            Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + Cue(asker, question), slow = true)
+            Talk.asksAgain(text, scene.situation.leads, sure = echo != null) -> return Answer(listOf(repeated("Of course. ")), slow = true)
+            Talk.lost.containsMatchIn(text) -> return Answer(say(lostOnes) + repeated(), slow = true)
         }
         val word = Talk.wordAsked(text).takeIf { expected == null }
         scene.words.firstOrNull { word != null && Talk.explains(it.word, word) }?.let { n ->
             // Friends help: whoever did not ask explains, and the question comes back.
             val helper = cast.filter { it != asker }.random(random)
-            return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), Cue(asker, question)), slow = true, note = n)
+            return Answer(listOf(Cue(helper, "${n.word.replaceFirstChar { it.uppercase() }}? It means ${n.simple}."), repeated()), slow = true, note = n)
         }
         if (expected == null && Talk.unclear.containsMatchIn(text) || word != null && word.sure && SpokenText.words(question).any { Talk.sameWord(it, word.word) }) {
-            return Answer(say(lostOnes) + Cue(asker, question), slow = true)
+            return Answer(say(lostOnes) + repeated(), slow = true)
         }
         // A question about the scene has its answer; other words may still wake a line written for this moment.
         val asking = parts.filter { it.endsWith("?") || Gist.of(it).asks == true }
@@ -175,6 +175,9 @@ class GroupTalk(
         return if (at >= scene.beats.size) finish(reaction) else Answer(reaction + beat())
     }
 
+    /** The last question once more: the answer settles what it would have settled the first time. */
+    private fun repeated(before: String = "") = Cue(asker, before + question, asks = LEARNER.takeIf { '?' in question }, question = settles)
+
     /** The learner said nothing: first a kind word, then the others go on without making a fuss. */
     fun silence(times: Int): Answer = when {
         times <= 1 -> Answer(say(patient))
@@ -198,6 +201,8 @@ class GroupTalk(
     }
 
     private fun holds(l: ScriptLine): Boolean = l.marks.all { m ->
+        // Whoever has not asked for it hears the scene as it always was.
+        if (m.matter == Mark.LIVELY) return@all directed == (m.kind == Mark.Kind.IF)
         val idea = ideas[m.matter]
         when (m.kind) {
             Mark.Kind.IF -> idea != null && idea.yes && (m.about.isEmpty() || idea.details[m.about] != null)
