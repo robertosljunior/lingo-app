@@ -85,15 +85,27 @@ def start():
     return wait(HOME, seconds=90) is not None
 
 
-def new_lesson():
-    """A lesson about a sound, begun from its page."""
+def first_screen():
+    """Where one thing stands in front."""
+    L.home()
+    D.tap("Hoje", exact=True)
+    return wait(HOME) is not None
+
+
+def new_lesson(who):
+    """A lesson about a sound, begun from its page and left after its first step: from then on it waits on the first screen."""
+    first_screen()
     D.tap("Praticar")
     if D.seek("Sons") is None or not D.tap("Sons", exact=True) or D.seek("TH") is None:
         return False
     D.tap("TH")
-    ok = D.tap("Começar uma aula", "Continuar a aula", wait=20)
-    wait("Sair da aula")
-    return ok
+    if not D.tap("Começar uma aula", wait=20) or one_step(who, speak=False) is None:
+        return False
+    n = wait("Sair da aula")
+    if n is not None:
+        double(n)
+    time.sleep(1)
+    return first_screen() and wait("Continuar a aula", exact=True) is not None
 
 
 def one_step(who, speak):
@@ -144,20 +156,27 @@ def one_step(who, speak):
 
 def lessons(who, times):
     r = {"times": 0, "killed": 0, "did": {}, "wrong": []}
-    before = state()
-    if not new_lesson():
+    if not new_lesson(who):
         return r | {"wrong": ["no lesson begins"]}
+    before = state()
     for k in range(times):
+        n = wait("Continuar a aula", exact=True)
+        if n is None:
+            r["wrong"].append(f"time {k}: nothing to go on with")
+            break
+        double(n)
         did = one_step(who, speak=k % 5 == 0)
         if did is None:
             D.shot(f"lesson-{k}")
             r["wrong"].append(f"time {k}: nothing to do here")
             break
         r["did"][did] = r["did"].get(did, 0) + 1
-        kill = k % 10 == 9 and did != "finished"
+        # The last page only invites to a call: whoever leaves there has finished.
+        time.sleep(1)
+        over = did == "finished" or D.find("Ligar agora") is not None
+        kill = k % 10 == 9 and not over
         if kill:
             # The next step has to be there, or nothing was written down yet and nothing may be expected.
-            time.sleep(1.5)
             D.sh(f"am force-stop {D.APP}")
             r["killed"] += 1
             if not start():
@@ -167,30 +186,30 @@ def lessons(who, times):
             n = wait("Sair da aula")
             if n is not None:
                 double(n)
-        if wait(HOME) is None and wait("Praticar") is not None:
-            D.tap("Hoje", exact=True)
+        if wait(HOME) is None:
+            r["wrong"].append(f"time {k}: the first screen does not come back")
+            break
         time.sleep(1)
         now = state()
         moved = sum(now["steps"].values()) - sum(before["steps"].values())
-        if did == "finished":
+        if over:
             good = now["done"] == before["done"] + 1 and now["sat"] == before["sat"] + 1
         else:
-            good = moved == 1 and now["done"] == before["done"] and now["points"] == before["points"]
+            good = moved == 1 and now["done"] == before["done"] and now["points"] == before["points"] and now["sat"] == before["sat"]
         good = good and now["open"] == 0 and now["whole"] == "ok" and (now["evidence"] >= before["evidence"] if did in ("said", "chosen", "finished") else now["evidence"] == before["evidence"])
         if not good:
             r["wrong"].append(f"time {k}, {did}{', killed' if kill else ''}: {before} became {now}")
-        before = now
         r["times"] += 1
-        n = D.find("Continuar a aula", exact=True)
-        if n is not None:
-            double(n)
-        elif not new_lesson():
-            r["wrong"].append(f"time {k}: no other lesson begins")
-            break
+        if over and k < times - 1:
+            if not new_lesson(who):
+                r["wrong"].append(f"time {k}: no other lesson begins")
+                break
+            now = state()
+        before = now
         if k % 25 == 0:
             D.shot(f"lesson-{k}")
             D.note("lesson", k, r["did"])
-    L.home()
+    first_screen()
     return r
 
 
@@ -216,7 +235,11 @@ def calls(times):
             r["wrong"].append(f"time {k}: the first screen does not come back")
             break
         r["times"] += 1
-    time.sleep(8)
+    # A call that nobody took part in goes away when the app is next opened, at the latest.
+    time.sleep(5)
+    D.sh(f"am force-stop {D.APP}")
+    start()
+    time.sleep(3)
     left = state()["calls"] - was
     if left:
         r["wrong"].append(f"{left} calls that nobody took part in are written down")
@@ -226,13 +249,14 @@ def calls(times):
 def learners(times):
     """Leo comes in, with a lesson of his own; then the phone goes from hand to hand."""
     r = {"times": 0, "wrong": []}
+    first_screen()
     D.tap("Perfil e opções")
     D.tap("Novo", exact=True)
     D.tap(kind="EditText", wait=30)
     D.sh("input text Leo")
     D.sh("input keyevent BACK")
     time.sleep(1)
-    for t in ("você é…", "no seu inglês", "gosta de falar"):
+    for t in ("você é…", "seu inglês", "gosta de falar"):
         double(wait("Continuar", exact=True))
         if wait(t) is None:
             r["wrong"].append(f"a double tap skipped the question “{t}”")
@@ -256,9 +280,10 @@ def learners(times):
         if wait(HOME) is None or wait(to, exact=True, seconds=10) is None:
             r["wrong"].append(f"time {k}: {to} is not greeted")
             break
-        # Ana left a lesson in the middle. Leo did not.
+        # Ana left a lesson in the middle, or has just finished one. Leo did not.
         offered = D.find("Continuar a aula", exact=True) is not None
-        if offered != (to == "Ana"):
+        waits = to == "Ana" and any(n > 0 for n in before["steps"].values())
+        if offered != waits:
             r["wrong"].append(f"time {k}: {to} {'finds' if offered else 'does not find'} a lesson to go on with")
         r["times"] += 1
     if state() != before:
