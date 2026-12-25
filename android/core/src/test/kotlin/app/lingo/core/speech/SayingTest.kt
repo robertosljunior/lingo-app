@@ -248,6 +248,20 @@ class SayingTest {
         assertTrue(b.says("pocket 0", "I can go."))
         assertEquals(3, b.size)
         assertTrue(VoiceBlocks.NONE.teaches("anybody", "anything"))
+        assertTrue("a list without notes is taken at its word", b.examined("pocket 0", "any sound") && !b.examined("piper tom 0"))
+        // A voice without a fault is on it as well, by the sound that it had when it was examined.
+        val c = VoiceBlocks.parse(
+            """
+            piper scotland 0 | = piper-3-SCOTLAND-0 | today
+            pocket 0 | = pocket-1-0 | long ago
+            pocket 0 | hotel | in another place
+            """.trimIndent(),
+        )
+        assertTrue(c.examined("piper scotland 0", "piper-3-SCOTLAND-0") && c.examined("pocket 0"))
+        assertFalse("it sounds another way now", c.examined("pocket 0", "pocket-2-0"))
+        assertFalse("never", c.examined("pocket 1"))
+        assertEquals("the sound is no fault", 1, c.size)
+        assertEquals(setOf("piper scotland 0", "pocket 0"), c.voices)
     }
 
     @Test

@@ -64,11 +64,36 @@ class FacesTest {
             assertEquals("$id", 255, Color.alpha(r.face.getPixel((256 * s + tx).toInt(), (300 * s + ty).toInt())))
             assertEquals("$id", 0, Color.alpha(r.face.getPixel(4, 4)))
             // Every pose finds its motions and pictures.
-            val mix = FaceMix(r.info.states.map { it.name }) { r.info.states[it].patch >= 0 }
+            val mix = FaceMix(r.info.states.map { it.name }, r.info.limits) { r.info.states[it].patch >= 0 }
             mix.set(Pose(yaw = 1f, pitch = -1f, roll = 1f, smile = 0.5f, brow = 1f, blink = 0.8f, gazeX = -1f, gazeY = 1f, mouth = Mouth(0.6f, 0.5f, 0.2f)))
             assertEquals(id, 3, mix.turns.count)
-            assertTrue(id, mix.moves.count >= 9 && mix.pictures.count >= 3)
+            assertTrue(id, mix.moves.count >= 8 && mix.pictures.count >= 2)
         }
+    }
+
+    /**
+     * P0-06. Whose widest mouth has a double lip or teeth in the wrong place never gets there, and lids that do not match are never half closed.
+     * Priya's widest mouth is a good one, but on the way to it a dark patch comes out from under her upper lip.
+     */
+    @Test
+    fun everyFaceStaysWhereItLooksRight() {
+        fun mix(id: String, p: Pose): Pair<FaceMix, List<String>> {
+            val r = Rig.load(context, id)
+            val names = r.info.states.map { it.name }
+            return FaceMix(names, r.info.limits) { r.info.states[it].patch >= 0 }.apply { set(p) } to names
+        }
+        fun seen(id: String, p: Pose): List<String> = mix(id, p).let { (m, names) -> List(m.pictures.count) { names[m.pictures.state[it]] } }
+        val open = Pose(mouth = Mouth(1f, 0f, 0f))
+        val wide = ids.filter { id -> seen(id, open).any { it.startsWith("mouth_3") } }
+        assertEquals(ids - setOf("amina", "aoife", "arjun", "camila", "dorothy", "lily", "olivia", "priya", "tom"), wide)
+        // The upper lip of these four does not hold when the picture before that one is pulled much farther than it was made for.
+        for (id in listOf("camila", "dorothy", "priya", "tom")) mix(id, open).let { (m, names) ->
+            val pulled = (0 until m.moves.count).filter { names[m.moves.state[it]].startsWith("mouth_3") }.sumOf { m.moves.weight[it].toDouble() }
+            assertTrue("$id is pulled by $pulled", pulled in 0.1..0.2)
+        }
+        val half = ids.filter { "blink_half" in seen(it, Pose(blink = 0.4f)) }
+        assertEquals(ids - setOf("arjun", "elena", "priya", "rohan"), half)
+        for (id in ids) assertEquals("$id closes both eyes", listOf("blink"), seen(id, Pose(blink = 1f)))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package app.lingo.core.voice
 
+import app.lingo.core.talk.Spoken
+
 /** Who can turn a line into sound on this phone. All of them work without a network. */
 enum class Engine(val title: String) {
     /** Reads a list of words with their sounds; a voice for each accent of the islands and of America. */
@@ -54,13 +56,26 @@ class Ability(
     val streams: Boolean = false,
     /** What it can show besides [Intent.PLAIN], confirmed by people who listened. */
     val intents: Set<Intent> = emptySet(),
+    /** At this pace and slower the pauses in it are as long as the voice makes them, which is another sound. Zero: never. */
+    val rests: Float = 0f,
+    /** At this pace and slower it pauses between two ideas, see Phrasing. Zero: never, because it loses a word or itself by that. */
+    val breathes: Float = 0f,
 ) {
     /** How much of [pace] is left for the player, which stretches what is ready: 1 is nothing. */
     fun left(pace: Float): Float = pace / pace.coerceIn(paces)
 }
 
-/** A piece of sound, in order. */
-class Chunk(val pcm: FloatArray, val rate: Int, /** What the player still has to do about the pace: 1 is nothing. */ val stretch: Float = 1f)
+/** Who made a piece of sound, for whoever keeps the time. @param cold a network had to be opened for it first; @param kept it was made for an earlier line */
+data class Origin(val engine: Engine, val cold: Boolean = false, val kept: Boolean = false)
+
+/** A piece of sound, in order. @param says the sounds of the whole line, on its first piece, for the lips; null on those that follow */
+class Chunk(val pcm: FloatArray, val rate: Int, /** What the player still has to do about the pace: 1 is nothing. */ val stretch: Float = 1f, /** Null when nobody said it. */ val by: Origin? = null, val says: Spoken? = null) {
+    /** How long it is heard, in milliseconds. */
+    val ms: Double get() = pcm.size * 1000.0 / (rate * stretch)
+
+    fun from(o: Origin) = Chunk(pcm, rate, stretch, o, says)
+    fun saying(s: Spoken) = Chunk(pcm, rate, stretch, by, s)
+}
 
 /** How saying a line came to its end. */
 sealed interface Ending {

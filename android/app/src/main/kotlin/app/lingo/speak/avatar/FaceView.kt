@@ -17,10 +17,10 @@ import java.util.Locale
  * @param alive told on the main thread: true when a picture has been drawn and the photo in front of it may go, false when the
  * app went to the back and the photo has to wait there for its return
  * @param broken told on the main thread when this phone cannot draw faces
+ * @param even counts how evenly the pictures come
  */
-class FaceView(context: Context, rigs: List<Rig?>, cells: (Int, Int) -> List<Cell>, next: (Int, Float) -> Pose, private val alive: (Boolean) -> Unit, private val broken: () -> Unit) : GLSurfaceView(context), Choreographer.FrameCallback {
+class FaceView(context: Context, rigs: List<Rig?>, cells: (Int, Int) -> List<Cell>, next: (Int, Float) -> Pose, private val alive: (Boolean) -> Unit, private val even: Evenness = Evenness(), private val broken: () -> Unit) : GLSurfaceView(context), Choreographer.FrameCallback {
     private val beat = Beat()
-    private val even = Evenness()
     private var running = false
     @Volatile private var greeted = false
 

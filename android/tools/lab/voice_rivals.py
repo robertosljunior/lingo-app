@@ -101,9 +101,9 @@ def pocket(folder, whole):
         x = resample_poly(x, 24000 // np.gcd(24000, rate), rate // np.gcd(24000, rate)).astype(np.float32)[:240000]
         x = np.pad(x, (0, 240000 - len(x)))
 
-        def say(text):
+        def say(text, silence=1.0):
             g = so.GenerationConfig()
-            g.reference_audio, g.reference_sample_rate, g.silence_scale = x, 24000, 1.0
+            g.reference_audio, g.reference_sample_rate, g.silence_scale = x, 24000, silence
             g.extra = {"max_frames": "280"}
             t, first = time.time(), []
             o = tts.generate(text, g, lambda *a: first.append(time.time() - t) or 1)

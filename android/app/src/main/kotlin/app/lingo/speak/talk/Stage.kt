@@ -3,9 +3,11 @@ package app.lingo.speak.talk
 import app.lingo.core.people.Person
 import app.lingo.core.scenario.Join
 import app.lingo.core.talk.Actor
+import app.lingo.core.talk.CallClock
 import app.lingo.core.talk.Cue
 import app.lingo.core.talk.Mood
 import app.lingo.core.talk.Mouth
+import app.lingo.core.talk.Progress
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Intent
 import app.lingo.core.voice.pace
@@ -34,9 +36,9 @@ import kotlin.random.Random
 @OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 internal val Channel<*>.spent: Boolean get() = isClosedForReceive || isEmpty
 
-/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. */
-class Seat(val person: Person) {
-    val actor = Actor(person.id.hashCode())
+/** One person on the screen: a face that acts, a voice, and a laugh that may come on top of it. @param session another one for each call, or everybody would begin every call with the same blink */
+class Seat(val person: Person, session: Int = 0) {
+    val actor = Actor(person.id.hashCode(), session)
     internal val voice = Speaker()
     internal val laughter = Speaker()
 
@@ -63,11 +65,17 @@ fun interface Voicing {
  * nobody waits for the voices; people cut into each other, laugh together and never talk over themselves.
  */
 class Stage(people: List<Person>, private val voices: Voicing, private val sounds: Sounds, private val ambience: Ambience) {
-    val seats: List<Seat> = people.map(::Seat)
+    val seats: List<Seat> = Random.nextInt().let { session -> people.map { Seat(it, session) } }
     private val speakingNow = MutableStateFlow<Set<String>>(emptySet())
 
     /** Who is being heard at this moment. */
     val speaking: StateFlow<Set<String>> = speakingNow
+
+    /** When everybody's lines were asked for, heard and over, seat by seat. */
+    val clock = CallClock(seats.map { it.voice })
+
+    /** How far [person] is with the line they are saying now, by what was really heard; null when they are not saying any. */
+    fun progress(person: String): Progress? = seats.indexOfFirst { it.person.id == person }.takeIf { it >= 0 }?.let(clock::progress)
 
     /** Set for the very first words: people greet before they talk. */
     @Volatile var greeting = false
@@ -76,9 +84,21 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     fun nod() = seats.random().actor.nod()
     fun hush() = seats.forEach { it.close() }
 
-    private class Take(val cue: Cue) {
+    private class Take(val cue: Cue, /** Null for what is no line. */ val time: CallClock.Entry?) {
         val parts = Channel<Chunk>(Channel.UNLIMITED)
         @Volatile var complete = false
+
+        fun add(c: Chunk): Boolean {
+            time?.made(c)
+            return parts.trySend(c).isSuccess
+        }
+
+        /** Nothing else of it will come. */
+        fun close() {
+            time?.whole()
+            complete = true
+            parts.close()
+        }
     }
 
     /** Lines of one person that follow each other are played as a single breath. */
@@ -121,20 +141,20 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
     suspend fun perform(cues: Flow<Cue>, pace: Float, cut: () -> Boolean, natural: Boolean = false, onLine: (Cue) -> Unit) = coroutineScope {
         val takes = Channel<Take>(Channel.UNLIMITED)
         val maker = launch {
-            val written = Channel<Cue>(Channel.UNLIMITED)
+            val written = Channel<Take>(Channel.UNLIMITED)
             launch {
-                cues.collect { written.send(it) }
+                cues.collect { c -> written.send(Take(c, seats.indexOfFirst { it.person.id == c.who?.id }.takeIf { it >= 0 && c.text.isNotEmpty() }?.let(clock::ask))) }
                 written.close()
             }
-            for (c in written) {
-                val t = Take(c)
+            for (t in written) {
+                val c = t.cue
                 if (takes.trySend(t).isFailure) break
+                t.time?.begin()
                 try {
-                    if (c.who != null && c.text.isNotEmpty()) voices.say(c, natural, pace * c.intent.pace) { chunk -> !cut() && t.parts.trySend(chunk).isSuccess }
+                    if (c.who != null && c.text.isNotEmpty()) voices.say(c, natural, pace * c.intent.pace) { chunk -> !cut() && t.add(chunk) }
                 } finally {
                     // Also when somebody interrupts while the voice is being made: whoever plays this line waits for its end.
-                    t.complete = true
-                    t.parts.close()
+                    t.close()
                 }
                 if (cut()) break
             }
@@ -197,11 +217,14 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
         laughs.joinAll()
         guard.cancel()
         maker.cancel()
+        clock.settle()
     }
 
     private suspend fun CoroutineScope.play(run: Run, cut: () -> Boolean, onLine: (Cue) -> Unit) {
         val seat = run.seat
+        val at = seats.indexOf(seat)
         var open = false
+        var whole = false
         var before: Chunk? = null
         // Between two lines of one person there may be seconds, while the next one is thought of: nobody is speaking then.
         val silences = launch {
@@ -209,6 +232,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
             while (true) {
                 delay(LOOK)
                 if (!open) continue
+                clock.look(at)
                 quiet = if (seat.voice.left() <= 0f) quiet + 1 else 0
                 val silent = quiet * LOOK >= SILENT
                 if (silent == (seat.person.id in speakingNow.value)) {
@@ -226,6 +250,7 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                     val b = before
                     if (open && b != null && (b.rate != chunk.rate || b.stretch != chunk.stretch)) {
                         seat.voice.finish()
+                        clock.closed(at, whole = !cut())
                         if (cut()) return@each false
                         withContext(Dispatchers.IO) { seat.voice.open(chunk.rate, chunk.stretch) }
                     }
@@ -243,13 +268,16 @@ class Stage(people: List<Person>, private val voices: Voicing, private val sound
                         seat.actor.feel(t.cue.intent)
                         onLine(t.cue)
                     }
-                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm) }) return@each false
+                    t.time?.give(chunk)
+                    if (!withContext(Dispatchers.IO) { seat.voice.write(chunk.pcm, chunk.says) }) return@each false
                 }
                 true
             }
             if (open && !cut()) seat.voice.finish() else seat.voice.close()
+            whole = !cut()
         } finally {
             silences.cancel()
+            clock.closed(at, whole)
             speakingNow.update { it - seat.person.id }
             seat.actor.feel(Intent.PLAIN)
             if (open) seat.actor.turn(Mood.LISTENING)

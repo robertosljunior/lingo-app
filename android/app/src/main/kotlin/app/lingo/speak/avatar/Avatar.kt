@@ -7,6 +7,7 @@ import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import app.lingo.core.talk.FaceMix
+import app.lingo.core.talk.Limits
 import app.lingo.core.talk.Pose
 import app.lingo.speak.diagnostics.BlackBox
 import java.nio.ByteBuffer
@@ -30,7 +31,7 @@ class Rig private constructor(val info: Info, val face: Bitmap, /** Null in the 
     class Info(
         /** Side of the square around the head in which fields and patches are measured. */
         val frame: Int, val grid: Int, val image: List<Int>, /** image = toImage[0] * frame + (toImage[1], toImage[2]) */ val toImage: List<Float>, val atlas: List<Int>, val rects: Map<String, List<Float>>, val states: List<State>,
-        val places: List<List<Int>>, val chin: Float, val version: Int = 1,
+        val places: List<List<Int>>, val chin: Float, val version: Int = 1, /** Where a movement does not hold on this face. */ val limits: Limits = Limits(),
     ) {
         /** Where the chin is in the portrait, from 0 at the top to 1. */
         val chinInImage: Float get() = (chin * toImage[0] + toImage[2]) / image[1]
@@ -59,7 +60,7 @@ class Rig private constructor(val info: Info, val face: Bitmap, /** Null in the 
 
 /** A [FaceMix] in the numbers that the shader takes: layers with their scale, and where each picture lies. */
 private class Mix(private val rig: Rig) {
-    private val mix = FaceMix(rig.info.states.map { it.name }) { rig.info.states[it].patch >= 0 }
+    private val mix = FaceMix(rig.info.states.map { it.name }, rig.info.limits) { rig.info.states[it].patch >= 0 }
     val head = FloatArray(FaceMix.TURNS * 2)
     val face = FloatArray(FaceMix.MOVES * 2)
 
@@ -209,7 +210,7 @@ class AvatarRenderer(
         glUniform2f(at("atlas"), rig.info.atlas[0].toFloat(), rig.info.atlas[1].toFloat())
         glUniform1f(at("frame"), rig.info.frame.toFloat())
         glUniform1f(at("chin"), rig.info.chin)
-        glUniform1f(at("breath"), pose.breath)
+        glUniform1f(at("breath"), if (rig.info.limits.still) 0f else pose.breath)
         glUniform1f(at("time"), (time + n * 7.3f) % 97f)
         glUniform2fv(at("head"), FaceMix.TURNS, mix.head, 0)
         glUniform2fv(at("moves"), FaceMix.MOVES, mix.face, 0)

@@ -1,6 +1,7 @@
 package app.lingo.speak
 
 import android.media.AudioTrack
+import app.lingo.core.people.People
 import app.lingo.core.voice.Ability
 import app.lingo.core.voice.Chunk
 import app.lingo.core.voice.Ending
@@ -52,7 +53,7 @@ class VoiceDeskTest {
     /** The new voices of this phone have damaged files: they never open, unless [others] stand in for them. */
     private fun desk(others: Map<Engine, Studio> = emptyMap(), patience: Long = 6000, clock: () -> Long = { System.nanoTime() / 1_000_000 }) = VoiceDesk(
         Slot("vozes") { Voices(networks, File(kit.app.filesDir, "voices"), kit.app.cacheDir.apply { mkdirs() }, 2, { kit.knowledge.homographs }) { kit.knowledge.lexicon } },
-        Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock, patience = patience,
+        Slot("vozes novas") { opened++; Phonons(networks, File(kit.app.filesDir, "nothing")) }, wishes = { wish }, installed = { here }, others = others, clock = clock, sounds = kit.knowledge::spoken, patience = patience,
     )
 
     private fun VoiceDesk.said(l: Line) = runBlocking { val chunks = ArrayList<Chunk>(); say(l) { chunks += it; true } to chunks }
@@ -122,6 +123,26 @@ class VoiceDeskTest {
         booth.close()
     }
 
+    /**
+     * P0-04. Asked to speak slowly, Dorothy pauses between two ideas, for as long as her voice does it, and Grace where a comma is written: only
+     * they gained by it in the exam of tools/lab/voice_phrasing.py. At the pace of a conversation, and for everybody else, nothing changes.
+     */
+    @Test
+    fun nobodyPausesInAnotherWayBeforePeopleHaveListened() {
+        wish = emptyList()
+        assertTrue(People.cast.map { Voices.ability(it.id) }.all { it.breathes == 0f && it.rests == 0f })
+        val d = desk()
+        fun given(who: String, pace: Float, text: String = "My cousin is getting married on Saturday and I have nothing to wear."): Pair<Boolean, Float> {
+            World.pauses.clear()
+            d.said(line.copy(person = who, text = text, said = text, pace = pace))
+            return World.pauses.entries.single().let { (it.key.count { c -> c == ',' } == 1) to it.value }
+        }
+        for (who in listOf("dorothy", "olivia")) for (pace in listOf(0.72f, 0.85f, 1f)) assertEquals("$who at $pace", false to 0.2f, given(who, pace))
+        // Of her the player does the pace: one sound serves them all.
+        assertEquals(false to 0.2f, given("grace", 0.72f))
+        assertEquals("a comma that is written stays", true to 0.2f, given("grace", 0.72f, "When you get home, call me and tell me all about it."))
+    }
+
     @Test
     fun theSameLineIsMadeOnce() {
         wish = emptyList()
@@ -133,6 +154,23 @@ class VoiceDeskTest {
         d.changed()
         assertFalse("another choice, another sound", d.ready(line))
         assertNotNull(d.choose(line).ability)
+    }
+
+    /** The lips get the sounds of a line once, with its first piece: those that this very voice says, also when it helps out or when the line was kept (P0-07). */
+    @Test
+    fun theFirstPieceTellsTheLipsWhatIsSaid() {
+        val d = desk()
+        val melting = line.copy(text = "What do you want to do?", said = "Whatcha wanna do?")
+        fun told(chunks: List<Chunk>): String {
+            assertTrue("the others go on", chunks.drop(1).all { it.says == null })
+            return chunks.first().says!!.sounds.filterNotNull().joinToString(" ")
+        }
+        // Grace asks for the new voice, whose files are damaged. The one that helps out says every word.
+        val (said, chunks) = d.said(melting)
+        assertEquals(Engine.POCKET, said.spoke)
+        assertTrue(told(chunks), chunks.size > 1 && "D UW Y UW" in told(chunks))
+        assertTrue("Olivia melts them", "CH" in told(d.said(melting.copy(person = "olivia")).second))
+        assertTrue("kept, and told again", d.said(melting).let { (again, all) -> again.kept && told(all) == told(chunks) })
     }
 
     /** Pauses between sentences belong to the voices that read a list; their pace is inside the sound. */

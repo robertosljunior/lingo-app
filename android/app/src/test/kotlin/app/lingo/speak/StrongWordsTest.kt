@@ -45,6 +45,9 @@ import app.lingo.speak.ui.WordSheet
 import app.lingo.speak.ui.marked
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -204,7 +207,7 @@ class StrongWordsTest {
         for (p in People.cast) for (e in listOf(Voices.ability(p.id).engine, Engine.PHONON)) {
             val mine = Saying.names(p, e)!!
             val saying = Saying(kit.app, kit.knowledge, { setOf(e) })
-            for ((voice, what) in lines.filter { it[0] in mine }.shuffled(kotlin.random.Random(3)).take(8)) {
+            for ((voice, what) in lines.filter { it[0] in mine && !it[1].startsWith("=") }.shuffled(kotlin.random.Random(3)).take(8)) {
                 // "progress:verb" is a fault only where it is the verb: alone the word is taken for the noun, and that one is right.
                 val text = if (':' in what && !what.startsWith('"')) kit.knowledge.homographs.readings(what.substringBefore(':')).first { r -> r.roles.any { it.name.equals(what.substringAfter(':'), true) } }.example else what.trim('"')
                 assertNotEquals("$voice and $what", p.id, saying.example(p, text, true)?.id)
@@ -231,6 +234,32 @@ class StrongWordsTest {
         assertNotEquals("grace", who("Please record the call."))
         val nobody = Saying(kit.app, kit.knowledge, { setOf(Engine.QWEN) })
         assertNull("better read than heard wrongly", nobody.example(grace, "Please record the call.", false))
+    }
+
+    /** Whoever gives somebody another voice has to examine it, or the same voice when it sounds in another way: tools/lab/voice_check.py (P0-04). */
+    @Test
+    fun everyVoiceOfTheCastWasExaminedAsItSoundsToday() {
+        val blocks = kit.saying.blocks
+        val names = HashSet<String>()
+        for (p in People.cast) for (e in listOfNotNull(Voices.ability(p.id).engine, Engine.PHONON.takeIf { p.id in Timbre.CAST })) {
+            val (voice, lists) = Saying.names(p, e)!!.let { it.first() to it.drop(1) }
+            assertTrue("${p.name} speaks with $voice as ${Saying.sound(p, e)}, and nobody has examined that", blocks.examined(voice, Saying.sound(p, e)!!))
+            names += lists + voice
+        }
+        val pinned = Json.parseToJsonElement(kit.app.assets.open("models.json").bufferedReader().readText()).jsonObject.getValue("packs").jsonArray.flatMap { it.jsonObject.getValue("files").jsonArray }.associate { it.jsonObject.getValue("path").jsonPrimitive.content to it.jsonObject.getValue("sha256").jsonPrimitive.content }
+        for (w in listOf("british", "american")) assertTrue("the $w list is another one than the one that was compared", blocks.examined("words $w", pinned.getValue("voices/$w/lexicon.txt").take(12)))
+        assertEquals("nobody on the list whom nobody hears", emptySet<String>(), blocks.voices - names)
+    }
+
+    /** What was found in the old sound of a voice says nothing about the new one: it is no example of what can be said in two ways. */
+    @Test
+    fun aVoiceThatSoundsAnotherWayHasToBeExaminedAgain() {
+        val grace = People["grace"]
+        fun who(sound: String, text: String) = Saying(kit.app, kit.knowledge, { setOf(Voices.ability(it).engine) }, VoiceBlocks.parse("pocket 0 | = $sound | today\npocket 0 | hotel | in another place")).example(grace, text, false)?.id
+        assertEquals("grace", who(Voices.ability("grace").version, "Please record the call."))
+        assertNotEquals("grace", who("pocket-1-0", "Please record the call."))
+        assertNotEquals("a known fault counts", "grace", who(Voices.ability("grace").version, "The hotel is open."))
+        assertEquals("grace", who("pocket-1-0", "The book is here."))
     }
 
     /** "Used", "live" and "close" sound in two ways with one syllable: by themselves they are no example, and the sheet shows the sounds they have there. */
