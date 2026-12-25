@@ -187,6 +187,26 @@ class PackTest {
         assertEquals(listOf("/a.bin", "/b.bin", "/ears.bin"), asked.map { it.first }.sorted())
     }
 
+    /** Another pack is asked for while the first is coming: it waits, is seen to wait, and pushes nothing aside. */
+    @Test
+    fun aSecondWishWaitsForTheFirst() = runBlocking {
+        slow = 30
+        val s = store()
+        val first = launch(Dispatchers.Default) { s.download(listOf("trial"), allowMobileData = false) }
+        while (s.file("trial/a.bin.part").length() < 100_000) delay(10)
+        val second = launch(Dispatchers.Default) { s.download(listOf("ears"), allowMobileData = false) }
+        while (s.state.value["ears"] !is PackState.Downloading) delay(10)
+        assertTrue("the first goes on", s.state.value["trial"] is PackState.Downloading)
+        second.cancelAndJoin()
+        assertEquals("whoever stops waiting is not shown for ever", PackState.Missing, s.state.value["ears"])
+        val third = launch(Dispatchers.Default) { s.download(listOf("ears"), allowMobileData = false) }
+        first.join()
+        third.join()
+        whole(s)
+        assertTrue(s.essentialsReady)
+        assertTrue("nothing was begun twice: $asked", asked.all { it.second == null } && asked.size == 3)
+    }
+
     /** It goes when somebody says so, takes nothing else along, and does not come back by itself. */
     @Test
     fun itGoesAndStaysAway() = runBlocking {

@@ -24,28 +24,30 @@ import kotlinx.coroutines.launch
 /** Keeps the one-time download alive while the phone is used for something else. */
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var work: Job? = null
+
+    /** What was asked for since nothing was left to do. A second wish waits for the first one, and never pushes it aside. */
+    private val asked = LinkedHashSet<String>()
+    private val works = ArrayList<Job>()
 
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         val store = (application as LingoApp).kit.store
         if (i?.action == STOP) {
-            work?.cancel()
-            stopSelf()
+            over()
             return START_NOT_STICKY
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Preparando o Lingo", NotificationManager.IMPORTANCE_LOW))
         ServiceCompat.startForeground(this, 1, notification("Preparando…", 0, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         val ids = i?.getStringArrayExtra(PACKS)?.toList().orEmpty()
         val mobile = i?.getBooleanExtra(MOBILE, false) == true
-        work?.cancel()
-        work = scope.launch {
+        asked += ids
+        works += scope.launch {
             val show = launch {
                 var last = -1
                 store.state.collect { states ->
-                    val total = ids.sumOf { store.catalog[it].bytes }
-                    val done = ids.sumOf { id ->
+                    val total = asked.sumOf { store.catalog[it].bytes }
+                    val done = asked.sumOf { id ->
                         when (val s = states[id]) {
                             is PackState.Downloading -> s.done
                             is PackState.Checking -> s.total
@@ -63,17 +65,22 @@ class DownloadService : Service() {
             }
             store.download(ids, mobile)
             show.cancel()
-            ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            works -= coroutineContext[Job]!!
+            if (works.isEmpty()) over()
         }
         return START_NOT_STICKY
     }
 
-    /** Android 15 limits this kind of work per day; the download resumes where it stopped. */
-    override fun onTimeout(startId: Int, type: Int) {
-        work?.cancel()
+    private fun over() {
+        works.toList().forEach { it.cancel() }
+        works.clear()
+        asked.clear()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
+    /** Android 15 limits this kind of work per day; the download resumes where it stopped. */
+    override fun onTimeout(startId: Int, type: Int) = over()
 
     private fun notification(text: String, percent: Int, waiting: Boolean): Notification = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat).setContentTitle("Preparando o Lingo").setContentText(text).setProgress(100, percent, waiting).setOngoing(true).setOnlyAlertOnce(true)
