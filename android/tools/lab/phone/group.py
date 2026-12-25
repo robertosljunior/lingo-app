@@ -27,6 +27,8 @@ AGAIN = ["Yes, that is still right for me.", *YES[1:]]
 CHOICES = ("Conversam entre si", "Sons de quem escuta", "Entrar antes da hora", "Voz com emoção", "Continuar de onde pararam")
 CAST = ("Olivia", "Tom", "Grace", "Marcus", "Priya", "Sofia", "Mei", "Aoife", "Isla", "Dorothy", "Arjun", "Leila", "Elena", "Lindiwe", "Amina")
 TURNS = 4
+# Of the report, and not of the call: the goals stand on both.
+REPORT = ("Que conversa", "Ritmo e melodia", "O que você disse")
 
 
 def begin(apk, catalog):
@@ -131,11 +133,11 @@ def call(watch, name, who, tts, said, at=None):
     time.sleep(25)
     D.shot(f"{name}-end")
     # Whoever has answered everything is said goodbye to, and then there is nothing left to end.
-    if D.find("Objetivos", "Que conversa", "Ritmo e melodia") is None:
+    if D.find(*REPORT) is None:
         D.tap("Desligar", wait=60)
     watch.stage = name + ", report"
     end = time.time() + 600
-    while time.time() < end and D.find("Objetivos", "Que conversa", "Ritmo e melodia") is None:
+    while time.time() < end and D.find(*REPORT) is None:
         time.sleep(4)
     while time.time() < end and D.find("falas avaliadas", "fala avaliada") is not None:
         time.sleep(3)
