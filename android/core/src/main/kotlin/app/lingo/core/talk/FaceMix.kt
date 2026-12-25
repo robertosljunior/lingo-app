@@ -79,9 +79,11 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
         val m = p.mouth
         val free = 1 - m.press
         // The widest state of a rig is a yawn; people talk with much smaller movements, and smaller ones yet with the lips drawn apart.
-        val o = min((m.open * free * 0.72f * limits.open).coerceIn(0f, 1f) * 4, 2.88f - (m.shape * free * limits.wide).coerceIn(0f, 1f))
+        var o = min((m.open * free * 0.72f * limits.open).coerceIn(0f, 1f) * 4, 2.88f - (2.88f - LAUGH) * eased(m.shape * free * limits.wide * 2))
         // Closed lips are closed: nobody shows the teeth of an "ee" without opening the mouth. And one that is wide open is not round.
         val s = 1 + (m.shape * free * if (m.shape < 0) limits.round * (1 - eased((o - 1.7f) / 0.5f)) else limits.wide).coerceIn(-1f, 1f) * min(1f, o / 0.5f)
+        if (abs(s - column) >= STAYS) column = s.roundToInt()
+        if (column == 2) o = min(o, LAUGH)
         val i = min(3, o.toInt())
         val j = min(1, s.toInt())
         val (u, v) = o - i to s - j
@@ -92,7 +94,6 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
         // Lips that meet hide what is between them: all pictures of a mouth together are never more than one, or it would shine.
         val shut = eased((m.press - 0.35f) / 0.4f)
         add("press", m.press, shut)
-        if (abs(s - column) >= STAYS) column = s.roundToInt()
         while (row < 4 && o > NEXT[row - 1][column] + STAYS_OPEN) row++
         while (row > 1 && o < NEXT[row - 2][column] - STAYS_OPEN) row--
         // Lips that part show it at once: the closed ones of the portrait, pulled apart, would look swollen.
@@ -143,6 +144,9 @@ class FaceMix(states: List<String>, private val limits: Limits = Limits(), priva
          * looking at both pictures of all twenty people at every opening (P0-06).
          */
         private val NEXT = arrayOf(floatArrayOf(1.45f, 1.2f, 1.55f), floatArrayOf(2.5f, 2.5f, 2.6f), floatArrayOf(3.5f, 3.5f, 3.5f))
+
+        /** A broad mouth opens as far as its second picture and no farther: pulled any wider, the upper teeth in it would grow. */
+        private const val LAUGH = 2f
 
         /** So far beyond that, and so far from its own shape, a picture still does. */
         private const val STAYS_OPEN = 0.12f

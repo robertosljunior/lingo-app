@@ -44,7 +44,7 @@ def between(t):
 
 # How far a face may go where a movement does not hold on it, as Limits in FaceMix.kt; 1 is as far as anybody's.
 LIMITS = {"turn": 1., "open": 1., "round": 1., "wide": 1., "smile": 1., "gaze": 1., "half": True, "still": False}
-STAYS, STAYS_OPEN, NEXT = .68, .12, ((1.45, 1.2, 1.55), (2.5, 2.5, 2.6), (3.5, 3.5, 3.5))
+LAUGH, STAYS, STAYS_OPEN, NEXT = 2., .68, .12, ((1.45, 1.2, 1.55), (2.5, 2.5, 2.6), (3.5, 3.5, 3.5))
 
 HEAD = {"yaw": ("yaw_minus", "yaw_plus", .62), "pitch": ("pitch_minus", "pitch_plus", .85), "roll": ("roll_minus", "roll_plus", .7)}
 
@@ -103,8 +103,12 @@ class Rig:
             turn(plus if q > 0 else minus, abs(q))
         press, shape = p.get("press", 0.0), p.get("shape", 0.0)
         free = 1 - press
-        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - min(max(shape * free * li["wide"], 0), 1))
+        o = min(min(max(p.get("open", 0.0) * free * .72 * li["open"], 0), 1) * 4, 2.88 - (2.88 - LAUGH) * eased(shape * free * li["wide"] * 2))
         s = 1 + min(max(shape * free * (li["round"] * (1 - eased((o - 1.7) / .5)) if shape < 0 else li["wide"]), -1), 1) * min(1, o / .5)
+        if abs(s - self.column) >= STAYS:
+            self.column = int(s + .5)
+        if self.column == 2:
+            o = min(o, LAUGH)
         i, j = min(3, int(o)), min(1, int(s))
         u, w = o - i, s - j
         for x, y, q in ((i, j, (1 - u) * (1 - w)), (i, j + 1, (1 - u) * w), (i + 1, j, u * (1 - w)), (i + 1, j + 1, u * w)):
@@ -112,8 +116,6 @@ class Rig:
                 add(f"mouth_{x}_{y}", q, 0)
         shut = eased((press - .35) / .4)
         add("press", press, shut)
-        if abs(s - self.column) >= STAYS:
-            self.column = int(s + .5)
         while self.row < 4 and o > NEXT[self.row - 1][self.column] + STAYS_OPEN:
             self.row += 1
         while self.row > 1 and o < NEXT[self.row - 2][self.column] - STAYS_OPEN:
