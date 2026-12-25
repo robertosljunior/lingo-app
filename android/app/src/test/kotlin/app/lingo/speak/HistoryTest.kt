@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
@@ -422,7 +423,9 @@ class HistoryTest {
     @Test
     fun aWishFindsAScene() {
         ui.show { TalkScreen(ana, rememberNavController()) }
-        wait("Crie a sua cena")
+        // Which groups are offered above it is left to chance, and so is how much room they take: it may stand below the screen.
+        wait("Em grupo")
+        ui.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("Crie a sua cena"))
         ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performScrollTo()
         ui.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("reunião sobre uma entrega atrasada")
         ui.waitUntil(20_000) { seen("O projeto atrasado") || seen("O relatório parou no tempo") }

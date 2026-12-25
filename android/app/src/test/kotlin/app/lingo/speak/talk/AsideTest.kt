@@ -34,7 +34,10 @@ class AsideTest {
     private val mm = Murmur(1, tom, "tom-mm", 320)
     @Volatile private var cut = false
 
-    private class Moment(val heard: Int, val tom: Float, val speaking: Set<String>, val line: Int, /** Where Mei looks: to the right when positive, and that is where Tom sits. */ val gaze: Float)
+    private class Moment(val heard: Int, val tom: Float, val speaking: Set<String>, val line: Int, /** Where Mei looks: to the right when positive, and that is where Tom sits. */ val gaze: Float, /** Up when positive. */ val up: Float) {
+        /** Right at Tom. Eyes that wander by themselves go anywhere, and hardly ever just there. */
+        val atTom: Boolean get() = gaze > 0.64f && kotlin.math.abs(up) < 0.05f
+    }
 
     /** A second of voice for each piece of the line, and a pause of [rest] milliseconds between two of them; given away as it is made. */
     private fun stage(rest: Int, soundAfterMs: Long = 0) = Stage(listOf(mei, tom), { cue, _, _, part ->
@@ -54,9 +57,14 @@ class AsideTest {
         runBlocking(Dispatchers.Default) {
             withTimeout(20_000) {
                 val watch = launch {
+                    var last = System.nanoTime()
                     while (true) {
                         val p = stage.progress("mei")
-                        Moment(p?.heard ?: -1, toms.left(), stage.speaking.value, p?.line ?: -1, stage.seats[0].actor.step(0.01f, Mouth.CLOSED).gazeX).let { seen += it; each(it) }
+                        // As much time as has really passed, however busy this machine is.
+                        val now = System.nanoTime()
+                        val eyes = stage.seats[0].actor.step(((now - last) / 1e9f).coerceIn(0.001f, 0.05f), Mouth.CLOSED)
+                        last = now
+                        Moment(p?.heard ?: -1, toms.left(), stage.speaking.value, p?.line ?: -1, eyes.gazeX, eyes.gazeY).let { seen += it; each(it) }
                         delay(10)
                     }
                 }
@@ -165,14 +173,10 @@ class AsideTest {
         assertTrue("Tom begins before Mei has finished", b.audible < a.over)
         assertTrue("and Mei goes on", c.audible > a.audible)
         // Whoever asks somebody to wait looks at them, and so does whoever gives them the floor. Nobody stares.
-        fun most(line: Int) = seen.filter { it.line == line }.maxOf { it.gaze }
-        assertTrue("one second, Tom: ${most(2)}", most(2) > 0.4f)
-        assertTrue("your turn: ${most(4)}", most(4) > 0.4f)
-        assertTrue("not all the time", seen.count { it.gaze > 0.4f } < seen.size * 0.7)
-        // In a call that nobody has changed, they look where they have always looked. Eyes wander by themselves as well, so it is the time that counts.
-        fun aside(all: List<Moment>) = all.filter { it.line == 2 || it.line == 4 }.let { l -> l.count { it.gaze > 0.4f }.toFloat() / l.size }
-        val plain = play(stage(rest = 200), *said).first
-        assertTrue("to somebody ${aside(seen)} of the time, and before ${aside(plain)}", aside(seen) > aside(plain) + 0.3f)
+        for (line in listOf(2, 4)) assertTrue("${lines[line]} ${seen.filter { it.line == line }.maxOf { it.gaze }}", seen.any { it.line == line && it.atTom })
+        assertTrue("not all the time", seen.count { it.atTom } < seen.size * 0.7)
+        // In a call that nobody has changed, they look where they have always looked. By chance that may be at Tom, but not three times.
+        assertTrue("without being asked to", (1..3).any { play(stage(rest = 200), *said).first.none { (it.line == 2 || it.line == 4) && it.atTom } })
     }
 
     /** Whoever gives way gets quieter from the first word to the last, however the voice cuts its sound into pieces. */
