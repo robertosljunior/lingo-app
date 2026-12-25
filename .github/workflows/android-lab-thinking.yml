@@ -85,7 +85,7 @@ jobs:
         with: { name: bench, path: bench }
       - env: { N: "${{ matrix.n }}" }
         run: |
-          pip install -q pyarrow soundfile numpy
+          pip install -q pyarrow soundfile scipy numpy
           curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
           curl -fsSL --retry 5 --retry-delay 20 -o notes https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip || curl -fsSL --retry 5 -o notes https://openslr.trmal.net/resources/16/ami_manual_1.6.1.tar.gz
           mkdir shards && k=0

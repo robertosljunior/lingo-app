@@ -113,6 +113,7 @@ def places(w):
 def cut(path, out, shards):
     import pyarrow.parquet as pq
     import soundfile as sf
+    from scipy.signal import resample_poly
     said, tongue = meetings(path)
     os.makedirs(out, exist_ok=True)
     count = collections.Counter()
@@ -132,8 +133,9 @@ def cut(path, out, shards):
             for kind, all_ in found.items():
                 for k in sorted(rng.permutation(len(all_))[:MANY[kind]]):
                     row, begin, before, after, uh = all_[k]
-                    x, rate = sf.read(io.BytesIO(row["audio"]["bytes"]), dtype="float32")
-                    assert rate == RATE and x.ndim == 1
+                    x, rate = sf.read(io.BytesIO(row["audio"]["bytes"]), dtype="float32", always_2d=True)
+                    count[f"{rate} Hz, {x.shape[1]} channels"] += 1
+                    x = x.mean(1) if rate == RATE else resample_poly(x.mean(1), RATE, rate).astype(np.float32)
                     piece = x[max(0, int((before[0].start - begin - .12) * RATE)):int((after[-1].end - begin + .15) * RATE)]
                     if len(piece) < RATE // 2 or np.abs(piece).max() < .01:
                         continue
