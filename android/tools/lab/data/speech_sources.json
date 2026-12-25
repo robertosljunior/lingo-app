@@ -1,0 +1,50 @@
+{
+ "speechocean762": {
+  "what": "5,000 sentences read aloud by 250 learners, half of them children. Five teachers marked every sound, word and sentence",
+  "from": "https://www.openslr.org/101", "file": "speechocean762.tar.gz", "sha256": "876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "recorded and published by its authors to teach and test pronunciation scoring; people have only a number, an age and a sex there",
+  "speech": "English of Mandarin speakers, read", "noise": "phones held 20 cm away in quiet rooms",
+  "parts": {"train": "dev", "test": "exam"}
+ },
+ "librispeech": {
+  "what": "books read aloud by volunteers of LibriVox, cut into sentences",
+  "from": "https://www.openslr.org/12", "file": "dev-clean.tar.gz, test-clean.tar.gz", "md5": {"dev-clean": "42e2234ba48799c1f50f24a7926300a1", "test-clean": "32fa31d27d2e1cad72775fee3f4849a9"},
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "the readers gave their recordings to the public domain at LibriVox",
+  "speech": "English of natives, mostly from the United States, read", "noise": "home studios; echo and noise added here to a third of them",
+  "parts": {"dev-clean": "dev", "test-clean": "exam"}
+ },
+ "piper-vctk": {
+  "what": "sentences of the app said by the ready-made voices of Piper en_GB vctk, once right and once with one sound changed the way Portuguese does it",
+  "from": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models", "file": "vits-piper-en_GB-vctk-medium.tar.bz2",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "no person speaks. The voices were made from the CSTR VCTK Corpus, which the University of Edinburgh recorded for making voices",
+  "speech": "synthetic, accents of the United Kingdom and others", "noise": "none; echo and noise added here to half of them",
+  "parts": {"fit": "dev", "check": "exam"}
+ },
+ "piper-libritts": {
+  "what": "the same with the voices of Piper en_US libritts_r",
+  "from": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models", "file": "vits-piper-en_US-libritts_r-medium.tar.bz2",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "no person speaks. The voices were made from LibriTTS-R, readers of LibriVox: whoever is in LibriSpeech with the same number is the same person",
+  "speech": "synthetic, English of the United States", "noise": "none; echo and noise added here to half of them",
+  "parts": {"fit": "dev", "check": "exam"}
+ },
+ "speech-accent-archive": {
+  "what": "one paragraph read by 33 Brazilians and 40 natives, with every sound written down by phoneticians",
+  "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py",
+  "licence": "CC BY-NC-SA 4.0", "may teach": false,
+  "consent": "collected by George Mason University for the study of accents; the licence allows no commercial use",
+  "speech": "English of Brazilians and of natives, read", "noise": "as recorded, very different from one to another",
+  "parts": {"all": "exam"}
+ },
+ "edacc": {
+  "what": "conversations in English with people of many accents",
+  "from": "https://groups.inf.ed.ac.uk/edacc/", "file": "not used by the experiments of P1",
+  "licence": "CC BY-SA 4.0", "may teach": false,
+  "consent": "collected by the University of Edinburgh for testing recognisers",
+  "speech": "English of many countries, talking", "noise": "calls over the internet",
+  "parts": {"all": "exam"}
+ }
+}
