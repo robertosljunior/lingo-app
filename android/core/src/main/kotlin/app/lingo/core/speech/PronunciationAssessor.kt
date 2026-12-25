@@ -89,7 +89,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
         }
         val phoneScores = rows.mapIndexed { i, x -> min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0) }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
-        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { beside(i, it, spans, post) } }
+        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, spans, post) } }
         // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
         val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
         val judged = seq.indices.filter { counted[it] }
@@ -121,15 +121,16 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
             fluency = percent(calibration.spread.fluency.at(h.fluency.run(flowing)), s),
             rhythmAndMelody = percent(calibration.spread.melody.at(h.prosody.run(flowing)), s),
         )
+        val meant = units.count { !Hesitation.isOne(it.word) }
         val result = SpeechAssessment.Assessed(
             text = text,
             strictness = strictness,
             words = words,
             scores = marks(strictness),
             // Whoever thinks for two seconds between two words is not somebody who talks slowly.
-            fluency = fluency(timing, without(stops.filterValues { it != Breaths.Stop.PIECES }.keys).first, units.count { !Hesitation.isOne(it.word) }, strictness),
+            fluency = fluency(timing, without(stops.filterValues { it != Breaths.Stop.PIECES }.keys).first, meant, strictness),
             intonation = Intonation.describe(pitch, strictness),
-            coverage = units.count { it.known } / units.size.toDouble(),
+            coverage = units.count { it.known } / meant.toDouble(),
             modelVersion = version,
             normal = if (strictness == Strictness.ADVANCED) marks(Strictness.NORMAL) else null,
         )
@@ -273,7 +274,7 @@ class PronunciationAssessor(private val lexicon: Lexicon, private val calibratio
      * Whether the vowel that was added stands right at sound [i], as in "eschool" and "bigui". Between the words of somebody who thinks there may be
      * one as well: the "uh" that comes a moment later, or that a consonant runs into before a pause, "kept-uh … the". That is no support vowel.
      */
-    private fun beside(i: Int, where: SoundResult.ExtraVowel, spans: List<FrameSpan>, post: PhonePosteriors): Boolean {
+    private fun attached(i: Int, where: SoundResult.ExtraVowel, spans: List<FrameSpan>, post: PhonePosteriors): Boolean {
         val s = spans[i].takeIf { !it.isEmpty } ?: return true
         val after = where == SoundResult.ExtraVowel.AFTER
         val other = if (after) spans.drop(i + 1).firstOrNull { !it.isEmpty } else spans.take(i).lastOrNull { !it.isEmpty }
