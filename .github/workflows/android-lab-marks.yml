@@ -1,0 +1,97 @@
+# The same recordings judged by the app before and after a change of its rules: do the marks still follow the teachers, and whom did it change?
+# Only people who may teach (tools/lab/data/speech_sources.json): the exam is android-lab-judge.yml. See tools/lab/marks.py.
+name: Android lab · marks
+
+on:
+  push:
+    branches: ["pos05/p1-pronunciation"]
+    paths: [".github/workflows/android-lab-marks.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-marks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+  # The app before the pauses, the hesitations and the reductions got tracks of their own (P1-05).
+  BEFORE: 8dfcef6
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle both
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          (cd android && ./gradlew :core:bench --console=plain)
+          mv android/core/build/bench both/after
+          git worktree add ../before "$BEFORE"
+          (cd ../before/android && ./gradlew :core:bench --console=plain)
+          mv ../before/android/core/build/bench both/before
+      - uses: actions/upload-artifact@v4
+        with: { name: both, path: both, retention-days: 2 }
+
+  judge:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix: { part: [teachers-0, teachers-1, teachers-2, teachers-3, natives-0, natives-1] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: both, path: both }
+      - uses: actions/cache/restore@v4
+        with: { path: speech, key: inner-speech-1, fail-on-cache-miss: true }
+      - env: { PART: "${{ matrix.part }}" }
+        run: |
+          pip install -q soundfile scipy numpy
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          kind=${PART%-*}; n=${PART##*-}
+          mkdir -p "heard/$PART/before"
+          if [ $kind = teachers ]; then
+            tar -xf speech/teachers.tar
+            python $LAB/habits.py learners speechocean762 "heard/$PART/after" $n 4 train
+          else
+            mkdir libri && tar -xf speech/natives.tar -C libri
+            python $LAB/habits.py natives libri $A/lexicon.bin "heard/$PART/after" 1600 $n 2
+          fi
+          for v in before after; do
+            java -Xmx10g -Dlingo.assets=$A -cp "both/$v/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/$PART/after/list.jsonl" "heard/$PART/$v/heard.jsonl"
+          done
+          rm heard/$PART/after/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "marks-${{ matrix.part }}", path: heard, retention-days: 7 }
+
+  compare:
+    needs: judge
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "marks-*", path: heard, merge-multiple: true }
+      - run: |
+          pip install -q numpy
+          python $LAB/marks.py marks.json heard/* | tee marks.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: marks, path: "marks.*" }
