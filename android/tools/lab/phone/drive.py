@@ -470,17 +470,16 @@ def new_voices():
     tap("Hoje")
     if not tap("Perfil e opções", "Opções", wait=15):
         return {"the new voices are on": False}
-    for _ in range(16):
-        if find("Usar as vozes novas") is not None:
-            break
-        scroll()
-    scroll()
+    seek("Usar as vozes novas")
+    look("A de hoje")
     compared = tap("A de hoje", wait=10)
     time.sleep(12)
     shot("voices-today")
+    look("A nova")
     compared = tap("A nova", wait=10) and compared
     time.sleep(12)
     shot("voices-new")
+    look("Usar as vozes novas")
     on = tap("Usar as vozes novas", wait=10)
     time.sleep(3)
     shot("voices-on")
