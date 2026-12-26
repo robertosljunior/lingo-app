@@ -22,9 +22,28 @@ class AnotherWordTest {
         return another.of(word(w) { i, s -> if (i != at) s else if (to == null) s.copy(verdict = SoundVerdict.MISSING) else s.copy(verdict = SoundVerdict.WRONG, heardAs = to) }, at)
     }
 
-    private fun more(w: String, where: SoundResult.ExtraVowel): String? {
+    private fun more(w: String, where: SoundResult.ExtraVowel, vowel: Phone? = null): String? {
         val at = if (where == SoundResult.ExtraVowel.BEFORE) 0 else TestData.lexicon.find(w)!!.pronunciations.first().sounds.lastIndex
-        return another.of(word(w) { i, s -> if (i == at) s.copy(extraVowel = where) else s }, at)
+        return another.of(word(w) { i, s -> if (i == at) s.copy(extraVowel = where, vowel = vowel) else s }, at)
+    }
+
+    /** The judge has one name for the vowels of "far" and "for", and whoever listens has two: "farm" without its M is not "for". */
+    @Test
+    fun whatWasNotTouchedStaysWhatItWas() {
+        assertEquals("far", said("farm", Phone.M, null))
+        assertEquals("core", said("corn", Phone.N, null))
+        assertEquals("store", said("storm", Phone.M, null))
+        for ((w, never) in listOf("dark" to "door", "court" to "car", "heart" to "for")) assertTrue("$w > ${said(w, TestData.lexicon.find(w)!!.pronunciations.first().sounds.last().phone, null)}", said(w, TestData.lexicon.find(w)!!.pronunciations.first().sounds.last().phone, null) != never)
+    }
+
+    /** "Part-ee" is "party", and "part-uh" is nothing. */
+    @Test
+    fun whichVowelWasAddedMatters() {
+        assertEquals("party", more("part", SoundResult.ExtraVowel.AFTER, Phone.IY))
+        assertEquals("party", more("part", SoundResult.ExtraVowel.AFTER))
+        assertNull(more("part", SoundResult.ExtraVowel.AFTER, Phone.AH))
+        assertTrue(more("real", SoundResult.ExtraVowel.AFTER, Phone.AH) != "really")
+        assertNull("another vowel of a port", more("port", SoundResult.ExtraVowel.AFTER, Phone.IY).takeIf { it == "party" })
     }
 
     @Test

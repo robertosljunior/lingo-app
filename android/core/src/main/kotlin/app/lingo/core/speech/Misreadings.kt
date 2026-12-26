@@ -25,7 +25,7 @@ data class ReadAsWritten(val trap: String, val sound: Phone, val certain: Boolea
     /** In Portuguese, about the word as it stands in the sentence. */
     fun message(written: String): String = if (certain) "“$written” saiu como se escreve." else "“$written” pode ter saído como se escreve."
 
-    fun tip(written: String): String = SpellingTraps[trap].tip(written)
+    fun tip(written: String): String? = SpellingTraps[trap]?.tip(written)
 }
 
 /**
@@ -62,6 +62,7 @@ class Misreadings(table: Sequence<String>, limits: String) {
     fun judged(m: Misread, right: List<Phone>, gain: Double, ear: FloatArray): ReadAsWritten? {
         val l = limits[m.trap to m.sound] ?: return null
         val v = gain + l.weight * ln((exp(ear[m.sound.ordinal].toDouble()) + l.floor) / (exp(m.instead(right).maxOf { ear[it.ordinal] }.toDouble()) + l.floor))
-        return if (v > l.limit) ReadAsWritten(m.trap, m.sound, v > l.sure) else null
+        // Where neither the right sound nor the expected one was said, the balance between them says nothing: then it is not sure, however high.
+        return if (v > l.limit) ReadAsWritten(m.trap, m.sound, v > l.sure && Phone.entries.all { ear[it.ordinal] <= ear[m.sound.ordinal] }) else null
     }
 }

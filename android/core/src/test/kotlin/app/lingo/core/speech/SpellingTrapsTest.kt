@@ -65,7 +65,7 @@ class SpellingTrapsTest {
         val said = TestData.bank.sentences.flatMapTo(HashSet()) { s -> SentenceBank.WORD.findAll(s.english.lowercase()).map { it.value } }
         assertEquals(emptyMap<String, List<String>>(), SpellingTraps.all.associate { t -> t.id to t.words.filter { it !in said } }.filterValues { it.isNotEmpty() })
         assertEquals("O L de “walk” não se fala.", SpellingTraps.of("Walk")!!.tip("walk"))
-        assertEquals("“knife” começa no N: o K não se fala.", SpellingTraps.of("knife")!!.tip("knife"))
+        assertEquals("“knife” começa no N: o K do começo não se fala.", SpellingTraps.of("knife")!!.tip("knife"))
         assertNull(SpellingTraps.of("table"))
         assertTrue(SpellingTraps.all.all { it.rule.endsWith(".") && it.tip("x").endsWith(".") })
     }

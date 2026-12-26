@@ -223,6 +223,8 @@ class LearningTest {
         assertEquals(listOf("mel.stress"), lessons(LearnerModel()).map { it.skill.id })
         assertEquals("waiting", lessons(LearnerModel()).single().moduleId)
         assertTrue(lessons(m).size <= 3 && lessons(m).count { it.skill === strong } <= 1)
+        val one = LearnerModel().also { x -> repeat(4) { x.add(Evidence("snd.th", 0.0, 0.9, Setting.CONVERSATION, t0)) } }
+        assertEquals("ten minutes hold a call and one lesson, not two", listOf("snd.th"), DayPlanner.plan(10, call, one.needs(t0), emptyMap(), 0, firstTime = false, unheard = strong).filterIsInstance<PlanItem.Lesson>().map { it.skill.id })
         assertEquals("the first call comes before any lesson", 1, DayPlanner.plan(10, call, emptyList(), emptyMap(), 0, firstTime = true, unheard = strong).size)
     }
 }

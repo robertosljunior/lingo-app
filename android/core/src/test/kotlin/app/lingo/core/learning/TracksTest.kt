@@ -348,6 +348,28 @@ class TracksTest {
         for (w in listOf("going", "nothing", "being", "morning")) assertTrue(w, Meeting.ing(w, TestData.lexicon.find(w)!!.pronunciations.first().sounds))
     }
 
+    /** "I'd like" is good, and "I ud like" is a "would" without its W, which a whole lesson is about. */
+    @Test
+    fun theShortFormsHideNoSlip() {
+        val missed = listOf(
+            "I would like some water." to "AY | UW D | L AY K | S AH M | W AA T ER", "I would like some water." to "AY | UH D | L AY K | S AH M | W AA T ER", "It will rain today." to "IH T | IY UW | R EY N | T AH D EY", "I will go home now." to "AY | UW L | G OW | HH OW M | N AW",
+        ).filter { (t, s) -> blamed(t, s).isEmpty() }.map { "${it.first} as ${it.second}" } +
+            // The first ear knows how "I'm" is written; it is the second one that hears the N.
+            listOf("I'm a teacher." to "AY N | AH | T IY CH ER", "I'm Ana." to "AY N | AE N AH", "I'm pretty sure." to "AY N | P R IH T IY | SH UH R").filter { (t, s) -> blamed(t, s, first = Spoken.plainly(t)).isEmpty() }.map { it.first }
+        assertTrue("nothing was said about: $missed", missed.isEmpty())
+        val wrong = listOf("I would like some water." to "AY | W UH D | L AY K | S AH M | W AA T ER", "I'm going home now." to "AY N | G OW IH NG | HH OW M | N AW", "It would be nice." to "IH T | AH D | B IY | N AY S").map { (t, s) -> blamed(t, s) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("; "), wrong.isEmpty())
+    }
+
+    /** One vowel too many is one mistake: "at eschool" is said to nobody as "at-uh" and "eschool". And two of the same are one sound only while nobody stops between them. */
+    @Test
+    fun oneThingIsToldOnce() {
+        val a = judged("We are at school now.", Spoken("W IY | AA R | AE T | IH S K UW L | N AW"))
+        assertEquals(listOf("school"), a.words.filter { w -> w.sounds.any { it.extraVowel != null } }.map { it.word })
+        fun some(pause: String) = blamed("We need some more.", "W IY | N IY D | S AH M | $pause M AO R", first = Spoken("W IY | N IY D | S AH M | $pause M AO R"))
+        assertEquals("", some(""))
+    }
+
     /** "I kept a REcord" and "please reCORD it", "where do you live" and "live music": whatever it means there, it may be said like that. */
     @Test
     fun aWordWithTwoReadingsMayBeSaidAsItIsMeant() {

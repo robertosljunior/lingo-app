@@ -129,6 +129,39 @@ class OneHintTest {
         assertEquals("and in the lesson about letters nothing does", h.say, told(read(slipped(s, Triple("three", Phone.T, 60)), true), "snd.letters")!!.say)
     }
 
+    /** Of "eschool" every sound is good, and that is what there is to tell. It comes before an accent and after another word, like everything that hurts. */
+    @Test
+    fun aVowelTooManyIsTold() {
+        val s = "I think I go to school now."
+        fun more(a: SpeechAssessment.Assessed) = a.copy(words = a.words.map { w -> if (w.word != "school") w else w.copy(score = 70, sounds = w.sounds.mapIndexed { i, x -> if (i == 0) x.copy(extraVowel = SoundResult.ExtraVowel.BEFORE, vowel = Phone.EH) else x }) })
+        val h = OneHint.of(s, more(slipped(s, Triple("think", Phone.T, 30))), emptyList(), null, another = another::of)!!
+        assertEquals("Entrou um “i” antes de “school”. Comece direto no /s/.", h.say)
+        assertEquals("snd.extra_vowel", h.sound!!.skill.id)
+        assertEquals("the lesson about it says so too", h.say, OneHint.of(s, more(assessed(s)), emptyList(), null, about = "snd.extra_vowel", another = another::of)!!.say)
+    }
+
+    /** "Work" for "worked" is no other word: it is the same one without what says when. */
+    @Test
+    fun theEndingThatIsGoneIsNoOtherWord() {
+        fun hint(s: String, w: String, last: Phone): String {
+            val a = assessed(s, setOf(w)).let { a -> a.copy(words = a.words.map { x -> if (x.word != w) x else x.copy(sounds = x.sounds.mapIndexed { i, y -> if (i < x.sounds.lastIndex) y.copy(score = 95, verdict = SoundVerdict.GOOD, certain = false) else y.copy(score = 10, verdict = SoundVerdict.MISSING, certain = true) }) }) }
+            check(a.words.first { it.word == w }.sounds.last().phone == last)
+            return OneHint.of(s, a, emptyList(), null, another = another::of)!!.say
+        }
+        assertEquals("“worked” soou como “work”: faltou o final.", hint("We worked at home.", "worked", Phone.T))
+        assertEquals("“cats” soou como “cat”: faltou o final.", hint("Your cats are here.", "cats", Phone.S))
+        assertEquals("“find” soou como “fine”, que é outra palavra.", hint("You can find it here.", "find", Phone.D))
+    }
+
+    /** The letters are blamed only while nobody has heard that they were read well; and "100" has none that could mislead. */
+    @Test
+    fun theLettersAreNotBlamedForNothing() {
+        fun hint(change: (WordResult) -> WordResult) = OneHint.of("The station is here.", assessed("The station is here.", setOf("station"), sure = false).let { a -> a.copy(words = a.words.map { if (it.word == "station") change(it) else it }) }, emptyList(), null)!!.todo!!
+        assertTrue(hint { it }, hint { it }.startsWith("Pode ser a escrita."))
+        assertEquals("Ouça este pedaço e diga de novo, com calma.", hint { it.copy(readWell = true) })
+        assertTrue("the word, and not its number", "“hundred”" in hint { it.copy(written = "100", word = "hundred") })
+    }
+
     /** It is remembered like any other difficulty, for better and for worse; what the app cannot hear leaves no trace. */
     @Test
     fun whatTheLettersDidIsRemembered() {

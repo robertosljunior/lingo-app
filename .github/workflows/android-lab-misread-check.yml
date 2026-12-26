@@ -1,5 +1,6 @@
 # The limits for words that were read letter by letter, asked once of whoever had no say in them: voices and sentences with odd numbers, the 28 readers of VCTK
 # who are kept for exams, and LibriSpeech test-clean. What stays and what goes is decided by rule 5 of tools/lab/misread.py.
+# The one check was 51861638945. This is the same after a review that made the app sure less often.
 name: Android lab · read letter by letter, once
 
 on:

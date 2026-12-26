@@ -7,10 +7,12 @@ import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.IntonationResult
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.Phone
+import app.lingo.core.speech.ReadAsWritten
 import app.lingo.core.speech.SentenceScores
 import app.lingo.core.speech.SoundResult
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpellingTraps
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
 import app.lingo.core.speech.Touch
@@ -41,7 +43,8 @@ class ApprovedTest {
                     if (v != SoundVerdict.GOOD && r.nextInt(4) == 0) SoundVerdict.GOOD else null,
                 )
             }
-            WordResult(t.written, w, if (sounds.isEmpty()) null else r.nextInt(101), sounds, "", at - 80 * sounds.size, at, pauseBeforeMs = if (k > 0 && r.nextInt(5) == 0) 250 + r.nextInt(1500) else 0, at = t.start, touch = if (k == 0) null else Touch.entries.random(r))
+            WordResult(t.written, w, if (sounds.isEmpty()) null else r.nextInt(101), sounds, "", at - 80 * sounds.size, at, pauseBeforeMs = if (k > 0 && r.nextInt(5) == 0) 250 + r.nextInt(1500) else 0, at = t.start, touch = if (k == 0) null else Touch.entries.random(r),
+                readAs = if (SpellingTraps.of(w) != null && r.nextInt(3) == 0) ReadAsWritten("l", Phone.L, r.nextBoolean()) else null, readWell = SpellingTraps.of(w) != null && r.nextInt(3) == 0)
         }
         val m = SentenceScores(r.nextInt(101), r.nextInt(101), r.nextInt(101), r.nextInt(101))
         return SpeechAssessment.Assessed(text, Strictness.NORMAL, words, m, FluencyResult(4.0, 120, 0, 0, 0.0, FluencyResult.Pace.entries.random(r)), IntonationResult(r.nextDouble() * 9, 0.0, IntonationResult.Ending.entries.random(r), true), 1.0, "dice")
@@ -99,6 +102,7 @@ class ApprovedTest {
         val strict = list(setOf("snd.th", "snd.ih_iy", "snd.final_cons", "mel.link"), setOf("snd.ih_iy"))
         for (a in many) for (s in listOf(Setting.READING, Setting.CONVERSATION)) {
             val t = strict.told(a, s) as SpeechAssessment.Assessed
+            assertTrue("nothing about letters", t.words.none { it.readAs != null || it.readWell })
             val told = t.words.flatMap { w -> SoundDiagnosis.issues(w) + SoundDiagnosis.issues(w.onNormalRuler()) }.map { it.skill.id }.toSet()
             assertTrue("$told", strict.of(s).containsAll(told))
             assertTrue(strict.kept(evidence(t, s)).all { it.skillId in strict.of(s) })
@@ -107,7 +111,7 @@ class ApprovedTest {
                 val left = SoundDiagnosis.issues(now)
                 // What did pass is told in the very same words.
                 assertEquals(SoundDiagnosis.issues(before).filter { strict.has(it.skill.id, s) }.map { it.message }, left.map { it.message })
-                if (SoundDiagnosis.issues(before).isNotEmpty() && left.isEmpty()) assertNull("a word with a low mark and no reason: ${before.word}", now.score)
+                if ((SoundDiagnosis.issues(before).isNotEmpty() || before.readAs?.certain == true) && left.isEmpty()) assertNull("a word with a low mark and no reason: ${before.word}", now.score)
                 if (now.score != null) assertEquals(before.score, now.score)
                 assertEquals("where it is heard stays", before.startMs to before.endMs, now.startMs to now.endMs)
             }

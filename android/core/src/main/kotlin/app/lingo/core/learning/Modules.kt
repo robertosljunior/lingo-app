@@ -149,7 +149,8 @@ class ModuleFactory(private val bank: SentenceBank, private val pairs: MinimalPa
         // One lesson about the strong syllable is about one place, in other words each time: "hoTEL", "reLAX", "guiTAR".
         val place = if (r.skill.id == STRESS && stress != null) places.random(random) else null
         // The same with letters that mislead: "walk", "talk" and "half", each in a sentence. What Brazilians were counted doing comes more often.
-        val letters = if (r.skill.id == LETTERS) SpellingTraps.all.filter { it.words.size >= 6 }.flatMap { t -> List(if ((t.measured ?: 0) >= 50) 3 else if (t.measured != null) 2 else 1) { t } }.random(random) else null
+        // Whoever slipped on "walk" gets the L.
+        val letters = if (r.skill.id == LETTERS) r.examples.firstNotNullOfOrNull { e -> SpellingTraps.of(e.said)?.takeIf { it.words.size >= 6 } } ?: SpellingTraps.all.filter { it.words.size >= 6 }.flatMap { t -> List(if ((t.measured ?: 0) >= 50) 3 else if (t.measured != null) 2 else 1) { t } }.random(random) else null
         fun hidden(text: String): List<String> = letters?.let { t -> SentenceBank.WORD.findAll(text.lowercase()).map { it.value }.distinct().filter { it in t.words }.toList() }.orEmpty()
         fun noticed(text: String) = if (place != null) alike(text, place).filter { known(it, place) }.take(2) else if (letters != null) hidden(text).take(3) else noticed(text, r.skill)
         fun suits(s: BankSentence) = if (place != null) s.words in 4..10 && alike(s.english, place).any { known(it, place) } else if (letters != null) s.words in 4..10 && hidden(s.english).isNotEmpty() else fits(r.skill, s)

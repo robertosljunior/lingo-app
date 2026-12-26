@@ -16,6 +16,9 @@ internal object Meeting {
     /** Sounds that take the voice away from a V, a Z or a DH right before them. */
     private val voiceless = setOf(Phone.P, Phone.T, Phone.K, Phone.F, Phone.TH, Phone.S, Phone.SH, Phone.CH, Phone.HH)
 
+    /** Sounds for which the tongue goes up while the lips are still closed: "I'm not" is "I'n not", and "I'm going" ends in the back of the mouth. */
+    private val tongue = setOf(Phone.N, Phone.T, Phone.D, Phone.S, Phone.Z, Phone.SH, Phone.CH, Phone.JH, Phone.TH, Phone.DH, Phone.L, Phone.R, Phone.Y, Phone.K, Phone.G)
+
     /**
      * What else the sound at place [k] of a word may be. Nothing, nearly everywhere.
      *
@@ -46,7 +49,7 @@ internal object Meeting {
             Phone.DH -> if (last && after in voiceless) setOf(Phone.TH) else emptySet()
             // "Im Paris", "tem men", "om fire": the lips are on their way already.
             Phone.N -> if (after == Phone.P || after == Phone.B || after == Phone.M || after == Phone.F || after == Phone.V) setOf(Phone.M) else emptySet()
-            Phone.M -> if (word.lowercase().replace('’', '\'') == "i'm") setOf(Phone.N) else emptySet()
+            Phone.M -> if (word.lowercase().replace('’', '\'') == "i'm" && after in tongue) setOf(Phone.N, Phone.NG) else emptySet()
             Phone.NG -> if (last && ing(word, sounds)) setOf(Phone.N) else emptySet()
             // "People were": the tongue never gets up.
             Phone.L -> if (last && after == Phone.W) setOf(Phone.UW, Phone.OW) else emptySet()

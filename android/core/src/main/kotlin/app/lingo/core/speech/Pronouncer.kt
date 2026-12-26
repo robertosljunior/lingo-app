@@ -38,8 +38,8 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
         }
         base.forEach { add(it, Variant.Origin.DICTIONARY) }
         weak[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
-        // "We will" is "we'll" and "I would" is "I'd", whether it is written like that or not. At the beginning of a question both keep their W.
-        if (i > 0) contracted[key]?.forEach { add(it, Variant.Origin.WEAK_FORM) }
+        // "We will" is "we'll" and "it would" is "it'd", whether it is written like that or not. At the beginning of a question both keep their W.
+        if (i > 0) contracted[key]?.let { (glued, alone) -> add(if (lexicon.find(words[i - 1])?.pronunciations?.first()?.sounds?.last()?.phone?.isVowel == true) glued else alone, Variant.Origin.WEAK_FORM) }
         melted.forEach { add(it, Variant.Origin.REDUCED) }
         linked(words, i, base).forEach { add(it, Variant.Origin.LINKED) }
         out.keys.toList().forEach { p -> met(key, p).forEach { add(it, Variant.Origin.DICTIONARY) } }
@@ -197,8 +197,14 @@ class Pronouncer(private val lexicon: Lexicon, private val homographs: Homograph
             "it's" to p("IH1 T S", "IH0 T S"), "don't" to p("D OW1 N T", "D OW1 N"), "not" to p("N AA1 T"), "what" to p("W AH1 T", "W AA1 T", "HH W AH1 T"),
         )
 
-        /** What is left of these after another word. */
-        private val contracted = mapOf("will" to p("AH0 L", "IH0 L", "L"), "would" to p("AH0 D", "D"))
+        /** What is left of these after a vowel, and after a consonant. */
+        private val contracted = mapOf("will" to p("L", "AH0 L"), "would" to p("D", "AH0 D"))
+
+        /** What Brazilians leave of these when only the W is gone. */
+        private val lost = mapOf("will" to p("IY1 L", "UW1 L", "IY1 UW0"), "would" to p("UH1 D", "UW1 D", "OW1 D"))
+
+        /** When [said] is the short form of "will" or "would": how the whole word sounds without its W, which is a slip and no short form. Nothing otherwise. */
+        fun withoutW(word: String, said: Pronunciation): List<Pronunciation> = ConnectedSpeech.plain(word).let { w -> if (contracted[w].orEmpty().any { c -> c.sounds.map { it.phone } == said.sounds.map { it.phone } }) lost.getValue(w) else emptyList() }
 
         /** Words where most of England says ɑː and America says æ. */
         private val bath = (

@@ -14,6 +14,7 @@ object SpellingTraps {
     class Trap(val id: String, val rule: String, private val tip: String, val measured: Int?, words: String) {
         val words: Set<String> = words.split(' ').toSet()
 
+        /** @param word as it is written; "100" has no letters, and gets them from whoever asks */
         fun tip(word: String): String = tip.replace("*", "“$word”")
     }
 
@@ -25,7 +26,7 @@ object SpellingTraps {
         Trap("b", "O B de “climb”, “thumb” e “doubt” está só no papel. Em “climb” a boca fecha no M e para.", "O B de * não se fala.", 81, "climb climbed climbing doubt doubts doubted comb combed numb limbs debt subtle lamb crumbs thumbs plumber plumbing tomb"),
         Trap(
             "au", "AU em inglês quase nunca é “au”. Em “author”, “sauce” e “daughter” é um som só, parecido com “ó”.", "O AU de * é um som só, parecido com “ó”.", 43,
-            "caught daughter daughters taught fault faults cause caused causes causing audience autumn laundry sauce faucet august automobile autograph author authors authority launch launching exhausted exhausting paused haunted cautious precautions auction saucepan applauded",
+            "caught daughter daughters taught fault faults cause caused causes causing audience autumn laundry sauce faucet august automobile autograph author authors launch launching exhausted exhausting paused haunted cautious precautions auction saucepan applauded",
         ),
         Trap(
             "ou", "Em “country”, “cousin” e “touch” o OU não é “au” nem “ou”: é o som curto de “cup”.", "O OU de * soa como o U de “cup”.", 21,
@@ -39,7 +40,7 @@ object SpellingTraps {
         Trap(
             "u", "O U de “public”, “study” e “lunch” não é “u”: é curto, com a boca quase parada.", "O U forte de * não é “u”: é o som curto de “cup”.", 34,
             "public study studying studied lunch much such must under hungry truck trucks suddenly number numbers trust results result funny uncle butter sunday lucky stuck luck jump jumped jumping club husband hundred hundreds production instructions discussion " +
-                "culture discuss discussing punished published subway judge sunny dust rush hugged brush brushed supper suffer suffered interrupt frustrated frustrating struggled adjust punish trumpet pumpkins sunglasses sunset umbrella",
+                "culture discuss discussing punished published subway judge sunny dust rush hugged brush brushed supper suffer suffered interrupt frustrated frustrating struggled adjust punish trumpet pumpkins sunglasses sunset",
         ),
         Trap(
             "ate", "Em “private”, “climate” e “chocolate” o final -ATE é curtinho, sem força nenhuma. Nada de “êit”.", "O -ATE de * é curtinho, sem força nenhuma.", 97,
@@ -71,7 +72,7 @@ object SpellingTraps {
         ),
         Trap("gu", "O U de “guitar”, “guess” e “build” está só no papel.", "O U de * não se fala.", 46, "guitar guitars guess guessed guest guests guard guards guardian guarding guide guiding guilty guarantee build building buildings builder built"),
         Trap("ui", "O UI de “juice”, “fruit” e “suit” é um som só: um “u” comprido.", "O UI de * é um som só: um “u” comprido.", 55, "juice juicy fruit fruits suit suits"),
-        Trap("k", "O K antes de N está só no papel: “knife”, “knee” e “know” começam no N.", "* começa no N: o K não se fala.", null, "know knows knew known knowing knife knives knee knees knock knocks knocked knocking knot knuckles knit knitted knitting"),
+        Trap("k", "O K antes de N está só no papel: “knife”, “knee” e “know” começam no N.", "* começa no N: o K do começo não se fala.", null, "know knows knew known knowing knife knives knee knees knock knocks knocked knocking knot knuckles knit knitted knitting"),
         Trap("w", "O W de “write”, “wrong” e “answer” está só no papel.", "O W de * não se fala.", null, "write writes writing wrote written writer writers wrong wrap wrapped wrapping wrinkles wrench answer answers answered answering sword"),
         Trap("t", "O T de “listen”, “castle” e “whistle” está só no papel.", "O T de * não se fala.", null, "listen listens listening listener castle whistle whistling fasten wrestler soften"),
         Trap("g", "O G de “sign”, “foreign” e “design” está só no papel.", "O G de * não se fala.", null, "sign signed foreign foreigner design designs designing resign assigned assignment assignments champagne"),
@@ -83,7 +84,7 @@ object SpellingTraps {
 
     private val byWord: Map<String, Trap> by lazy { all.asReversed().flatMap { t -> t.words.map { it to t } }.toMap() }
 
-    operator fun get(id: String): Trap = all.first { it.id == id }
+    operator fun get(id: String): Trap? = all.firstOrNull { it.id == id }
 
     /** What the letters of this word hide, null when nothing that is known to mislead. */
     fun of(word: String): Trap? = byWord[word.lowercase().replace('’', '\'')]

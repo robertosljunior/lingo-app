@@ -89,6 +89,8 @@ object Bench {
         val link: String? = null,
         /** How it would do read letter by letter: trap, sound, how much better that explains the recording, and what the second ear gave to that sound and to what should be there. */
         val read: List<String>? = null,
+        /** What the app says of that: trap and sound, with "!" when it is sure, or "well". */
+        val readAs: String? = null,
     )
 
     @Serializable
@@ -210,6 +212,7 @@ object Bench {
                 at.firstNotNullOfOrNull { vowels[it to true] }?.let { r3(maxOf(it, -60.0)) }, at.firstNotNullOfOrNull { vowels[it to false] }?.let { r3(maxOf(it, -60.0)) },
                 asked.getOrNull(0)?.let { said(it, w) }, asked.getOrNull(1)?.let { said(it, w) },
                 word.sounds.withIndex().mapNotNull { (i, s) -> s.extraVowel?.let { "$i $it" } }.ifEmpty { null }, at.mapNotNull { i -> lasting[i]?.let { "${i - start} $it" } }.ifEmpty { null }, word.form?.name, at.mapNotNull { i -> other?.get(i)?.let { "${i - start} ${if (it) "marked" else "fine"}" } }.ifEmpty { null }, word.sounds.indices.map { SoundDiagnosis.difficulty(word, it).id }, links[w]?.name, reading[w],
+                word.readAs?.let { "${it.trap.replace(' ', '_')} ${it.sound}${if (it.certain) "!" else ""}" } ?: if (word.readWell) "well" else null,
             )
         }
         val second = head?.marks(a, inside)

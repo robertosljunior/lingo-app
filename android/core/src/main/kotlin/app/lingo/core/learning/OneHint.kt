@@ -26,6 +26,13 @@ class OneHint(val say: String, val todo: String?, val piece: String?, val words:
         /** Below this a word did not come out well, even when nobody can say why; the same limit as for the words that a lesson isolates. */
         private const val UNCLEAR = 66
         private const val NOT_LAST = 0.8
+        private const val AGAIN = "Ouça este pedaço e diga de novo, com calma."
+
+        /** "100" is written without the letters that mislead. */
+        private fun letters(w: WordResult): String = if (w.written.any(Char::isDigit)) w.word else w.written
+
+        /** "Work" for "worked" and "cat" for "cats": the same word, and what it lacks says when, or how many. */
+        private fun ending(word: String, other: String): Boolean = word.lowercase().let { w -> w.startsWith(other.lowercase()) && w.removePrefix(other.lowercase()) in setOf("s", "es", "ed", "d", "'s") }
 
         /**
          * @param text the sentence as it is written; @param missing words of it that were not heard at all
@@ -46,22 +53,23 @@ class OneHint(val say: String, val todo: String?, val piece: String?, val words:
                 .sortedWith(compareByDescending<Told> { it.issue.skill.id == about }.thenByDescending { it.other != null }.thenByDescending { it.hurts }).firstOrNull()
             a.words.withIndex().firstOrNull { it.value.score != null && it.value.readAs?.certain == true }
                 ?.takeIf { about == Skills.letters.id || sound == null || sound.issue.skill.id != about && sound.other == null }
-                ?.let { (i, w) -> return about(text, a, w.written, w.readAs!!.message(w.written), w.readAs.tip(w.written), i) }
+                ?.let { (i, w) -> return about(text, a, w.written, w.readAs!!.message(w.written), w.readAs.tip(letters(w)) ?: AGAIN, i) }
             sound?.let { t ->
                 val (skill, written) = t.issue.skill to a.words[t.word].written
                 // Nobody has to lose an accent. Whoever came to this lesson for that very sound knows already.
                 val todo = if (t.other == null && skill.isAccent && skill.id != about) "É sotaque, e quem ouve entende. Se quiser mudar: ${skill.howTo.replaceFirstChar(Char::lowercase)}" else skill.howTo
-                return about(text, a, written, t.other?.let { "“$written” soou como “$it”, que é outra palavra." } ?: t.issue.message, todo, t.word, t.issue)
+                return about(text, a, written, t.other?.let { "“$written” soou como “$it”" + if (ending(a.words[t.word].word, it)) ": faltou o final." else ", que é outra palavra." } ?: t.issue.message, todo, t.word, t.issue)
             }
             if (apart != null) return apart
             // Something is not right, and nobody can say what: that is no reason to blame a sound.
-            return worst.firstOrNull()?.takeIf { it.value.score!! < UNCLEAR }?.let { (i, w) -> about(text, a, w.written, "“${w.written}” ainda não ficou claro para mim.", SpellingTraps.of(w.word)?.let { "Pode ser a escrita. ${it.tip(w.written)}" } ?: "Ouça este pedaço e diga de novo, com calma.", i) }
+            return worst.firstOrNull()?.takeIf { it.value.score!! < UNCLEAR }?.let { (i, w) -> about(text, a, w.written, "“${w.written}” ainda não ficou claro para mim.", SpellingTraps.of(w.word)?.takeIf { !w.readWell }?.let { "Pode ser a escrita. ${it.tip(letters(w))}" } ?: AGAIN, i) }
         }
 
         /** A sound that certainly went wrong. @param word which word of the sentence, @param other the one that was heard instead, @param hurts see [Skill.impact] */
         private class Told(val issue: SoundIssue, val word: Int, val other: String?, val hurts: Double)
 
-        private fun told(w: WordResult, word: Int, sound: Int, another: (WordResult, Int) -> String?): Told? = SoundDiagnosis.issue(w, sound)?.takeIf { it.sound.certain }?.let {
+        // Of "eschool" the S is good, and nobody has to be sure of it: the vowel before it is what was heard.
+        private fun told(w: WordResult, word: Int, sound: Int, another: (WordResult, Int) -> String?): Told? = SoundDiagnosis.issue(w, sound)?.takeIf { it.sound.certain || it.sound.extraVowel != null }?.let {
             // The T of "today" is trained with the last consonants, and its loss is not one of theirs: at the end of a word nothing else tells "want" from "won".
             Told(it, word, another(w, sound), if (it.skill.id == "snd.final_cons" && sound != w.sounds.lastIndex) NOT_LAST else it.skill.impact)
         }

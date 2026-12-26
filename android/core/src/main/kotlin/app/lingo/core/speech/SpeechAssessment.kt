@@ -36,6 +36,8 @@ data class SoundResult(
     val normal: SoundVerdict? = null,
     /** For the vowels of "ship" and "sheep": above 0 it sounded more like the second. It says something only together with others, see [ShipAndSheep]. */
     val lean: Float? = null,
+    /** Which vowel [extraVowel] was: "part-ee" is "party", and "part-uh" is nothing. */
+    val vowel: Phone? = null,
 ) {
     @Serializable
     enum class ExtraVowel { BEFORE, AFTER }

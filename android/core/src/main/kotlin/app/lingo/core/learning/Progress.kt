@@ -141,7 +141,7 @@ object DayPlanner {
             out += PlanItem.Lesson(n.skill, openModules[n.skill.id], n.state.slips)
             left -= 5
         }
-        if (unheard != null && out.none { it is PlanItem.Lesson && it.skill.id == unheard.id } && out.count { it is PlanItem.Lesson } < 3) out += PlanItem.Lesson(unheard, openModules[unheard.id], 0)
+        if (unheard != null && (left > 0 || out.none { it is PlanItem.Lesson }) && out.none { it is PlanItem.Lesson && it.skill.id == unheard.id } && out.count { it is PlanItem.Lesson } < 3) out += PlanItem.Lesson(unheard, openModules[unheard.id], 0)
         return out
     }
 }

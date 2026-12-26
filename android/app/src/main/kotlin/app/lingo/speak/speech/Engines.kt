@@ -312,6 +312,7 @@ class Engines(
 
     /** Everything that listens to an answer, awake before the first one comes. */
     suspend fun warmEars() {
+        withContext(Dispatchers.Default) { knowledge.another.warm() }
         ears.warm()
         if (hearsEnds) runCatching { turn.warm() }.onFailure { if (it is CancellationException) throw it }
     }

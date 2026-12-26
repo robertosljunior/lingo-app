@@ -23,7 +23,8 @@ The rules, written before the first result
   4. (Added after the first look at learners, before the check.) Only what somebody has counted in Brazilians is told: the number stands with the trap in
      SpellingTraps.kt. In L2-ARCTIC and EpaDB 6 of 154 good sayings of "know", "knee" and "knew" were accused of a K. Among people of whom half do it, such
      an alarm is right nearly always; of a K before "know" nobody has ever told in a Brazilian, and there it would nearly always be wrong.
-  5. Checked once. A way stays when natives who had no say are accused in no more than 2 of 100 sayings and at least a third of the slips is found; the ways
+  5. Checked once, and once more after a review: the app is only sure now when the second ear hears that very sound best, which can only take warnings away.
+     A way stays when natives who had no say are accused in no more than 2 of 100 sayings and at least a third of the slips is found; the ways
      that share a limit are checked together.
 """
 from __future__ import annotations
@@ -110,7 +111,7 @@ def voices(folder, lexpath, bank, table, out, part, shard, shards):
 
 # ---------------------------------------------------------------------------------- what was heard
 
-Seen = collections.namedtuple("Seen", "way added group who gain new old word")
+Seen = collections.namedtuple("Seen", "way added group who gain new old word sure", defaults=(None,))
 
 
 def seen(folders, fine=None):
@@ -133,7 +134,8 @@ def seen(folders, fine=None):
                         g = "LibriSpeech" if k == "native" else A.KIN[item["accent"]]
                     else:
                         g = k
-                    yield Seen(way, added[way], g, f"{k} {item['who']}", float(gain), float(new), float(old), w["w"])
+                    # What the app itself is sure of, when it wrote that down: more than the balance of the two sounds, see Misreadings.kt.
+                    yield Seen(way, added[way], g, f"{k} {item['who']}", float(gain), float(new), float(old), w["w"], w["readAs"] == f"{trap} {sound}!" if w.get("readAs") else None)
 
 
 def values(rows, w, f):
@@ -215,7 +217,8 @@ def check(limits, folders):
             by[">".join(r.way) if l["alone"] else "a sound more, the others" if r.added else "another sound, the others"].append((r, l))
     stay = []
     for name, v in sorted(by.items()):
-        told = lambda some, key="limit": float(np.mean([values([r], l["weight"], l["floor"])[0] > l[key] for r, l in some])) if some else float("nan")  # noqa: E731
+        def told(some, key="limit"):
+            return float(np.mean([r.sure if key == "sure" and r.sure is not None else values([r], l["weight"], l["floor"])[0] > l[key] for r, l in some])) if some else float("nan")
         slips, right, homes = [x for x in v if x[0].group == "slips"], [x for x in v if x[0].group == "right"], [x for x in v if x[0].group not in ("slips", "right", "India")]
         ok = told(homes) <= .02 and told(slips) >= LEAST
         stay += [name] if ok else []

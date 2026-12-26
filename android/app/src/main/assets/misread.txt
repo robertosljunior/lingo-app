@@ -84,7 +84,6 @@ automobile	au	=0 AW	[AW] T AH M OW B IY L
 autograph	au	=0 AW	[AW] T AH G R AE F
 author	au	=0 AW	[AW] TH ER
 authors	au	=0 AW	[AW] TH ER Z
-authority	au	=2 AW	AH TH [AW] R AH T IY
 launch	au	=1 AW	L [AW] N CH
 launching	au	=1 AW	L [AW] N CH IH NG
 exhausted	au	=3 AW	IH G Z [AW] S T IH D

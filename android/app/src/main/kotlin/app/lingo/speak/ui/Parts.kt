@@ -348,7 +348,7 @@ fun WordDetail(word: WordResult, modifier: Modifier = Modifier, onHear: (() -> U
         } else {
             word.readAs?.let {
                 Text(it.message(word.written), style = T.strong, modifier = Modifier.padding(top = 12.dp))
-                Text(it.tip(word.written), style = T.body, color = c.soft, modifier = Modifier.padding(top = 3.dp))
+                it.tip(if (word.written.any(Char::isDigit)) word.word else word.written)?.let { t -> Text(t, style = T.body, color = c.soft, modifier = Modifier.padding(top = 3.dp)) }
             }
             issues.take(if (word.readAs == null) 3 else 2).forEach { (i, other) ->
                 Text(i.message, style = T.strong, modifier = Modifier.padding(top = 12.dp))
