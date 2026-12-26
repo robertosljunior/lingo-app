@@ -27,6 +27,7 @@ class AssessedSpeech(val result: SpeechAssessment, val alignment: AlignedSentenc
 class PronunciationAssessor(
     private val lexicon: Lexicon, private val calibration: Calibration, private val habits: Habits, modelVersion: String, private val linking: Linking? = null, homographs: Homographs? = null,
     private val forgiven: Set<Breaths.Stop> = setOf(Breaths.Stop.IDEA, Breaths.Stop.SEARCH),
+    private val misreadings: Misreadings? = null,
 ) {
     private val pronouncer = Pronouncer(lexicon, homographs)
 
@@ -36,6 +37,9 @@ class PronunciationAssessor(
     private class Unit(val token: SpokenToken, val word: String, val variants: List<Variant>, val known: Boolean) {
         var pick = 0
         val sounds: List<Sound> get() = variants[pick].pronunciation.sounds
+
+        /** What stands at place [k] in the other good ways of saying the word that differ from this one nowhere else: "been" with the vowel of "seen", "often" with its T. */
+        fun others(k: Int): Set<Phone> = variants.map { it.pronunciation.sounds }.filter { v -> v.size == sounds.size && v[k].phone != sounds[k].phone && v.indices.all { it == k || v[it].phone == sounds[it].phone } }.map { it[k].phone }.toSet()
     }
 
     fun assess(
@@ -89,27 +93,34 @@ class PronunciationAssessor(
         // Children get fewer marks, and only the ones both ears are sure of, whatever ruler was chosen.
         val careful = isChild
         fun touching(i: Int): Phone? = if (i > 0 && !spans[i - 1].isEmpty && !spans[i].isEmpty && (spans[i].start - spans[i - 1].end) * post.frameMs < 150) sounds[i - 1].phone else null
-        // Where two sounds of English meet, the one is as right as the other.
-        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> Meeting.twins(u.word, u.sounds, i - starts[wordOf[i]]) } }
-        fun doubled(i: Int) = i + 1 < seq.size && wordOf[i + 1] != wordOf[i] && Meeting.doubled(sounds[i].phone, sounds[i + 1].phone)
+        // Where two sounds of English meet, the one is as right as the other. Over a pause nothing meets.
+        fun then(i: Int): Phone? = if (i + 1 < seq.size && !spans[i].isEmpty && !spans[i + 1].isEmpty && (spans[i + 1].start - spans[i].end) * post.frameMs < PAUSE_MS) sounds[i + 1].phone else null
+        val twins = seq.indices.map { i -> units[wordOf[i]].let { u -> (i - starts[wordOf[i]]).let { k -> Meeting.twins(u.word, u.sounds, k, then(i)) + u.others(k) } } }
+        fun doubled(i: Int) = i + 1 < seq.size && wordOf[i + 1] != wordOf[i] && Meeting.doubled(sounds[i].phone, sounds[i + 1].phone) && !pausedAround(i, spans, post.frameMs)
+        val other = seq.indices.map { i -> Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) } }
+        // Either ear will do: the one that knows the text writes "have to" with a V, whatever was said.
+        val asTwin = seq.indices.map { i -> twins[i].isNotEmpty() && (other[i] in twins[i] || opinions?.get(i)?.let { o -> Phone.entries.maxBy { o[it.ordinal] } } in twins[i]) }
         val slips = seq.indices.map { i ->
             val u = units[wordOf[i]]
-            val slip = if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness) else null
-            slip?.takeIf { (it.certain || !careful) && it.habit.becomes !in twins[i] && !(it.habit.becomes == null && doubled(i)) }
+            // What became its twin is not missing either.
+            val fine = twins[i] + if (doubled(i) || asTwin[i]) setOf(null) else emptySet()
+            (if (u.known) habits.at(i, i - starts[wordOf[i]], u.sounds, Habits.isLittle(u.word), touching(i), ratios, opinions?.get(i), witness, fine) else null)?.takeIf { it.certain || !careful }
         }
         val excused = BooleanArray(seq.size) { i ->
-            if (slips[i] != null || twins[i].isEmpty() && !doubled(i)) return@BooleanArray false
-            val other = Phone.entries.filter { it.ordinal != seq[i] }.maxBy { ratios.sub(i, it.ordinal) }
-            other in twins[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other.ordinal)
+            slips[i] == null && (asTwin[i] || doubled(i) && ratios.deletion[i] >= ratios.sub(i, other[i].ordinal))
         }
         val phoneScores = rows.mapIndexed { i, x ->
             val mark = min(calibration.phone.run(x).coerceIn(0.0, 2.0), slips[i]?.let { if (it.certain) SURE_SLIP else MAYBE_SLIP } ?: 2.0)
             if (excused[i]) max(mark, FINE) else mark
         }
         val byWord = units.indices.map { w -> seq.indices.filter { wordOf[it] == w } }
-        val added = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
-        // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S.
-        val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null) v else min(v, EXTRA_VOWEL) }
+        val read = asWritten(units, post, pcm, ratios.canonicalLogLik, ear, witness)
+        val leaning = seq.indices.map { i -> val w = wordOf[i]; extraVowel(i, byWord[w], units[w], touching(i), units.getOrNull(w + 1), ratios, witness.takeIf { units[w].known })?.takeIf { attached(i, it, seq, ratios, post, pitch, witness) } }
+        // "At eschool" has one vowel too many, and not two: it leans on the S.
+        val added = leaning.mapIndexed { i, where -> where.takeUnless { it == SoundResult.ExtraVowel.AFTER && leaning.getOrNull(i + 1) == SoundResult.ExtraVowel.BEFORE && wordOf[i + 1] != wordOf[i] } }
+        // "Eschool" has a good S and a good K, and still one syllable too many: the word pays for it, not the S. So does "walk" with its L.
+        val spelled = read.mapNotNull { (w, r) -> r.first.takeIf { r.second?.certain == true }?.let { byWord[w][min(it, byWord[w].lastIndex)] } }.toSet()
+        val weighed = phoneScores.mapIndexed { i, v -> if (added[i] == null && i !in spelled) v else min(v, EXTRA_VOWEL) }
         val judged = seq.indices.filter { counted[it] }
         val mean = judged.map { weighed[it] }.average()
         val wordScores = byWord.map { idx ->
@@ -132,7 +143,7 @@ class PronunciationAssessor(
 
         val touches = linking?.touches(pcm, sounds.map { it.phone }, wordOf, spans)
         val limits = if (isChild) calibration.thresholds.child else calibration.thresholds.adult
-        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions) }
+        val words = units.mapIndexed { w, u -> wordResult(w, u, byWord[w], added, ratios, spans, phoneScores, wordScores[w], strictness, post.frameMs, limits, slips, touches?.get(w), opinions).copy(readAs = read[w]?.second?.takeIf { it.certain || !careful }, readWell = w in read && read[w]?.second == null && misreadings!!.hearsAll(u.word)) }
         val h = calibration.utterance
         fun marks(s: Strictness) = SentenceScores(
             overall = percent(calibration.spread.overall.at(h.overall.run(flowing)), s),
@@ -156,6 +167,33 @@ class PronunciationAssessor(
         return AssessedSpeech(result, AlignedSentence(sounds, wordOf, spans, post.frameMs), rows, BooleanArray(seq.size) { slips[it] != null }, excused)
     }
 
+    /**
+     * The words whose letters mislead, by their number: where among its sounds the word was read letter by letter, and how; nothing when it was read well.
+     * The sentence is heard once more with each way of misreading a word in its place.
+     */
+    private fun asWritten(units: List<Unit>, post: PhonePosteriors, pcm: FloatArray, canonical: Double, ear: SecondEar?, witness: Witness?): Map<Int, Pair<Int, ReadAsWritten?>> {
+        class Way(val w: Int, val how: Misread, val right: List<Phone>, val gain: Double, val span: FrameSpan)
+        if (misreadings == null || ear == null) return emptyMap()
+        val ways = units.withIndex().filter { it.value.known }.flatMap { (w, u) ->
+            val some = misreadings.of(u.word)
+            if (some.isEmpty()) return@flatMap emptyList()
+            val right = lexicon.find(u.word)?.pronunciations?.first()?.sounds?.map { it.phone } ?: return@flatMap emptyList()
+            val before = units.take(w).sumOf { it.sounds.size }
+            some.mapNotNull { how ->
+                val seq = units.flatMapIndexed { i, x -> if (i == w) how.of(right) else x.sounds.map { it.phone } }.map { it.ordinal }.toIntArray()
+                val gain = (CtcScorer.logLikelihood(post, seq) ?: return@mapNotNull null) - canonical
+                val span = CtcScorer.align(post, seq)?.get(before + how.at)?.takeIf { !it.isEmpty } ?: return@mapNotNull null
+                Way(w, how, right, gain, span)
+            }
+        }
+        if (ways.isEmpty()) return emptyMap()
+        val heard = ear.listen(SecondEar.windows(pcm, ways.map { it.span }))
+        return ways.withIndex().mapNotNull { (i, x) ->
+            witness?.read(x.w, x.how, x.right, x.gain, heard[i])
+            if (misreadings.measured(x.how)) x.w to (x.how.at to misreadings.judged(x.how, x.right, x.gain, heard[i])) else null
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, all) -> all.firstOrNull { it.second?.certain == true } ?: all.firstOrNull { it.second != null } ?: all.first() }
+    }
+
     /** Keeps, for every word, the accepted pronunciation that fits the audio best. */
     private fun chooseVariants(units: List<Unit>, post: PhonePosteriors) {
         fun seq() = units.flatMap { it.sounds }.let { s -> IntArray(s.size) { s[it].phone.ordinal } }
@@ -175,6 +213,16 @@ class PronunciationAssessor(
             }
             u.pick = keep
             best = top
+        }
+        // "I'd" is good, and "I ud" is a "would" without its W: whatever vowel was said there says which. And whoever said "we go" for "we will go" has left
+        // the word out, and not made it short: of a short form at least the L is heard. In both cases it is judged by the whole word.
+        for ((w, u) in units.withIndex()) {
+            val ways = Pronouncer.withoutW(u.word, u.variants[u.pick].pronunciation)
+            if (ways.isEmpty()) continue
+            fun said(own: List<Sound>) = CtcScorer.logLikelihood(post, units.flatMapIndexed { i, x -> if (i == w) own else x.sounds }.let { s -> IntArray(s.size) { s[it].phone.ordinal } })
+            if ((ways.map { it.sounds } + listOf(emptyList())).none { (said(it) ?: return@none false) > best + CLEAR }) continue
+            u.pick = u.variants.indices.filter { Pronouncer.withoutW(u.word, u.variants[it].pronunciation).isEmpty() }.maxBy { said(u.variants[it].pronunciation.sounds) ?: Double.NEGATIVE_INFINITY }
+            best = said(u.sounds) ?: best
         }
     }
 
@@ -253,7 +301,7 @@ class PronunciationAssessor(
             val span = spans[i]
             SoundResult(
                 phone = s.phone, symbol = s.symbol, stress = s.stress, score = (score * 50).roundToInt().coerceIn(0, 100), verdict = verdict, certain = certain,
-                heardAs = heard, extraVowel = added[i],
+                heardAs = heard, extraVowel = added[i], vowel = added[i]?.let { vowelBeside(i, it, r) },
                 startMs = (max(span.start, 0) * frameMs).toInt(), endMs = ((max(span.end, 0) + 1) * frameMs).toInt(),
                 // Only the advanced ruler calls it an accent, and nothing else was heard there.
                 normal = if (onlyHere && verdict == SoundVerdict.ACCENTED && slip == null) SoundVerdict.GOOD else null,
@@ -298,7 +346,7 @@ class PronunciationAssessor(
     private fun attached(i: Int, where: SoundResult.ExtraVowel, seq: IntArray, ratios: CtcRatios, post: PhonePosteriors, pitch: PitchTrack, witness: Witness?): Boolean {
         val after = where == SoundResult.ExtraVowel.AFTER
         val at = if (after) i + 1 else i
-        val vowel = Phone.INSERTABLE[Phone.INSERTABLE.indices.maxBy { ratios.ins(at, it) }]
+        val vowel = vowelBeside(i, where, ratios)
         // The sentence once more, with the vowel in its place. Without it a long "uh" passes for the vowel of the word that follows, "the" or "can".
         val spans = CtcScorer.align(post, IntArray(seq.size + 1) { if (it < at) seq[it] else if (it == at) vowel.ordinal else seq[it - 1] }) ?: return true
         val own = spans[at]
@@ -309,6 +357,18 @@ class PronunciationAssessor(
         val held = held(own, from, until, pitch, post.frameMs)
         witness?.lasts(i, vowel, near, held, ((if (after) until - own.end else own.start - from) * post.frameMs).toInt())
         return near < PAUSE_MS && !(after && vowel in thinking && held >= THINKING_MS)
+    }
+
+    /** The likeliest of the vowels that Portuguese puts beside a consonant. */
+    private fun vowelBeside(i: Int, where: SoundResult.ExtraVowel, r: CtcRatios): Phone = (if (where == SoundResult.ExtraVowel.AFTER) i + 1 else i).let { at -> Phone.INSERTABLE[Phone.INSERTABLE.indices.maxBy { r.ins(at, it) }] }
+
+    /** Whether somebody stopped right before or right after sound [i]. One that nobody heard has its place between its neighbours. */
+    private fun pausedAround(i: Int, spans: List<FrameSpan>, frameMs: Double): Boolean {
+        val before = (i - 1 downTo 0).firstOrNull { !spans[it].isEmpty }?.let { spans[it].end }
+        val after = (i + 1 until spans.size).firstOrNull { !spans[it].isEmpty }?.let { spans[it].start }
+        val here = spans[i].takeIf { !it.isEmpty }
+        fun long(from: Int?, to: Int?) = from != null && to != null && (to - from - 1) * frameMs >= PAUSE_MS
+        return if (here == null) long(before, after) else long(before, here.start) || long(here.end, after)
     }
 
     /**
@@ -371,8 +431,8 @@ class PronunciationAssessor(
         /** What a sound gets, of the 2 that experts give, when it was heard as its twin, see [Meeting]. */
         private const val FINE = 1.6
 
-        /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). */
-        private const val RULES = 2
+        /** Goes up when the same speech gets other marks. 2: pauses have a track of their own (P1-05). 3: what gives way where words meet is no slip, see [Meeting]. */
+        private const val RULES = 3
 
         /** From here on a silence between two words is a pause; what is shorter belongs to how they were joined. */
         private const val PAUSE_MS = 250

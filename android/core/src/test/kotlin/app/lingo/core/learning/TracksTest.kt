@@ -8,6 +8,7 @@ import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.Habit
 import app.lingo.core.speech.Hesitation
 import app.lingo.core.speech.LinksHeard
+import app.lingo.core.speech.Meeting
 import app.lingo.core.speech.Phone
 import app.lingo.core.speech.Pronouncer
 import app.lingo.core.speech.SentencePlanner
@@ -244,8 +245,8 @@ class TracksTest {
 
     // -- reductions, and other people's English -------------------------------------------------------
 
-    private fun blamed(text: String, arpa: String, accent: AccentTarget = AccentTarget.ANY): String {
-        val a = Spoken(arpa).judged(text, accent = accent) as? SpeechAssessment.Assessed ?: return "$text as $arpa was not judged"
+    private fun blamed(text: String, arpa: String, accent: AccentTarget = AccentTarget.ANY, first: Spoken = Spoken(arpa)): String {
+        val a = first.judged(text, accent = accent, second = Spoken(arpa)) as? SpeechAssessment.Assessed ?: return "$text as $arpa was not judged"
         val low = a.words.filter { it.score != null && it.score!! < 75 }.map { "${it.word} ${it.score}" }
         return (a.words.flatMap { w -> SoundDiagnosis.issues(w).map { it.message } } + low).joinToString("; ").let { if (it.isEmpty()) "" else "$text as $arpa: $it" }
     }
@@ -299,6 +300,76 @@ class TracksTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
         // They are accepted because somebody grew up with them, and not because everything is.
         assertTrue(blamed("I think so.", "AY | S IH NG K | S OW").isNotEmpty())
+    }
+
+    /**
+     * "Haf to", "im Paris", "goin' to": where words meet, sounds give way, and whoever is that natural is never corrected. The first ear knows the text and
+     * writes what the dictionary has; so it must do when only the second one hears it.
+     */
+    @Test
+    fun connectedSpeechIsGoodEnglish() {
+        val said = listOf(
+            "We have to go home now." to "W IY | HH AE F | T UW | G OW | HH OW M | N AW", "She has to work today." to "SH IY | HH AE S | T UW | W ER K | T AH D EY", "He knows all of people." to "HH IY | N OW Z | AO L | AH F | P IY P AH L",
+            "The house is in Paris." to "DH AH | HH AW S | IH Z | IH M | P EH R IH S", "Seven people came home." to "S EH V AH M | P IY P AH L | K EY M | HH OW M", "I work on Fridays." to "AY | W ER K | AA M | F R AY D IY Z", "I'm not at home." to "AY N | N AA T | AE T | HH OW M",
+            "He is trying to sleep." to "HH IY | IH Z | T R AY IH N | T UW | S L IY P", "Read the review again." to "R EH D | DH AH | R IH V Y UW | AH G EH N", "That is a good idea." to "DH AE T | IH Z | AH | G UH D | AY D IH AH", "They were at home." to "DH EH | W ER | AE T | HH OW M",
+            "We will go home now." to "W IY | L | G OW | HH OW M | N AW", "The bread will be ready." to "DH AH | B R EH D | AH L | B IY | R EH D IY", "I would like some water." to "AY | D | L AY K | S AH M | W AA T ER",
+            "There was fresh snow today." to "DH EH R | W AA Z | F R EH SH | Z N OW | T AH D EY",
+        )
+        // What is not there at all is heard by the first ear, or by nobody.
+        val shorter = listOf("will", "would")
+        val wrong = said.flatMap { (t, s) -> listOf(blamed(t, s), if (shorter.any { it in t }) "" else blamed(t, s, first = Spoken.plainly(t)).let { if (it.isEmpty()) "" else "heard by one ear: $it" }) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** What the app takes for right when both ears hear it is right when only one does: "been" as in "seen", "again" as in "rain", "bath" with the vowel of "father". */
+    @Test
+    fun anotherGoodWayIsGoodForEitherEar() {
+        val wrong = listOf(
+            "I have been there." to "AY | HH AE V | B IY N | DH EH R", "Say it again now." to "S EY | IH T | AH G EY N | N AW", "I need a bath now." to "AY | N IY D | AH | B AA TH | N AW",
+            "Get a better job now." to "G EH T | AH | B EH D ER | JH AA B | N AW", "They were not here." to "DH EY | W AH | N AA T | HH IY R",
+        ).map { (t, s) -> blamed(t, s, first = Spoken.plainly(t)) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("; "), wrong.isEmpty())
+        assertTrue("nobody says “ship” like that", blamed("The ship is here.", "DH AH | SH IY P | IH Z | HH IY R", first = Spoken.plainly("The ship is here.")).isNotEmpty())
+    }
+
+    /** The same change where nothing calls for it is a slip still, and "thin" was never a way of saying "thing". */
+    @Test
+    fun whatGivesWayDoesSoForAReason() {
+        val missed = listOf(
+            "They have a dog." to "DH EY | HH AE F | AH | D AO G", "I like ten dogs." to "AY | L AY K | T EH M | D AO G Z", "It is a big thing." to "IH T | IH Z | AH | B IH G | TH IH N", "You can bring it." to "Y UW | K AE N | B R IH N | IH T",
+            "We feel good." to "W IY | F IH L | G UH D", "They eat at home." to "DH EY | IH T | AE T | HH OW M", "I like the snow." to "AY | L AY K | DH AH | Z N OW",
+            "Will you come home?" to "IH L | Y UW | K AH M | HH OW M",
+        ).filter { (t, s) -> blamed(t, s).isEmpty() }.map { it.first }
+        assertTrue("nothing was said about: $missed", missed.isEmpty())
+        // Over a pause nothing meets: "I have … to think" has a V, and "I have it in … Paris" an N.
+        fun f(pause: Int) = Meeting.twins("have", TestData.lexicon.find("have")!!.pronunciations.first().sounds, 2, Phone.T.takeIf { pause < 250 })
+        assertEquals(setOf(Phone.F) to emptySet<Phone>(), f(0) to f(600))
+        for (w in listOf("thing", "bring", "king", "spring")) assertFalse(w, Meeting.ing(w, TestData.lexicon.find(w)!!.pronunciations.first().sounds))
+        for (w in listOf("going", "nothing", "being", "morning")) assertTrue(w, Meeting.ing(w, TestData.lexicon.find(w)!!.pronunciations.first().sounds))
+    }
+
+    /** "I'd like" is good, and "I ud like" is a "would" without its W, which a whole lesson is about. */
+    @Test
+    fun theShortFormsHideNoSlip() {
+        val missed = listOf(
+            "I would like some water." to "AY | UW D | L AY K | S AH M | W AA T ER", "I would like some water." to "AY | UH D | L AY K | S AH M | W AA T ER", "It will rain today." to "IH T | IY UW | R EY N | T AH D EY", "I will go home now." to "AY | UW L | G OW | HH OW M | N AW",
+            // Three of 33 Brazilians read "and we will go meet her" as "and we go meet her".
+            "We will go home now." to "W IY | G OW | HH OW M | N AW", "I would like some water." to "AY | L AY K | S AH M | W AA T ER",
+        ).filter { (t, s) -> blamed(t, s).isEmpty() }.map { "${it.first} as ${it.second}" } +
+            // The first ear knows how "I'm" is written; it is the second one that hears the N.
+            listOf("I'm a teacher." to "AY N | AH | T IY CH ER", "I'm Ana." to "AY N | AE N AH", "I'm pretty sure." to "AY N | P R IH T IY | SH UH R").filter { (t, s) -> blamed(t, s, first = Spoken.plainly(t)).isEmpty() }.map { it.first }
+        assertTrue("nothing was said about: $missed", missed.isEmpty())
+        val wrong = listOf("I would like some water." to "AY | W UH D | L AY K | S AH M | W AA T ER", "I'm going home now." to "AY N | G OW IH NG | HH OW M | N AW", "It would be nice." to "IH T | AH D | B IY | N AY S").map { (t, s) -> blamed(t, s) }.filter { it.isNotEmpty() }
+        assertTrue(wrong.joinToString("; "), wrong.isEmpty())
+    }
+
+    /** One vowel too many is one mistake: "at eschool" is said to nobody as "at-uh" and "eschool". And two of the same are one sound only while nobody stops between them. */
+    @Test
+    fun oneThingIsToldOnce() {
+        val a = judged("We are at school now.", Spoken("W IY | AA R | AE T | IH S K UW L | N AW"))
+        assertEquals(listOf("school"), a.words.filter { w -> w.sounds.any { it.extraVowel != null } }.map { it.word })
+        fun some(pause: String) = blamed("We need some more.", "W IY | N IY D | S AH M | $pause M AO R", first = Spoken("W IY | N IY D | S AH M | $pause M AO R"))
+        assertEquals("", some(""))
     }
 
     /** "I kept a REcord" and "please reCORD it", "where do you live" and "live music": whatever it means there, it may be said like that. */

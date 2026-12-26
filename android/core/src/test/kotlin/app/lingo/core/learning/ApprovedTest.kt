@@ -7,10 +7,12 @@ import app.lingo.core.speech.FluencyResult
 import app.lingo.core.speech.IntonationResult
 import app.lingo.core.speech.LinksHeard
 import app.lingo.core.speech.Phone
+import app.lingo.core.speech.ReadAsWritten
 import app.lingo.core.speech.SentenceScores
 import app.lingo.core.speech.SoundResult
 import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
+import app.lingo.core.speech.SpellingTraps
 import app.lingo.core.speech.SpokenText
 import app.lingo.core.speech.Strictness
 import app.lingo.core.speech.Touch
@@ -41,7 +43,8 @@ class ApprovedTest {
                     if (v != SoundVerdict.GOOD && r.nextInt(4) == 0) SoundVerdict.GOOD else null,
                 )
             }
-            WordResult(t.written, w, if (sounds.isEmpty()) null else r.nextInt(101), sounds, "", at - 80 * sounds.size, at, pauseBeforeMs = if (k > 0 && r.nextInt(5) == 0) 250 + r.nextInt(1500) else 0, at = t.start, touch = if (k == 0) null else Touch.entries.random(r))
+            WordResult(t.written, w, if (sounds.isEmpty()) null else r.nextInt(101), sounds, "", at - 80 * sounds.size, at, pauseBeforeMs = if (k > 0 && r.nextInt(5) == 0) 250 + r.nextInt(1500) else 0, at = t.start, touch = if (k == 0) null else Touch.entries.random(r),
+                readAs = if (SpellingTraps.of(w) != null && r.nextInt(3) == 0) ReadAsWritten("l", Phone.L, r.nextBoolean()) else null, readWell = SpellingTraps.of(w) != null && r.nextInt(3) == 0)
         }
         val m = SentenceScores(r.nextInt(101), r.nextInt(101), r.nextInt(101), r.nextInt(101))
         return SpeechAssessment.Assessed(text, Strictness.NORMAL, words, m, FluencyResult(4.0, 120, 0, 0, 0.0, FluencyResult.Pace.entries.random(r)), IntonationResult(r.nextDouble() * 9, 0.0, IntonationResult.Ending.entries.random(r), true), 1.0, "dice")
@@ -99,6 +102,7 @@ class ApprovedTest {
         val strict = list(setOf("snd.th", "snd.ih_iy", "snd.final_cons", "mel.link"), setOf("snd.ih_iy"))
         for (a in many) for (s in listOf(Setting.READING, Setting.CONVERSATION)) {
             val t = strict.told(a, s) as SpeechAssessment.Assessed
+            assertTrue("nothing about letters", t.words.none { it.readAs != null || it.readWell })
             val told = t.words.flatMap { w -> SoundDiagnosis.issues(w) + SoundDiagnosis.issues(w.onNormalRuler()) }.map { it.skill.id }.toSet()
             assertTrue("$told", strict.of(s).containsAll(told))
             assertTrue(strict.kept(evidence(t, s)).all { it.skillId in strict.of(s) })
@@ -107,7 +111,7 @@ class ApprovedTest {
                 val left = SoundDiagnosis.issues(now)
                 // What did pass is told in the very same words.
                 assertEquals(SoundDiagnosis.issues(before).filter { strict.has(it.skill.id, s) }.map { it.message }, left.map { it.message })
-                if (SoundDiagnosis.issues(before).isNotEmpty() && left.isEmpty()) assertNull("a word with a low mark and no reason: ${before.word}", now.score)
+                if ((SoundDiagnosis.issues(before).isNotEmpty() || before.readAs?.certain == true) && left.isEmpty()) assertNull("a word with a low mark and no reason: ${before.word}", now.score)
                 if (now.score != null) assertEquals(before.score, now.score)
                 assertEquals("where it is heard stays", before.startMs to before.endMs, now.startMs to now.endMs)
             }
@@ -143,7 +147,7 @@ class ApprovedTest {
     fun aSoundComesBackInAnotherWordOfANewSentence() {
         val r = Random(8)
         // One of each kind: a difficulty and the sound it was about.
-        val asked = many.take(1500).flatMap { a -> a.words.indices.mapNotNull { Elsewhere.told(a, it) } }.distinctBy { it.skill.id + it.sound.phone }
+        val asked = many.take(1500).flatMap { a -> a.words.mapNotNull { SoundDiagnosis.issues(it).firstOrNull() } }.distinctBy { it.skill.id + it.sound.phone }
         var found = 0
         for (t in asked) for (child in listOf(false, true)) {
             val seen = HashSet<Int>()
@@ -163,21 +167,11 @@ class ApprovedTest {
         assertNull("nothing new is left, and nothing old is sold as new", Elsewhere.sentence(asked.first(), TestData.bank, TestData.lexicon, 2.5, false, everything, r))
     }
 
-    /** The sound the app is sure of is the one to train; about a word that nobody judged there is nothing. */
-    @Test
-    fun whatThereIsToTellAboutAWord() {
-        val a = many.first { a -> a.words.any { w -> w.score != null && SoundDiagnosis.issues(w).let { i -> i.size > 1 && !i[0].sound.certain && i.any { it.sound.certain } } } }
-        val at = a.words.indexOfFirst { w -> w.score != null && SoundDiagnosis.issues(w).let { i -> i.size > 1 && !i[0].sound.certain && i.any { it.sound.certain } } }
-        assertTrue(Elsewhere.told(a, at)!!.sound.certain)
-        assertNull(Elsewhere.told(a.copy(words = a.words.map { it.copy(score = null) }), at))
-    }
-
     /** "That sound came out!" is said when it did, and not when the app has found something else to talk about. */
     @Test
     fun whatReallyCameOut() {
-        val a = many.first { a -> a.words.indices.any { Elsewhere.told(a, it) != null } }
-        val at = a.words.indices.first { Elsewhere.told(a, it) != null }
-        val told = Elsewhere.told(a, at)!!
+        val a = many.first { a -> a.words.any { SoundDiagnosis.issues(it).isNotEmpty() } }
+        val told = a.words.firstNotNullOf { SoundDiagnosis.issues(it).firstOrNull() }
         fun with(change: (WordResult) -> WordResult) = a.copy(words = a.words.map { if (it.word.equals(told.word, true)) change(it) else it })
         assertFalse("the same try once more", Elsewhere.cameOut(told, a))
         assertFalse("nobody has judged the word", Elsewhere.cameOut(told, with { it.copy(score = null) }))

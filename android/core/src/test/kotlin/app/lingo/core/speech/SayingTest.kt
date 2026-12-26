@@ -209,20 +209,35 @@ class SayingTest {
 
     @Test
     fun aLessonIsAboutOnePlaceInOtherWordsEachTime() {
-        val places = HashSet<StressPlace>()
-        for (seed in 1..24) {
+        val places = HashMap<StressPlace, Int>()
+        var trapped = 0
+        for (seed in 1..48) {
             val m = ModuleFactory(TestData.bank, TestData.pairs, TestData.lexicon, Random(seed), stress).create(ModuleFactory.Request(Skills["mel.stress"]!!, 2.5, seed % 3 == 0, 1L * seed))
             val taught = m.steps.filter { it.sentenceId != null || it.kind == StepKind.LEARN }
             val words = taught.flatMap { it.words }
             assertTrue("$seed ${taught.map { it.text to it.words }}", taught.isNotEmpty() && taught.all { it.words.isNotEmpty() })
             val here = words.map { (stress.of(it) as StressReading.Known).stress.place }.toSet()
             assertEquals("$seed $words", 1, here.size)
-            places += here
+            places.merge(here.single(), 1, Int::plus)
+            if (words.any { it in StressTraps.heard || Cognates.of(it) != null }) trapped++
             assertTrue("other words each time: $words", words.toSet().size >= 2)
             assertFalse("a word is never the exercise", m.steps.any { it.kind == StepKind.WORDS || ' ' !in it.text && it.kind != StepKind.MINI_CALL })
             assertTrue(m.steps.first { it.kind == StepKind.LEARN }.hint!!.startsWith("Nas palavras de hoje"))
         }
-        assertEquals(3, places.size)
+        assertEquals("all four, also the one that Portuguese does not have", StressPlace.entries.toSet(), places.keys)
+        assertTrue("where Brazilians miss it most, most often: $places", places.getValue(StressPlace.EARLIER) > places.getValue(StressPlace.SECOND_LAST))
+        assertTrue("with words that they were heard saying in another way: $trapped of 48", trapped >= 40)
+    }
+
+    /** Taken from what listeners wrote down: each of them is a word of one strong syllable, and Portuguese would put it elsewhere or has nothing like it. */
+    @Test
+    fun everyTrapIsAWordWhoseStrongSyllableIsKnown() {
+        for (w in StressTraps.heard) {
+            val s = stress.of(w)
+            assertTrue("$w: $s", s is StressReading.Known || s is StressReading.Several || s is StressReading.Unsure)
+        }
+        assertTrue(StressTraps.heard.count { stress.of(it) is StressReading.Known } > StressTraps.heard.size * 3 / 4)
+        assertEquals(StressPlace.EARLIER, (stress.of("elevator") as StressReading.Known).stress.place)
     }
 
     // -- V05-20 ----------------------------------------------------------------------------------

@@ -45,10 +45,16 @@ class Skill(
     val contrast: String? = null,
     /** Tag in the sentence bank (see tools/content/build_sentences.py). */
     val tag: String? = null,
-    /** How much it hurts understanding, 0.5..1.5. */
+    /**
+     * How much it hurts understanding, 0.5..1.5: by what listeners made of Brazilians in the studies, and by how often it makes another word
+     * (docs/android-next/pos-0.5/erros-de-brasileiros.md). An R that sounds like an H costs the word; a TH that sounds like a T hardly ever does.
+     */
     val impact: Double = 1.0,
     val spot: Spot = Spot.ANYWHERE,
 ) {
+    /** Everybody understands it anyway: worth training for whoever wants to, and no reason to stop anybody. */
+    val isAccent: Boolean get() = area == SkillArea.SOUNDS && impact <= 0.7
+
     /** The sounds of a word that train this skill, by position; empty when the word is no use for it. */
     fun places(word: String, sounds: List<Sound>): List<Int> = sounds.indices.filter { i ->
         val s = sounds[i]
@@ -89,47 +95,47 @@ object Skills {
 
     val sounds = listOf(
         sound("th", "O TH de “think”", "Vira S, F ou T: “think” soa como “sink”.",
-            "Encoste a ponta da língua nos dentes de cima, deixando aparecer um pouquinho, e sopre. Sem voz: é só ar.", "think three thanks bath month", listOf(TH), "TH_S", 1.2),
+            "Encoste a ponta da língua nos dentes de cima, deixando aparecer um pouquinho, e sopre. Sem voz: é só ar.", "think three thanks bath month", listOf(TH), "TH_S", 0.7),
         sound("dh", "O TH de “this”", "Vira D ou Z: “they” soa como “day”.",
-            "Mesma posição do TH de “think”, mas ligue a voz. Você deve sentir a língua vibrar.", "this they mother weather other", listOf(DH), "DH_D", 1.0),
+            "Mesma posição do TH de “think”, mas ligue a voz. Você deve sentir a língua vibrar.", "this they mother weather other", listOf(DH), "DH_D", 0.5),
         sound("ih_iy", "“Ship” ou “sheep”", "O português só tem um “i”, então os dois saem iguais.",
-            "Em “sheep” sorria e segure o som. Em “ship” relaxe a boca: é curto, quase um “ê” preguiçoso.", "ship sheep live leave sit seat", listOf(IH, IY), "IH_IY", 1.4),
+            "Em “sheep” sorria e segure o som. Em “ship” relaxe a boca: é curto, quase um “ê” preguiçoso.", "ship sheep live leave sit seat", listOf(IH, IY), "IH_IY", 1.3),
         sound("ae", "O A de “cat”", "Vira “é”: “bad” soa como “bed”.",
-            "Abra bem a boca, como se fosse dizer “á”, e tente dizer “é” ao mesmo tempo.", "cat bad man happy apple", listOf(AE, EH), "AE_EH", 1.2),
+            "Abra bem a boca, como se fosse dizer “á”, e tente dizer “é” ao mesmo tempo.", "cat bad man happy apple", listOf(AE, EH), "AE_EH", 1.1),
         sound("uh", "O U de “cup”", "Vira “a” ou “ó” conforme a escrita.",
             "Boca quase fechada e relaxada, som curto lá do meio, como quem leva um soquinho na barriga: “ã” sem nariz.", "cup love money but brother", listOf(AH), "AH_AA", 1.0),
         sound("oo", "“Full” ou “fool”", "Os dois “u” saem iguais.",
-            "Em “fool” faça bico e segure. Em “full” relaxe os lábios: é curto.", "book good full food school", listOf(UH, UW), "UH_UW", 0.9),
+            "Em “fool” faça bico e segure. Em “full” relaxe os lábios: é curto.", "book good full food school", listOf(UH, UW), "UH_UW", 0.8),
         sound("r", "O R de “red”", "Sai como o R de “rato”: “red” soa como “head”.",
-            "A língua se enrola para trás sem tocar em nada e os lábios avançam um pouco. É parecido com o R caipira de “porta”.", "red right really around very", listOf(R), "R_HH", 1.4, spot = Spot.BEFORE_VOWEL),
+            "A língua se enrola para trás sem tocar em nada e os lábios avançam um pouco. É parecido com o R caipira de “porta”.", "red right really around very", listOf(R), "R_HH", 1.5, spot = Spot.BEFORE_VOWEL),
         sound("h", "O H de “house”", "Some, ou vira um R forte demais.",
-            "É só um sopro leve, como quem embaça um espelho.", "house happy help who behind", listOf(HH), "R_HH", 1.0),
+            "É só um sopro leve, como quem embaça um espelho.", "house happy help who behind", listOf(HH), "R_HH", 1.2),
         sound("final_l", "O L no fim da palavra", "Vira “u”: “school” soa como “scoou”.",
-            "Termine com a ponta da língua encostada atrás dos dentes de cima e só solte depois.", "school people feel all help", listOf(L), "L_R", 0.9, spot = Spot.CLOSING),
+            "Termine com a ponta da língua encostada atrás dos dentes de cima e só solte depois.", "school people feel all help", listOf(L), "L_R", 0.8, spot = Spot.CLOSING),
         sound("nasal_end", "M, N e NG no fim", "O português fecha pelo nariz sem encostar nada: “some”, “son” e “song” ficam iguais.",
-            "M: feche os lábios. N: língua atrás dos dentes. NG: fundo da língua no céu da boca, sem soltar um G.", "some son song him thing", listOf(M, N, NG), "M_N", 1.1, spot = Spot.LAST),
+            "M: feche os lábios. N: língua atrás dos dentes. NG: fundo da língua no céu da boca, sem soltar um G.", "some son song him thing", listOf(M, N, NG), "M_N", 0.9, spot = Spot.LAST),
         sound("ti", "O T de “tea”", "Vira TCH: “tea” soa como “tchi”.",
-            "Bata a ponta da língua atrás dos dentes e solte o ar de uma vez, sem chiar.", "tea ticket team city routine", listOf(T), "T_CH", 1.2, spot = Spot.BEFORE_I),
+            "Bata a ponta da língua atrás dos dentes e solte o ar de uma vez, sem chiar.", "tea ticket team city routine", listOf(T), "T_CH", 1.0, spot = Spot.BEFORE_I),
         sound("di", "O D de “dinner”", "Vira DJ: “dinner” soa como “djiner”.",
-            "Mesma batida do T, com voz e sem chiado.", "dinner different deep video medium", listOf(D), "D_JH", 1.1, spot = Spot.BEFORE_I),
+            "Mesma batida do T, com voz e sem chiado.", "dinner different deep video medium", listOf(D), "D_JH", 1.0, spot = Spot.BEFORE_I),
         sound("extra_vowel", "Sem “i” de apoio", "Entra um “i” que não existe: “eschool”, “bigui”, “facebooki”.",
-            "Comece “school” direto no SSS. No fim, segure a consoante e pare: a boca fica na posição, sem vogal depois.", "school stop big job Facebook", listOf(S, G, K, B, T, D, P), null, 1.4, spot = Spot.BARE),
+            "Comece “school” direto no SSS. No fim, segure a consoante e pare: a boca fica na posição, sem vogal depois.", "school stop big job Facebook", listOf(S, G, K, B, T, D, P), null, 1.3, spot = Spot.BARE),
         sound("final_cons", "Consoantes do fim", "A última consoante some: “cold” soa como “cou”.",
-            "Exagere o final por alguns dias. Em inglês, é ali que mora o sentido: “bee”, “beat”, “bead”, “beach”.", "cold want left asked first", listOf(T, D, K, P, V, B), "T_D", 1.2, spot = Spot.LAST),
+            "Exagere o final por alguns dias. Em inglês, é ali que mora o sentido: “bee”, “beat”, “bead”, “beach”.", "cold want left asked first", listOf(T, D, K, P, V, B), "T_D", 1.4, spot = Spot.LAST),
         sound("er", "O ER de “work”", "Vira “ó” ou “é” + R: “work” soa como “uórk”.",
             "Um som só: língua recolhida, sem tocar em nada, e dentes quase fechados. A vogal já é o R.", "work girl first learn world", listOf(ER), "ER_AO", 1.1),
         sound("z", "O Z do fim", "Vira S: “eyes” soa como “ice”.",
-            "Ligue a voz até o final e deixe a vogal antes dele mais comprida.", "eyes is was dogs because", listOf(Z), "S_Z", 0.9, spot = Spot.LAST),
+            "Ligue a voz até o final e deixe a vogal antes dele mais comprida.", "eyes is was dogs because", listOf(Z), "S_Z", 0.5, spot = Spot.LAST),
         sound("snow", "O S de “snow”", "Ganha voz antes de M, N e L: “snow” soa como “znow”.",
-            "Faça um S comprido, só ar, como um pneu furando: “sssss”. A voz só entra no som seguinte: “sss-now”.", "snow small slow smile sleep", listOf(S), null, 0.8, spot = Spot.HUMMING),
+            "Faça um S comprido, só ar, como um pneu furando: “sssss”. A voz só entra no som seguinte: “sss-now”.", "snow small slow smile sleep", listOf(S), null, 0.6, spot = Spot.HUMMING),
         sound("ed", "O final -ED", "Ganha uma sílaba: “worked” soa como “uórkedi”.",
-            "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 1.2, 2, Spot.ED),
+            "Só tem sílaba extra depois de T e D (“wanted”). No resto é um T ou D grudado: “workt”, “playd”.", "worked played stopped wanted lived", listOf(T, D), null, 0.8, 2, Spot.ED),
         sound("sh_ch", "“Wash” ou “watch”", "SH e CH se misturam.",
-            "SH é um chiado contínuo: “shhh”. CH começa com um T: “tch”.", "ship chip wash watch cheap", listOf(SH, CH), "SH_CH", 1.1),
+            "SH é um chiado contínuo: “shhh”. CH começa com um T: “tch”.", "ship chip wash watch cheap", listOf(SH, CH), "SH_CH", 1.0),
         sound("w", "O W de “would”", "Some antes de “u”: “woman” soa como “úman”.",
-            "Faça um bico bem fechado antes e abra depressa.", "would woman wood quick we", listOf(W), null, 0.9),
+            "Faça um bico bem fechado antes e abra depressa.", "would woman wood quick we", listOf(W), null, 0.7),
         sound("y", "O Y de “yes”", "Vira DJ: “yes” soa como “djés”.",
-            "É um “i” rápido que desliza para a vogal, sem encostar a língua.", "yes you year yellow young", listOf(Y, JH), "Y_JH", 0.9, spot = Spot.FIRST),
+            "É um “i” rápido que desliza para a vogal, sem encostar a língua.", "yes you year yellow young", listOf(Y, JH), "Y_JH", 0.7, spot = Spot.FIRST),
         sound("glide", "Vogais que deslizam", "“Go” e “day” saem parados: “gô”, “dê”.",
             "Mexa a boca durante a vogal: “gôu”, “dêi”. O movimento faz parte do som.", "go day home late show", listOf(OW, EY, AY, AW, OY), "EH_EY", 1.0),
         sound("vf", "V, B, F e outros sons de lábio", "Sons parecidos se trocam quando a fala acelera.",
@@ -137,13 +143,19 @@ object Skills {
         sound("sk", "S, K e G", "O som sai fraco ou trocado.",
             "S é ar contínuo, sem voz. K e G são uma batida no fundo da boca; G tem voz.", "class back good cat six", listOf(S, K, G), "K_G", 0.8),
         sound("aa", "O O de “hot”", "Vira “ó” fechado.",
-            "Abra bem a boca, queixo para baixo, quase um “á” com som de “ó”.", "hot job stop want coffee", listOf(AA), "AO_OW", 0.8),
+            "Abra bem a boca, queixo para baixo, quase um “á” com som de “ó”.", "hot job stop want coffee", listOf(AA), "AO_OW", 0.9),
         sound("eh", "O E de “bed”", "Sai fechado, como “ê”.",
-            "É o nosso “é” de “pé”, curto.", "bed friend ten said better", listOf(EH), "AE_EH", 0.8),
+            "É o nosso “é” de “pé”, curto.", "bed friend ten said better", listOf(EH), "AE_EH", 0.9),
+    )
+
+    /** Not one sound but what the letters say of many, see [app.lingo.core.speech.SpellingTraps]. It is heard only where the lab has measured it, see [app.lingo.core.speech.Misreadings]. */
+    val letters = Skill(
+        "snd.letters", SkillArea.SOUNDS, "O que a escrita esconde", "“Walk” sai com L, “author” com “au” e “basic” com Z.", "Primeiro ouça, depois olhe. Em inglês a letra engana: confie no ouvido.",
+        "walk author basic country private".split(' '), 1, "words that are not said as they are written, such as walk, author, country and private", impact = 1.4,
     )
 
     val melodies = listOf(
-        melody("stress", "Sílaba forte", "A força cai na sílaba errada: “hoTEL” vira “HOtel”.", "A sílaba forte é mais alta, mais longa e mais aguda. As outras quase somem.", "longer words", 1.2),
+        melody("stress", "Sílaba forte", "A força cai na sílaba errada: “hoTEL” vira “HOtel”.", "A sílaba forte é mais alta, mais longa e mais aguda. As outras quase somem.", "longer words", 1.5),
         melody("question", "Melodia da pergunta", "Perguntas de sim ou não saem retas.", "Suba a voz no fim de “Are you coming?”. Já em “Where are you going?” a voz desce.", "yes-or-no questions", 1.0, 1),
         melody("statement", "Final que desce", "A frase termina no ar, como se faltasse algo.", "Deixe a voz cair na última palavra importante. É o ponto final falado.", "clear statements", 0.7),
         melody("expressive", "Voz com vida", "A voz fica reta e soa desinteressada.", "Escolha uma palavra por frase para brilhar: mais alta e mais comprida. O resto, mais rápido.", "stories with emotion", 1.0),
@@ -220,7 +232,7 @@ object Skills {
             emptyList(), "natural everyday sentences", 2, null, 0.6),
     )
 
-    val all: List<Skill> = sounds + melodies + grammars
+    val all: List<Skill> = sounds + letters + melodies + grammars
     private val byId = all.associateBy { it.id }
 
     operator fun get(id: String): Skill? = byId[id]

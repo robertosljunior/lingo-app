@@ -1,0 +1,73 @@
+# Every sentence that only they read, from the 29 readers of VCTK who may teach (accents.py half): natives of ten accents, of whom the habits of the judge
+# may doubt no more than 3 of 100 sayings of any sound, whatever the accent. Two habits broke that and are set again with these (rule 5 of accents.py).
+# Nothing here comes from the archive, which is an exam.
+# Heard for the second time: the first one (51848279670) showed that the news read by natives was corrected where words meet, "haf to" and "im place", and
+# the app has learned since what the books say about that (Meeting.kt). The third time is only a count, with everything as it goes to the learner.
+name: Android lab · accents, limits
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-accents-limits.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-lab-accents-limits-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REL: https://github.com/robertosljunior/lingo-app/releases/download/android-models-1
+  VCTK: https://huggingface.co/datasets/sanchit-gandhi/vctk
+  AT: 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de
+  A: android/app/src/main/assets
+  LAB: android/tools/lab
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - run: |
+          mkdir -p ~/.gradle
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=8" >> ~/.gradle/gradle.properties
+          echo "systemProp.org.gradle.internal.network.retry.max.attempts=8" >> ~/.gradle/gradle.properties
+          cd android && ./gradlew :core:bench --console=plain
+      - uses: actions/upload-artifact@v4
+        with: { name: bench, path: android/core/build/bench, retention-days: 3 }
+
+  judge:
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { n: [0, 1, 2, 3, 4, 5, 6, 7, 8] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: actions/download-artifact@v4
+        with: { name: bench, path: bench }
+      - env: { N: "${{ matrix.n }}" }
+        run: |
+          pip install -q onnxruntime soundfile scipy numpy pyarrow
+          curl -fsSL --retry 5 -o phone.onnx "$REL/phone-en.int8.onnx"
+          mkdir parts
+          curl -fsSL --retry 5 "https://huggingface.co/api/datasets/${VCTK##*/datasets/}/tree/$AT/data" | python -c "import json,sys; print('\n'.join(sorted(f['path'] for f in json.load(sys.stdin))[$N::9]))" > names.txt
+          while read -r f; do curl -fsSL --retry 5 -o "parts/${f##*/}" "$VCTK/resolve/$AT/$f"; done < names.txt
+          python $LAB/accents.py teach "heard/readers-$N" parts/*.parquet
+          rm -r parts
+          java -Dlingo.assets=$A -cp "bench/*" app.lingo.core.bench.Bench phone.onnx $A/habits.json "heard/readers-$N/list.jsonl" "heard/readers-$N/heard.jsonl"
+          rm heard/*/*.wav
+      - uses: actions/upload-artifact@v4
+        with: { name: "readers-${{ matrix.n }}", path: heard, retention-days: 30 }

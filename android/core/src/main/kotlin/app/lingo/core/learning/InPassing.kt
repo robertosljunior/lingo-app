@@ -15,6 +15,7 @@ object InPassing {
     fun eased(a: SpeechAssessment): SpeechAssessment {
         if (a !is SpeechAssessment.Assessed) return a
         val words = a.words.map { w -> if (Habits.isLittle(w.word)) SoundDiagnosis.quiet(w, w.sounds.indices.filter { unsure(w, it) }) else w }
+            .map { w -> if (w.readAs?.certain == false) w.copy(readAs = null) else w }
         return if (words.indices.all { words[it] === a.words[it] }) a else a.copy(words = words)
     }
 

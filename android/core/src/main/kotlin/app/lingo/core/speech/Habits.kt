@@ -50,6 +50,9 @@ interface Witness {
 
     /** A vowel that nobody asked for at sound [i]: which one, how far from that sound it began, for how long it was held, and how far it was to the sound on its other side; in milliseconds. */
     fun lasts(i: Int, vowel: Phone, near: Int, held: Int, quiet: Int) = Unit
+
+    /** How word [w] would do if it had been read letter by letter, see [Misreadings]: how much better that explains the recording, and what the second ear heard at the sound that gives it away. */
+    fun read(w: Int, how: Misread, right: List<Phone>, gain: Double, ear: FloatArray) = Unit
 }
 
 /**
@@ -97,17 +100,18 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
      *
      * @param before the sound right before the word, when there was no pause
      * @param opinion what the second ear heard here, if it was asked
+     * @param fine what it may become there, null when it may be gone: everybody says it so, see [Meeting]
      */
-    fun at(i: Int, k: Int, word: List<Sound>, little: Boolean, before: Phone?, r: CtcRatios, opinion: FloatArray? = null, witness: Witness? = null): Slip? {
+    fun at(i: Int, k: Int, word: List<Sound>, little: Boolean, before: Phone?, r: CtcRatios, opinion: FloatArray? = null, witness: Witness? = null, fine: Set<Phone?> = emptySet()): Slip? {
         val s = word[k]
         var best: Slip? = null
         var top = 0.0
         for (h in all) {
             if (h.sound != s.phone || h.little != little || !applies(h.where, k, word)) continue
-            if (h.becomes == null && word.size < 3 && h.where == Habit.Where.LAST) continue
+            if (h.becomes == null && word.size < 3 && h.where == Habit.Where.LAST || h.becomes in fine) continue
             val ratio = if (h.becomes == null) r.deletion[i] else r.sub(i, h.becomes.ordinal)
             witness?.slip(i, h, ratio, opinion)
-            if (k == 0 && s.phone == Phone.DH && before in melting) continue
+            if (k == 0 && (s.phone == Phone.DH && before in melting || h.where == Habit.Where.HUMMING && before in hissing)) continue
             val trust = (h.ear ?: ear).takeIf { h.becomes != null }
             val v = when {
                 h.becomes == null || trust == null -> ratio
@@ -138,6 +142,9 @@ class Habits(private val all: List<Habit>, val vowelBefore: Limits, val vowelAft
         /** "in the", "is there": the tongue is already behind the teeth, and natives let the TH melt into it. */
         val melting = setOf(Phone.T, Phone.D, Phone.N, Phone.L, Phone.S, Phone.Z, Phone.TH, Phone.DH, Phone.SH, Phone.CH, Phone.JH)
         private val humming = setOf(Phone.M, Phone.N, Phone.L)
+
+        /** "Fresh snow", "these small ones": the two hiss as one, and nobody can tell whose voice it is. */
+        val hissing = setOf(Phone.S, Phone.Z, Phone.SH, Phone.CH, Phone.JH)
 
         fun parse(text: String): Habits = Json { ignoreUnknownKeys = true }.decodeFromString<File>(text).let { Habits(it.habits, it.vowelBefore, it.vowelAfter, it.ear) }
 

@@ -1,7 +1,6 @@
 package app.lingo.speak
 
 import app.lingo.core.learning.Approved
-import app.lingo.core.learning.Elsewhere
 import app.lingo.core.learning.Setting
 import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SoundDiagnosis
@@ -112,7 +111,7 @@ class OnlyWhatPassedTest {
         val cup = a.words.indexOfFirst { it.word == "cup" }
         // An example by somebody who says it right, and then the same ending in a sentence she has not met.
         assertNotNull(kit.saying.example(People["olivia"], a.text, false))
-        val s = runBlocking { kit.study.elsewhere(ana, Elsewhere.told(a, cup)!!) }!!
+        val s = runBlocking { kit.study.elsewhere(ana, SoundDiagnosis.issues(a.words[cup]).first()) }!!
         assertFalse(s.english, "cup" in SpokenText.words(s.english).map { it.lowercase() })
         assertFalse("not met yet", s.id in runBlocking { kit.dao.seen(ana.id) })
 
@@ -120,7 +119,7 @@ class OnlyWhatPassedTest {
         val (quiet, rest) = attempt()
         assertTrue("neither bad news nor good is remembered", rest.isNotEmpty() && rest.none { it.skillId == "snd.final_cons" })
         assertFalse("cup" in quiet.weak)
-        assertNull(Elsewhere.told(quiet.assessed!!, cup))
+        assertTrue(SoundDiagnosis.issues(quiet.assessed!!.words[cup]).isEmpty())
         assertTrue("what was a slip before makes no lesson now", runBlocking { kit.study.needs(ana) }.none { it.skill.id == "snd.final_cons" })
     }
 }

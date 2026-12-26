@@ -40,13 +40,37 @@
   "speech": "English of natives and of Europeans and Asians, talking", "noise": "meeting rooms; each speaker with a microphone of their own",
   "parts": {"all": "dev"}
  },
+ "l2-arctic": {
+  "what": "3,599 sentences of 24 people who learned English, with every sound marked that was changed, left out or added",
+  "from": "https://psi.engr.tamu.edu/l2-arctic-corpus", "file": "huggingface.co/datasets/chikingsley/l2-arctic-manual-v5.0-16k at b7261545bc4e4a02910e9c85c659eb866e00db7a",
+  "licence": "CC BY-NC 4.0", "may teach": true, "only what is not for sale": true,
+  "consent": "recorded by Iowa State University for research on accents and pronunciation; people have only a code, a sex and a first language there",
+  "speech": "English of speakers of Arabic, Mandarin, Hindi, Korean, Spanish and Vietnamese, read", "noise": "a quiet room and a good microphone",
+  "parts": {"train": "dev", "exam": "dev"}
+ },
+ "epadb": {
+  "what": "64 short sentences read by 50 Argentines, with every sound marked by a phonetician",
+  "from": "https://doi.org/10.21437/Interspeech.2019-1839", "file": "github.com/donggangj/EpaDB at c697e2994d227e8fd7d48bc014e12777a0292424",
+  "licence": "CC BY-NC 4.0", "may teach": true, "only what is not for sale": true,
+  "consent": "collected by the University of Buenos Aires to build tools for pronunciation; people have only a number there",
+  "speech": "English of speakers of Spanish, read", "noise": "their own computers at home",
+  "parts": {"train": "dev", "exam": "dev"}
+ },
  "speech-accent-archive": {
-  "what": "one paragraph read by 33 Brazilians and 40 natives, with every sound written down by phoneticians",
-  "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py",
+  "what": "one paragraph read by natives of English from 20 countries and by people of 187 other first languages; phoneticians wrote down every sound of 1,244 of them, 33 Brazilians among them",
+  "from": "https://osf.io/yh23d", "file": "the numbers and hashes are in brazilians.py and in data/accents.tsv.gz",
   "licence": "CC BY-NC-SA 4.0", "may teach": false,
   "consent": "collected by George Mason University for the study of accents; the licence allows no commercial use",
   "speech": "English of Brazilians and of natives, read", "noise": "as recorded, very different from one to another",
   "parts": {"all": "exam"}
+ },
+ "vctk": {
+  "what": "110 natives of eleven accents reading newspapers, with 24 sentences that all of them read",
+  "from": "https://doi.org/10.7488/ds/2645", "file": "huggingface.co/datasets/sanchit-gandhi/vctk at 73ef4ee7d49a6fed4ea1efd65f82b4c95faeb9de",
+  "licence": "CC BY 4.0", "may teach": true,
+  "consent": "recorded by the University of Edinburgh for making voices; the voices of piper-vctk were made from these very people, so a reader teaches only if their voice does (accents.py half)",
+  "speech": "English of natives from the British Isles, North America, Australia, New Zealand, South Africa and India, read", "noise": "a studio",
+  "parts": {"teach": "dev", "exam": "exam", "all": "exam"}
  },
  "edacc": {
   "what": "conversations in English with people of many accents",

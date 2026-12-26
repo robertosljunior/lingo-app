@@ -1,0 +1,497 @@
+walk	l	+2 L	W AA [L] K
+walk	l	+2 UW	W AA [UW] K
+walked	l	+2 L	W AA [L] K T
+walked	l	+2 UW	W AA [UW] K T
+walking	l	+2 L	W AA [L] K IH NG
+walking	l	+2 UW	W AA [UW] K IH NG
+walks	l	+2 L	W AA [L] K S
+walks	l	+2 UW	W AA [UW] K S
+talk	l	+2 L	T AA [L] K
+talk	l	+2 UW	T AA [UW] K
+talked	l	+2 L	T AA [L] K T
+talked	l	+2 UW	T AA [UW] K T
+talking	l	+2 L	T AA [L] K IH NG
+talking	l	+2 UW	T AA [UW] K IH NG
+talks	l	+2 L	T AA [L] K S
+talks	l	+2 UW	T AA [UW] K S
+half	l	+2 L	HH AE [L] F
+half	l	+2 UW	HH AE [UW] F
+halfway	l	+2 L	HH AE [L] F W EY
+halfway	l	+2 UW	HH AE [UW] F W EY
+halves	l	+2 L	HH AE [L] V Z
+halves	l	+2 UW	HH AE [UW] V Z
+calf	l	+2 L	K AE [L] F
+calf	l	+2 UW	K AE [UW] F
+salmon	l	+2 L	S AE [L] M AH N
+salmon	l	+2 UW	S AE [UW] M AH N
+chalk	l	+2 L	CH AA [L] K
+chalk	l	+2 UW	CH AA [UW] K
+folks	l	+2 L	F OW [L] K S
+folks	l	+2 UW	F OW [UW] K S
+sidewalk	l	+5 L	S AY D W AA [L] K
+sidewalk	l	+5 UW	S AY D W AA [UW] K
+sidewalks	l	+5 L	S AY D W AA [L] K S
+sidewalks	l	+5 UW	S AY D W AA [UW] K S
+behalf	l	+4 L	B IH HH AE [L] F
+behalf	l	+4 UW	B IH HH AE [UW] F
+should	l	+2 L	SH UH [L] D
+should	l	+2 UW	SH UH [UW] D
+would	l	+2 L	W UH [L] D
+would	l	+2 UW	W UH [UW] D
+could	l	+2 L	K UH [L] D
+could	l	+2 UW	K UH [UW] D
+couldn't	l	+2 L	K UH [L] D AH N T
+couldn't	l	+2 UW	K UH [UW] D AH N T
+shouldn't	l	+2 L	SH UH [L] D AH N T
+shouldn't	l	+2 UW	SH UH [UW] D AH N T
+wouldn't	l	+2 L	W UH [L] D AH N T
+wouldn't	l	+2 UW	W UH [UW] D AH N T
+climb	b	+4 B	K L AY M [B]
+climbed	b	+4 B	K L AY M [B] D
+climbing	b	+4 B	K L AY M [B] IH NG
+doubt	b	+2 B	D AW [B] T
+doubts	b	+2 B	D AW [B] T S
+doubted	b	+2 B	D AW [B] T IH D
+comb	b	+3 B	K OW M [B]
+combed	b	+3 B	K OW M [B] D
+numb	b	+3 B	N AH M [B]
+limbs	b	+3 B	L IH M [B] Z
+debt	b	+2 B	D EH [B] T
+subtle	b	+2 B	S AH [B] T AH L
+lamb	b	+3 B	L AE M [B]
+crumbs	b	+4 B	K R AH M [B] Z
+thumbs	b	+3 B	TH AH M [B] Z
+plumber	b	+4 B	P L AH M [B] ER
+plumbing	b	+4 B	P L AH M [B] IH NG
+tomb	b	+3 B	T UW M [B]
+caught	au	=1 AW	K [AW] T
+daughter	au	=1 AW	D [AW] T ER
+daughters	au	=1 AW	D [AW] T ER Z
+taught	au	=1 AW	T [AW] T
+fault	au	=1 AW	F [AW] L T
+faults	au	=1 AW	F [AW] L T S
+cause	au	=1 AW	K [AW] Z
+caused	au	=1 AW	K [AW] Z D
+causes	au	=1 AW	K [AW] Z AH Z
+causing	au	=1 AW	K [AW] Z IH NG
+audience	au	=0 AW	[AW] D IY AH N S
+autumn	au	=0 AW	[AW] T AH M
+laundry	au	=1 AW	L [AW] N D R IY
+sauce	au	=1 AW	S [AW] S
+faucet	au	=1 AW	F [AW] S AH T
+august	au	=0 AW	[AW] G AH S T
+automobile	au	=0 AW	[AW] T AH M OW B IY L
+autograph	au	=0 AW	[AW] T AH G R AE F
+author	au	=0 AW	[AW] TH ER
+authors	au	=0 AW	[AW] TH ER Z
+launch	au	=1 AW	L [AW] N CH
+launching	au	=1 AW	L [AW] N CH IH NG
+exhausted	au	=3 AW	IH G Z [AW] S T IH D
+exhausting	au	=3 AW	IH G Z [AW] S T IH NG
+paused	au	=1 AW	P [AW] Z D
+haunted	au	=1 AW	HH [AW] N T IH D
+cautious	au	=1 AW	K [AW] SH AH S
+precautions	au	=4 AW	P R IY K [AW] SH AH N Z
+auction	au	=0 AW	[AW] K SH AH N
+saucepan	au	=1 AW	S [AW] S P AE N
+applauded	au	=3 AW	AH P L [AW] D IH D
+country	ou	=1 AW	K [AW] N T R IY
+country	ou	=1 OW	K [OW] N T R IY
+countries	ou	=1 AW	K [AW] N T R IY Z
+countries	ou	=1 OW	K [OW] N T R IY Z
+countryside	ou	=1 AW	K [AW] N T R IY S AY D
+countryside	ou	=1 OW	K [OW] N T R IY S AY D
+young	ou	=1 AW	Y [AW] NG
+young	ou	=1 OW	Y [OW] NG
+younger	ou	=1 AW	Y [AW] NG G ER
+younger	ou	=1 OW	Y [OW] NG G ER
+youngest	ou	=1 AW	Y [AW] NG G AH S T
+youngest	ou	=1 OW	Y [OW] NG G AH S T
+trouble	ou	=2 AW	T R [AW] B AH L
+trouble	ou	=2 OW	T R [OW] B AH L
+touch	ou	=1 AW	T [AW] CH
+touch	ou	=1 OW	T [OW] CH
+touched	ou	=1 AW	T [AW] CH T
+touched	ou	=1 OW	T [OW] CH T
+touching	ou	=1 AW	T [AW] CH IH NG
+touching	ou	=1 OW	T [OW] CH IH NG
+touches	ou	=1 AW	T [AW] CH AH Z
+touches	ou	=1 OW	T [OW] CH AH Z
+double	ou	=1 AW	D [AW] B AH L
+double	ou	=1 OW	D [OW] B AH L
+doubles	ou	=1 AW	D [AW] B AH L Z
+doubles	ou	=1 OW	D [OW] B AH L Z
+couple	ou	=1 AW	K [AW] P AH L
+couple	ou	=1 OW	K [OW] P AH L
+tough	ou	=1 AW	T [AW] F
+tough	ou	=1 OW	T [OW] F
+rough	ou	=1 AW	R [AW] F
+rough	ou	=1 OW	R [OW] F
+enough	ou	=2 AW	IH N [AW] F
+enough	ou	=2 OW	IH N [OW] F
+cousin	ou	=1 AW	K [AW] Z AH N
+cousin	ou	=1 OW	K [OW] Z AH N
+cousins	ou	=1 AW	K [AW] Z AH N Z
+cousins	ou	=1 OW	K [OW] Z AH N Z
+private	ate	=4 EY	P R AY V [EY] T
+climate	ate	=4 EY	K L AY M [EY] T
+chocolate	ate	=4 EY	CH AA K L [EY] T
+immediate	ate	=5 EY	IH M IY D IY [EY] T
+immediately	ate	=5 EY	IH M IY D IY [EY] T L IY
+fortunate	ate	=6 EY	F AA R CH AH N [EY] T
+fortunately	ate	=6 EY	F AA R CH AH N [EY] T L IY
+unfortunate	ate	=8 EY	AH N F AA R CH AH N [EY] T
+unfortunately	ate	=8 EY	AH N F AA R CH AH N [EY] T L IY
+accurate	ate	=4 EY	AE K Y ER [EY] T
+inaccurate	ate	=6 EY	IH N AE K Y ER [EY] T
+delicate	ate	=5 EY	D EH L AH K [EY] T
+considerate	ate	=7 EY	K AH N S IH D ER [EY] T
+affectionate	ate	=7 EY	AH F EH K SH AH N [EY] T
+inappropriate	ate	=9 EY	IH N AH P R OW P R IY [EY] T
+approximately	ate	=8 EY	AH P R AA K S AH M [EY] T L IY
+separately	ate	=4 EY	S EH P ER [EY] T L IY
+pirate	ate	=3 EY	P AY R [EY] T
+village	age	=3 EY	V IH L [EY] JH
+villages	age	=3 EY	V IH L [EY] JH AH Z
+message	age	=3 EY	M EH S [EY] JH
+messages	age	=3 EY	M EH S [EY] JH AH Z
+language	age	=5 EY	L AE NG G W [EY] JH
+languages	age	=5 EY	L AE NG G W [EY] JH AH Z
+package	age	=3 EY	P AE K [EY] JH
+packages	age	=3 EY	P AE K [EY] JH AH Z
+garbage	age	=4 EY	G AA R B [EY] JH
+average	age	=3 EY	AE V ER [EY] JH
+damage	age	=3 EY	D AE M [EY] JH
+advantage	age	=6 EY	AE D V AE N T [EY] JH
+advantages	age	=6 EY	AE D V AE N T [EY] JH IH Z
+cabbage	age	=3 EY	K AE B [EY] JH
+image	age	=2 EY	IH M [EY] JH
+luggage	age	=3 EY	L AH G [EY] JH
+baggage	age	=3 EY	B AE G [EY] JH
+courage	age	=2 EY	K ER [EY] JH
+encourage	age	=4 EY	EH N K ER [EY] JH
+passage	age	=3 EY	P AE S [EY] JH
+manage	age	=3 EY	M AE N [EY] JH
+manages	age	=3 EY	M AE N [EY] JH IH Z
+marriage	age	=3 EY	M EH R [EY] JH
+sausage	age	=3 EY	S AA S [EY] JH
+cottage	age	=3 EY	K AA T [EY] JH
+beverage	age	=4 EY	B EH V ER [EY] JH
+orphanage	age	=5 EY	AA R F AH N [EY] JH
+disadvantage	age	=9 EY	D IH S AH D V AE N T [EY] JH
+dangerous	ous	=5 OW	D EY N JH ER [OW] S
+dangerous	ous	=5 UW	D EY N JH ER [UW] S
+delicious	ous	=5 OW	D IH L IH SH [OW] S
+delicious	ous	=5 UW	D IH L IH SH [UW] S
+famous	ous	=3 OW	F EY M [OW] S
+famous	ous	=3 UW	F EY M [UW] S
+jealous	ous	=3 OW	JH EH L [OW] S
+jealous	ous	=3 UW	JH EH L [UW] S
+nervous	ous	=3 OW	N ER V [OW] S
+nervous	ous	=3 UW	N ER V [UW] S
+serious	ous	=4 OW	S IH R IY [OW] S
+serious	ous	=4 UW	S IH R IY [UW] S
+curious	ous	=5 OW	K Y UH R IY [OW] S
+curious	ous	=5 UW	K Y UH R IY [UW] S
+various	ous	=4 OW	V EH R IY [OW] S
+various	ous	=4 UW	V EH R IY [UW] S
+obvious	ous	=4 OW	AA B V IY [OW] S
+obvious	ous	=4 UW	AA B V IY [UW] S
+anxious	ous	=4 OW	AE NG K SH [OW] S
+anxious	ous	=4 UW	AE NG K SH [UW] S
+hilarious	ous	=6 OW	HH IH L EH R IY [OW] S
+hilarious	ous	=6 UW	HH IH L EH R IY [UW] S
+ridiculous	ous	=8 OW	R IH D IH K Y AH L [OW] S
+ridiculous	ous	=8 UW	R IH D IH K Y AH L [UW] S
+precious	ous	=4 OW	P R EH SH [OW] S
+precious	ous	=4 UW	P R EH SH [UW] S
+poisonous	ous	=5 OW	P OY Z AH N [OW] S
+poisonous	ous	=5 UW	P OY Z AH N [UW] S
+religious	ous	=5 OW	R IH L IH JH [OW] S
+religious	ous	=5 UW	R IH L IH JH [UW] S
+enormous	ous	=5 OW	IH N AA R M [OW] S
+enormous	ous	=5 UW	IH N AA R M [UW] S
+suspicious	ous	=6 OW	S AH S P IH SH [OW] S
+suspicious	ous	=6 UW	S AH S P IH SH [UW] S
+generous	ous	=4 OW	JH EH N ER [OW] S
+generous	ous	=4 UW	JH EH N ER [UW] S
+gorgeous	ous	=4 OW	G AA R JH [OW] S
+gorgeous	ous	=4 UW	G AA R JH [UW] S
+conscious	ous	=4 OW	K AA N SH [OW] S
+conscious	ous	=4 UW	K AA N SH [UW] S
+superstitious	ous	=8 OW	S UW P ER S T IH SH [OW] S
+superstitious	ous	=8 UW	S UW P ER S T IH SH [UW] S
+mysterious	ous	=7 OW	M IH S T IH R IY [OW] S
+mysterious	ous	=7 UW	M IH S T IH R IY [UW] S
+adventurous	ous	=7 OW	AE D V EH N CH ER [OW] S
+adventurous	ous	=7 UW	AE D V EH N CH ER [UW] S
+furious	ous	=5 OW	F Y UH R IY [OW] S
+furious	ous	=5 UW	F Y UH R IY [UW] S
+unconscious	ous	=6 OW	AH N K AA N SH [OW] S
+unconscious	ous	=6 UW	AH N K AA N SH [UW] S
+contagious	ous	=6 OW	K AH N T EY JH [OW] S
+contagious	ous	=6 UW	K AH N T EY JH [UW] S
+fabulous	ous	=6 OW	F AE B Y AH L [OW] S
+fabulous	ous	=6 UW	F AE B Y AH L [UW] S
+nutritious	ous	=6 OW	N UW T R IH SH [OW] S
+nutritious	ous	=6 UW	N UW T R IH SH [UW] S
+numerous	ous	=4 OW	N UW M ER [OW] S
+numerous	ous	=4 UW	N UW M ER [UW] S
+ambitious	ous	=5 OW	AE M B IH SH [OW] S
+ambitious	ous	=5 UW	AE M B IH SH [UW] S
+tremendous	ous	=7 OW	T R AH M EH N D [OW] S
+tremendous	ous	=7 UW	T R AH M EH N D [UW] S
+marvelous	ous	=6 OW	M AA R V AH L [OW] S
+marvelous	ous	=6 UW	M AA R V AH L [UW] S
+spacious	ous	=4 OW	S P EY SH [OW] S
+spacious	ous	=4 UW	S P EY SH [UW] S
+vigorous	ous	=4 OW	V IH G ER [OW] S
+vigorous	ous	=4 UW	V IH G ER [UW] S
+basic	s	=2 Z	B EY [Z] IH K
+basics	s	=2 Z	B EY [Z] IH K S
+basis	s	=2 Z	B EY [Z] AH S
+basement	s	=2 Z	B EY [Z] M AH N T
+based	s	=2 Z	B EY [Z] T
+case	s	=2 Z	K EY [Z]
+mouse	s	=2 Z	M AW [Z]
+blouse	s	=3 Z	B L AW [Z]
+promise	s	=5 Z	P R AA M AH [Z]
+promised	s	=5 Z	P R AA M AH [Z] T
+purpose	s	=4 Z	P ER P AH [Z]
+purchase	s	=4 Z	P ER CH AH [Z]
+suitcase	s	=5 Z	S UW T K EY [Z]
+briefcase	s	=6 Z	B R IY F K EY [Z]
+staircase	s	=6 Z	S T EH R K EY [Z]
+chased	s	=2 Z	CH EY [Z] T
+disappointed	s	=2 Z	D IH [Z] AH P OY N T IH D
+disappointing	s	=2 Z	D IH [Z] AH P OY N T IH NG
+disappoint	s	=2 Z	D IH [Z] AH P OY N T
+disappeared	s	=2 Z	D IH [Z] AH P IH R D
+disagree	s	=2 Z	D IH [Z] AH G R IY
+disagreed	s	=2 Z	D IH [Z] AH G R IY D
+increase	s	=5 Z	IH N K R IY [Z]
+increased	s	=5 Z	IH N K R IY [Z] T
+increasing	s	=5 Z	IH N K R IY [Z] IH NG
+decrease	s	=5 Z	D IH K R IY [Z]
+decreasing	s	=5 Z	D IH K R IY [Z] IH NG
+release	s	=4 Z	R IY L IY [Z]
+released	s	=4 Z	R IY L IY [Z] T
+research	s	=2 Z	R IY [Z] ER CH
+precise	s	=5 Z	P R IH S AY [Z]
+paradise	s	=6 Z	P EH R AH D AY [Z]
+crisis	s	=3 Z	K R AY [Z] AH S
+comparison	s	=7 Z	K AH M P EH R AH [Z] AH N
+philosophy	s	=4 Z	F AH L AA [Z] AH F IY
+dinosaur	s	=4 Z	D AY N AH [Z] AA R
+curiosity	s	=6 Z	K Y UH R IY AA [Z] AH T IY
+generosity	s	=5 Z	JH EH N ER AA [Z] AH T IY
+analysis	s	=5 Z	AH N AE L AH [Z] AH S
+disadvantage	s	=2 Z	D IH [Z] AH D V AE N T IH JH
+misunderstand	s	=2 Z	M IH [Z] AH N D ER S T AE N D
+loosened	s	=2 Z	L UW [Z] AH N D
+erased	s	=3 Z	IH R EY [Z] T
+station	tion	=4 OW	S T EY SH [OW] N
+situation	tion	=6 OW	S IH CH UW EY SH [OW] N
+vacation	tion	=5 OW	V EY K EY SH [OW] N
+vacations	tion	=5 OW	V EY K EY SH [OW] N Z
+attention	tion	=5 OW	AH T EH N SH [OW] N
+information	tion	=7 OW	IH N F ER M EY SH [OW] N
+competition	tion	=8 OW	K AA M P AH T IH SH [OW] N
+solution	tion	=5 OW	S AH L UW SH [OW] N
+population	tion	=8 OW	P AA P Y AH L EY SH [OW] N
+conversation	tion	=8 OW	K AA N V ER S EY SH [OW] N
+explanation	tion	=9 OW	EH K S P L AH N EY SH [OW] N
+translation	tion	=8 OW	T R AE N Z L EY SH [OW] N
+invitation	tion	=7 OW	IH N V IH T EY SH [OW] N
+condition	tion	=6 OW	K AH N D IH SH [OW] N
+instructions	tion	=8 OW	IH N S T R AH K SH [OW] N Z
+investigation	tion	=10 OW	IH N V EH S T AH G EY SH [OW] N
+pollution	tion	=5 OW	P AH L UW SH [OW] N
+option	tion	=3 OW	AA P SH [OW] N
+options	tion	=3 OW	AA P SH [OW] N Z
+promotion	tion	=6 OW	P R AH M OW SH [OW] N
+reservation	tion	=7 OW	R EH Z ER V EY SH [OW] N
+reservations	tion	=7 OW	R EH Z ER V EY SH [OW] N Z
+imagination	tion	=8 OW	IH M AE JH AH N EY SH [OW] N
+connection	tion	=6 OW	K AH N EH K SH [OW] N
+collection	tion	=6 OW	K AH L EH K SH [OW] N
+inspiration	tion	=7 OW	IH N S P ER EY SH [OW] N
+medication	tion	=7 OW	M EH D AH K EY SH [OW] N
+observation	tion	=7 OW	AA B Z ER V EY SH [OW] N
+infection	tion	=6 OW	IH N F EH K SH [OW] N
+exception	tion	=6 OW	IH K S EH P SH [OW] N
+position	tion	=5 OW	P AH Z IH SH [OW] N
+election	tion	=5 OW	IH L EH K SH [OW] N
+nation	tion	=3 OW	N EY SH [OW] N
+operation	tion	=5 OW	AA P ER EY SH [OW] N
+direction	tion	=5 OW	D ER EH K SH [OW] N
+directions	tion	=5 OW	D ER EH K SH [OW] N Z
+prescription	tion	=9 OW	P R AH S K R IH P SH [OW] N
+education	tion	=6 OW	EH JH AH K EY SH [OW] N
+association	tion	=7 OW	AH S OW S IY EY SH [OW] N
+motion	tion	=3 OW	M OW SH [OW] N
+organization	tion	=9 OW	AA R G AH N AH Z EY SH [OW] N
+reputation	tion	=8 OW	R EH P Y AH T EY SH [OW] N
+invention	tion	=6 OW	IH N V EH N SH [OW] N
+generation	tion	=6 OW	JH EH N ER EY SH [OW] N
+description	tion	=8 OW	D IH S K R IH P SH [OW] N
+donations	tion	=5 OW	D OW N EY SH [OW] N Z
+application	tion	=7 OW	AE P L AH K EY SH [OW] N
+consideration	tion	=9 OW	K AH N S IH D ER EY SH [OW] N
+registration	tion	=9 OW	R EH JH IH S T R EY SH [OW] N
+traditions	tion	=6 OW	T R AH D IH SH [OW] N Z
+immigration	tion	=7 OW	IH M AH G R EY SH [OW] N
+contribution	tion	=10 OW	K AA N T R AH B Y UW SH [OW] N
+communication	tion	=10 OW	K AH M Y UW N AH K EY SH [OW] N
+action	tion	=3 OW	AE K SH [OW] N
+production	tion	=7 OW	P R AH D AH K SH [OW] N
+pronunciation	tion	=10 OW	P R OW N AH N S IY EY SH [OW] N
+congratulations	tion	=11 OW	K AH N G R AE CH AH L EY SH [OW] N Z
+construction	tion	=9 OW	K AH N S T R AH K SH [OW] N
+selection	tion	=6 OW	S AH L EH K SH [OW] N
+potion	tion	=3 OW	P OW SH [OW] N
+calculation	tion	=9 OW	K AE L K Y AH L EY SH [OW] N
+friction	tion	=5 OW	F R IH K SH [OW] N
+imitation	tion	=6 OW	IH M AH T EY SH [OW] N
+bread	ea	=2 IY	B R [IY] D
+breakfast	ea	=2 IY	B R [IY] K F AH S T
+head	ea	=1 IY	HH [IY] D
+headed	ea	=1 IY	HH [IY] D AH D
+headache	ea	=1 IY	HH [IY] D EY K
+headphones	ea	=1 IY	HH [IY] D F OW N Z
+ready	ea	=1 IY	R [IY] D IY
+already	ea	=3 IY	AA L R [IY] D IY
+heavy	ea	=1 IY	HH [IY] V IY
+heavier	ea	=1 IY	HH [IY] V IY ER
+health	ea	=1 IY	HH [IY] L TH
+healthy	ea	=1 IY	HH [IY] L TH IY
+healthier	ea	=1 IY	HH [IY] L TH IY ER
+weather	ea	=1 IY	W [IY] DH ER
+sweater	ea	=2 IY	S W [IY] T ER
+sweaty	ea	=2 IY	S W [IY] T IY
+breath	ea	=2 IY	B R [IY] TH
+spread	ea	=3 IY	S P R [IY] D
+meant	ea	=1 IY	M [IY] N T
+instead	ea	=4 IY	IH N S T [IY] D
+ahead	ea	=2 IY	AH HH [IY] D
+leather	ea	=1 IY	L [IY] DH ER
+threatened	ea	=2 IY	TH R [IY] T AH N D
+deaf	ea	=1 IY	D [IY] F
+measure	ea	=1 IY	M [IY] SH ER
+measured	ea	=1 IY	M [IY] SH ER D
+pleasure	ea	=2 IY	P L [IY] SH ER
+treasure	ea	=2 IY	T R [IY] SH ER
+treasures	ea	=2 IY	T R [IY] SH ER Z
+pleasant	ea	=2 IY	P L [IY] Z AH N T
+unpleasant	ea	=4 IY	AH N P L [IY] Z AH N T
+meadow	ea	=1 IY	M [IY] D OW
+feather	ea	=1 IY	F [IY] DH ER
+feathers	ea	=1 IY	F [IY] DH ER Z
+wealth	ea	=1 IY	W [IY] L TH
+wealthy	ea	=1 IY	W [IY] L TH IY
+dealt	ea	=1 IY	D [IY] L T
+thread	ea	=2 IY	TH R [IY] D
+deadline	ea	=1 IY	D [IY] D L AY N
+guitar	gu	+1 W	G [W] IH T AA R
+guitars	gu	+1 W	G [W] IH T AA R Z
+guess	gu	+1 W	G [W] EH S
+guessed	gu	+1 W	G [W] EH S T
+guest	gu	+1 W	G [W] EH S T
+guests	gu	+1 W	G [W] EH S T S
+guard	gu	+1 W	G [W] AA R D
+guards	gu	+1 W	G [W] AA R D Z
+guardian	gu	+1 W	G [W] AA R D IY AH N
+guarding	gu	+1 W	G [W] AA R D IH NG
+guide	gu	+1 W	G [W] AY D
+guiding	gu	+1 W	G [W] AY D IH NG
+guilty	gu	+1 W	G [W] IH L T IY
+guarantee	gu	+1 W	G [W] EH R AH N T IY
+build	gu	+1 W	B [W] IH L D
+building	gu	+1 W	B [W] IH L D IH NG
+buildings	gu	+1 W	B [W] IH L D IH NG Z
+builder	gu	+1 W	B [W] IH L D ER
+built	gu	+1 W	B [W] IH L T
+juice	ui	+2 IY	JH UW [IY] S
+juicy	ui	+2 IY	JH UW [IY] S IY
+fruit	ui	+3 IY	F R UW [IY] T
+fruits	ui	+3 IY	F R UW [IY] T S
+suit	ui	+2 IY	S UW [IY] T
+suits	ui	+2 IY	S UW [IY] T S
+know	k	+0 K	[K] N OW
+knows	k	+0 K	[K] N OW Z
+knew	k	+0 K	[K] N UW
+known	k	+0 K	[K] N OW N
+knowing	k	+0 K	[K] N OW IH NG
+knife	k	+0 K	[K] N AY F
+knives	k	+0 K	[K] N AY V Z
+knee	k	+0 K	[K] N IY
+knees	k	+0 K	[K] N IY Z
+knock	k	+0 K	[K] N AA K
+knocks	k	+0 K	[K] N AA K S
+knocked	k	+0 K	[K] N AA K T
+knocking	k	+0 K	[K] N AA K IH NG
+knot	k	+0 K	[K] N AA T
+knuckles	k	+0 K	[K] N AH K AH L Z
+knit	k	+0 K	[K] N IH T
+knitted	k	+0 K	[K] N IH T AH D
+knitting	k	+0 K	[K] N IH T IH NG
+write	w	+0 W	[W] R AY T
+writes	w	+0 W	[W] R AY T S
+writing	w	+0 W	[W] R AY T IH NG
+wrote	w	+0 W	[W] R OW T
+written	w	+0 W	[W] R IH T AH N
+writer	w	+0 W	[W] R AY T ER
+writers	w	+0 W	[W] R AY T ER Z
+wrong	w	+0 W	[W] R AA NG
+wrap	w	+0 W	[W] R AE P
+wrapped	w	+0 W	[W] R AE P T
+wrapping	w	+0 W	[W] R AE P IH NG
+wrinkles	w	+0 W	[W] R IH NG K AH L Z
+wrench	w	+0 W	[W] R EH N CH
+answer	w	+3 W	AE N S [W] ER
+answers	w	+3 W	AE N S [W] ER Z
+answered	w	+3 W	AE N S [W] ER D
+answering	w	+3 W	AE N S [W] ER IH NG
+sword	w	+1 W	S [W] AA R D
+listen	t	+3 T	L IH S [T] AH N
+listens	t	+3 T	L IH S [T] AH N Z
+listening	t	+3 T	L IH S [T] AH N IH NG
+listener	t	+3 T	L IH S [T] AH N ER
+castle	t	+3 T	K AE S [T] AH L
+whistle	t	+3 T	W IH S [T] AH L
+whistling	t	+3 T	W IH S [T] L IH NG
+fasten	t	+3 T	F AE S [T] AH N
+wrestler	t	+3 T	R EH S [T] AH L ER
+soften	t	+3 T	S AA F [T] AH N
+sign	g	+2 G	S AY [G] N
+signed	g	+2 G	S AY [G] N D
+foreign	g	+4 G	F AA R AH [G] N
+foreigner	g	+4 G	F AA R AH [G] N ER
+design	g	+4 G	D IH Z AY [G] N
+designs	g	+4 G	D IH Z AY [G] N Z
+designing	g	+4 G	D IH Z AY [G] N IH NG
+resign	g	+4 G	R IH Z AY [G] N
+assigned	g	+3 G	AH S AY [G] N D
+assignment	g	+3 G	AH S AY [G] N M AH N T
+assignments	g	+3 G	AH S AY [G] N M AH N T S
+champagne	g	+5 G	SH AE M P EY [G] N
+hour	h	+0 HH	[HH] AW ER
+hours	h	+0 HH	[HH] AW ER Z
+honest	h	+0 HH	[HH] AA N AH S T
+honestly	h	+0 HH	[HH] AA N AH S T L IY
+honesty	h	+0 HH	[HH] AA N AH S T IY
+honor	h	+0 HH	[HH] AA N ER
+honored	h	+0 HH	[HH] AA N ER D
+island	s mudo	+1 S	AY [S] L AH N D
+aisle	s mudo	+1 S	AY [S] L
+receipt	p	+4 P	R IH S IY [P] T
+psychologist	p	+0 P	[P] S AY K AA L AH JH AH S T
+psychiatrist	p	+0 P	[P] S AH K AY AH T R AH S T
+psychic	p	+0 P	[P] S AY K IH K
+pneumonia	p	+0 P	[P] N UW M OW N Y AH
+receive	ei	=3 EY	R AH S [EY] V
+received	ei	=3 EY	R AH S [EY] V D
+receives	ei	=3 EY	R AH S [EY] V Z
+ceiling	ei	=1 EY	S [EY] L IH NG
+seize	ei	=1 EY	S [EY] Z
+deceived	ei	=3 EY	D IH S [EY] V D

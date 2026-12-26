@@ -261,12 +261,12 @@
    "becomes": "JH",
    "where": "FRONT",
    "little": true,
-   "limit": -19.93,
-   "sure": 26.2,
-   "found": 0.897,
+   "limit": 21.43,
+   "sure": 42.81,
+   "found": 0.717,
    "ear": {
     "weight": 16,
-    "floor": 0.0005
+    "floor": 0.02
    }
   },
   {
@@ -339,25 +339,12 @@
    "becomes": "OW",
    "where": "STRESS",
    "little": false,
-   "limit": 13.8,
-   "sure": 16.06,
-   "found": 0.598,
+   "limit": 11.26,
+   "sure": 20.97,
+   "found": 0.609,
    "ear": {
-    "weight": 4,
-    "floor": 0.0005
-   }
-  },
-  {
-   "sound": "ER",
-   "becomes": "OW",
-   "where": "STRESS",
-   "little": true,
-   "limit": 3.74,
-   "sure": 28.44,
-   "found": 0.795,
-   "ear": {
-    "weight": 16,
-    "floor": 0.005
+    "weight": 8,
+    "floor": 0.05
    }
   },
   {
@@ -365,24 +352,11 @@
    "becomes": "EH",
    "where": "STRESS",
    "little": false,
-   "limit": 5.9,
-   "sure": 11.36,
-   "found": 0.694,
+   "limit": 12.54,
+   "sure": 14.31,
+   "found": 0.413,
    "ear": {
     "weight": 2,
-    "floor": 0.0005
-   }
-  },
-  {
-   "sound": "ER",
-   "becomes": "EH",
-   "where": "STRESS",
-   "little": true,
-   "limit": 17.88,
-   "sure": 88.47,
-   "found": 0.605,
-   "ear": {
-    "weight": 16,
     "floor": 0.0005
    }
   },
@@ -505,12 +479,12 @@
    "becomes": "UW",
    "where": "LAST",
    "little": true,
-   "limit": -13.41,
-   "sure": -3.76,
-   "found": 0.693,
+   "limit": -3.56,
+   "sure": -1.74,
+   "found": 0.375,
    "ear": {
-    "weight": 2,
-    "floor": 0.0005
+    "weight": 1,
+    "floor": 0.05
    }
   },
   {
@@ -531,12 +505,12 @@
    "becomes": "OW",
    "where": "LAST",
    "little": true,
-   "limit": -6.65,
-   "sure": 3.19,
-   "found": 0.255,
+   "limit": -4.76,
+   "sure": -2.13,
+   "found": 0.28,
    "ear": {
-    "weight": 1,
-    "floor": 0.05
+    "weight": 0.25,
+    "floor": 0.005
    }
   },
   {
@@ -766,9 +740,9 @@
    "becomes": "Z",
    "where": "HUMMING",
    "little": false,
-   "limit": -12.42,
+   "limit": 6.19,
    "sure": 6.67,
-   "found": 0.716,
+   "found": 0.572,
    "ear": {
     "weight": 8,
     "floor": 0.05

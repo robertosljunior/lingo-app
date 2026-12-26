@@ -304,6 +304,10 @@ def group_of(item):
         g = "natives of the archive" if item["home"] else "Brazilians"
     elif k == "native":
         g = "natives, voice of a child" if item["style"] == "small" else "natives"
+    elif k == "marked":
+        g = "marked, " + item["source"]
+    elif k == "vctk":
+        g = "readers, " + item["accent"]
     else:
         g = "voices"
     return g + (", in a room" if item.get("style") == "room" and k != "swap" else "") + (", words of the recogniser" if item.get("heard") else "")
@@ -314,7 +318,7 @@ def usual(folders):
     n, seen = collections.Counter(), collections.defaultdict(collections.Counter)
     for f in folders:
         for i in rows_of(f):
-            if i["kind"] == "archive" and i["home"] and not i.get("heard") and i.get("style") != "room":
+            if i["kind"] == "archive" and i["home"] and "truth" in i and not i.get("heard") and i.get("style") != "room":
                 for w, word in enumerate(i["truth"]):
                     for k, (p, q, _, _) in enumerate(word):
                         n[i["piece"], w, k] += 1
@@ -329,11 +333,9 @@ def cases(item, row, at_home):
     """One line for every sound that should have been said: what became of it, and what the judge made of it."""
     g, who = group_of(item), item.get("who", "?")
     ref = [re.sub(r"[^a-z']", "", w) for w in item.get("ref", item["text"]).lower().split()]
-    if item["kind"] == "native":
-        truth = None
-    else:
-        truth = item["truth"]
-        assert len(truth) == len(ref), item["id"]
+    # Natives without marks: whatever is said to them is a false alarm.
+    truth = None if item["kind"] in ("native", "vctk") or item.get("home") and "truth" not in item else item["truth"]
+    assert truth is None or len(truth) == len(ref), item["id"]
     judged = None if row.get("why") else row["words"]
     pair = {} if judged is None else ({i: i for i in range(len(ref))} if not item.get("heard") and len(judged) == len(ref) else meet(ref, [w["w"] for w in judged]))
     for k, w in enumerate(ref):
@@ -355,7 +357,7 @@ def cases(item, row, at_home):
             alarm = verdict is not None and (not verdict[2].startswith("GOOD") or grew and item["kind"] != "learner")
             sure = alarm and (verdict[2].endswith("!") or grew)
             told = None if verdict is None or verdict[3] == "-" else verdict[3]
-            if item["kind"] == "native":
+            if truth is None:
                 mark, wrong, real = 2.0, False, p
             elif item["kind"] == "learner":
                 mark, real = truth[k][1][i], None
@@ -363,9 +365,10 @@ def cases(item, row, at_home):
             else:
                 _, real, marks, more = truth[k][i]
                 half = {"Z": VOICELESS, "V": VOICELESS, "S": VOICED}.get(real, [])
-                rare = at_home.get(((item["piece"], k, i), real), 0) <= .05
+                # In marked.py what is only an accent has no answer already; in the archive the natives tell.
+                rare = item["kind"] == "marked" or at_home.get(((item["piece"], k, i), real), 0) <= .05
                 extra = [v for v in more if v in ("IY", "IH", "EH", "AH")] and (i == len(meant) - 1 and p not in H.VOWELS or i == 0 and p == "S")
-                wrong = None if any(m in half for m in marks.split()) or real == "?" else bool(real != p and rare or extra)
+                wrong = None if any(m in half for m in marks.split()) or real in ("?", None) else bool(real != p and rare or extra)
                 mark = None
             yield Case(g, who, item["id"], k, i, j, p, q is not None, wrong, mark, alarm, sure, alarm and real is not None and told == real, told, real, q is not None and j is None, False, grew)
     if item.get("heard") and judged is not None:

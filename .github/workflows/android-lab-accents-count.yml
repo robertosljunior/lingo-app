@@ -1,0 +1,48 @@
+# Counts what was judged elsewhere, without judging anybody again. The odd people were looked at first, to find out what is wrong (51840472032);
+# here the even ones are counted once, by the judge of before (android-lab-accents.yml) and by the one that was mended (android-lab-marked-exam.yml).
+# See tools/lab/accents.py, rules 4 and 5.
+name: Android lab · accents, counted
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-accents-count.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-accents-count-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LAB: android/tools/lab
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { judge: before, run: "51835770070", what: "judged-*" }
+          - { judge: now, run: "51857032400", what: "exam-{archive,vctk}-*" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "${{ matrix.what }}", path: heard, merge-multiple: true, run-id: "${{ matrix.run }}", github-token: "${{ github.token }}" }
+      - shell: bash -eo pipefail {0}
+        run: |
+          pip install -q numpy scipy
+          export PYTHONIOENCODING=utf8
+          mkdir report
+          for p in --even --odd; do python $LAB/accents.py natives $p "report/natives$p.json" heard/* | tee "report/natives$p.txt"; done
+          python $LAB/accents.py learners report/learners.json heard/* | tee report/learners.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "accents-${{ matrix.judge }}", path: report }

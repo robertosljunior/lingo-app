@@ -1,0 +1,122 @@
+[
+ {
+  "trap": "au",
+  "sound": "AW",
+  "limit": -6.54,
+  "sure": 10.75,
+  "weight": 4,
+  "floor": 0.0005,
+  "found": 0.892,
+  "alone": true
+ },
+ {
+  "trap": "ea",
+  "sound": "IY",
+  "limit": -2.72,
+  "sure": -1.04,
+  "weight": 1,
+  "floor": 0.0005,
+  "found": 0.979,
+  "alone": true
+ },
+ {
+  "trap": "l",
+  "sound": "L",
+  "limit": -2.15,
+  "sure": 1.58,
+  "weight": 1,
+  "floor": 0.005,
+  "found": 0.554,
+  "alone": true
+ },
+ {
+  "trap": "ou",
+  "sound": "AW",
+  "limit": -5.26,
+  "sure": -0.98,
+  "weight": 1,
+  "floor": 0.0005,
+  "found": 0.626,
+  "alone": true
+ },
+ {
+  "trap": "ous",
+  "sound": "UW",
+  "limit": -8.56,
+  "sure": -6.77,
+  "weight": 2,
+  "floor": 0.02,
+  "found": 0.599,
+  "alone": true
+ },
+ {
+  "trap": "s",
+  "sound": "Z",
+  "limit": 3.08,
+  "sure": 8.82,
+  "weight": 4,
+  "floor": 0.0005,
+  "found": 0.465,
+  "alone": true
+ },
+ {
+  "trap": "tion",
+  "sound": "OW",
+  "limit": -13.1,
+  "sure": -10.53,
+  "weight": 2,
+  "floor": 0.0005,
+  "found": 0.594,
+  "alone": true
+ },
+ {
+  "trap": "ate",
+  "sound": "EY",
+  "limit": -1.92,
+  "sure": -0.88,
+  "weight": 1,
+  "floor": 0.005,
+  "found": 0.479,
+  "alone": false
+ },
+ {
+  "trap": "ei",
+  "sound": "EY",
+  "limit": -1.92,
+  "sure": -0.88,
+  "weight": 1,
+  "floor": 0.005,
+  "found": 0.479,
+  "alone": false
+ },
+ {
+  "trap": "b",
+  "sound": "B",
+  "limit": -4.44,
+  "sure": -0.92,
+  "weight": 2,
+  "floor": 0.02,
+  "found": 0.648,
+  "alone": false
+ },
+ {
+  "trap": "gu",
+  "sound": "W",
+  "limit": -4.44,
+  "sure": -0.92,
+  "weight": 2,
+  "floor": 0.02,
+  "found": 0.648,
+  "alone": false
+ },
+ {
+  "trap": "ui",
+  "sound": "IY",
+  "limit": -4.44,
+  "sure": -0.92,
+  "weight": 2,
+  "floor": 0.02,
+  "found": 0.648,
+  "alone": false
+ }
+]

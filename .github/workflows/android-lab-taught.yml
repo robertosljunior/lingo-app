@@ -1,0 +1,69 @@
+# Does the judge hear more once the mistakes that phoneticians marked teach it? Trials, then sound by sound, then the network with its limits. Everything
+# here may teach; the exam is android-lab-taught-exam.yml, and is held once. The rules stand in tools/lab/taught.py.
+# Two of the corpora are CC BY-NC 4.0: what comes out is not for sale, and says so in head.json.
+# The first round was 51862403795, with eight trials: nothing went on. This is the second, in which the network knows whose ruler it is asked for.
+name: Android lab · taught by marked mistakes
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-taught.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-lab-taught-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Where everybody who may teach was heard (android-lab-marked.yml).
+  HEARD: "51855353341"
+  LAB: android/tools/lab
+  ROUND: "2"
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: { trial: ["asked 7", "asked 7 wide", "asked 7 full", "asked 7 wide and voices", "asked 7 full and voices"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "inner-*", path: heard, merge-multiple: true, run-id: "${{ env.HEARD }}", github-token: "${{ github.token }}" }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy scipy
+      - env: { TRIAL: "${{ matrix.trial }}", N: "${{ strategy.job-index }}" }
+        run: mkdir tried && python $LAB/taught.py try "tried/$N.json" "$TRIAL" heard/* | tee "tried/$N.txt"
+      - uses: actions/upload-artifact@v4
+        with: { name: "tried-${{ strategy.job-index }}", path: tried }
+
+  families:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "inner-*", path: heard, merge-multiple: true, run-id: "${{ env.HEARD }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "tried-*", path: tried, merge-multiple: true }
+      - run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy scipy onnx onnxruntime onnxscript
+          mkdir found
+          python $LAB/taught.py board found/board.json tried/*.json | tee found/board.txt
+          T=$(python -c "import json; print(json.load(open('found/board.json'))['best'])")
+          python $LAB/taught.py families found/families.json "$T" heard/* | tee found/families.txt
+          python $LAB/taught.py teach found/head "$T" found/families.json heard/* | tee found/head.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: found, path: found }

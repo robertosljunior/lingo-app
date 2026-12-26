@@ -3,6 +3,7 @@ package app.lingo.core
 import app.lingo.core.scenario.SceneTalk
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
 import app.lingo.core.content.MinimalPairs
 import app.lingo.core.content.SentenceBank
 import app.lingo.core.scenario.GroupBook
@@ -47,7 +48,7 @@ object TestData {
         LinkEar { pcm, at ->
             fun row(f: (Boundary) -> Int) = OnnxTensor.createTensor(env, LongArray(at.size) { f(at[it]).toLong() })
             val inputs = mapOf("sound" to OnnxTensor.createTensor(env, arrayOf(pcm)), "a" to row { it.from }, "b" to row { it.to }, "first" to row { it.last.ordinal }, "second" to row { it.first.ordinal })
-            session.run(inputs).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+            answer(session, inputs)
         }
     }
 
@@ -73,6 +74,16 @@ object TestData {
         }
     }
 
+    /**
+     * What a network says. The numbers it is given are held until it has finished: once the last line that names them has been passed, the memory of Java may
+     * take them back while the network still reads them. That ended an exam once ("indices element out of data bounds, idx=140433150036928").
+     */
+    private fun answer(session: OrtSession, given: Map<String, OnnxTensor>): FloatArray = try {
+        session.run(given).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+    } finally {
+        given.values.forEach { it.close() }
+    }
+
     /** The second judge of the sounds, see [app.lingo.core.speech.InnerHead]; null when this computer cannot run it. */
     fun head(model: File): HeadNet? {
         if (oldMicrosoftLibrary()) return null
@@ -80,7 +91,7 @@ object TestData {
         val session = env.createSession(model.path)
         return HeadNet { inner, signs, phone ->
             val given = mapOf("inner" to OnnxTensor.createTensor(env, inner), "signs" to OnnxTensor.createTensor(env, signs), "phone" to OnnxTensor.createTensor(env, phone))
-            session.run(given).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also(b::get) } }
+            answer(session, given)
         }
     }
 

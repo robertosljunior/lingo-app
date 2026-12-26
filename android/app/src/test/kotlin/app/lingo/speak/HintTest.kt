@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
-import app.lingo.core.learning.Elsewhere
 import app.lingo.core.learning.LearningModule
+import app.lingo.core.learning.SoundDiagnosis
 import app.lingo.core.learning.Step
 import app.lingo.core.learning.StepKind
 import app.lingo.core.speech.NotAssessedReason
@@ -146,7 +146,7 @@ class HintTest {
         wait("excelente")
         // It is looked for among thousands of sentences meanwhile, which nobody sees.
         val shop = assessed(kit, PICK, 82, setOf("shop"))
-        runBlocking { repeat(3) { kit.study.elsewhere(ana, Elsewhere.told(shop, shop.words.indexOfFirst { it.word == "shop" })!!) } }
+        runBlocking { repeat(3) { kit.study.elsewhere(ana, SoundDiagnosis.issues(shop.words.first { it.word == "shop" }).first()) } }
         ui.waitForIdle()
         ui.onNodeWithText("Seguir").performClick()
         ui.waitUntil(20_000) { seen("Esse som saiu!") || seen("Saiu! O mesmo som") }
@@ -165,7 +165,7 @@ class HintTest {
         speak()
         wait("Não ouvi “it”.")
         val shop = assessed(kit, PICK, 82, setOf("shop"))
-        runBlocking { repeat(3) { kit.study.elsewhere(ana, Elsewhere.told(shop, shop.words.indexOfFirst { it.word == "shop" })!!) } }
+        runBlocking { repeat(3) { kit.study.elsewhere(ana, SoundDiagnosis.issues(shop.words.first { it.word == "shop" }).first()) } }
         ui.waitForIdle()
         ui.onNodeWithText("Seguir").performClick()
         ui.waitUntil(20_000) { !seen("Não ouvi “it”.") }

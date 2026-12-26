@@ -110,3 +110,17 @@ object Cognates {
 
     fun of(word: String): Cognate? = list[word.lowercase()]
 }
+
+/**
+ * Words in which listeners heard Brazilians put the force somewhere else, from the studies in docs/android-next/pos-0.5/erros-de-brasileiros.md. Nearly
+ * everybody says "calcuLAtor" and "refrigeRAtor", also after six years of lessons. A word that moves with its meaning is not here: "contract" has its own tip.
+ */
+object StressTraps {
+    val heard: Set<String> = (
+        "elevator calculator refrigerator organizer organizers supervisor architecture relatively fascinating communicative definitely difficulty sophisticated personally " +
+            "fortunately unfortunately investigator naturally contributor contributors politics committee mature biographer autonomous paralysis kangaroo imperfect inclusive respectful " +
+            "epilepsy implement microphone circumstances spiritual graduate sometimes effort efforts interview museum museums existence university interesting vegetable vegetables " +
+            "terrific hamburger agriculture comfortable period thirteen fourteen police employee engineer chinese japanese portuguese native brazil doctor important interest " +
+            "government percentage control success exam talent pineapple nevertheless"
+        ).split(' ').toSet()
+}

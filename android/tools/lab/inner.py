@@ -104,7 +104,7 @@ def margin(slips, k, limits, child=False):
     for t in slips:
         p, name, before, *v = t.split()
         h = limits.get(name)
-        if int(p) != k or h is None or p == "0" and name.startswith("DH") and before in H.MELTING:
+        if int(p) != k or h is None or H.unjudged(p, name, before):
             continue
         w = (h["ear"] or {}).get("weight", 0) if h["becomes"] else 0
         value = float(v[0]) if len(v) < 3 else float(v[0]) + w * np.log((np.exp(float(v[2])) + h["ear"]["floor"]) / (np.exp(float(v[1])) + h["ear"]["floor"]))
@@ -131,7 +131,7 @@ def gather(folders, clean=True):
             kind, words = item["kind"], row["words"]
             if len(words) != len(item["text"].split()):
                 continue
-            source = {"learner": "teachers", "native": "natives", "swap": "voices", "archive": "natives of the archive" if item.get("home") else "phoneticians"}[kind]
+            source = {"learner": "teachers", "native": "natives", "swap": "voices", "marked": "marked", "vctk": "readers", "archive": "natives of the archive" if item.get("home") else "phoneticians"}[kind]
             who = R.source_of(item)[1]
             # What was really said there. Where the app took another way of saying a word, whoever listened marked other sounds.
             truth = {(c.word, c.spot): c for c in J.cases(item, row, at_home) if c.spot is not None} if kind != "swap" else {}
@@ -153,7 +153,7 @@ def gather(folders, clean=True):
                     if c is None or c.wrong is None:
                         continue
                     target = c.mark if c.mark is not None else 0.0 if c.wrong else 2.0
-                rows.append(Row(G.PIDX[sound[0]] + len(G.PHONES) * q["little"], q["kin"][k], source, who, R.plain(item["text"]), bool(item.get("child")), source in ("natives", "voices", "natives of the archive"), target, target < J.WRONG,
+                rows.append(Row(G.PIDX[sound[0]] + len(G.PHONES) * q["little"], q["kin"][k], source, who, R.plain(item["text"]), bool(item.get("child")), source in ("natives", "voices", "readers", "natives of the archive"), target, target < J.WRONG,
                                 alarm, alarm and sound[2].endswith("!"), habit, q["little"], 1 / sampled, 0.0, margin(q["slips"], k, limits[q["little"]], bool(item.get("child"))), folders.index(f), at))
     return rows
 

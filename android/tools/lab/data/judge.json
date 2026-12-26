@@ -1,6 +1,6 @@
 {
- "judge": "0.5.0-beta com as trilhas da P1-05",
- "commit": "b716b6be3aab0b808c08ee0acef659e1c9e50eb2",
+ "judge": "0.5.0-beta com as trilhas da P1-05, a fala ligada, os sotaques e a leitura pela escrita (C1, C3)",
+ "commit": "5d311535af8949b9c91e52f5f7c021addbfd7402",
  "phonetic network": {
   "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
   "bytes": 355019830,
@@ -14,7 +14,7 @@
  },
  "limits": {
   "android/app/src/main/assets/calibration.json": "d71211022b86bb74dcde740695111d29144b82c1214f38a5f5dce1b629d9ef51",
-  "android/app/src/main/assets/habits.json": "52e247aae7979a1ec1b16b64efb3938753bbf3bafa0239662723e00ce6ec6480",
+  "android/app/src/main/assets/habits.json": "9c9032f5dfe28c758a93d9470a00a972717e029864d49dddb37cc1ab5060e153",
   "android/app/src/main/assets/links.json": "fec10a18f888975f6e1482501c454dbd329fefdfdaf411d64f0cb2f133f27a8d",
   "android/app/src/main/assets/tongue.json": "932b41bdbd6541bb8e6a535dbf29f7e2af0804e63706321b1eb9586cafcf891a",
   "android/app/src/main/assets/lexicon.bin": "1a4156694fed1f663d75219f43b5008cba6a2000fde244301ec87ee3899d9a11",
@@ -25,31 +25,31 @@
   "android/core/src/main/kotlin/app/lingo/core/speech/Calibration.kt": "a8858ea9079e32732d053994d5e49bdf9eec26703d27cbb2067cbb19c75cad83",
   "android/core/src/main/kotlin/app/lingo/core/speech/ConnectedSpeech.kt": "dfe7b860cbb9bf4c51d27cc9f7bc7c6aaa4c3e96eeb76cd5f4f638c3769bab4d",
   "android/core/src/main/kotlin/app/lingo/core/speech/CtcScorer.kt": "bb90819e7b0e2823651205c69e6ec92b9c88dfc96b5642c78c527ad99a98ed91",
-  "android/core/src/main/kotlin/app/lingo/core/speech/Habits.kt": "10674dfc35fe1659e3cc01466ea41fb1ba0ef321ce5eed2f9fb75ce2c4fb2ee7",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Habits.kt": "dc6fc0439e7b28df4fc30d4f89e525b48ad40a7021cd51ca4837e2aae5315117",
   "android/core/src/main/kotlin/app/lingo/core/speech/Homographs.kt": "761858de363922738771377794b60634395b34f3c7d9285842f00f2d657aab67",
   "android/core/src/main/kotlin/app/lingo/core/speech/LetterToSound.kt": "7ef43473ccc79a85d15bd6c77ac1cf06830f7a9810a4abc2e557c16b6822881e",
   "android/core/src/main/kotlin/app/lingo/core/speech/Lexicon.kt": "f842f995ac29b18c19d1fefe6badcb01879ebe5991236ebbfbb689a549778f2a",
   "android/core/src/main/kotlin/app/lingo/core/speech/Linking.kt": "89bc0428ec8deef8aa1a5790525f8511be62f5669f15321e650dac0fba503bd1",
   "android/core/src/main/kotlin/app/lingo/core/speech/LinksHeard.kt": "b972e12111f71c22faf879bfbb20416e5d907168e2ed009b572ca85b24505dd8",
-  "android/core/src/main/kotlin/app/lingo/core/speech/Meeting.kt": "2465b7ac0f24b341168368e5d0553d39c661fda66469e3c157f10e706652ef4a",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Meeting.kt": "2b67a17d3bec1fae2cb56fc146ca837113a9a2ad2477ce814dd3dc646fae6181",
   "android/core/src/main/kotlin/app/lingo/core/speech/Phone.kt": "349af0dcc48fcd8cce06d515d3a1994d65d4e801354862bb32f96e14276fb61b",
   "android/core/src/main/kotlin/app/lingo/core/speech/PitchTracker.kt": "b66db12f0b74026f6dfef291d397e63bc00d33cd021ce46770029347659579cd",
-  "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "bec797db5f18c39dc2920fa420055a5266b4d495d3ad0cd1afc87c3dff6cd2a8",
-  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "c4a3b1f38f136aa010d1306a56edb1474a9a6c7d90eefd04fd6e358dc5dce1dc",
+  "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "d07627e405e05762f95bc7fd413b3c70d2a69945409e7302b6d46cc928d79801",
+  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "6b51d8f9919eabb92ee5df55bb62d1ed28774beeb7b22f00dd20418bc68f7335",
   "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt": "80d4484eae2286d586c993cd64453ff252db46d1cc3f8a961e632f3600f4a3fc",
   "android/core/src/main/kotlin/app/lingo/core/speech/ScoringFeatures.kt": "c531dbfb2a4ae74b45292a950f4e30ff31f5d1850fb64b1384cd2a24cf01c5df",
   "android/core/src/main/kotlin/app/lingo/core/speech/ShipAndSheep.kt": "bf3fff6cef4bde036bd15fc7f0d41d4d8fe86a173e0a3c302c423a09fc768b5b",
-  "android/core/src/main/kotlin/app/lingo/core/speech/SpeechAssessment.kt": "583162562d5700cb2941c8efd087e329805d1aaa494c3af23dd9d36cc2fb3c8c",
+  "android/core/src/main/kotlin/app/lingo/core/speech/SpeechAssessment.kt": "2aca14c0ec29b839a2e8d3a4c6c2b46ae4303620d29f5ec195fb738a2c04c725",
   "android/core/src/main/kotlin/app/lingo/core/speech/SpokenText.kt": "c8c6fd68f31fe40d8223951fee0fa351b7c128f766082597640bbd533c8c602f",
   "android/core/src/main/kotlin/app/lingo/core/speech/Tongue.kt": "5de27327311982198d6c521a33ef29fd5d1caa67b2ecc0f3e2ac31c0199b3da1",
-  "android/core/src/main/kotlin/app/lingo/core/learning/SoundDiagnosis.kt": "c616564d49d0b328c2057cf0e8e6a464a02aa3ab6fb04780600d99988c484cca",
-  "android/core/src/main/kotlin/app/lingo/core/learning/Skill.kt": "02e3ec511aa71f54b1515d9dca08ec1ddd2ce88dbf47183758c39cce40796b26"
+  "android/core/src/main/kotlin/app/lingo/core/learning/SoundDiagnosis.kt": "1ebcd3bc9debb213fc9d887ae0842c5f3ecbe811da937baccc0cbbec73ad0eaf",
+  "android/core/src/main/kotlin/app/lingo/core/learning/Skill.kt": "0bf9c9a5b8e00c0dd0a8a4136db7e24d4670643a5de743ac92c2984b8db5d430"
  },
  "exam": {
   "android/tools/lab/brazilians.py": "6cc595589c1f56089d6ef64ce43b406b065f6cdd71a971d969a5e3dbc8f1b9be",
   "android/tools/lab/ctc_gop.py": "2837ba53b6ca76e9c6ac1bc01357756039057252cfd194854666aa9064f43776",
-  "android/tools/lab/habits.py": "a681ea0ab2089f9ce63650c9c40caa85fcc3de3e138db9938f572cb1b4eed7d0",
-  "android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt": "78efc75d6db953ee082c11a98f322549b28d60ddab5a26c242984a38d6ae1ef5"
+  "android/tools/lab/habits.py": "76d5cf8ea2ba22d65ec1de8a0faf43bf29b3c3f965430d031f1c0ff21b1f2fed",
+  "android/core/src/test/kotlin/app/lingo/core/bench/Bench.kt": "1ddfe076f07653cb7edfdaea43280e33e2b3523a7ae8ed5c74b51db247033e22"
  },
  "exams": {
   "learners": "speechocean762, test half: 2500 sentences of 125 people. https://www.openslr.org/101, sha256 876c34b828c2ebcc35ba2ff1ba5947d50e6b0162fc4a4af91db0942422b3bdd5, CC BY 4.0",

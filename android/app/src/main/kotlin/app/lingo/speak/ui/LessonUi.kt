@@ -107,6 +107,7 @@ import app.lingo.speak.data.Profile
 import app.lingo.speak.data.ReviewKind
 import app.lingo.speak.data.ReviewTask
 import app.lingo.speak.diagnostics.BlackBox
+import app.lingo.speak.speech.Knowledge
 import app.lingo.speak.speech.MIC_RATE
 import app.lingo.speak.speech.Voices
 import app.lingo.speak.talk.Booth
@@ -341,11 +342,11 @@ private fun StepView(s: Step, remark: String?, m: LearningModule, p: Profile, te
     val listening = state == Booth.State.LISTENING || state == Booth.State.JUDGING
     // What became of a sentence stands where the sentence stood. Whoever says it again reads it again, with the one thing to mind below it.
     val judged = take?.takeIf { it.assessed != null && s.kind != StepKind.ANSWER }
-    val hint = remember(judged) { judged?.let { hint(it, s, m.skillId, kit.knowledge.connected) } }
+    val hint = remember(judged) { judged?.let { hint(it, s, m.skillId, kit.knowledge) } }
     // The sound that was told about in an earlier try, and another sentence with it, for when it comes out (P1-08).
     var elsewhere by remember { mutableStateOf<Pair<SoundIssue, BankSentence>?>(null) }
     LaunchedEffect(hint) {
-        val about = hint?.word?.let { w -> judged?.assessed?.let { Elsewhere.told(it, w) } }?.takeIf { it.message == hint.say } ?: return@LaunchedEffect
+        val about = hint?.sound ?: return@LaunchedEffect
         // Looked for while the learner says it again: the next try does not stop that.
         scope.launch { elsewhere = kit.study.elsewhere(p, about)?.let { about to it } }
     }
@@ -558,8 +559,9 @@ internal fun marked(text: String, words: List<String>, stress: Stress, c: Palett
 }
 
 /** The one thing to say about a try. Where a form was asked for, its absence is that thing, and a doubt about it comes first. */
-private fun hint(t: Take, s: Step, skill: String, connected: ConnectedSpeech): OneHint? =
-    if (t.key == KeyWord.Verdict.MISSED || t.key == KeyWord.Verdict.UNSURE) null else OneHint.of(s.text, t.assessed!!, t.missing, t.links(connected), linking = s.kind == StepKind.LINKED || skill == "mel.link")
+private fun hint(t: Take, s: Step, skill: String, k: Knowledge): OneHint? =
+    if (t.key == KeyWord.Verdict.MISSED || t.key == KeyWord.Verdict.UNSURE) null
+    else OneHint.of(s.text, t.assessed!!, t.missing, t.links(k.connected), linking = s.kind == StepKind.LINKED || skill == "mel.link", about = skill, another = k.another::of)
 
 /** The mark of a try, in a word and, for who wants it, in a number; and the learner's own voice next to it. */
 @Composable
@@ -691,7 +693,8 @@ private fun Compare(first: Take, last: Take, connected: ConnectedSpeech, modifie
 @Composable
 private fun Outcome(t: Take, voice: Person, child: Boolean, modifier: Modifier = Modifier, onSay: (Person, String, Boolean) -> Unit, onHearMe: (Int, Int) -> Unit) {
     var open by remember(t) { mutableStateOf<Int?>(null) }
-    val connected = LocalKit.current.knowledge.connected
+    val knowledge = LocalKit.current.knowledge
+    val connected = knowledge.connected
     Panel(modifier) {
         val a = t.assessed
         // What was wrong with the words comes before how they sounded: one thing at a time.
@@ -705,7 +708,7 @@ private fun Outcome(t: Take, voice: Person, child: Boolean, modifier: Modifier =
             SpokenLine(a.words, a.text, Modifier.padding(top = 6.dp), open, links.byWord) { open = if (open == it) null else it }
             // The whole sentence is no example here: a free answer may be a wrong one.
             open?.let { i -> WordAgain(a, i, null, voice, child, Modifier.padding(top = 10.dp), onSay) { onHearMe(a.words[i].startMs, a.words[i].endMs) } }
-            if (open == null && wrong == null) remember(t) { OneHint.of(a.text, a, emptyList(), links) }?.let { h ->
+            if (open == null && wrong == null) remember(t) { OneHint.of(a.text, a, emptyList(), links, another = knowledge.another::of) }?.let { h ->
                 Text(h.say, style = T.strong, modifier = Modifier.padding(top = 10.dp))
                 h.todo?.let { Text(it, style = T.body, color = L.c.soft, modifier = Modifier.padding(top = 3.dp)) }
             } ?: Linked(links, Modifier.padding(top = 8.dp))
@@ -825,7 +828,7 @@ private fun ReviewStep(p: Profile, t: ReviewTask, teacher: Person, booth: Booth,
     val problem by booth.problem.collectAsStateWithLifecycle()
     val listening = state == Booth.State.LISTENING || state == Booth.State.JUDGING
     val judged = take?.takeIf { it.assessed != null }
-    val hint = remember(judged) { judged?.let { hint(it, Step(StepKind.SAY_SENTENCE, t.sentence), "", kit.knowledge.connected) } }
+    val hint = remember(judged) { judged?.let { hint(it, Step(StepKind.SAY_SENTENCE, t.sentence), "", kit.knowledge) } }
     val page = rememberScrollState()
     LaunchedEffect(listening, take, unsure) { page.scrollTo(0) }
     fun say(who: Person?, text: String, slow: Boolean) {

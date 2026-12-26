@@ -1,0 +1,43 @@
+# The exam of the judge that marked mistakes have taught (tools/lab/taught.py, rules 5 and 6): one look, with everything fixed, at people who taught nothing.
+# The Speech Accent Archive, the readers of VCTK who are kept for exams, the halves of speechocean762 and LibriSpeech that taught nobody, and the voices kept
+# for it, all of them heard in 51857032400. A second look is refused.
+# Two of the corpora behind the network are CC BY-NC 4.0: it is not for sale, and stays in the lab.
+name: Android lab · taught by marked mistakes, exam
+
+on:
+  push:
+    branches: ["pos05/06-marked-errors"]
+    paths: [".github/workflows/android-lab-taught-exam.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  FOUND: "51863747080"
+  HEARD: "51857032400"
+  LAB: android/tools/lab
+  ROUND: "2"
+
+jobs:
+  exam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: test ! -e docs/android-next/pos-0.5/evidence/C2-exame.json || { echo "this exam was held already"; exit 1; }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/download-artifact@v4
+        with: { name: found, path: found, run-id: "${{ env.FOUND }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "exam-{archive,vctk,learners,natives,british,american}-*", path: heard, merge-multiple: true, run-id: "${{ env.HEARD }}", github-token: "${{ github.token }}" }
+      - run: |
+          pip install -q numpy onnxruntime
+          sha256sum found/head/*
+          # Of the readers only those whose voice is kept for exams.
+          for d in heard/check-vctk-*; do python $LAB/taught.py readers "$d" "heard/readers-${d##*-}" && rm -r "$d"; done
+          ls heard
+          python $LAB/taught.py exam C2-exame.json found/head heard/* | tee C2-exame.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: exam, path: "C2-exame.*" }

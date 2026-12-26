@@ -36,6 +36,8 @@ data class SoundResult(
     val normal: SoundVerdict? = null,
     /** For the vowels of "ship" and "sheep": above 0 it sounded more like the second. It says something only together with others, see [ShipAndSheep]. */
     val lean: Float? = null,
+    /** Which vowel [extraVowel] was: "part-ee" is "party", and "part-uh" is nothing. */
+    val vowel: Phone? = null,
 ) {
     @Serializable
     enum class ExtraVowel { BEFORE, AFTER }
@@ -62,6 +64,10 @@ data class WordResult(
     val touch: Touch? = null,
     /** Which accepted way of saying it was heard, when it was not the one of the dictionary: linked, reduced, weak... */
     val form: Variant.Origin? = null,
+    /** It was read letter by letter, "walk" with its L, see [Misreadings]. */
+    val readAs: ReadAsWritten? = null,
+    /** Its letters mislead, the app would have heard that, and whoever said it was not misled. */
+    val readWell: Boolean = false,
 ) {
     /**
      * The same word on the normal ruler. What the app remembers about a learner always comes from it:

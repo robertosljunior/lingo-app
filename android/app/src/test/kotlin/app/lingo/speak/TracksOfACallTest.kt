@@ -11,10 +11,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import app.lingo.core.grammar.GrammarResult
 import app.lingo.core.learning.Evidence
+import app.lingo.core.learning.PlanItem
 import app.lingo.core.learning.Setting
+import app.lingo.core.learning.Skills
 import app.lingo.core.learning.SoundDiagnosis
+import app.lingo.core.speech.Phone
+import app.lingo.core.speech.ReadAsWritten
+import app.lingo.core.speech.SoundVerdict
 import app.lingo.core.speech.SpeechAssessment
 import app.lingo.core.speech.Touch
+import app.lingo.core.speech.WordResult
 import app.lingo.speak.data.EvidenceRow
 import app.lingo.speak.data.Profile
 import app.lingo.speak.data.Study
@@ -150,6 +156,54 @@ class TracksOfACallTest {
         ui.onNodeWithText("Nesta palavra eu não avaliei o som.").assertExists()
         shown = word("zorb").copy(score = null, sounds = emptyList())
         ui.onNodeWithText("Não conheço essa palavra", substring = true).assertExists()
+    }
+
+    /** "Three" with a T is another word, and that is told first; "think" with one is an accent, and is called that (docs/android-next/pos-0.5/erros-de-brasileiros.md). */
+    @Test
+    fun whatIsHeardInsteadIsToldWithTheWord() {
+        fun with(w: String, sound: Phone, heard: Phone): WordResult = (assessed(kit, "We $w about it.", 60)).words.single { it.word == w }
+            .let { x -> x.copy(sounds = x.sounds.map { if (it.phone == sound) it.copy(verdict = SoundVerdict.WRONG, certain = true, heardAs = heard) else it }) }
+        var shown by mutableStateOf(with("three", Phone.TH, Phone.T))
+        ui.show { WordDetail(shown, another = { kit.knowledge.another.of(shown, it) }) }
+        ui.onNodeWithText("Quem ouve entende “tree”.").assertExists()
+        shown = with("think", Phone.TH, Phone.T)
+        ui.onNodeWithText("É sotaque: quem ouve entende.").assertExists()
+        ui.onNodeWithText("Quem ouve entende “", substring = true).assertDoesNotExist()
+        shown = with("red", Phone.R, Phone.HH)
+        ui.onNodeWithText("Quem ouve entende “head”.").assertExists()
+        shown = with("really", Phone.R, Phone.HH)
+        assertEquals("no other word, and no accent either", 0, ui.onAllNodes(hasText("Quem ouve", substring = true)).fetchSemanticsNodes().size + ui.onAllNodes(hasText("É sotaque", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    /** "Walk" with its L: every sound of it may be good, and the word did not come out well. */
+    @Test
+    fun aWordThatWasReadLetterByLetterSaysSo() {
+        val walk = assessed(kit, "We walk to work.", 70).words.single { it.word == "walk" }
+        var shown by mutableStateOf(walk.copy(readAs = ReadAsWritten("l", Phone.L, true)))
+        ui.show { WordDetail(shown) }
+        ui.onNodeWithText("“walk” saiu como se escreve.").assertExists()
+        ui.onNodeWithText("O L de “walk” não se fala.").assertExists()
+        ui.onNodeWithText("Saiu bem.").assertDoesNotExist()
+        shown = walk.copy(readAs = ReadAsWritten("l", Phone.L, false))
+        ui.onNodeWithText("“walk” pode ter saído como se escreve.").assertExists()
+        shown = walk.copy(readWell = true)
+        ui.onNodeWithText("Saiu bem.").assertExists()
+    }
+
+    /** Neither the strong syllable nor a letter that is only on paper is judged, so no slip asks for them: their lessons are in the plan all the same, in turns. */
+    @Test
+    fun theStrongSyllableIsOfferedThoughNobodyHearsIt() = runBlocking {
+        fun planned() = runBlocking { kit.study.plan(ana) }.filterIsInstance<PlanItem.Lesson>().map { it.skill.id }
+        assertEquals("the first call comes first", emptyList<String>(), planned())
+        call(Said(four[0], 95), Said(four[1], 95))
+        assertEquals(listOf("mel.stress"), planned())
+        val m = kit.study.lesson(ana, Skills["mel.stress"]!!)
+        assertTrue(m.reason, "O app não avalia a sua" in m.reason)
+        fun done(id: String) = runBlocking { kit.dao.upsert(kit.dao.module(id)!!.copy(doneAt = System.currentTimeMillis())) }
+        done(m.id)
+        assertEquals("it was done, and the other one is due", listOf("snd.letters"), planned())
+        done(kit.study.lesson(ana, Skills["snd.letters"]!!).id)
+        assertEquals("both were done this week", emptyList<String>(), planned())
     }
 
     /** The same in a lesson, where somebody answers in their own words. */

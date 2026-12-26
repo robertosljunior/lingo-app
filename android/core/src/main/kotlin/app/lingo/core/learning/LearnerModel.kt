@@ -151,6 +151,7 @@ object EvidenceMaker {
             // What came out well counts too, once per word: otherwise a difficulty could only ever grow.
             w.sounds.indices.filter { w.sounds[it].verdict == SoundVerdict.GOOD && w.sounds[it].extraVowel == null }.mapNotNull { overcome(w, it) }
                 .distinct().filter { id -> issues.none { it.skill.id == id } }.forEach { out += Evidence(it, 1.0, 0.35, setting, now, sentence = a.text) }
+            if (w.readAs?.certain == true) out += Evidence(Skills.letters.id, 0.0, 0.7, setting, now, w.word, w.ipa, a.text) else if (w.readWell) out += Evidence(Skills.letters.id, 1.0, 0.35, setting, now, sentence = a.text)
         }
         for ((id, reading) in SoundDiagnosis.melody(a, written = setting != Setting.CONVERSATION)) when (reading) {
             // Questions may fall and statements may rise for good reasons: these two are only hints.

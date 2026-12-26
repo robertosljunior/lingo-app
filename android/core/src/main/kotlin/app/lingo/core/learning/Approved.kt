@@ -38,8 +38,11 @@ class Approved private constructor(val name: String, val held: String?, private 
     private fun told(w: WordResult, setting: Setting): WordResult {
         val quiet = w.sounds.indices.filter { i -> listOf(w, w.onNormalRuler()).any { r -> SoundDiagnosis.skillFor(r, i)?.let { !has(it.id, setting) } == true } }
         val joins = has("mel.link", setting)
-        if (quiet.isEmpty() && (joins || w.touch == null)) return w
-        return SoundDiagnosis.quiet(w, quiet).copy(touch = w.touch.takeIf { joins })
+        val reads = has(Skills.letters.id, setting)
+        if (quiet.isEmpty() && (joins || w.touch == null) && (reads || w.readAs == null && !w.readWell)) return w
+        val left = SoundDiagnosis.quiet(w, quiet).copy(touch = w.touch.takeIf { joins }, readAs = w.readAs.takeIf { reads }, readWell = w.readWell && reads)
+        // Its mark was low for the way it was read, and nobody is told so.
+        return if (!reads && w.readAs?.certain == true && SoundDiagnosis.issues(left).isEmpty()) left.copy(score = null) else left
     }
 
     /** What may be remembered. That a sound came out well is a judgement too. */
@@ -49,11 +52,12 @@ class Approved private constructor(val name: String, val held: String?, private 
     private class Written(val version: Int, val name: String, val held: String? = null, val reading: List<String>, val talk: List<String>)
 
     companion object {
-        private val sounds = Skills.sounds.map { it.id }.toSet()
+        private val sounds = Skills.sounds.map { it.id }.toSet() + Skills.letters.id
 
         /**
          * What 0.5.0-beta tells about: every sound, the joining, the pace, the pauses and the melody. Never the strong syllable (V05-21). How a talk ends is
-         * up to who is talking, so the end of a statement belongs to reading alone.
+         * up to who is talking, so the end of a statement belongs to reading alone. Words that were read by their letters came later, with an exam of their
+         * own (C3).
          */
         val TODAY = Approved("0.5.0-beta", null, sounds + setOf("mel.link", "mel.slow", "mel.fast", "mel.pauses", "mel.expressive", "mel.question", "mel.statement"), sounds + setOf("mel.link", "mel.slow", "mel.fast", "mel.pauses", "mel.expressive", "mel.question"))
 

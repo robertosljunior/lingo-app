@@ -14,6 +14,7 @@ import app.lingo.core.learning.Setting
 import app.lingo.core.scenario.GroupBook
 import app.lingo.core.scenario.ScenarioBook
 import app.lingo.core.scenario.Situation
+import app.lingo.core.speech.AnotherWord
 import app.lingo.core.speech.Calibration
 import app.lingo.core.speech.ConnectedSpeech
 import app.lingo.core.speech.Heard
@@ -22,6 +23,7 @@ import app.lingo.core.speech.Homographs
 import app.lingo.core.speech.InnerHead
 import app.lingo.core.speech.Lexicon
 import app.lingo.core.speech.Linking
+import app.lingo.core.speech.Misreadings
 import app.lingo.core.speech.NotAssessedReason
 import app.lingo.core.speech.PronunciationAssessor
 import app.lingo.core.speech.SideBySide
@@ -84,6 +86,9 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     val stress: Stress by lazy { Stress(lexicon, homographs) }
     val sentences: SentenceBank by lazy { open("sentences.bin").use(SentenceBank::load) }
     val pairs: MinimalPairs by lazy { MinimalPairs.parse(text("minimal_pairs.tsv")) }
+
+    /** What whoever listens hears instead of a word in which a sound went wrong. */
+    val another: AnotherWord by lazy { AnotherWord(lexicon, text("known_words.txt").lineSequence()) }
     val situations: ScenarioBook by lazy { ScenarioBook.parse(text("scenarios.txt")) }
 
     /** Examples of what reaches each goal of a scene. */
@@ -93,7 +98,7 @@ class Knowledge(private val context: Context, private val stored: (String) -> Fi
     /** Which words mean nearly the same: whoever asks in their own words gets an answer too. */
     val meaning: Meaning by lazy { open("meaning.bin").use(Meaning::load) }
     val connected: ConnectedSpeech by lazy { ConnectedSpeech(lexicon) }
-    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs) }
+    val assessor: PronunciationAssessor by lazy { PronunciationAssessor(lexicon, Calibration.parse(text("calibration.json")), Habits.parse(text("habits.json")), PhoneModel.VERSION, linking, homographs, misreadings = Misreadings(text("misread.txt").lineSequence(), text("misread.json"))) }
 
     /** Which corrections may be told, see [Approved]. A file that cannot be read changes nothing: then it is what the app corrected before there was a list. */
     var approved: Approved
@@ -307,6 +312,7 @@ class Engines(
 
     /** Everything that listens to an answer, awake before the first one comes. */
     suspend fun warmEars() {
+        withContext(Dispatchers.Default) { knowledge.another.warm() }
         ears.warm()
         if (hearsEnds) runCatching { turn.warm() }.onFailure { if (it is CancellationException) throw it }
     }
