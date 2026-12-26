@@ -84,7 +84,7 @@ Um erro também pesa quando a palavra que sai existe. [another_word.py](../../..
 | A aula da sílaba forte só para quem a procurasse | Entra no plano do dia, uma semana depois da última |
 | Nada sobre a escrita | Aulas com 22 armadilhas e cerca de 600 palavras das frases do app, cada uma conferida no dicionário por um teste |
 | “Não ficou claro para mim” | “Pode ser a escrita. O L de “walk” não se fala.” |
-| Palavra lida pela escrita passava sem aviso | “**author** saiu como se escreve.” O app ouve isso em 321 palavras ([C3](evidence/C3.md)) |
+| Palavra lida pela escrita passava sem aviso | “**author** saiu como se escreve.” O app ouve isso em 320 palavras ([C3](evidence/C3.md)) |
 
 O app continua **sem avaliar** a sílaba forte, nem o K de “know” e outras letras que ninguém contou em brasileiros: não há como provar que ele acerta. Ele ensina, e diz isso.
 

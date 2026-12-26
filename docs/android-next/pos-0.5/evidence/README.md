@@ -73,9 +73,9 @@ Depois das 40, em 25/12/2026, a partir das conversas do dono sobre corpora. O pl
 | | O que é | Situação | O que falta |
 |---|---|---|---|
 | [Estudos](../erros-de-brasileiros.md) | O que 105 estudos contaram em brasileiros, e o que impede de entender | aprovado: a dica e as aulas seguem essa ordem | — |
-| [C1](C1.md) | Quem nasceu falando inglês não pode ser corrigido | aprovado no laboratório: avisos falsos a brasileiros, 149 → 101. Em gravações caseiras, ingleses e australianos ainda recebem o dobro dos americanos | um celular; o dono decidir se, em conversa, o app só diz aquilo de que tem certeza |
+| [C1](C1.md) | Quem nasceu falando inglês não pode ser corrigido | aprovado no laboratório: avisos falsos a brasileiros, 149 → 77. Em gravações caseiras, ingleses e australianos ainda recebem o dobro dos americanos | um celular; o dono decidir se, em conversa, o app só diz aquilo de que tem certeza |
 | [C2](C2.md) | Ensinar o juiz com erros marcados de outros povos | **reprovado**: não ajuda brasileiros. Nada entrou | brasileiros marcados |
-| [C3](C3.md) | O app ouve quando uma palavra foi lida pela escrita | aprovado no laboratório, em 321 palavras | brasileiros (P1-07) |
+| [C3](C3.md) | O app ouve quando uma palavra foi lida pela escrita | aprovado no laboratório, em 320 palavras | brasileiros (P1-07) |
 | — | Conversa de brasileiros, com o LINDSEI-BR | **pendente**: não está no GitHub nem no Hugging Face. A parte brasileira só sai por um formulário da UFMG, com nome e e-mail | o dono pedir, se quiser |
 
 ## O que só o dono pode destravar

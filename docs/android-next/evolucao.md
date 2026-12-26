@@ -500,7 +500,7 @@ Feito em 25/12/2026 sobre o lote 8. **Não está na `main` nem publicado.** [Fic
 | O “her” dos ingleses era corrigido em mais da metade das vezes | A regra que fazia isso saiu |
 | A dica falava da palavra com a pior nota | Fala primeiro do que virou outra palavra e do que mais impede de entender, segundo 105 estudos |
 | TH errado era um erro como os outros | “É sotaque, e quem ouve entende” |
-| “Author” com “au” passava sem aviso | O app ouve a leitura pela escrita em 321 palavras |
+| “Author” com “au” passava sem aviso | O app ouve a leitura pela escrita em 320 palavras |
 | “Elevator” não tinha aula de sílaba forte | Tem, e entra no plano do dia |
 
 **Provas.** 1.715 pessoas do Speech Accent Archive, 57 leitores do VCTK, 83 nativos conversando, exames com regras escritas antes. **O que não deu certo:** ensinar o juiz com erros marcados de outros povos. **Lacunas.** Nenhum brasileiro gravou, e nada foi medido num celular. **Como desfazer.** Não juntar. O banco é o mesmo da 0.3.
