@@ -1,6 +1,6 @@
 {
  "judge": "0.5.0-beta com as trilhas da P1-05, a fala ligada, os sotaques e a leitura pela escrita (C1, C3)",
- "commit": "95f726f4089a69bf06f83da430fcb5a3a89c39e9",
+ "commit": "5d311535af8949b9c91e52f5f7c021addbfd7402",
  "phonetic network": {
   "url": "https://github.com/robertosljunior/lingo-app/releases/download/android-models-1/phone-en.int8.onnx",
   "bytes": 355019830,
@@ -35,7 +35,7 @@
   "android/core/src/main/kotlin/app/lingo/core/speech/Phone.kt": "349af0dcc48fcd8cce06d515d3a1994d65d4e801354862bb32f96e14276fb61b",
   "android/core/src/main/kotlin/app/lingo/core/speech/PitchTracker.kt": "b66db12f0b74026f6dfef291d397e63bc00d33cd021ce46770029347659579cd",
   "android/core/src/main/kotlin/app/lingo/core/speech/Pronouncer.kt": "d07627e405e05762f95bc7fd413b3c70d2a69945409e7302b6d46cc928d79801",
-  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "c0c8b6f2d22ef3a0de3a09ce4ccf5344ba413a44106fc87ddcc2ff30fecf71d9",
+  "android/core/src/main/kotlin/app/lingo/core/speech/PronunciationAssessor.kt": "6b51d8f9919eabb92ee5df55bb62d1ed28774beeb7b22f00dd20418bc68f7335",
   "android/core/src/main/kotlin/app/lingo/core/speech/Reductions.kt": "80d4484eae2286d586c993cd64453ff252db46d1cc3f8a961e632f3600f4a3fc",
   "android/core/src/main/kotlin/app/lingo/core/speech/ScoringFeatures.kt": "c531dbfb2a4ae74b45292a950f4e30ff31f5d1850fb64b1384cd2a24cf01c5df",
   "android/core/src/main/kotlin/app/lingo/core/speech/ShipAndSheep.kt": "bf3fff6cef4bde036bd15fc7f0d41d4d8fe86a173e0a3c302c423a09fc768b5b",
