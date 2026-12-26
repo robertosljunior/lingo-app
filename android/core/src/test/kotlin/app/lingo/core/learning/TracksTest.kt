@@ -353,6 +353,8 @@ class TracksTest {
     fun theShortFormsHideNoSlip() {
         val missed = listOf(
             "I would like some water." to "AY | UW D | L AY K | S AH M | W AA T ER", "I would like some water." to "AY | UH D | L AY K | S AH M | W AA T ER", "It will rain today." to "IH T | IY UW | R EY N | T AH D EY", "I will go home now." to "AY | UW L | G OW | HH OW M | N AW",
+            // Three of 33 Brazilians read "and we will go meet her" as "and we go meet her".
+            "We will go home now." to "W IY | G OW | HH OW M | N AW", "I would like some water." to "AY | L AY K | S AH M | W AA T ER",
         ).filter { (t, s) -> blamed(t, s).isEmpty() }.map { "${it.first} as ${it.second}" } +
             // The first ear knows how "I'm" is written; it is the second one that hears the N.
             listOf("I'm a teacher." to "AY N | AH | T IY CH ER", "I'm Ana." to "AY N | AE N AH", "I'm pretty sure." to "AY N | P R IH T IY | SH UH R").filter { (t, s) -> blamed(t, s, first = Spoken.plainly(t)).isEmpty() }.map { it.first }

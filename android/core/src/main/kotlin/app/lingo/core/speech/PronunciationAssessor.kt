@@ -214,12 +214,13 @@ class PronunciationAssessor(
             u.pick = keep
             best = top
         }
-        // "I'd" is good, and "I ud" is a "would" without its W: whatever vowel was said there says which. Then it is judged by the whole word.
+        // "I'd" is good, and "I ud" is a "would" without its W: whatever vowel was said there says which. And whoever said "we go" for "we will go" has left
+        // the word out, and not made it short: of a short form at least the L is heard. In both cases it is judged by the whole word.
         for ((w, u) in units.withIndex()) {
             val ways = Pronouncer.withoutW(u.word, u.variants[u.pick].pronunciation)
             if (ways.isEmpty()) continue
             fun said(own: List<Sound>) = CtcScorer.logLikelihood(post, units.flatMapIndexed { i, x -> if (i == w) own else x.sounds }.let { s -> IntArray(s.size) { s[it].phone.ordinal } })
-            if (ways.none { (said(it.sounds) ?: return@none false) > best + CLEAR }) continue
+            if ((ways.map { it.sounds } + listOf(emptyList())).none { (said(it) ?: return@none false) > best + CLEAR }) continue
             u.pick = u.variants.indices.filter { Pronouncer.withoutW(u.word, u.variants[it].pronunciation).isEmpty() }.maxBy { said(u.variants[it].pronunciation.sounds) ?: Double.NEGATIVE_INFINITY }
             best = said(u.sounds) ?: best
         }
